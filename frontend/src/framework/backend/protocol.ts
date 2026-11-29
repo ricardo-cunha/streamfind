@@ -44,7 +44,6 @@ export type ProjectSession = {
   project_path: string;
   database_size_bytes: number;
   plugins: string[];
-  metadata: Record<string, JsonValue>;
   result_store?: {
     status?: string;
     published_count?: number;
@@ -58,6 +57,18 @@ export type ProjectSession = {
   initialization?: ProjectInitialization;
 };
 
+export type ProjectSchedulerSettings = {
+  enabled: boolean;
+  execution_mode: 'detailed' | 'pipeline';
+  trigger: { type: 'interval'; seconds: number } | { type: 'after_completion'; delay_seconds: number };
+  retry_policy?: { max_retries: number; retry_delay_seconds: number };
+};
+
+export type SchedulerSettingsSnapshot = {
+  configuration_revision: number;
+  scheduler_settings: ProjectSchedulerSettings;
+};
+
 export type ProjectInitialization = {
   required: boolean;
   state: 'not_required' | 'awaiting_input' | 'running' | 'completed' | 'failed';
@@ -67,12 +78,13 @@ export type ProjectInitialization = {
 };
 
 export type WorkflowState =
-  'idle' | 'validated' | 'queued' | 'running' | 'cancelling' | 'completed' | 'failed' | 'cancelled';
+  'idle' | 'validated' | 'queued' | 'running' | 'cancelling' | 'completed' | 'failed' | 'cancelled' | 'interrupted';
 
 export type WorkflowProgress = {
   completed: number;
   total: number;
   current_step: number;
+  launch_id?: string;
 };
 
 export type RuntimeWorker = {

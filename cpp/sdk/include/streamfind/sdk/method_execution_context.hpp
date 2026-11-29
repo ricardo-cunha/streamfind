@@ -23,7 +23,6 @@ public:
     virtual nlohmann::json query(std::string_view sql) const = 0;
     virtual void execute(std::string_view sql) = 0;
     virtual bool has_table(std::string_view table_name) const = 0;
-    virtual nlohmann::json metadata() const = 0;
     virtual bool cancellation_requested() const noexcept = 0;
     virtual void report_progress(double fraction, std::string_view message) = 0;
     virtual void log(std::string_view level, std::string_view message) = 0;

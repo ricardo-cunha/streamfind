@@ -1169,11 +1169,38 @@ void ServiceServer::handle_client(std::intptr_t socket) {
                 const auto suffix = std::string("/audit");
                 const auto session_id = detail::percent_decode(path.substr(prefix.size(), path.size() - prefix.size() - suffix.size()));
                 detail::send_http(socket, 200, projects_.audit_trail(session_id));
-            } else if (method == "POST" && path.rfind("/projects/", 0) == 0 && path.ends_with("/metadata")) {
+            } else if (method == "GET" && path.rfind("/projects/", 0) == 0 && path.ends_with("/configuration")) {
                 const auto prefix = std::string("/projects/");
-                const auto suffix = std::string("/metadata");
+                const auto suffix = std::string("/configuration");
                 const auto session_id = detail::percent_decode(path.substr(prefix.size(), path.size() - prefix.size() - suffix.size()));
-                detail::send_http(socket, 200, projects_.set_metadata(session_id, Json::parse(body)));
+                const auto configuration = projects_.project_configuration(session_id);
+                detail::send_http(socket, 200, Json{
+                    {"scheduler_settings", configuration.value("scheduler", Json::object())},
+                    {"configuration_revision", configuration.value("configuration_revision", std::int64_t{0})}});
+            } else if (method == "POST" && path.rfind("/projects/", 0) == 0 && path.ends_with("/configuration")) {
+                const auto prefix = std::string("/projects/");
+                const auto suffix = std::string("/configuration");
+                const auto session_id = detail::percent_decode(path.substr(prefix.size(), path.size() - prefix.size() - suffix.size()));
+                const auto request = Json::parse(body);
+                const auto saved = projects_.set_project_configuration(session_id,
+                    Json{{"configuration_schema_version", 2}, {"scheduler", request.at("scheduler_settings")}},
+                    request.at("configuration_revision").get<std::int64_t>());
+                detail::send_http(socket, 200, Json{
+                    {"scheduler_settings", saved.value("scheduler", Json::object())},
+                    {"configuration_revision", saved.value("configuration_revision", std::int64_t{0})}});
+            } else if (method == "GET" && route.rfind("/projects/", 0) == 0 && route.ends_with("/scheduler")) {
+                const auto prefix = std::string("/projects/");
+                const auto suffix = std::string("/scheduler");
+                const auto session_id = detail::percent_decode(route.substr(prefix.size(), route.size() - prefix.size() - suffix.size()));
+                std::size_t history_limit = 100;
+                std::size_t history_offset = 0;
+                try { if (!query_value("history_limit").empty()) history_limit = std::stoull(query_value("history_limit")); }
+                catch (...) { throw std::invalid_argument("invalid scheduler history_limit"); }
+                try { if (!query_value("history_offset").empty()) history_offset = std::stoull(query_value("history_offset")); }
+                catch (...) { throw std::invalid_argument("invalid scheduler history_offset"); }
+                if (history_limit == 0 || history_limit > 1000)
+                    throw std::invalid_argument("scheduler history_limit must be between 1 and 1000");
+                detail::send_http(socket, 200, projects_.scheduler_state(session_id, history_limit, history_offset));
             } else if (method == "POST" && path.rfind("/projects/", 0) == 0 && path.ends_with("/copy")) {
                 const auto prefix = std::string("/projects/");
                 const auto suffix = std::string("/copy");
@@ -1322,9 +1349,12 @@ void ServiceServer::handle_client(std::intptr_t socket) {
                 const auto request = Json::parse(body.empty() ? "{}" : body);
                 const auto state = projects_.start_workflow(
                     session_id, request.value("execution_mode", std::string{"detailed"}));
+                auto response = projects_.workflow_snapshot(session_id);
+                response["state"] = state;
                 events_.publish(Json{{"type", "workflow.started"}, {"project", session_id},
-                                     {"payload", Json{{"message", "Workflow execution started."}}}});
-                detail::send_http(socket, 202, Json{{"session_id", session_id}, {"state", state}});
+                                     {"payload", Json{{"message", "Workflow execution started."},
+                                                       {"launch_id", response.value("progress", Json::object()).value("launch_id", std::string{})}}}});
+                detail::send_http(socket, 202, response);
             } else if (method == "POST" && path.rfind("/projects/", 0) == 0 && path.ends_with("/workflow/cancel")) {
                 const auto prefix = std::string("/projects/");
                 const auto suffix = std::string("/workflow/cancel");
@@ -1395,7 +1425,6 @@ void ServiceServer::handle_client(std::intptr_t socket) {
                     path_from_utf8(input.at("project_path").get<std::string>()));
                 ProjectOptions options;
                 options.database_path = layout.database();
-                options.metadata = input.value("metadata", Json::object());
                 options.workflow_metadata = input.value("workflow_metadata", ProjectOptions{}.workflow_metadata);
                 const auto session_id = input.at("session_id").get<std::string>();
                 const auto project = input.value("mode", "create") == "open"
@@ -1415,6 +1444,13 @@ void ServiceServer::handle_client(std::intptr_t socket) {
         try {
             detail::send_http(socket, 409, Json{{"error", error.what()},
                                                 {"code", "workflow_revision_conflict"},
+                                                {"expected_revision", error.expected()},
+                                                {"current_revision", error.current()}});
+        } catch (...) {}
+    } catch (const ProjectConfigurationRevisionConflict &error) {
+        try {
+            detail::send_http(socket, 409, Json{{"error", error.what()},
+                                                {"code", "project_configuration_revision_conflict"},
                                                 {"expected_revision", error.expected()},
                                                 {"current_revision", error.current()}});
         } catch (...) {}

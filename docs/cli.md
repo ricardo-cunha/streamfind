@@ -46,6 +46,75 @@ The service is package-scoped by the executable directory. Use
 scope. Use `STREAMFIND_SERVICE_ENDPOINT` when an MCP process must attach to a
 service in another scope.
 
+### Scheduler settings
+
+The public CLI can read and replace the scheduler settings for a project that
+the running service can access. `scheduler get` returns the settings and their
+`configuration_revision`. `scheduler status` returns runtime state, recent
+trigger occurrences, and a page of newest-first run history. For an update, save the complete `scheduler_settings`
+object from that response as JSON, edit it, and pass the same revision to
+`scheduler set`:
+
+```powershell
+.\bin\streamfind.exe scheduler get --project-path C:\data\analysis.sf
+.\bin\streamfind.exe scheduler status --project-path C:\data\analysis.sf --history-limit 50
+.\bin\streamfind.exe scheduler set --project-path C:\data\analysis.sf `
+  --settings-file C:\data\scheduler-settings.json --revision 1
+```
+
+```sh
+./bin/streamfind scheduler get --project-path /data/analysis.sf
+./bin/streamfind scheduler status --project-path /data/analysis.sf --history-limit 50
+./bin/streamfind scheduler set --project-path /data/analysis.sf \
+  --settings-file /data/scheduler-settings.json --revision 1
+```
+
+Run `streamfind scheduler --help` for the compact field summary. `scheduler status`
+accepts `--history-limit` from 1 to 1000 (default 100) and a zero-based
+`--history-offset` (default 0); increase the offset by the page size to read
+older history. The same read-only state is available through MCP as
+`get_scheduler_state` with `history_limit` and `history_offset`. Use the
+`configuration_revision` returned by `scheduler get`; a stale revision returns
+a conflict instead of overwriting another client's change.
+
+The settings file contains the canonical `scheduler_settings` object only. The
+app, CLI, and MCP use the same fields and validation rules. Do not put the
+`scheduler_settings` response envelope, `configuration_revision`,
+`configuration_schema_version`, a `schedules` array, or workflow/schedule IDs
+in the file. The required fields are `enabled`, `execution_mode`, and
+`trigger`; `retry_policy` is optional. For example:
+
+```json
+{
+  "enabled": true,
+  "execution_mode": "detailed",
+  "trigger": { "type": "interval", "seconds": 300 },
+  "retry_policy": { "max_retries": 3, "retry_delay_seconds": 30 }
+}
+```
+
+`retry_policy` is optional for either trigger. `max_retries` is the number of
+additional attempts after a failed scheduled run, and `retry_delay_seconds` is
+the wait before each retry. Workflow and schedule IDs are managed internally.
+`interval` requires a positive integer `seconds`; its first run is due after
+that period. `after_completion` requires a nonnegative integer `delay_seconds`;
+its first run is due immediately, then it repeats after a successful run plus
+the delay. If retry attempts are exhausted, `after_completion` is suspended;
+interval scheduling continues with later intervals and receives a fresh retry
+budget. Cancelled or interrupted runs are not retried and suspend scheduling;
+save the settings again to reactivate it. Runs never overlap, and missed
+intervals coalesce into one run after the active run finishes.
+A stale revision is rejected; run
+`scheduler get` again and reconcile the edit before retrying. The MCP adapter
+offers the same operation as `get_scheduler_settings` and
+`set_scheduler_settings`.
+
+Settings can be saved while a scheduled occurrence is running. That occurrence
+and any retries it earns keep the scheduler definition they started with; the
+saved replacement is applied when that occurrence reaches a final outcome.
+Disabling scheduling takes effect for future admissions, while the active run
+is allowed to finish. Cancelling or interrupting a run suspends recurrence.
+
 ## Browser app
 
 Start the app launcher from the same package:

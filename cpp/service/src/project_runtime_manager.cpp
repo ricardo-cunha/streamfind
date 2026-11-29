@@ -13,6 +13,7 @@
 #include <cmath>
 #include <chrono>
 #include <iterator>
+#include <iostream>
 #include <map>
 #include <sstream>
 #include <stdexcept>
@@ -243,6 +244,12 @@ Json require_typed_trace_array(const Json &value) {
 }  // namespace detail
 
 ProjectRuntimeManager::~ProjectRuntimeManager() {
+    {
+        std::lock_guard lock(mutex_);
+        scheduler_stopping_ = true;
+    }
+    scheduler_condition_.notify_all();
+    if (scheduler_worker_.joinable()) scheduler_worker_.join();
     std::vector<std::shared_ptr<WorkerProcess>> workers;
     std::vector<std::thread> threads;
     {
@@ -268,6 +275,59 @@ ProjectRuntimeManager::~ProjectRuntimeManager() {
     }
     for (const auto &worker : workers) if (worker) worker->cancel();
     for (auto &thread : threads) if (thread.joinable()) thread.join();
+}
+
+void ProjectRuntimeManager::scheduler_loop() {
+    for (;;) {
+        std::vector<std::pair<std::string, Json>> due;
+        {
+            std::unique_lock lock(mutex_);
+            if (scheduler_condition_.wait_for(lock, std::chrono::seconds(1), [this] { return scheduler_stopping_; }))
+                return;
+            for (auto &[session_id, project] : projects_) {
+                try {
+                    const auto now = scheduler_hooks_.utc_now ? scheduler_hooks_.utc_now() : std::string{};
+                    const auto occurrences = project->collect_due_schedule_occurrences(now);
+                    for (const auto &occurrence : occurrences) due.emplace_back(session_id, occurrence);
+                } catch (const std::exception &error) {
+                    std::clog << "scheduler coordinator could not inspect project " << session_id
+                              << ": " << error.what() << '\n';
+                } catch (...) {
+                    std::clog << "scheduler coordinator could not inspect project " << session_id
+                              << ": unknown error\n";
+                }
+            }
+        }
+        auto dispatch_batch = scheduler_detail::fair_dispatch_batch(
+            std::move(due), scheduler_dispatch_cursor_, kSchedulerDispatchBatchSize,
+            [](const auto &request) -> const std::string & { return request.first; });
+        for (const auto &[session_id, occurrence] : dispatch_batch) {
+            scheduler_dispatch_cursor_ = session_id;
+            try {
+                if (scheduler_hooks_.launch) scheduler_hooks_.launch(session_id, occurrence);
+                else start_workflow(session_id,
+                    occurrence.value("execution_mode", std::string{"detailed"}), occurrence);
+            } catch (const std::exception &error) {
+                const std::string message = error.what();
+                const bool busy = message.find("already running") != std::string::npos ||
+                    message.find("already owns this project") != std::string::npos;
+                if (busy) continue;
+                try {
+                    std::lock_guard lock(mutex_);
+                    const auto project = projects_.find(session_id);
+                    if (project != projects_.end()) {
+                        project->second->resolve_schedule_admission(
+                            occurrence.at("schedule_id").get<std::string>(),
+                            occurrence.at("schedule_generation").get<std::int64_t>(),
+                            occurrence.at("occurrence_key").get<std::string>(), "suspended",
+                            "Scheduled workflow could not be admitted: " + message);
+                    }
+                } catch (...) {
+                    // Reconciliation on the next tick or project reopen handles an unrecorded decision.
+                }
+            }
+        }
+    }
 }
 
 void ProjectRuntimeManager::abort_worker_output_leases(const std::string &session_id,
@@ -319,7 +379,6 @@ ProjectSessionDto ProjectRuntimeManager::describe(const std::string &session_id,
                              path_to_utf8(project.get_database_path().parent_path()),
                              error ? 0 : size,
                              project.get_plugins(),
-                             project.get_metadata(),
                              inspection.to_json()};
 }
 
@@ -456,6 +515,8 @@ ProjectSessionDto ProjectRuntimeManager::close(const std::string &session_id) {
         std::lock_guard lock(mutex_);
         const auto iterator = projects_.find(session_id);
         if (iterator == projects_.end()) throw std::invalid_argument("project session not found");
+        if (workflow_cancellations_.contains(session_id))
+            throw std::invalid_argument("workflow is already running");
         if (operation_cancellations_.contains(session_id))
             throw std::invalid_argument("cannot close a project while an operation is running");
         if (const auto run = operation_runs_.find(session_id); run != operation_runs_.end() &&
@@ -515,14 +576,31 @@ Json ProjectRuntimeManager::workflow_definition(const std::string &session_id) c
                 {"workflow", workflow.to_json()}, {"valid", diagnostics.empty()}, {"diagnostics", diagnostics}};
 }
 
-Json ProjectRuntimeManager::set_metadata(const std::string &session_id, const Json &metadata) {
+Json ProjectRuntimeManager::project_configuration(const std::string &session_id) const {
     std::lock_guard lock(mutex_);
     const auto iterator = projects_.find(session_id);
     if (iterator == projects_.end()) throw std::invalid_argument("project session not found");
-    iterator->second->set_metadata(metadata);
-    Json response;
-    to_json(response, describe(session_id, *iterator->second));
-    return response;
+    return iterator->second->get_configuration();
+}
+
+Json ProjectRuntimeManager::set_project_configuration(
+    const std::string &session_id, const Json &configuration, std::int64_t expected_revision) {
+    std::lock_guard lock(mutex_);
+    const auto iterator = projects_.find(session_id);
+    if (iterator == projects_.end()) throw std::invalid_argument("project session not found");
+    const auto current_revision = iterator->second->get_configuration().value("configuration_revision", std::int64_t{0});
+    if (expected_revision != current_revision)
+        throw ProjectConfigurationRevisionConflict(expected_revision, current_revision);
+    return iterator->second->set_configuration(configuration, expected_revision);
+}
+
+Json ProjectRuntimeManager::scheduler_state(const std::string &session_id,
+                                           std::size_t history_limit,
+                                           std::size_t history_offset) const {
+    std::lock_guard lock(mutex_);
+    const auto iterator = projects_.find(session_id);
+    if (iterator == projects_.end()) throw std::invalid_argument("project session not found");
+    return iterator->second->get_scheduler_state(history_limit, history_offset);
 }
 
 Json ProjectRuntimeManager::audit_trail(const std::string &session_id) const {
@@ -717,7 +795,7 @@ Json ProjectRuntimeManager::workflow_snapshot(const std::string &session_id) con
     const auto state = workflow_states_.find(session_id);
     const std::string effective_state = state == workflow_states_.end() ? kWorkflowIdle : state->second;
     const auto progress = workflow_progress_.find(session_id);
-    const auto progress_snapshot = progress == workflow_progress_.end()
+    auto progress_snapshot = progress == workflow_progress_.end()
         ? Json{{"completed", 0}, {"total", workflow.operations.size()}, {"current_step", 0}}
         : progress->second;
     const auto active_worker = active_workers_.find(session_id);
@@ -753,9 +831,16 @@ Json ProjectRuntimeManager::workflow_snapshot(const std::string &session_id) con
         try { return static_cast<std::uint64_t>(std::stoull(summary.value("current_step", std::string{"0"}))); }
         catch (...) { return std::uint64_t{0}; }
     }();
+    progress_snapshot["completed"] = completed;
+    progress_snapshot["current_step"] = current_step;
+    progress_snapshot["total"] = workflow.operations.size();
     const auto execution_status = summary.value("execution_status", std::string{"idle"});
+    if (progress_snapshot.value("launch_id", std::string{}).empty() &&
+        !summary.value("launch_id", std::string{}).empty())
+        progress_snapshot["launch_id"] = summary.at("launch_id");
     if (execution_status == "idle") persisted_state = kWorkflowIdle;
     else if (execution_status == "failed") persisted_state = "failed";
+    else if (execution_status == "interrupted") persisted_state = "interrupted";
     else if (execution_status == "running") persisted_state = "running";
     else if (execution_status == "completed" || (!workflow.operations.empty() && completed >= workflow.operations.size()))
         persisted_state = "completed";
@@ -1764,11 +1849,25 @@ std::string ProjectRuntimeManager::set_workflow_state(const std::string &session
 }
 
 std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
-                                                  const std::string &execution_mode) {
+                                                  const std::string &execution_mode,
+                                                  const Json &admission_context) {
     if (execution_mode != "detailed" && execution_mode != "pipeline")
         throw std::invalid_argument("execution_mode must be detailed or pipeline");
     Project *project = nullptr;
     std::thread completed_worker;
+    {
+        std::lock_guard lock(mutex_);
+        const auto worker = workflow_workers_.find(session_id);
+        if (worker != workflow_workers_.end() && worker->second.joinable()) {
+            const auto state = workflow_states_.find(session_id);
+            if (state != workflow_states_.end() &&
+                (state->second == "queued" || state->second == "running" || state->second == "cancelling"))
+                throw std::invalid_argument("workflow is already running");
+            completed_worker = std::move(worker->second);
+            workflow_workers_.erase(worker);
+        }
+    }
+    if (completed_worker.joinable()) completed_worker.join();
     {
         std::lock_guard lock(mutex_);
         const auto iterator = projects_.find(session_id);
@@ -1779,13 +1878,25 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
             (operation->second.value("state", "") == "queued" || operation->second.value("state", "") == "running" ||
              operation->second.value("state", "") == "cancelling"))
             throw std::invalid_argument("an operation is already running for this project");
-        if (const auto worker = workflow_workers_.find(session_id); worker != workflow_workers_.end() && worker->second.joinable()) {
-            const auto state = workflow_states_.find(session_id);
-            if (state != workflow_states_.end() &&
-                (state->second == "queued" || state->second == "running" || state->second == "cancelling"))
-                throw std::invalid_argument("workflow is already running");
-            completed_worker = std::move(worker->second);
-            workflow_workers_.erase(worker);
+        const auto workflow = workflow_definitions_.at(session_id);
+        if (admission_context.contains("schedule_id")) {
+            const auto configuration = iterator->second->get_configuration();
+            const auto scheduler = configuration.value("scheduler", Json::object());
+            if (!scheduler.value("enabled", false))
+                throw std::invalid_argument("project scheduler is disabled");
+            const auto scheduler_state = iterator->second->get_scheduler_state().value("scheduler", Json(nullptr));
+            const auto scheduled_definition = scheduler_state.is_object() &&
+                scheduler_state.contains("definition") && scheduler_state.at("definition").is_string()
+                ? Json::parse(scheduler_state.at("definition").get<std::string>()) : Json::object();
+            if (scheduler_state.is_null() ||
+                scheduler_state.value("lifecycle", std::string{}) != "active" ||
+                std::stoll(scheduler_state.value("generation", std::string{"0"})) !=
+                    admission_context.value("schedule_generation", std::int64_t{0}) ||
+                scheduled_definition.value("execution_mode", std::string{}) != execution_mode ||
+                admission_context.value("schedule_generation", std::int64_t{0}) < 1 ||
+                admission_context.value("occurrence_key", std::string{}).empty() ||
+                admission_context.value("attempt", 0) < 1)
+                throw std::invalid_argument("schedule is disabled, stale, or no longer matches the saved workflow");
         }
         workflow_states_[session_id] = "queued";
         {
@@ -1793,7 +1904,6 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
         }
         clear_decoded_trace_cache_locked();
         workflow_execution_modes_[session_id] = execution_mode;
-        const auto workflow = workflow_definitions_.at(session_id);
         workflow_progress_[session_id] = Json{{"completed", 0}, {"total", workflow.operations.size()}, {"current_step", 0}};
         workflow_operation_steps_[session_id].clear();
         for (std::size_t index = 0; index < workflow.operations.size(); ++index)
@@ -1801,8 +1911,53 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
         auto cancellation = std::make_shared<std::atomic_bool>(false);
         workflow_cancellations_[session_id] = cancellation;
         project = iterator->second.get();
+        const auto launch_id = admission_context.value("launch_id", detail::create_operation_run_id());
+        workflow_progress_[session_id]["launch_id"] = launch_id;
+        try {
+            Json admission{{"workflow_revision", workflow.version},
+                {"definition_revision", workflow.definition_revision},
+                {"workflow_id", workflow.workflow_id}, {"execution_mode", execution_mode},
+                {"trigger_kind", admission_context.value("trigger_kind", std::string{"manual"})},
+                {"launch_id", launch_id},
+                {"progress", Json{{"completed", 0}, {"total", workflow.operations.size()},
+                                   {"current_step", 0}, {"launch_id", launch_id}}}};
+            for (const auto *field : {"schedule_id", "schedule_generation", "occurrence_key", "attempt"})
+                if (admission_context.contains(field)) admission[field] = admission_context.at(field);
+            const auto admission_result = WorkflowExecutionManager(*project).create(admission);
+            if (admission_result.value("already_accepted", false)) {
+                workflow_states_[session_id] = admission_result.value("status", std::string{"queued"});
+                workflow_cancellations_.erase(session_id);
+                workflow_progress_[session_id]["launch_id"] = admission_result.value("launch_id", launch_id);
+                return "already_accepted";
+            }
+        } catch (...) {
+            workflow_states_[session_id] = "failed";
+            workflow_cancellations_.erase(session_id);
+            workflow_progress_[session_id]["error"] = "Could not persist workflow admission";
+            throw;
+        }
+        try {
         workflow_workers_[session_id] = std::thread([this, session_id, project, cancellation, workflow, execution_mode] {
             std::vector<std::string> run_result_ids;
+            const auto persist_terminal = [project](bool cancelled) {
+                try {
+                    WorkflowExecutionManager execution(*project);
+                    const auto state = execution.current().value("status", std::string{});
+                    if (state == "queued") {
+                        if (cancelled) execution.transition(ExecutionState::cancelled);
+                        else {
+                            execution.transition(ExecutionState::running);
+                            execution.transition(ExecutionState::failed);
+                        }
+                    }
+                    else if (state == "running") {
+                        if (cancelled) execution.transition(ExecutionState::cancelling);
+                        execution.transition(cancelled ? ExecutionState::cancelled : ExecutionState::failed);
+                    } else if (state == "cancelling") {
+                        execution.transition(ExecutionState::cancelled);
+                    }
+                } catch (...) {}
+            };
             const auto register_pipeline_results = [&]() {
                 std::string errors;
                 if (execution_mode != "pipeline") return errors;
@@ -1828,15 +1983,13 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
             };
             try {
                 if (cancellation->load()) {
+                    persist_terminal(true);
                     set_workflow_state(session_id, "cancelled");
                     std::lock_guard lock(mutex_);
                     workflow_cancellations_.erase(session_id);
                     return;
                 }
                 set_workflow_state(session_id, "running");
-                WorkflowExecutionManager execution_manager(*project);
-                execution_manager.create(Json{{"workflow_revision", workflow.version},
-                                              {"progress", Json{{"completed", 0}, {"total", workflow.operations.size()}, {"current_step", 0}}}});
                 OperationRunner runner = [this, session_id, project, execution_mode,
                                           &run_result_ids](const std::string &operation,
                                                                         const Json &parameters,
@@ -1989,6 +2142,7 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
                 std::lock_guard lock(mutex_);
                 workflow_cancellations_.erase(session_id);
             } catch (const Error &error) {
+                persist_terminal(error.code() == ErrorCode::Cancelled || cancellation->load());
                 const auto registration_errors = register_pipeline_results();
                 try { set_workflow_state(session_id, (error.code() == ErrorCode::Cancelled || cancellation->load()) ? "cancelled" : "failed"); } catch (...) {}
                 if (operation_event_callback_)
@@ -1999,6 +2153,7 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
                 if (!registration_errors.empty())
                     workflow_progress_[session_id]["result_registration_error"] = registration_errors;
             } catch (const std::exception &error) {
+                persist_terminal(cancellation->load());
                 const auto registration_errors = register_pipeline_results();
                 try { set_workflow_state(session_id, cancellation->load() ? "cancelled" : "failed"); } catch (...) {}
                 if (operation_event_callback_)
@@ -2009,6 +2164,7 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
                 if (!registration_errors.empty())
                     workflow_progress_[session_id]["result_registration_error"] = registration_errors;
             } catch (...) {
+                persist_terminal(false);
                 const auto registration_errors = register_pipeline_results();
                 try { set_workflow_state(session_id, "failed"); } catch (...) {}
                 if (operation_event_callback_)
@@ -2020,8 +2176,18 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
                     workflow_progress_[session_id]["result_registration_error"] = registration_errors;
             }
         });
+        } catch (const std::exception &error) {
+            try {
+                WorkflowExecutionManager execution(*project);
+                execution.transition(ExecutionState::running);
+                execution.transition(ExecutionState::failed);
+            } catch (...) {}
+            workflow_states_[session_id] = "failed";
+            workflow_cancellations_.erase(session_id);
+            workflow_progress_[session_id]["error"] = error.what();
+            throw;
+        }
     }
-    if (completed_worker.joinable()) completed_worker.join();
     return "queued";
 }
 
@@ -2030,6 +2196,7 @@ std::string ProjectRuntimeManager::cancel_workflow(const std::string &session_id
     if (projects_.find(session_id) == projects_.end()) throw std::invalid_argument("project session not found");
     const auto cancellation = workflow_cancellations_.find(session_id);
     if (cancellation == workflow_cancellations_.end()) throw std::invalid_argument("workflow is not running");
+    WorkflowExecutionManager(*projects_.at(session_id)).cancel();
     cancellation->second->store(true);
     if (const auto worker = active_workers_.find(session_id); worker != active_workers_.end())
         worker->second->cancel();

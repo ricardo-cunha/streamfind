@@ -126,8 +126,9 @@ response contains `workflows` and `diagnostics`; inspect diagnostics if an
 expected demo is missing or a package resource cannot be read.
 
 The MCP server uses the same service runtime as the browser application. It
-does not open the project DuckDB itself: the service serializes metadata
-updates, supervises workers, and publishes validated results for both clients.
+does not open the project DuckDB itself: the service serializes workflow and
+configuration updates, supervises workers, and publishes validated results for
+both clients.
 
 ## MCP client configuration
 

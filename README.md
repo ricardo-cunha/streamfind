@@ -24,7 +24,7 @@ provide result viewers and other UI capabilities.
 
 ## What you can do
 
-- Create and manage `.sf` project folders containing metadata, workflows,
+- Create and manage `.sf` project folders containing project configuration, workflows,
   execution history, and operation results.
 - Discover operations and their typed inputs, outputs, parameters, constraints,
   and results from the shared semantic catalogue.
@@ -62,7 +62,7 @@ for repository development.
 ## How it is used
 
 The service is the shared control plane for the browser app, CLI, and MCP
-server. It owns project sessions, workflow state, DuckDB metadata updates,
+server. It owns project sessions, workflow state and configuration updates,
 worker supervision, result publication, and audit information. Workers execute
 one operation at a time and exchange typed data through the service runtime;
 they do not open the project DuckDB. Tabular results use Arrow files below the

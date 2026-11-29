@@ -8,7 +8,7 @@ sfcore:metadataObjectColumn
     sf:availableInPlugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Metadata object" ;
-    skos:definition "Serialized JSON metadata object returned by the project descriptor or a project/workflow metadata command." ;
+    skos:definition "Serialized workflow descriptive metadata returned by workflow metadata commands." ;
     sf:columnName "metadata" ;
     sf:type "string" ;
     sf:storageType "JSON" .

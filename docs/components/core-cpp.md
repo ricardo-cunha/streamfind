@@ -27,7 +27,7 @@ out-of-tree backend plugin.
 
 ## Extension model
 
-The service owns project persistence, DuckDB metadata connections,
+The service owns project persistence, DuckDB workflow and configuration connections,
 transactions, schema lifecycle, operation-graph execution, validation, the
 Result Runtime, cache, and audit state. Workers use the service data proxy and
 never open the project DuckDB. The SDK defines the generic versioned plugin ABI
@@ -42,14 +42,13 @@ and the matching SDK from the same runtime archive when building an out-of-tree 
 ## Project API
 
 `streamfind::Project` provides persistence inside a service-managed `.sf`
-folder. The service owns the project session and metadata connection;
+folder. The service owns the project session and configuration connection;
 clients and workers use the public service/API boundary rather than opening
 the file independently:
 
 ```cpp
 streamfind::ProjectOptions options{
     "project.duckdb",
-    streamfind::Json{{"name", "demo"}},
     streamfind::Json::object()
 };
 auto project = streamfind::Project::create(options);
@@ -57,8 +56,9 @@ auto project = streamfind::Project::create(options);
 
 The user-visible project path is the `.sf` folder, containing a fixed
 `project.duckdb` file and a `data/` result directory. `ProjectOptions` is an
-internal persistence-layer configuration and contains the database path,
-project metadata, and initial workflow metadata. A new project starts with an empty workflow. The project's
+internal persistence-layer configuration and contains the database path and
+initial workflow metadata. Project configuration is stored separately from the
+workflow definition. A new project starts with an empty workflow. The project's
 `get_plugins()` result is inferred from the plugin prefixes of operation IDs in
 that workflow; it is not a setting supplied at project creation.
 
@@ -66,8 +66,8 @@ The MCP exposes these project tools:
 
 ```text
 create, describe, validate
-get_project_metadata, set_project_metadata
 get_workflow_metadata, set_workflow_metadata, get_project_plugins
+get_project_configuration, set_project_configuration
 get_workflow, get_workflow_execution
 get_result_inventory, get_current_result_inventory, request_result
 get_audit_trail, close
@@ -81,8 +81,10 @@ get_plugins, get_modules, get_operations, get_operation
 
 The C++ `Project` API also provides workflow editing, result inventory queries,
 audit access, and project copying. These are C++ API methods and should not be
-confused with MCP tool names. The project API exposes project metadata,
-workflow-derived plugins, published results, and audit information.
+confused with MCP tool names. Project identity is deterministic; descriptive
+metadata belongs to the workflow, while runtime settings belong to project
+configuration. The API exposes workflow-derived plugins, published results,
+and audit information.
 
 ## MCP
 

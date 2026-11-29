@@ -3,8 +3,9 @@
 streamfind is a native C++ analytical platform with a browser app, a shared
 project service, an MCP server, and backend plugins. Native packages target
 Windows x64 and Linux x86_64. The service coordinates app and MCP access;
-project metadata stays in DuckDB, while published result payloads live in the
-project's `data/` directory inside its `.sf` folder.
+workflow definitions, project configuration, and execution state are stored in
+DuckDB, while published result payloads live in the project's `data/` directory
+inside its `.sf` folder.
 
 ## Available interfaces
 
@@ -22,7 +23,7 @@ See [Releases](releases.md) for package downloads and checksums.
 
 The current native packages include:
 
-- DuckDB-backed project creation, inspection, metadata, workflow, cache, and
+- DuckDB-backed project creation, inspection, configuration, workflow, cache, and
   audit operations;
 - catalogue-backed MCP Operations and operation-graph schemas;
 - mass-spectrometry analysis management and metadata/query operations;

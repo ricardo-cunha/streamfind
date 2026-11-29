@@ -1,8 +1,8 @@
 # How streamfind works
 
 streamfind separates project coordination from operation computation. Each
-project is a `<name>.sf` folder. Its `project.duckdb` stores workflow and
-metadata; its `data/` directory stores published result payloads and their
+project is a `<name>.sf` folder. Its `project.duckdb` stores workflow
+definitions, project configuration, and execution state; its `data/` directory stores published result payloads and their
 query indexes. The native
 service is the single control plane: it owns project sessions, database
 transactions, workflow scheduling, worker supervision, and result publication.
@@ -31,7 +31,7 @@ the same archive for external plugin and viewer development. See
                          ▼
                  Native streamfind service
                  ├── Project .sf folder
-                 │   ├── project.duckdb metadata
+                 │   ├── project.duckdb configuration and workflow state
                  │   └── data/ result store
                  └── Supervised operation workers
 ```
@@ -83,8 +83,8 @@ browser. The [Web app](web-app.md) page documents the platform paths.
 The C++ backend is divided into a generic host core, an SDK boundary, and plugin
 plugins:
 
-- **Service** owns project sessions, DuckDB metadata connections and
-  transactions, workflow scheduling, validation, result publication, caching,
+- **Service** owns project sessions, DuckDB connections and transactions for
+  configuration and workflow state, scheduling, validation, result publication, caching,
   and audit state.
 - **SDK** defines the versioned generic plugin ABI, host callbacks, manifest
   validation, and semantic catalogue integration.

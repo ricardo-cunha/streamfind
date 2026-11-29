@@ -6,6 +6,8 @@
 #include "streamfind/project.hpp"
 #include "streamfind/fingerprint.hpp"
 #include "streamfind/project_table_store.hpp"
+#include "project_migration_v5.hpp"
+#include "project_schema.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -31,7 +33,7 @@
 
 namespace streamfind
 {
-    constexpr int PROJECT_SCHEMA_VERSION = 5;
+    constexpr int PROJECT_SCHEMA_VERSION = detail::kCurrentProjectSchemaVersion;
     namespace detail
     {
 
@@ -218,29 +220,6 @@ namespace streamfind
             return duckdb_row_count(&result) != 0;
         }
 
-        bool has_table(duckdb_connection connection, const char *table)
-        {
-            Statement statement = nullptr;
-            const std::string sql = "SELECT 1 FROM information_schema.tables WHERE table_schema = 'main' AND table_name = ? LIMIT 1";
-            if (duckdb_prepare(connection, sql.c_str(), &statement) == DuckDBError)
-            {
-                if (statement)
-                    duckdb_destroy_prepare(&statement);
-                throw Error(ErrorCode::DatabaseError, "inspect tables");
-            }
-            StatementGuard guard(statement);
-            bind_text(statement, 1, table);
-            duckdb_result result{};
-            if (duckdb_execute_prepared(statement, &result) == DuckDBError)
-            {
-                const std::string message = db_error(result);
-                duckdb_destroy_result(&result);
-                throw Error(ErrorCode::DatabaseError, "inspect tables: " + message);
-            }
-            ResultGuard result_guard(result);
-            return duckdb_row_count(&result) != 0;
-        }
-
         idx_t project_row_count(duckdb_connection connection)
         {
             duckdb_result result{};
@@ -254,26 +233,23 @@ namespace streamfind
             return static_cast<idx_t>(duckdb_value_int64(&result, 0, 0));
         }
 
-        std::optional<int> project_schema_version(duckdb_connection connection)
-        {
-            duckdb_result result{};
-            if (duckdb_query(connection, "SELECT schema_version FROM PROJECT LIMIT 1", &result) == DuckDBError)
-            {
-                const std::string message = db_error(result);
-                duckdb_destroy_result(&result);
-                throw Error(ErrorCode::DatabaseError, "read PROJECT schema version: " + message);
-            }
-            ResultGuard guard(result);
-            if (duckdb_row_count(&result) == 0)
-                return std::nullopt;
-            return duckdb_value_int32(&result, 0, 0);
-        }
-
         void create_schema(duckdb_connection connection)
         {
             query(connection,
-                  "CREATE TABLE IF NOT EXISTS PROJECT (metadata JSON, workflow JSON, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, schema_version INTEGER NOT NULL DEFAULT " + std::to_string(PROJECT_SCHEMA_VERSION) + ", framework_version VARCHAR NOT NULL DEFAULT '" STREAMFIND_FRAMEWORK_VERSION "', result_store_id VARCHAR NOT NULL)",
+                  "CREATE TABLE IF NOT EXISTS PROJECT (workflow JSON, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, schema_version INTEGER NOT NULL DEFAULT " + std::to_string(PROJECT_SCHEMA_VERSION) + ", framework_version VARCHAR NOT NULL DEFAULT '" STREAMFIND_FRAMEWORK_VERSION "', result_store_id VARCHAR NOT NULL)",
                   "create PROJECT table");
+            query(connection,
+                  "CREATE TABLE IF NOT EXISTS PROJECT_CONFIGURATION (singleton BOOLEAN PRIMARY KEY DEFAULT TRUE, configuration_schema_version INTEGER NOT NULL, configuration_revision BIGINT NOT NULL, settings JSON NOT NULL)",
+                  "create PROJECT_CONFIGURATION table");
+            query(connection,
+                  "CREATE TABLE IF NOT EXISTS PROJECT_SCHEDULE_STATE (schedule_id VARCHAR PRIMARY KEY, generation BIGINT NOT NULL, definition JSON NOT NULL DEFAULT '{}', lifecycle VARCHAR NOT NULL, interval_anchor TIMESTAMP, next_due TIMESTAMP, retry_count INTEGER NOT NULL DEFAULT 0, active_occurrence_id VARCHAR, last_diagnostic VARCHAR, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+                  "create PROJECT_SCHEDULE_STATE table");
+            query(connection,
+                  "CREATE TABLE IF NOT EXISTS PROJECT_SCHEDULE_OCCURRENCE (schedule_id VARCHAR NOT NULL, generation BIGINT NOT NULL, occurrence_key VARCHAR NOT NULL, due_at TIMESTAMP NOT NULL, status VARCHAR NOT NULL, attempt INTEGER NOT NULL DEFAULT 0, active_launch_id VARCHAR, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (schedule_id, generation, occurrence_key))",
+                  "create PROJECT_SCHEDULE_OCCURRENCE table");
+            query(connection,
+                  "CREATE TABLE IF NOT EXISTS PROJECT_RUN_HISTORY (launch_id VARCHAR PRIMARY KEY, schedule_id VARCHAR, generation BIGINT, occurrence_key VARCHAR, attempt INTEGER NOT NULL DEFAULT 1, workflow_id VARCHAR NOT NULL, workflow_revision BIGINT NOT NULL, trigger_kind VARCHAR NOT NULL, execution_mode VARCHAR NOT NULL, started_at TIMESTAMP, finished_at TIMESTAMP, outcome VARCHAR NOT NULL, redacted_error VARCHAR, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+                  "create PROJECT_RUN_HISTORY table");
             query(connection,
                   "CREATE TABLE IF NOT EXISTS AUDIT_TRAIL (operation_type VARCHAR NOT NULL, object_type VARCHAR NOT NULL, operation_details JSON, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)",
                   "create AUDIT_TRAIL table");
@@ -303,51 +279,27 @@ namespace streamfind
                   "index RESULT_CACHE_OUTPUT result");
         }
 
-        void validate_project_schema(duckdb_connection connection)
+        void ensure_project_configuration(duckdb_connection connection)
         {
-            if (!has_table(connection, "PROJECT"))
-                throw Error(ErrorCode::SchemaMismatch,
-                    "DuckDB file is not a StreamFind project: PROJECT table is missing; the file was not modified");
-            if (!has_column(connection, "PROJECT", "schema_version"))
-                throw Error(ErrorCode::SchemaMismatch,
-                    "StreamFind project schema is missing PROJECT.schema_version; the file was not modified");
-            const auto version = project_schema_version(connection);
-            if (!version)
-                throw Error(ErrorCode::SchemaMismatch,
-                    "StreamFind project has no PROJECT row; the file was not modified");
-            if (*version != PROJECT_SCHEMA_VERSION)
-                throw Error(ErrorCode::SchemaMismatch,
-                    "unsupported streamfind project schema version " + std::to_string(*version) +
-                    " (expected " + std::to_string(PROJECT_SCHEMA_VERSION) +
-                    "); open it with a matching streamfind release and rerun its workflow; this version does not migrate projects");
-
-            const std::vector<std::pair<std::string, std::vector<std::string>>> required = {
-                {"PROJECT", {"metadata", "workflow", "schema_version", "framework_version", "created_at", "result_store_id"}},
-                {"AUDIT_TRAIL", {"operation_type", "object_type", "operation_details", "created_at"}},
-                {"WORKFLOW_REVISION", {"revision", "workflow", "created_at"}},
-                {"WORKFLOW_EXECUTION", {"workflow_revision", "launch_snapshot", "status", "progress",
-                    "result_reference", "started_at", "completed_at", "error", "created_at", "updated_at"}},
-                {"WORKFLOW_EXECUTION_STEP", {"workflow_revision", "step_index", "operation", "parameters",
-                    "parameter_hash", "cache_key", "status", "progress", "result_reference", "error_code",
-                    "error_message", "started_at", "completed_at", "updated_at"}},
-                {"RESULT_REGISTRY", {"result_id", "contract_id", "representation", "payload",
-                    "producer_operation", "producer_instance", "workflow_revision", "status", "created_at"}},
-                {"RESULT_LINEAGE", {"result_id", "source_result_id", "source_port_id", "target_port_id"}},
-                {"RESULT_CACHE", {"fingerprint", "operation_id", "status", "created_at", "last_used_at"}},
-                {"RESULT_CACHE_OUTPUT", {"fingerprint", "output_port_id", "ordinal", "result_id"}},
-            };
-            for (const auto &[table, columns] : required) {
-                if (!has_table(connection, table.c_str()))
-                    throw Error(ErrorCode::SchemaMismatch,
-                        "StreamFind project schema is incomplete: table " + table +
-                        " is missing; the file was not modified");
-                for (const auto &column : columns) {
-                    if (!has_column(connection, table.c_str(), column.c_str()))
-                        throw Error(ErrorCode::SchemaMismatch,
-                            "StreamFind project schema is incomplete: column " + table + "." + column +
-                            " is missing; the file was not modified");
-                }
-            }
+            query(connection,
+                  "CREATE TABLE IF NOT EXISTS PROJECT_CONFIGURATION (singleton BOOLEAN PRIMARY KEY DEFAULT TRUE, configuration_schema_version INTEGER NOT NULL, configuration_revision BIGINT NOT NULL, settings JSON NOT NULL)",
+                  "create PROJECT_CONFIGURATION table");
+            query(connection,
+                  "INSERT INTO PROJECT_CONFIGURATION (singleton, configuration_schema_version, configuration_revision, settings) "
+                  "SELECT TRUE, 2, 1, '{\"scheduler\":{\"enabled\":false,\"execution_mode\":\"detailed\",\"trigger\":{\"type\":\"interval\",\"seconds\":300}}}'::JSON "
+                  "WHERE NOT EXISTS (SELECT 1 FROM PROJECT_CONFIGURATION)",
+                  "initialize PROJECT_CONFIGURATION");
+            query(connection,
+                  "CREATE TABLE IF NOT EXISTS PROJECT_SCHEDULE_STATE (schedule_id VARCHAR PRIMARY KEY, generation BIGINT NOT NULL, definition JSON NOT NULL DEFAULT '{}', lifecycle VARCHAR NOT NULL, interval_anchor TIMESTAMP, next_due TIMESTAMP, retry_count INTEGER NOT NULL DEFAULT 0, active_occurrence_id VARCHAR, last_diagnostic VARCHAR, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+                  "create PROJECT_SCHEDULE_STATE table");
+            query(connection,
+                  "CREATE TABLE IF NOT EXISTS PROJECT_SCHEDULE_OCCURRENCE (schedule_id VARCHAR NOT NULL, generation BIGINT NOT NULL, occurrence_key VARCHAR NOT NULL, due_at TIMESTAMP NOT NULL, status VARCHAR NOT NULL, attempt INTEGER NOT NULL DEFAULT 0, active_launch_id VARCHAR, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (schedule_id, generation, occurrence_key))",
+                  "create PROJECT_SCHEDULE_OCCURRENCE table");
+            query(connection,
+                  "CREATE TABLE IF NOT EXISTS PROJECT_RUN_HISTORY (launch_id VARCHAR PRIMARY KEY, schedule_id VARCHAR, generation BIGINT, occurrence_key VARCHAR, attempt INTEGER NOT NULL DEFAULT 1, workflow_id VARCHAR NOT NULL, workflow_revision BIGINT NOT NULL, trigger_kind VARCHAR NOT NULL, execution_mode VARCHAR NOT NULL, started_at TIMESTAMP, finished_at TIMESTAMP, outcome VARCHAR NOT NULL, redacted_error VARCHAR, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+                  "create PROJECT_RUN_HISTORY table");
+            if (!has_column(connection, "PROJECT_SCHEDULE_STATE", "definition"))
+                query(connection, "ALTER TABLE PROJECT_SCHEDULE_STATE ADD COLUMN definition JSON NOT NULL DEFAULT '{}'", "migrate schedule definitions");
         }
 
         std::string sql_quote(const std::string &value)
@@ -964,7 +916,6 @@ namespace streamfind
         bool has_table(std::string_view table_name) const override {
             return ProjectTableStore(project_).has_table(std::string(table_name));
         }
-        Json metadata() const override { return project_.get_metadata(); }
         bool cancellation_requested() const noexcept override {
             return services_.cancellation_requested && services_.cancellation_requested();
         }
@@ -1603,15 +1554,14 @@ namespace streamfind
     ProjectInfo read_info(duckdb_connection connection)
     {
         ProjectInfo info;
-        prepared(connection, "SELECT metadata, workflow, schema_version, framework_version, created_at, result_store_id FROM PROJECT LIMIT 1", "read PROJECT row", [](Statement) {}, [&](duckdb_result &result)
+        prepared(connection, "SELECT workflow, schema_version, framework_version, created_at, result_store_id FROM PROJECT LIMIT 1", "read PROJECT row", [](Statement) {}, [&](duckdb_result &result)
                  {
                  if (duckdb_row_count(&result) == 0) throw Error(ErrorCode::ProjectNotFound, "Project row not found");
-                 info.metadata = parse_json(value_string(result, 0, 0), "PROJECT metadata");
-                 info.plugins = workflow_plugins(parse_json(value_string(result, 1, 0), "PROJECT workflow"));
-                 info.schema_version = duckdb_value_int32(&result, 2, 0);
-                 info.framework_version = value_string(result, 3, 0);
-                 info.created_at = value_string(result, 4, 0);
-                 info.result_store_id = value_string(result, 5, 0); });
+                 info.plugins = workflow_plugins(parse_json(value_string(result, 0, 0), "PROJECT workflow"));
+                 info.schema_version = duckdb_value_int32(&result, 1, 0);
+                 info.framework_version = value_string(result, 2, 0);
+                 info.created_at = value_string(result, 3, 0);
+                 info.result_store_id = value_string(result, 4, 0); });
         return info;
     }
 
@@ -1656,8 +1606,12 @@ namespace streamfind
                     "refusing to create a StreamFind project in a DuckDB file that already contains objects");
             create_schema(connection.get());
         } else {
-            validate_project_schema(connection.get());
+            detail::migrate_project_schema_v5_to_v6(connection.get());
+            detail::validate_project_schema(connection.get(), false);
         }
+        ensure_project_configuration(connection.get());
+        if (!creating)
+            detail::validate_project_schema(connection.get());
         const idx_t existing_projects = project_row_count(connection.get());
         if (!creating && existing_projects != 1)
             throw Error(ErrorCode::SchemaMismatch, "project database must contain exactly one PROJECT row");
@@ -1665,17 +1619,19 @@ namespace streamfind
             throw Error(ErrorCode::ProjectAlreadyExists, "DuckDB file already contains a project");
         if (creating)
         {
+            const auto workflow_metadata = options.workflow_metadata.is_null()
+                ? Json::object() : options.workflow_metadata;
             Json initial_workflow = {{"schema_version", 2},
                                      {"workflow_id", "workflow"},
                                      {"name", "Workflow"},
                                      {"version", 1},
-                                     {"metadata", options.workflow_metadata},
+                                     {"metadata", workflow_metadata},
                                      {"operations", Json::array()}, {"connections", Json::array()}};
             initial_workflow = Workflow::from_json(initial_workflow).to_json();
             const auto result_store_id = options.result_store_id.empty()
                 ? generated_project_store_id() : options.result_store_id;
-            prepared(connection.get(), "INSERT INTO PROJECT (metadata, workflow, result_store_id) VALUES (?, ?, ?)", "create PROJECT row", [&](Statement statement)
-                     { bind_text(statement, 1, json_text(options.metadata)); bind_text(statement, 2, json_text(initial_workflow)); bind_text(statement, 3, result_store_id); }, [](duckdb_result &) {});
+            prepared(connection.get(), "INSERT INTO PROJECT (workflow, result_store_id) VALUES (?, ?)", "create PROJECT row", [&](Statement statement)
+                     { bind_text(statement, 1, json_text(initial_workflow)); bind_text(statement, 2, result_store_id); }, [](duckdb_result &) {});
         }
         impl->info = read_info(connection.get());
         if (!creating && !options.result_store_id.empty() && impl->info.result_store_id != options.result_store_id)
@@ -1687,8 +1643,37 @@ namespace streamfind
                  if (duckdb_row_count(&result))
                      impl->workflow = Workflow::from_json(parse_json(value_string(result, 0, 0), "workflow")); });
         audit(connection.get(), creating ? "create" : "open", "project", Json::object());
-        if (!creating)
-            query(connection.get(), "UPDATE WORKFLOW_EXECUTION SET status = 'interrupted', completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE status = 'running'", "recover workflow executions");
+        if (!creating) {
+            try {
+                query(connection.get(), "BEGIN TRANSACTION", "begin workflow recovery");
+                query(connection.get(),
+                    "UPDATE PROJECT_RUN_HISTORY SET outcome = 'interrupted', finished_at = CURRENT_TIMESTAMP, "
+                    "redacted_error = 'Workflow execution did not complete successfully.' WHERE launch_id IN ("
+                    "SELECT json_extract_string(progress, '$.launch_id') FROM WORKFLOW_EXECUTION "
+                    "WHERE status IN ('queued', 'running', 'cancelling')) "
+                    "AND outcome IN ('queued', 'running', 'cancelling')", "recover workflow run history");
+                query(connection.get(),
+                    "UPDATE PROJECT_SCHEDULE_STATE SET active_occurrence_id = NULL, lifecycle = 'suspended', "
+                    "last_diagnostic = 'Workflow execution did not complete successfully.', updated_at = CURRENT_TIMESTAMP "
+                    "WHERE active_occurrence_id IN (SELECT o.schedule_id || ':' || CAST(o.generation AS VARCHAR) || ':' || o.occurrence_key "
+                    "FROM PROJECT_SCHEDULE_OCCURRENCE o WHERE o.active_launch_id IN ("
+                    "SELECT json_extract_string(progress, '$.launch_id') FROM WORKFLOW_EXECUTION "
+                    "WHERE status IN ('queued', 'running', 'cancelling'))) ", "recover schedule state");
+                query(connection.get(),
+                    "UPDATE PROJECT_SCHEDULE_OCCURRENCE SET status = 'interrupted', active_launch_id = NULL, "
+                    "updated_at = CURRENT_TIMESTAMP WHERE active_launch_id IN ("
+                    "SELECT json_extract_string(progress, '$.launch_id') FROM WORKFLOW_EXECUTION "
+                    "WHERE status IN ('queued', 'running', 'cancelling'))", "recover schedule occurrences");
+                query(connection.get(),
+                    "UPDATE WORKFLOW_EXECUTION SET status = 'interrupted', completed_at = CURRENT_TIMESTAMP, "
+                    "updated_at = CURRENT_TIMESTAMP WHERE status IN ('queued', 'running', 'cancelling')",
+                    "recover workflow executions");
+                query(connection.get(), "COMMIT", "commit workflow recovery");
+            } catch (...) {
+                try { query(connection.get(), "ROLLBACK", "rollback workflow recovery"); } catch (...) {}
+                throw;
+            }
+        }
         return Project(std::move(impl));
     }
 
@@ -1708,13 +1693,6 @@ namespace streamfind
         return impl_->info;
     }
 
-    Json Project::get_metadata() const
-    {
-        std::lock_guard lock(impl_->mutex);
-        ensure_active(*impl_);
-        return impl_->info.metadata;
-    }
-
     const std::filesystem::path &Project::get_database_path() const noexcept { return impl_->options.database_path; }
 
     std::vector<std::string> Project::get_plugins() const
@@ -1729,8 +1707,12 @@ namespace streamfind
         std::lock_guard lock(impl_->mutex);
         ensure_active(*impl_);
         Connection connection(*impl_);
-        validate_project_schema(connection.get());
-        query(connection.get(), "SELECT metadata, workflow, schema_version, framework_version FROM PROJECT LIMIT 0", "validate PROJECT schema");
+        detail::validate_project_schema(connection.get());
+        query(connection.get(), "SELECT workflow, schema_version, framework_version FROM PROJECT LIMIT 0", "validate PROJECT schema");
+        query(connection.get(), "SELECT singleton, configuration_schema_version, configuration_revision, settings FROM PROJECT_CONFIGURATION LIMIT 0", "validate PROJECT_CONFIGURATION schema");
+        query(connection.get(), "SELECT schedule_id, generation, definition, lifecycle, interval_anchor, next_due, retry_count, active_occurrence_id, last_diagnostic, updated_at FROM PROJECT_SCHEDULE_STATE LIMIT 0", "validate PROJECT_SCHEDULE_STATE schema");
+        query(connection.get(), "SELECT schedule_id, generation, occurrence_key, due_at, status, attempt, active_launch_id, created_at, updated_at FROM PROJECT_SCHEDULE_OCCURRENCE LIMIT 0", "validate PROJECT_SCHEDULE_OCCURRENCE schema");
+        query(connection.get(), "SELECT launch_id, schedule_id, generation, occurrence_key, attempt, workflow_id, workflow_revision, trigger_kind, execution_mode, started_at, finished_at, outcome, redacted_error, created_at FROM PROJECT_RUN_HISTORY LIMIT 0", "validate PROJECT_RUN_HISTORY schema");
         read_info(connection.get());
 
         query(connection.get(), "SELECT operation_type, object_type, operation_details, created_at FROM AUDIT_TRAIL LIMIT 0", "validate AUDIT_TRAIL schema");
@@ -1739,27 +1721,367 @@ namespace streamfind
         query(connection.get(), "SELECT workflow_revision, step_index, operation, parameters, parameter_hash, cache_key, status, progress, result_reference, error_code, error_message, started_at, completed_at, updated_at FROM WORKFLOW_EXECUTION_STEP LIMIT 0", "validate WORKFLOW_EXECUTION_STEP schema");
     }
 
-    void Project::set_metadata(Json metadata)
+    Json Project::get_configuration() const
     {
-        if (!metadata.is_object())
-            throw Error(ErrorCode::InvalidArgument, "Project metadata must be an object");
-        for (const auto &[key, value] : metadata.items())
-            if (value.is_object() || value.is_array())
-                throw Error(ErrorCode::InvalidArgument, "Project metadata values must be scalar: " + key);
         std::lock_guard lock(impl_->mutex);
         ensure_active(*impl_);
         Connection connection(*impl_);
-        prepared(connection.get(), "UPDATE PROJECT SET metadata = ?, updated_at = CURRENT_TIMESTAMP", "update metadata", [&](Statement statement)
-                 { bind_text(statement, 1, json_text(metadata)); }, [](duckdb_result &) {});
-        audit(connection.get(), "update", "metadata", metadata);
-        impl_->info.metadata = std::move(metadata);
+        Json configuration;
+        std::int64_t revision = 0;
+        prepared(connection.get(),
+                 "SELECT configuration_schema_version, configuration_revision, settings FROM PROJECT_CONFIGURATION WHERE singleton = TRUE",
+                 "read project configuration", [](Statement) {},
+                 [&](duckdb_result &result) {
+                     if (duckdb_row_count(&result) != 1)
+                         throw Error(ErrorCode::SchemaMismatch, "project configuration row is missing");
+                     configuration = parse_json(value_string(result, 2, 0), "project configuration");
+                     const auto schema_version = duckdb_value_int32(&result, 0, 0);
+                     if (schema_version != 2)
+                         throw Error(ErrorCode::SchemaMismatch,
+                                     "unsupported project configuration schema version " + std::to_string(schema_version));
+                     configuration["configuration_schema_version"] = schema_version;
+                     revision = duckdb_value_int64(&result, 1, 0);
+                 });
+        configuration["configuration_revision"] = revision;
+        return configuration;
+    }
+
+    Json Project::set_configuration(Json configuration, std::int64_t expected_revision)
+    {
+        if (!configuration.is_object() || !configuration.contains("scheduler") ||
+            !configuration.at("scheduler").is_object() ||
+            !configuration.at("scheduler").contains("enabled") ||
+            !configuration.at("scheduler").at("enabled").is_boolean() ||
+            !configuration.at("scheduler").contains("execution_mode") ||
+            !configuration.at("scheduler").at("execution_mode").is_string() ||
+            !configuration.at("scheduler").contains("trigger") ||
+            !configuration.at("scheduler").at("trigger").is_object())
+            throw Error(ErrorCode::InvalidArgument,
+                        "scheduler settings require enabled, execution_mode, and trigger");
+        configuration.erase("configuration_revision");
+        const auto schema_version = configuration.value("configuration_schema_version", 2);
+        if (schema_version != 2)
+            throw Error(ErrorCode::InvalidArgument, "unsupported project configuration schema version");
+        configuration["configuration_schema_version"] = schema_version;
+
+        const auto reject_unknown = [](const Json &object, const std::set<std::string> &allowed,
+                                       const std::string &context) {
+            for (auto it = object.begin(); it != object.end(); ++it)
+                if (!allowed.contains(it.key()))
+                    throw Error(ErrorCode::InvalidArgument, context + " contains unsupported field '" + it.key() + "'");
+        };
+        reject_unknown(configuration, {"configuration_schema_version", "scheduler"}, "project configuration");
+        const auto &scheduler = configuration.at("scheduler");
+        reject_unknown(scheduler, {"enabled", "execution_mode", "trigger", "retry_policy"}, "scheduler settings");
+        const auto validate_retry_policy = [&](const Json &policy, const std::string &context) {
+            if (!policy.is_object() || !policy.contains("max_retries") || !policy.at("max_retries").is_number_integer() ||
+                policy.at("max_retries").get<std::int64_t>() < 0 || !policy.contains("retry_delay_seconds") ||
+                !policy.at("retry_delay_seconds").is_number_integer() || policy.at("retry_delay_seconds").get<std::int64_t>() <= 0)
+                throw Error(ErrorCode::InvalidArgument, context + " requires max_retries >= 0 and retry_delay_seconds > 0");
+            reject_unknown(policy, {"max_retries", "retry_delay_seconds"}, context);
+        };
+        if (scheduler.at("execution_mode") != "detailed" && scheduler.at("execution_mode") != "pipeline")
+            throw Error(ErrorCode::InvalidArgument, "execution_mode must be detailed or pipeline");
+        const auto &trigger = scheduler.at("trigger");
+        if (!trigger.contains("type") || !trigger.at("type").is_string())
+            throw Error(ErrorCode::InvalidArgument, "scheduler trigger requires a type");
+        const auto trigger_type = trigger.at("type").get<std::string>();
+        if (trigger_type == "interval") {
+            if (!trigger.contains("seconds") || !trigger.at("seconds").is_number_integer() || trigger.at("seconds").get<std::int64_t>() <= 0)
+                throw Error(ErrorCode::InvalidArgument, "interval trigger requires seconds > 0");
+            reject_unknown(trigger, {"type", "seconds"}, "interval trigger");
+        } else if (trigger_type == "after_completion") {
+            if (!trigger.contains("delay_seconds") || !trigger.at("delay_seconds").is_number_integer() || trigger.at("delay_seconds").get<std::int64_t>() < 0)
+                throw Error(ErrorCode::InvalidArgument, "after_completion trigger requires delay_seconds >= 0");
+            reject_unknown(trigger, {"type", "delay_seconds"}, "after_completion trigger");
+        } else {
+            throw Error(ErrorCode::InvalidArgument, "trigger type must be interval or after_completion");
+        }
+        if (scheduler.contains("retry_policy"))
+            validate_retry_policy(scheduler.at("retry_policy"), "retry_policy");
+
+        std::int64_t next_revision = 0;
+        ProjectTableStore::transaction(*this,
+            {"PROJECT", "PROJECT_CONFIGURATION", "PROJECT_SCHEDULE_STATE", "PROJECT_SCHEDULE_OCCURRENCE", "PROJECT_RUN_HISTORY"},
+            [&](ProjectTableStore &tables) {
+                const auto project_rows = tables.query("SELECT workflow FROM PROJECT LIMIT 1");
+                if (project_rows.empty())
+                    throw Error(ErrorCode::ProjectNotFound, "project workflow is missing");
+                const auto workflow = Json::parse(project_rows.at(0).at("workflow").get<std::string>());
+
+                const auto configuration_rows = tables.query(
+                    "SELECT configuration_revision, settings FROM PROJECT_CONFIGURATION WHERE singleton = TRUE");
+                if (configuration_rows.size() != 1)
+                    throw Error(ErrorCode::SchemaMismatch, "project configuration row is missing");
+                const auto current_revision = std::stoll(configuration_rows.at(0).at("configuration_revision").get<std::string>());
+                if (current_revision != expected_revision)
+                    throw Error(ErrorCode::InvalidArgument,
+                                "project configuration revision is stale; read the latest configuration and retry");
+                const auto stored_states = tables.query(
+                    "SELECT schedule_id, generation, definition, lifecycle, active_occurrence_id "
+                    "FROM PROJECT_SCHEDULE_STATE");
+                const auto active_states = std::count_if(stored_states.begin(), stored_states.end(), [](const Json &state) {
+                    return state.value("lifecycle", std::string{}) != "deleted";
+                });
+                if (active_states > 1)
+                    throw Error(ErrorCode::SchemaMismatch,
+                                "project contains multiple scheduler state records; one scheduler per project is supported");
+                const auto existing = std::find_if(stored_states.begin(), stored_states.end(), [](const Json &state) {
+                    return state.value("lifecycle", std::string{}) != "deleted";
+                });
+                const auto schedule_id = existing == stored_states.end()
+                    ? std::string{"project-scheduler"}
+                    : existing->value("schedule_id", std::string{"project-scheduler"});
+                Json internal_schedule{
+                    {"id", schedule_id},
+                    {"workflow_id", workflow.value("workflow_id", std::string{})},
+                    {"enabled", scheduler.at("enabled")},
+                    {"execution_mode", scheduler.at("execution_mode")},
+                    {"trigger", scheduler.at("trigger")}};
+                if (scheduler.contains("retry_policy"))
+                    internal_schedule["retry_policy"] = scheduler.at("retry_policy");
+                Json definition = internal_schedule;
+                definition.erase("enabled");
+                const auto lifecycle = scheduler.value("enabled", false) ? "active" : "disabled";
+                if (existing == stored_states.end()) {
+                    tables.execute("INSERT INTO PROJECT_SCHEDULE_STATE (schedule_id, generation, definition, lifecycle) VALUES (" +
+                        detail::sql_quote(schedule_id) + ", 1, " + detail::sql_quote(definition.dump()) + "::JSON, " +
+                        detail::sql_quote(lifecycle) + ")");
+                } else {
+                    const auto generation = std::stoll(existing->at("generation").get<std::string>());
+                    const auto stored_definition = Json::parse(existing->at("definition").get<std::string>());
+                    const bool has_active_occurrence = !existing->at("active_occurrence_id").is_null() &&
+                        !existing->at("active_occurrence_id").get<std::string>().empty();
+                    const bool reactivating = existing->value("lifecycle", std::string{}) == "suspended" &&
+                        scheduler.value("enabled", false);
+                    const bool changed = stored_definition != definition || reactivating;
+                    if (changed && has_active_occurrence) {
+                        // Keep the admitted occurrence's definition and generation
+                        // intact until it (including any retries) reaches a terminal
+                        // outcome. The new project configuration is already saved;
+                        // terminal handling applies it to the next recurrence.
+                        tables.execute("UPDATE PROJECT_SCHEDULE_STATE SET lifecycle = " + detail::sql_quote(lifecycle) +
+                            ", updated_at = CURRENT_TIMESTAMP WHERE schedule_id = " + detail::sql_quote(schedule_id));
+                    } else if (changed) {
+                        const auto next_generation = generation + 1;
+                        tables.execute("UPDATE PROJECT_SCHEDULE_OCCURRENCE SET status = 'superseded', updated_at = CURRENT_TIMESTAMP "
+                            "WHERE schedule_id = " + detail::sql_quote(schedule_id) + " AND generation = " +
+                            std::to_string(generation) + " AND status IN ('pending', 'due')");
+                        tables.execute("UPDATE PROJECT_SCHEDULE_STATE SET generation = " + std::to_string(next_generation) +
+                            ", definition = " + detail::sql_quote(definition.dump()) + "::JSON, lifecycle = " +
+                            detail::sql_quote(lifecycle) + ", interval_anchor = NULL, next_due = NULL, retry_count = 0, "
+                            "active_occurrence_id = NULL, last_diagnostic = NULL, updated_at = CURRENT_TIMESTAMP WHERE schedule_id = " +
+                            detail::sql_quote(schedule_id));
+                    } else {
+                        tables.execute("UPDATE PROJECT_SCHEDULE_STATE SET lifecycle = " + detail::sql_quote(lifecycle) +
+                            ", updated_at = CURRENT_TIMESTAMP WHERE schedule_id = " + detail::sql_quote(schedule_id));
+                    }
+                }
+
+                next_revision = current_revision + 1;
+                tables.execute("UPDATE PROJECT_CONFIGURATION SET configuration_schema_version = " +
+                    std::to_string(schema_version) + ", configuration_revision = " + std::to_string(next_revision) +
+                    ", settings = " + detail::sql_quote(json_text(configuration)) + "::JSON WHERE singleton = TRUE");
+            });
+        configuration["configuration_revision"] = next_revision;
+        return configuration;
+    }
+
+    Json Project::get_scheduler_state(std::size_t history_limit, std::size_t history_offset) const
+    {
+        if (history_limit > 1000) history_limit = 1000;
+        std::lock_guard lock(impl_->mutex);
+        ensure_active(*impl_);
+        Connection connection(*impl_);
+        Json states = Json::array();
+        Json occurrences = Json::array();
+        Json history = Json::array();
+        const auto load = [&](const std::string &sql, Json &destination) {
+            duckdb_result result{};
+            if (duckdb_query(connection.get(), sql.c_str(), &result) == DuckDBError) {
+                const auto message = db_error(result);
+                duckdb_destroy_result(&result);
+                throw Error(ErrorCode::DatabaseError, message);
+            }
+            ResultGuard guard(result);
+            for (idx_t row = 0; row < duckdb_row_count(&result); ++row) {
+                Json object = Json::object();
+                for (idx_t column = 0; column < duckdb_column_count(&result); ++column) {
+                    const auto name = duckdb_column_name(&result, column);
+                    object[name] = value_string(result, column, row);
+                }
+                destination.push_back(std::move(object));
+            }
+        };
+        load("SELECT schedule_id, generation, definition, lifecycle, interval_anchor, next_due, retry_count, active_occurrence_id, last_diagnostic, updated_at FROM PROJECT_SCHEDULE_STATE WHERE lifecycle != 'deleted' ORDER BY updated_at DESC LIMIT 2", states);
+        if (states.size() > 1)
+            throw Error(ErrorCode::SchemaMismatch,
+                        "project contains multiple scheduler state records; one scheduler per project is supported");
+        load("SELECT schedule_id, generation, occurrence_key, due_at, status, attempt, active_launch_id, created_at, updated_at FROM PROJECT_SCHEDULE_OCCURRENCE ORDER BY due_at DESC LIMIT 1000", occurrences);
+        load("SELECT launch_id, schedule_id, generation, occurrence_key, attempt, workflow_id, workflow_revision, trigger_kind, execution_mode, started_at, finished_at, outcome, redacted_error, created_at FROM PROJECT_RUN_HISTORY ORDER BY created_at DESC LIMIT " + std::to_string(history_limit) + " OFFSET " + std::to_string(history_offset), history);
+        if (!states.empty()) states.front().erase("schedule_id");
+        for (auto &occurrence : occurrences) occurrence.erase("schedule_id");
+        for (auto &run : history) run.erase("schedule_id");
+        return {{"scheduler", states.empty() ? Json(nullptr) : std::move(states.front())},
+                {"occurrences", std::move(occurrences)},
+                {"run_history", std::move(history)}, {"history_limit", history_limit},
+                {"history_offset", history_offset}};
+    }
+
+    Json Project::collect_due_schedule_occurrences(const std::string &now_utc)
+    {
+        Json due = Json::array();
+        const auto scheduler_now = now_utc.empty()
+            ? std::string{"CURRENT_TIMESTAMP"}
+            : std::string{"TRY_CAST("} + detail::sql_quote(now_utc) + " AS TIMESTAMP)";
+        ProjectTableStore::transaction(*this,
+            {"PROJECT_CONFIGURATION", "PROJECT_SCHEDULE_STATE", "PROJECT_SCHEDULE_OCCURRENCE"},
+            [&](ProjectTableStore &tables) {
+                if (!now_utc.empty()) {
+                    const auto valid_time = tables.query("SELECT " + scheduler_now +
+                        " IS NOT NULL AS valid FROM PROJECT_CONFIGURATION WHERE singleton = TRUE");
+                    if (valid_time.empty() || valid_time.front().value("valid", std::string{}) != "true")
+                        throw Error(ErrorCode::InvalidArgument, "scheduler clock value must be a valid UTC timestamp");
+                }
+                const auto settings = tables.query("SELECT settings FROM PROJECT_CONFIGURATION WHERE singleton = TRUE");
+                if (settings.size() != 1) throw Error(ErrorCode::SchemaMismatch, "project configuration row is missing");
+                const auto configuration = Json::parse(settings.front().at("settings").get<std::string>());
+                if (!configuration.value("scheduler", Json::object()).value("enabled", false)) return;
+
+                const auto states = tables.query(
+                    "SELECT schedule_id, generation, definition, lifecycle, next_due, retry_count, active_occurrence_id "
+                    "FROM PROJECT_SCHEDULE_STATE WHERE lifecycle = 'active' ORDER BY schedule_id");
+                for (const auto &state : states) {
+                    const auto id = state.at("schedule_id").get<std::string>();
+                    const auto generation = std::stoll(state.at("generation").get<std::string>());
+                    const auto definition = Json::parse(state.at("definition").get<std::string>());
+                    const auto trigger = definition.value("trigger", Json::object());
+                    const auto trigger_type = trigger.value("type", std::string{});
+                    if (trigger_type != "interval" && trigger_type != "after_completion") continue;
+
+                    auto next_due = state.at("next_due");
+                    const bool has_active_occurrence = !state.at("active_occurrence_id").is_null() &&
+                        !state.at("active_occurrence_id").get<std::string>().empty();
+                    if (has_active_occurrence) {
+                        // Keep an overdue interval due until the active run completes. The next
+                        // scheduler tick will admit one coalesced occurrence, then advance next_due.
+                        continue;
+                    }
+                    if (next_due.is_null()) {
+                        if (trigger_type == "interval") {
+                            const auto seconds = trigger.value("seconds", 0);
+                            if (seconds <= 0) continue;
+                            tables.execute("UPDATE PROJECT_SCHEDULE_STATE SET interval_anchor = " + scheduler_now + ", "
+                                "next_due = " + scheduler_now + " + " + std::to_string(seconds) + " * INTERVAL '1 second', "
+                                "updated_at = CURRENT_TIMESTAMP WHERE schedule_id = " + detail::sql_quote(id) +
+                                " AND generation = " + std::to_string(generation) + " AND next_due IS NULL");
+                            continue;
+                        }
+                        tables.execute("UPDATE PROJECT_SCHEDULE_STATE SET next_due = " + scheduler_now + ", "
+                            "updated_at = CURRENT_TIMESTAMP WHERE schedule_id = " + detail::sql_quote(id) +
+                            " AND generation = " + std::to_string(generation) + " AND next_due IS NULL");
+                        next_due = tables.query("SELECT CAST(next_due AS VARCHAR) AS due_at FROM PROJECT_SCHEDULE_STATE WHERE schedule_id = " +
+                            detail::sql_quote(id) + " AND generation = " + std::to_string(generation)).front().at("due_at");
+                    }
+
+                    const auto due_at = next_due.is_string() ? next_due.get<std::string>() : std::string{};
+                    if (due_at.empty()) continue;
+                    auto occurrences = tables.query("SELECT occurrence_key, status, attempt, CAST(due_at AS VARCHAR) AS due_at "
+                        "FROM PROJECT_SCHEDULE_OCCURRENCE WHERE schedule_id = " + detail::sql_quote(id) +
+                        " AND generation = " + std::to_string(generation) + " AND status IN ('pending', 'due') "
+                        "AND due_at <= " + scheduler_now + " ORDER BY due_at LIMIT 1");
+                    if (trigger_type == "after_completion" || occurrences.empty()) {
+                        const auto due_check = tables.query("SELECT CAST(" + detail::sql_quote(due_at) +
+                            " AS TIMESTAMP) <= " + scheduler_now + " AS due FROM PROJECT_SCHEDULE_STATE WHERE schedule_id = " +
+                            detail::sql_quote(id));
+                        if (due_check.empty() || due_check.front().value("due", std::string{}) != "true") continue;
+                    }
+                    if (occurrences.empty()) {
+                        const auto key = (trigger_type == "interval" ? "interval:" : "after:") + due_at;
+                        tables.execute("INSERT INTO PROJECT_SCHEDULE_OCCURRENCE (schedule_id, generation, occurrence_key, due_at, status) VALUES (" +
+                            detail::sql_quote(id) + ", " + std::to_string(generation) + ", " + detail::sql_quote(key) + ", " +
+                            "CAST(" + detail::sql_quote(due_at) + " AS TIMESTAMP), 'due') ON CONFLICT DO NOTHING");
+                        occurrences = tables.query("SELECT occurrence_key, status, attempt, CAST(due_at AS VARCHAR) AS due_at "
+                            "FROM PROJECT_SCHEDULE_OCCURRENCE WHERE schedule_id = " + detail::sql_quote(id) +
+                            " AND generation = " + std::to_string(generation) + " AND occurrence_key = " + detail::sql_quote(key));
+                    }
+
+                    if (trigger_type == "interval") {
+                        const auto seconds = trigger.value("seconds", 0);
+                        if (seconds <= 0) continue;
+                        tables.execute("UPDATE PROJECT_SCHEDULE_STATE SET next_due = next_due + "
+                            "(floor(date_diff('microsecond', next_due, " + scheduler_now + ") / (" + std::to_string(seconds) +
+                            " * 1000000.0)) + 1) * " + std::to_string(seconds) +
+                            " * INTERVAL '1 second', updated_at = CURRENT_TIMESTAMP WHERE schedule_id = " +
+                            detail::sql_quote(id) + " AND generation = " + std::to_string(generation));
+                    } else {
+                        tables.execute("UPDATE PROJECT_SCHEDULE_OCCURRENCE SET status = 'due', updated_at = CURRENT_TIMESTAMP "
+                            "WHERE schedule_id = " + detail::sql_quote(id) + " AND generation = " +
+                            std::to_string(generation) + " AND occurrence_key = " +
+                            detail::sql_quote(occurrences.front().at("occurrence_key").get<std::string>()));
+                    }
+
+                    const auto key = occurrences.front().at("occurrence_key").get<std::string>();
+                    const auto attempt = std::stoi(occurrences.front().at("attempt").get<std::string>()) + 1;
+                    due.push_back(Json{{"schedule_id", id}, {"schedule_generation", generation},
+                        {"occurrence_key", key}, {"attempt", attempt}, {"workflow_id", definition.value("workflow_id", std::string{})},
+                        {"execution_mode", definition.value("execution_mode", std::string{"detailed"})},
+                        {"trigger_kind", trigger_type}, {"trigger", trigger}});
+                }
+            });
+        return due;
+    }
+
+    void Project::resolve_schedule_admission(const std::string &schedule_id, std::int64_t generation,
+                                             const std::string &occurrence_key,
+                                             const std::string &disposition,
+                                             const std::string &diagnostic)
+    {
+        if (disposition != "skipped" && disposition != "suspended")
+            throw Error(ErrorCode::InvalidArgument, "unsupported schedule admission disposition");
+        ProjectTableStore::transaction(*this, {"PROJECT_SCHEDULE_STATE", "PROJECT_SCHEDULE_OCCURRENCE"},
+            [&](ProjectTableStore &tables) {
+                tables.execute("UPDATE PROJECT_SCHEDULE_OCCURRENCE SET status = " + detail::sql_quote(disposition) +
+                    ", updated_at = CURRENT_TIMESTAMP WHERE schedule_id = " + detail::sql_quote(schedule_id) +
+                    " AND generation = " + std::to_string(generation) + " AND occurrence_key = " +
+                    detail::sql_quote(occurrence_key) + " AND status IN ('pending', 'due')");
+                if (disposition == "suspended")
+                    tables.execute("UPDATE PROJECT_SCHEDULE_STATE SET lifecycle = 'suspended', last_diagnostic = " +
+                        (diagnostic.empty() ? std::string("NULL") : detail::sql_quote(diagnostic)) +
+                        ", updated_at = CURRENT_TIMESTAMP WHERE schedule_id = " + detail::sql_quote(schedule_id) +
+                        " AND generation = " + std::to_string(generation) + " AND lifecycle = 'active'");
+            });
+    }
+
+    Json Project::record_schedule_occurrence(const std::string &schedule_id, std::int64_t generation,
+                                             const std::string &occurrence_key, const std::string &due_at)
+    {
+        if (schedule_id.empty() || generation < 1 || occurrence_key.empty() || due_at.empty())
+            throw Error(ErrorCode::InvalidArgument, "schedule occurrence requires schedule_id, positive generation, occurrence_key, and due_at");
+        Json occurrence;
+        ProjectTableStore::transaction(*this, {"PROJECT_SCHEDULE_STATE", "PROJECT_SCHEDULE_OCCURRENCE"},
+            [&](ProjectTableStore &tables) {
+                const auto states = tables.query("SELECT generation, lifecycle FROM PROJECT_SCHEDULE_STATE WHERE schedule_id = " + detail::sql_quote(schedule_id));
+                if (states.size() != 1 || std::stoll(states.at(0).at("generation").get<std::string>()) != generation ||
+                    states.at(0).value("lifecycle", std::string{}) != "active")
+                    throw Error(ErrorCode::InvalidArgument, "schedule is missing, disabled, or has a stale generation");
+                tables.execute("INSERT INTO PROJECT_SCHEDULE_OCCURRENCE (schedule_id, generation, occurrence_key, due_at, status) VALUES (" +
+                    detail::sql_quote(schedule_id) + ", " + std::to_string(generation) + ", " +
+                    detail::sql_quote(occurrence_key) + ", TRY_CAST(" + detail::sql_quote(due_at) + " AS TIMESTAMP), 'pending') "
+                    "ON CONFLICT (schedule_id, generation, occurrence_key) DO NOTHING");
+                const auto rows = tables.query("SELECT schedule_id, generation, occurrence_key, due_at, status, attempt, active_launch_id "
+                    "FROM PROJECT_SCHEDULE_OCCURRENCE WHERE schedule_id = " + detail::sql_quote(schedule_id) +
+                    " AND generation = " + std::to_string(generation) + " AND occurrence_key = " + detail::sql_quote(occurrence_key));
+                if (rows.size() != 1) throw Error(ErrorCode::DatabaseError, "schedule occurrence was not persisted");
+                occurrence = rows.front();
+            });
+        return occurrence;
     }
 
     Project Project::copy(const ProjectOptions &options) const
     {
         const auto workflow_value = get_workflow();
         Project destination = Project::create(options);
-        destination.set_metadata(impl_->info.metadata);
         destination.set_workflow(workflow_value);
         return destination;
     }
@@ -2048,22 +2370,18 @@ namespace streamfind
         Connection connection(*impl_);
         query(connection.get(), "BEGIN TRANSACTION", "begin project table transaction");
         ProjectTableStore store(*this, owned_tables, static_cast<void *>(connection.get()));
-        // The callback may report progress or write operation logs. Those
-        // callbacks need to reacquire the project mutex, so do not hold it
-        // across plugin/table work. The transaction owns its connection and
-        // remains serialized by the workflow execution lock.
-        lock.unlock();
+        // Serialize every project database connection for the full transaction.
+        // DuckDB rejects a concurrent open of the same file while this transaction
+        // owns its connection. Transaction callbacks must use `store` rather than
+        // reentering Project methods.
         try
         {
             callback(store);
-            lock.lock();
             ensure_active(*impl_);
             query(connection.get(), "COMMIT", "commit project table transaction");
         }
         catch (...)
         {
-            if (!lock.owns_lock())
-                lock.lock();
             try
             {
                 query(connection.get(), "ROLLBACK", "rollback project table transaction");
@@ -2341,6 +2659,7 @@ namespace streamfind
         const auto rows = query_json(
             "SELECT "
             "COALESCE((SELECT status FROM WORKFLOW_EXECUTION LIMIT 1), 'idle') AS execution_status, "
+            "COALESCE((SELECT json_extract_string(progress, '$.launch_id') FROM WORKFLOW_EXECUTION LIMIT 1), '') AS launch_id, "
             "COALESCE(SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END), 0) AS completed_steps, "
             "COALESCE(MAX(CASE WHEN status IN ('running', 'failed') THEN step_index ELSE 0 END), 0) AS current_step "
             "FROM WORKFLOW_EXECUTION_STEP");
@@ -2935,29 +3254,198 @@ namespace streamfind
                 return ExecutionState::interrupted;
             throw Error(ErrorCode::InvalidArgument, "unknown execution state: " + value);
         }
+
+        void update_run_history_for_terminal(ProjectTableStore &tables,
+                                             const std::string &launch_id,
+                                             const std::string &outcome)
+        {
+            if (launch_id.empty()) return;
+            const auto safe_diagnostic = outcome == "failed" || outcome == "interrupted"
+                ? "'Workflow execution did not complete successfully.'" : "NULL";
+            tables.execute("UPDATE PROJECT_RUN_HISTORY SET outcome = " + sql_quote(outcome) +
+                ", finished_at = CURRENT_TIMESTAMP, redacted_error = " + safe_diagnostic +
+                " WHERE launch_id = " + sql_quote(launch_id) + " AND outcome IN ('queued', 'running', 'cancelling')");
+            const auto rows = tables.query("SELECT schedule_id, generation, occurrence_key FROM PROJECT_RUN_HISTORY WHERE launch_id = " + sql_quote(launch_id));
+            if (rows.empty() || rows.front().at("schedule_id").is_null()) return;
+            const auto schedule_id = rows.front().at("schedule_id").get<std::string>();
+            const auto generation = std::stoll(rows.front().at("generation").get<std::string>());
+            const auto occurrence_key = rows.front().at("occurrence_key").get<std::string>();
+            const auto occurrence_id = schedule_id + ":" + std::to_string(generation) + ":" + occurrence_key;
+            const auto schedule_states = tables.query("SELECT definition, retry_count, active_occurrence_id FROM PROJECT_SCHEDULE_STATE WHERE schedule_id = " +
+                sql_quote(schedule_id) + " AND generation = " + std::to_string(generation));
+            bool retry = false;
+            bool after_completion = false;
+            int retry_delay = 30;
+            Json stored_definition = Json::object();
+            Json desired_definition = Json::object();
+            bool scheduler_enabled = false;
+            if (!schedule_states.empty()) {
+                stored_definition = Json::parse(schedule_states.front().at("definition").get<std::string>());
+                const auto trigger = stored_definition.value("trigger", Json::object());
+                after_completion = trigger.value("type", std::string{}) == "after_completion";
+                retry_delay = trigger.value("delay_seconds", 1);
+                if (retry_delay <= 0) retry_delay = 1;
+                const auto configuration_rows = tables.query("SELECT settings FROM PROJECT_CONFIGURATION WHERE singleton = TRUE");
+                if (!configuration_rows.empty()) {
+                    const auto configuration = Json::parse(configuration_rows.front().at("settings").get<std::string>());
+                    const auto scheduler = configuration.value("scheduler", Json::object());
+                    scheduler_enabled = scheduler.value("enabled", false);
+                    const auto project_rows = tables.query("SELECT workflow FROM PROJECT LIMIT 1");
+                    const auto workflow = project_rows.empty() ? Json::object() :
+                        Json::parse(project_rows.front().at("workflow").get<std::string>());
+                    desired_definition = Json{{"id", schedule_id},
+                        {"workflow_id", workflow.value("workflow_id", std::string{})},
+                        {"execution_mode", scheduler.value("execution_mode", std::string{"detailed"})},
+                        {"trigger", scheduler.value("trigger", Json::object())}};
+                    if (scheduler.contains("retry_policy"))
+                        desired_definition["retry_policy"] = scheduler.at("retry_policy");
+                }
+                if (outcome == "failed") {
+                    const auto policy = stored_definition.value("retry_policy", Json::object());
+                    const auto retries_used = std::stoi(schedule_states.front().value("retry_count", std::string{"0"}));
+                    retry = scheduler_enabled && retries_used < policy.value("max_retries", 0);
+                    retry_delay = policy.value("retry_delay_seconds", 30);
+                }
+            }
+            tables.execute("UPDATE PROJECT_SCHEDULE_OCCURRENCE SET status = " + sql_quote(retry ? "due" : outcome) +
+                ", active_launch_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE schedule_id = " + sql_quote(schedule_id) +
+                " AND generation = " + std::to_string(generation) + " AND occurrence_key = " + sql_quote(occurrence_key) +
+                " AND active_launch_id = " + sql_quote(launch_id));
+            const bool active_occurrence_matches = !schedule_states.empty() &&
+                !schedule_states.front().at("active_occurrence_id").is_null() &&
+                schedule_states.front().at("active_occurrence_id").get<std::string>() == occurrence_id;
+            const bool settings_changed = stored_definition != desired_definition;
+            if (active_occurrence_matches && settings_changed && !retry &&
+                outcome != "cancelled" && outcome != "interrupted") {
+                const auto next_generation = generation + 1;
+                const auto next_trigger = desired_definition.value("trigger", Json::object());
+                const auto next_trigger_type = next_trigger.value("type", std::string{});
+                const auto next_delay = next_trigger.value("delay_seconds", 0);
+                const bool suspend_after_failure = outcome == "failed" && next_trigger_type == "after_completion";
+                const auto next_lifecycle = !scheduler_enabled ? "disabled" :
+                    (suspend_after_failure ? "suspended" : "active");
+                std::string next_due = "NULL";
+                if (scheduler_enabled && outcome == "completed" && next_trigger_type == "after_completion")
+                    next_due = "CURRENT_TIMESTAMP + " + std::to_string(next_delay) + " * INTERVAL '1 second'";
+                tables.execute("UPDATE PROJECT_SCHEDULE_STATE SET generation = " + std::to_string(next_generation) +
+                    ", definition = " + sql_quote(desired_definition.dump()) + "::JSON, lifecycle = " +
+                    sql_quote(next_lifecycle) + ", interval_anchor = NULL, next_due = " + next_due +
+                    ", retry_count = 0, active_occurrence_id = NULL, last_diagnostic = " +
+                    (outcome == "failed" ? sql_quote("Workflow execution did not complete successfully.") : "NULL") +
+                    ", updated_at = CURRENT_TIMESTAMP WHERE schedule_id = " + sql_quote(schedule_id) +
+                    " AND generation = " + std::to_string(generation) + " AND active_occurrence_id = " + sql_quote(occurrence_id));
+                return;
+            }
+            tables.execute("UPDATE PROJECT_SCHEDULE_STATE SET active_occurrence_id = NULL, "
+                "next_due = CASE WHEN " + sql_quote(after_completion && outcome == "completed" ? "yes" : "no") +
+                    " = 'yes' THEN CURRENT_TIMESTAMP + " + std::to_string(retry_delay) + " * INTERVAL '1 second' "
+                    "WHEN " + sql_quote(retry ? "yes" : "no") + " = 'yes' THEN CURRENT_TIMESTAMP + " +
+                    std::to_string(retry_delay) + " * INTERVAL '1 second' ELSE next_due END, "
+                "retry_count = CASE WHEN " + sql_quote(outcome == "completed" || (outcome == "failed" && !retry) ? "reset" : "keep") +
+                    " = 'reset' THEN 0 WHEN " + sql_quote(retry ? "increment" : "keep") +
+                    " = 'increment' THEN retry_count + 1 ELSE retry_count END, "
+                "lifecycle = CASE WHEN " + sql_quote(outcome) + " IN ('cancelled', 'interrupted') OR " +
+                    sql_quote(after_completion && outcome == "failed" && !retry ? "yes" : "no") +
+                    " = 'yes' THEN " + sql_quote(scheduler_enabled ? "suspended" : "disabled") + " ELSE lifecycle END, "
+                "last_diagnostic = CASE WHEN " + sql_quote(outcome) + " IN ('failed', 'interrupted') THEN 'Workflow execution did not complete successfully.' "
+                "WHEN " + sql_quote(outcome) + " = 'cancelled' THEN 'Workflow run was cancelled.' ELSE NULL END, "
+                "updated_at = CURRENT_TIMESTAMP WHERE schedule_id = " + sql_quote(schedule_id) + " AND generation = " +
+                std::to_string(generation) + " AND active_occurrence_id = " + sql_quote(occurrence_id));
+        }
     }
 
     WorkflowExecutionManager::WorkflowExecutionManager(Project &project) noexcept : project_(&project) {}
 
     Json WorkflowExecutionManager::create(const Json &request)
     {
-        const auto existing = project_->query_json("SELECT status FROM WORKFLOW_EXECUTION LIMIT 1");
-        if (!existing.empty())
-        {
-            const auto status = existing.at(0).value("status", "");
-            if (status == "queued" || status == "running" || status == "cancelling")
-            {
-                throw Error(ErrorCode::InvalidArgument,
-                            "an active workflow execution already owns this project");
-            }
-        }
-        const auto revision = request.value("workflow_revision", 0);
-        const auto progress = request.value("progress", Json::object());
-        const std::string columns = "workflow_revision, launch_snapshot, status, progress";
-        const std::string values = std::to_string(revision) + ", " + detail::sql_quote(project_->get_workflow().to_json().dump()) + ", 'queued', " + detail::sql_quote(progress.dump());
-        project_->execute_sql("DELETE FROM WORKFLOW_EXECUTION");
-        project_->execute_sql("INSERT INTO WORKFLOW_EXECUTION (" + columns + ") VALUES (" + values + ")");
-        return current();
+        const auto workflow = project_->get_workflow().to_json();
+        const auto revision = request.value("workflow_revision", workflow.value("version", 0));
+        const auto definition_revision = request.value("definition_revision",
+            workflow.value("definition_revision", revision));
+        const auto workflow_id = request.value("workflow_id", workflow.value("workflow_id", std::string{}));
+        auto progress = request.value("progress", Json::object());
+        if (!progress.is_object()) progress = Json::object();
+        const auto requested_launch_id = request.value("launch_id", std::string{});
+        const auto launch_id = requested_launch_id.empty() ? generated_project_store_id() : requested_launch_id;
+        progress["launch_id"] = launch_id;
+        const auto trigger_kind = request.value("trigger_kind", std::string{"manual"});
+        const auto execution_mode = request.value("execution_mode", std::string{"detailed"});
+        const bool scheduled = request.contains("schedule_id");
+        const auto schedule_id = scheduled ? request.at("schedule_id").get<std::string>() : std::string{};
+        const auto generation = scheduled ? request.at("schedule_generation").get<std::int64_t>() : 0;
+        const auto occurrence_key = scheduled ? request.at("occurrence_key").get<std::string>() : std::string{};
+        const auto attempt = request.value("attempt", 1);
+        if (launch_id.empty() || workflow_id.empty() || trigger_kind.empty() ||
+            (execution_mode != "detailed" && execution_mode != "pipeline") || attempt < 1)
+            throw Error(ErrorCode::InvalidArgument, "workflow admission metadata is invalid");
+        if (scheduled && (schedule_id.empty() || generation < 1 || occurrence_key.empty() || attempt < 1))
+            throw Error(ErrorCode::InvalidArgument, "scheduled admission requires schedule_id, positive schedule_generation, occurrence_key, and positive attempt");
+
+        bool already_accepted = false;
+        std::string accepted_launch_id = launch_id;
+        Json prior_admission;
+        ProjectTableStore::transaction(*project_,
+            {"WORKFLOW_EXECUTION", "PROJECT_RUN_HISTORY", "PROJECT_SCHEDULE_OCCURRENCE", "PROJECT_SCHEDULE_STATE"},
+            [&](ProjectTableStore &tables) {
+                if (scheduled) {
+                    const auto existing = tables.query("SELECT * FROM PROJECT_RUN_HISTORY WHERE schedule_id = " +
+                        detail::sql_quote(schedule_id) + " AND generation = " + std::to_string(generation) +
+                        " AND occurrence_key = " + detail::sql_quote(occurrence_key) + " AND attempt = " + std::to_string(attempt) + " LIMIT 1");
+                    if (!existing.empty()) {
+                        already_accepted = true;
+                        accepted_launch_id = existing.front().at("launch_id").get<std::string>();
+                        prior_admission = existing.front();
+                        return;
+                    }
+                }
+                const auto existing_execution = tables.query("SELECT status FROM WORKFLOW_EXECUTION LIMIT 1");
+                if (!existing_execution.empty()) {
+                    const auto status = existing_execution.front().value("status", std::string{});
+                    if (status == "queued" || status == "running" || status == "cancelling")
+                        throw Error(ErrorCode::InvalidArgument,
+                                    "an active workflow execution already owns this project");
+                }
+                if (scheduled) {
+                    const auto states = tables.query("SELECT generation, lifecycle, active_occurrence_id FROM PROJECT_SCHEDULE_STATE WHERE schedule_id = " + detail::sql_quote(schedule_id));
+                    if (states.size() != 1 || std::stoll(states.front().at("generation").get<std::string>()) != generation ||
+                        states.front().value("lifecycle", std::string{}) != "active")
+                        throw Error(ErrorCode::InvalidArgument, "scheduled launch uses a disabled or stale schedule generation");
+                    const auto occurrences = tables.query("SELECT status, attempt, active_launch_id FROM PROJECT_SCHEDULE_OCCURRENCE WHERE schedule_id = " +
+                        detail::sql_quote(schedule_id) + " AND generation = " + std::to_string(generation) +
+                        " AND occurrence_key = " + detail::sql_quote(occurrence_key));
+                    if (occurrences.size() != 1 ||
+                        (occurrences.front().value("status", std::string{}) != "pending" &&
+                         occurrences.front().value("status", std::string{}) != "due"))
+                        throw Error(ErrorCode::InvalidArgument, "schedule occurrence is missing or is no longer claimable");
+                    tables.execute("UPDATE PROJECT_SCHEDULE_OCCURRENCE SET status = 'claimed', attempt = " +
+                        std::to_string(attempt) + ", active_launch_id = " + detail::sql_quote(launch_id) +
+                        ", updated_at = CURRENT_TIMESTAMP WHERE schedule_id = " + detail::sql_quote(schedule_id) +
+                        " AND generation = " + std::to_string(generation) + " AND occurrence_key = " +
+                        detail::sql_quote(occurrence_key) + " AND status IN ('pending', 'due')");
+                    const auto state_occurrence = schedule_id + ":" + std::to_string(generation) + ":" + occurrence_key;
+                    tables.execute("UPDATE PROJECT_SCHEDULE_STATE SET active_occurrence_id = " +
+                        detail::sql_quote(state_occurrence) + ", updated_at = CURRENT_TIMESTAMP WHERE schedule_id = " +
+                        detail::sql_quote(schedule_id) + " AND generation = " + std::to_string(generation));
+                }
+                tables.execute("DELETE FROM WORKFLOW_EXECUTION");
+                tables.execute("INSERT INTO WORKFLOW_EXECUTION (workflow_revision, launch_snapshot, status, progress, started_at) VALUES (" +
+                    std::to_string(revision) + ", " + detail::sql_quote(workflow.dump()) + "::JSON, 'queued', " +
+                    detail::sql_quote(progress.dump()) + "::JSON, CURRENT_TIMESTAMP)");
+                const auto nullable = [](const std::string &value) {
+                    return value.empty() ? std::string("NULL") : detail::sql_quote(value);
+                };
+                tables.execute("INSERT INTO PROJECT_RUN_HISTORY (launch_id, schedule_id, generation, occurrence_key, attempt, workflow_id, workflow_revision, trigger_kind, execution_mode, started_at, outcome) VALUES (" +
+                    detail::sql_quote(launch_id) + ", " + nullable(schedule_id) + ", " +
+                    (scheduled ? std::to_string(generation) : "NULL") + ", " + nullable(occurrence_key) + ", " +
+                    std::to_string(attempt) + ", " + detail::sql_quote(workflow_id) + ", " +
+                    std::to_string(definition_revision) + ", " + detail::sql_quote(trigger_kind) + ", " +
+                    detail::sql_quote(execution_mode) + ", CURRENT_TIMESTAMP, 'queued')");
+            });
+        auto execution = already_accepted ? prior_admission : current();
+        execution["already_accepted"] = already_accepted;
+        execution["launch_id"] = accepted_launch_id;
+        if (already_accepted) execution["status"] = execution.value("outcome", std::string{"queued"});
+        return execution;
     }
 
     Json WorkflowExecutionManager::current() const
@@ -2965,26 +3453,48 @@ namespace streamfind
         auto rows = project_->query_json("SELECT workflow_revision, status, progress, result_reference, error FROM WORKFLOW_EXECUTION LIMIT 1");
         if (rows.empty())
             throw Error(ErrorCode::InvalidArgument, "workflow execution not found");
-        return rows.at(0);
+        auto execution = rows.at(0);
+        auto progress = execution.value("progress", Json::object());
+        if (progress.is_string()) progress = Json::parse(progress.get<std::string>());
+        execution["progress"] = progress;
+        execution["launch_id"] = progress.is_object()
+            ? progress.value("launch_id", std::string{}) : std::string{};
+        return execution;
     }
 
     Json WorkflowExecutionManager::list() const
     {
         auto rows = project_->query_json("SELECT workflow_revision, status, progress, result_reference, error FROM WORKFLOW_EXECUTION");
+        for (auto &execution : rows) {
+            auto progress = execution.value("progress", Json::object());
+            if (progress.is_string()) progress = Json::parse(progress.get<std::string>());
+            execution["progress"] = progress;
+            execution["launch_id"] = progress.is_object()
+                ? progress.value("launch_id", std::string{}) : std::string{};
+        }
         return rows;
     }
 
     Json WorkflowExecutionManager::transition(ExecutionState state)
     {
-        const auto rows = project_->query_json("SELECT status FROM WORKFLOW_EXECUTION LIMIT 1");
-        if (rows.empty())
-            throw Error(ErrorCode::InvalidArgument, "workflow execution not found");
-        const auto row = rows.at(0);
-        const auto current_state = detail::execution_state(row.value("status", ""));
-        if (!valid_execution_transition(current_state, state))
-            throw Error(ErrorCode::InvalidArgument, "invalid execution transition");
         const auto target = detail::execution_state_name(state);
-        project_->execute_sql("UPDATE WORKFLOW_EXECUTION SET status = " + detail::sql_quote(target) + ", completed_at = CASE WHEN " + detail::sql_quote(target) + " IN ('completed', 'failed', 'cancelled', 'interrupted') THEN CURRENT_TIMESTAMP ELSE completed_at END, updated_at = CURRENT_TIMESTAMP");
+        ProjectTableStore::transaction(*project_,
+            {"PROJECT", "WORKFLOW_EXECUTION", "PROJECT_RUN_HISTORY", "PROJECT_SCHEDULE_OCCURRENCE", "PROJECT_SCHEDULE_STATE", "PROJECT_CONFIGURATION"},
+            [&](ProjectTableStore &tables) {
+                const auto rows = tables.query("SELECT status, progress FROM WORKFLOW_EXECUTION LIMIT 1");
+                if (rows.empty()) throw Error(ErrorCode::InvalidArgument, "workflow execution not found");
+                const auto current_state = detail::execution_state(rows.front().value("status", std::string{}));
+                if (!valid_execution_transition(current_state, state))
+                    throw Error(ErrorCode::InvalidArgument, "invalid execution transition");
+                const auto progress = Json::parse(rows.front().at("progress").get<std::string>());
+                const auto launch_id = progress.value("launch_id", std::string{});
+                tables.execute("UPDATE WORKFLOW_EXECUTION SET status = " + detail::sql_quote(target) +
+                    ", completed_at = CASE WHEN " + detail::sql_quote(target) +
+                    " IN ('completed', 'failed', 'cancelled', 'interrupted') THEN CURRENT_TIMESTAMP ELSE completed_at END, updated_at = CURRENT_TIMESTAMP");
+                if (state == ExecutionState::completed || state == ExecutionState::failed ||
+                    state == ExecutionState::cancelled || state == ExecutionState::interrupted)
+                    detail::update_run_history_for_terminal(tables, launch_id, target);
+            });
         return current();
     }
 
@@ -3005,12 +3515,20 @@ namespace streamfind
     {
         if (worker_id.empty())
             throw Error(ErrorCode::InvalidArgument, "worker_id must not be empty");
-        project_->execute_sql("UPDATE WORKFLOW_EXECUTION SET status = 'running', process_id = " + detail::sql_quote(worker_id) + ", server_id = " + detail::sql_quote(worker_id) + ", started_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE status = 'queued' AND (process_id IS NULL OR process_id = '')");
-        const auto rows = project_->query_json("SELECT status, process_id FROM WORKFLOW_EXECUTION LIMIT 1");
-        if (rows.empty() || rows.at(0).value("status", "") != "running" || rows.at(0).value("process_id", "") != worker_id)
-        {
-            throw Error(ErrorCode::InvalidArgument, "stale or conflicting workflow worker claim");
-        }
+        ProjectTableStore::transaction(*project_, {"WORKFLOW_EXECUTION", "PROJECT_RUN_HISTORY"},
+            [&](ProjectTableStore &tables) {
+                tables.execute("UPDATE WORKFLOW_EXECUTION SET status = 'running', process_id = " +
+                    detail::sql_quote(worker_id) + ", server_id = " + detail::sql_quote(worker_id) +
+                    ", started_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE status = 'queued' AND (process_id IS NULL OR process_id = '')");
+                const auto rows = tables.query("SELECT status, process_id, progress FROM WORKFLOW_EXECUTION LIMIT 1");
+                if (rows.empty() || rows.front().value("status", std::string{}) != "running" ||
+                    rows.front().value("process_id", std::string{}) != worker_id)
+                    throw Error(ErrorCode::InvalidArgument, "stale or conflicting workflow worker claim");
+                const auto launch_id = Json::parse(rows.front().at("progress").get<std::string>()).value("launch_id", std::string{});
+                if (!launch_id.empty())
+                    tables.execute("UPDATE PROJECT_RUN_HISTORY SET outcome = 'running' WHERE launch_id = " +
+                        detail::sql_quote(launch_id) + " AND outcome = 'queued'");
+            });
         return current();
     }
 
@@ -3021,12 +3539,19 @@ namespace streamfind
             throw Error(ErrorCode::InvalidArgument, "invalid workflow worker release");
         }
         const auto target = detail::execution_state_name(state);
-        project_->execute_sql("UPDATE WORKFLOW_EXECUTION SET status = " + detail::sql_quote(target) + ", completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE process_id = " + detail::sql_quote(worker_id) + " AND status IN ('running', 'cancelling')");
-        const auto rows = project_->query_json("SELECT status, process_id FROM WORKFLOW_EXECUTION LIMIT 1");
-        if (rows.empty() || rows.at(0).value("status", "") != target || rows.at(0).value("process_id", "") != worker_id)
-        {
-            throw Error(ErrorCode::InvalidArgument, "stale workflow worker cannot release execution");
-        }
+        ProjectTableStore::transaction(*project_,
+            {"PROJECT", "WORKFLOW_EXECUTION", "PROJECT_RUN_HISTORY", "PROJECT_SCHEDULE_OCCURRENCE", "PROJECT_SCHEDULE_STATE", "PROJECT_CONFIGURATION"},
+            [&](ProjectTableStore &tables) {
+                tables.execute("UPDATE WORKFLOW_EXECUTION SET status = " + detail::sql_quote(target) +
+                    ", completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE process_id = " +
+                    detail::sql_quote(worker_id) + " AND status IN ('running', 'cancelling')");
+                const auto rows = tables.query("SELECT status, process_id, progress FROM WORKFLOW_EXECUTION LIMIT 1");
+                if (rows.empty() || rows.front().value("status", std::string{}) != target ||
+                    rows.front().value("process_id", std::string{}) != worker_id)
+                    throw Error(ErrorCode::InvalidArgument, "stale workflow worker cannot release execution");
+                const auto launch_id = Json::parse(rows.front().at("progress").get<std::string>()).value("launch_id", std::string{});
+                detail::update_run_history_for_terminal(tables, launch_id, target);
+            });
         return current();
     }
 

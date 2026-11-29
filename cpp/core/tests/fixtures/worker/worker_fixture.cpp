@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -24,9 +25,25 @@ int main(int argc, char **argv) {
     const auto broker_channel = streamfind::service::connect_worker_handle_broker(broker_endpoint);
     const auto mode = request.value("parameters", nlohmann::json::object()).value("mode", "success");
     if (mode == "crash") return 23;
+    if (mode == "fail-once") {
+        const auto marker_path = request.value("parameters", nlohmann::json::object())
+            .value("failure_marker_path", std::string{});
+        if (marker_path.empty()) return 24;
+        const auto marker = std::filesystem::path(marker_path);
+        std::error_code error;
+        if (!std::filesystem::exists(marker, error)) {
+            std::ofstream marker_file(marker, std::ios::binary);
+            if (!marker_file) return 25;
+            marker_file << "failed once\n";
+            marker_file.close();
+            return 23;
+        }
+    }
     if (mode == "block") {
         for (;;) std::this_thread::sleep_for(std::chrono::milliseconds(50));
     }
+    if (mode == "slow")
+        std::this_thread::sleep_for(std::chrono::milliseconds(3000));
     if (mode == "memory") {
         std::vector<std::vector<char>> allocations;
         for (int block = 0; block < 128; ++block) {

@@ -78,6 +78,17 @@ void close_socket(std::intptr_t socket) {
 #endif
 }
 
+data_proxy::Json project_configuration_from_response(const data_proxy::Json &response) {
+    if (!response.is_object() || !response.contains("scheduler_settings") ||
+        !response.at("scheduler_settings").is_object() ||
+        !response.contains("configuration_revision") ||
+        !response.at("configuration_revision").is_number_integer())
+        throw std::runtime_error("service returned an invalid project configuration response");
+    return data_proxy::Json{{"configuration_schema_version", 2},
+        {"configuration_revision", response.at("configuration_revision")},
+        {"scheduler", response.at("scheduler_settings")}};
+}
+
 void send_all(std::intptr_t socket, const std::string &value) {
     std::size_t offset = 0;
     while (offset < value.size()) {
@@ -282,7 +293,6 @@ ServiceProjectAttachment attach_project(const std::filesystem::path &project_pat
 }
 
 ServiceProjectAttachment create_project(const std::filesystem::path &project_path,
-                                        const data_proxy::Json &metadata,
                                         const data_proxy::Json &workflow_metadata) {
     std::string last_error;
     struct Candidate { std::string instance_id; std::string endpoint; };
@@ -306,7 +316,6 @@ ServiceProjectAttachment create_project(const std::filesystem::path &project_pat
                 data_proxy::Json{{"mode", "create"},
                                  {"session_id", detail::create_session_id()},
                                  {"project_path", path_to_utf8(ProjectLayout::from_container(project_path).container())},
-                                 {"metadata", metadata},
                                  {"workflow_metadata", workflow_metadata}});
             return {candidate.instance_id, candidate.endpoint, endpoint.port,
                     response.value("session_id", std::string{})};
@@ -462,13 +471,41 @@ data_proxy::Json get_project(const ServiceProjectAttachment &attachment) {
     throw std::runtime_error("service project session disappeared");
 }
 
-data_proxy::Json set_metadata(const ServiceProjectAttachment &attachment,
-                              const data_proxy::Json &metadata) {
+data_proxy::Json get_project_configuration(const ServiceProjectAttachment &attachment) {
     if (attachment.port == 0 || attachment.session_id.empty())
         throw std::invalid_argument("service project attachment is incomplete");
     const auto endpoint = detail::parse_endpoint(attachment.endpoint);
-    return detail::request(endpoint, "POST",
-                           "/projects/" + attachment.session_id + "/metadata", metadata);
+    return detail::project_configuration_from_response(detail::request(endpoint, "GET",
+        "/projects/" + attachment.session_id + "/configuration"));
+}
+
+data_proxy::Json get_scheduler_state(const ServiceProjectAttachment &attachment,
+                                     std::size_t history_limit,
+                                     std::size_t history_offset) {
+    if (attachment.port == 0 || attachment.session_id.empty())
+        throw std::invalid_argument("service project attachment is incomplete");
+    if (history_limit == 0 || history_limit > 1000)
+        throw std::invalid_argument("scheduler history_limit must be between 1 and 1000");
+    const auto endpoint = detail::parse_endpoint(attachment.endpoint);
+    return detail::request(endpoint, "GET",
+                           "/projects/" + attachment.session_id + "/scheduler?history_limit=" +
+                               std::to_string(history_limit) + "&history_offset=" +
+                               std::to_string(history_offset));
+}
+
+data_proxy::Json set_project_configuration(const ServiceProjectAttachment &attachment,
+                                           const data_proxy::Json &configuration,
+                                           std::int64_t configuration_revision) {
+    if (attachment.port == 0 || attachment.session_id.empty())
+        throw std::invalid_argument("service project attachment is incomplete");
+    const auto endpoint = detail::parse_endpoint(attachment.endpoint);
+    if (!configuration.is_object() || !configuration.contains("scheduler") ||
+        !configuration.at("scheduler").is_object())
+        throw std::invalid_argument("project configuration must contain the complete scheduler settings object");
+    return detail::project_configuration_from_response(detail::request(endpoint, "POST",
+        "/projects/" + attachment.session_id + "/configuration",
+        data_proxy::Json{{"scheduler_settings", configuration.at("scheduler")},
+                         {"configuration_revision", configuration_revision}}));
 }
 
 data_proxy::Json get_audit_trail(const ServiceProjectAttachment &attachment) {

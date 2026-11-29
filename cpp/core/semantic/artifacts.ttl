@@ -7,11 +7,10 @@ sfcore:projectTable
     sf:availableInPlugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project table" ;
-    skos:definition "Generic project identity, metadata, workflow, and framework state." ;
+    skos:definition "Generic project identity, workflow, project configuration, and framework state." ;
     sf:tableContractName "PROJECT" ;
     sf:dataKind "table" ;
     sf:hasColumn
-        sfcore:metadataObjectColumn,
         sfcore:projectWorkflowColumn,
         sfcore:schemaVersionColumn,
         sfcore:frameworkVersionColumn .

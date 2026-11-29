@@ -87,8 +87,9 @@ ProjectCommand command_from_string(std::string_view name) {
     if (name == "get_project_plugins") return ProjectCommand::get_project_plugins;
     if (name == "copy") return ProjectCommand::copy;
     if (name == "run_workflow") return ProjectCommand::run_workflow;
-    if (name == "get_project_metadata") return ProjectCommand::get_project_metadata;
-    if (name == "set_project_metadata") return ProjectCommand::set_project_metadata;
+    if (name == "get_project_configuration") return ProjectCommand::get_project_configuration;
+    if (name == "set_project_configuration") return ProjectCommand::set_project_configuration;
+    if (name == "get_scheduler_state") return ProjectCommand::get_scheduler_state;
     if (name == "get_workflow_metadata") return ProjectCommand::get_workflow_metadata;
     if (name == "set_workflow_metadata") return ProjectCommand::set_workflow_metadata;
 
@@ -109,8 +110,7 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
     case ProjectCommand::create: {
         auto options = detail::options_from_request(request);
         const auto attachment = service::create_project(
-            options.database_path.parent_path(), request.value("project_metadata", Json::object()),
-            options.workflow_metadata);
+            options.database_path.parent_path(), options.workflow_metadata);
         return detail::project_json_table(service::get_project(attachment));
     }
     case ProjectCommand::describe: {
@@ -299,16 +299,16 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
         const auto workflow = service::get_workflow(attachment);
         return {{"result", service::start_workflow(attachment)}, {"workflow", workflow}};
     }
-    case ProjectCommand::get_project_metadata: {
+    case ProjectCommand::get_project_configuration: {
         const auto attachment = service::attach_project(detail::options_from_request(request).database_path.parent_path());
-        return detail::metadata_table(service::get_project(attachment).value("metadata", Json::object()));
+        return service::get_project_configuration(attachment);
     }
-    case ProjectCommand::set_project_metadata: {
-        if (!request.contains("project_metadata")) throw Error(ErrorCode::InvalidArgument, "Request requires project_metadata");
-        const auto attachment = service::attach_project(
-            detail::options_from_request(request).database_path.parent_path());
-        return detail::metadata_table(service::set_metadata(attachment, request.at("project_metadata"))
-                                          .value("metadata", Json::object()));
+    case ProjectCommand::set_project_configuration: {
+        if (!request.contains("configuration") || !request.contains("configuration_revision"))
+            throw Error(ErrorCode::InvalidArgument, "Request requires configuration and configuration_revision");
+        const auto attachment = service::attach_project(detail::options_from_request(request).database_path.parent_path());
+        return service::set_project_configuration(attachment, request.at("configuration"),
+            request.at("configuration_revision").get<std::int64_t>());
     }
     case ProjectCommand::get_workflow_metadata: {
         const auto attachment = service::attach_project(detail::options_from_request(request).database_path.parent_path());
@@ -324,6 +324,15 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
         workflow["metadata"] = request.at("workflow_metadata");
         const auto saved = service::save_workflow(attachment, workflow);
         return detail::metadata_table(saved.value("workflow", Json::object()).value("metadata", Json::object()));
+    }
+    case ProjectCommand::get_scheduler_state: {
+        const auto attachment = service::attach_project(
+            detail::options_from_request(request).database_path.parent_path());
+        const auto history_limit = request.value("history_limit", std::size_t{100});
+        const auto history_offset = request.value("history_offset", std::size_t{0});
+        if (history_limit == 0 || history_limit > 1000)
+            throw Error(ErrorCode::InvalidArgument, "history_limit must be between 1 and 1000");
+        return service::get_scheduler_state(attachment, history_limit, history_offset);
     }
 
     case ProjectCommand::get_audit_trail: {

@@ -42,7 +42,6 @@ int main() {
         const auto store = streamfind::service::ResultStore(layout.database()).inspect(false, false);
         require(store.status == streamfind::service::ResultStoreStatus::ready && !store.store_id.empty(),
                 "new project result-store manifest is invalid");
-        first.set_metadata("container-session", streamfind::Json{{"label", "source project"}});
 
         bool duplicate_rejected = false;
         try {
@@ -86,8 +85,8 @@ int main() {
                     copied_store.store_id != store.store_id && copied_store.published_count == 0,
                 "project copy did not receive a distinct, empty result store");
         const auto copied_project = second.open("copied-session", {copy_layout.database(), {}});
-        require(copied_project.metadata == streamfind::Json{{"label", "source project"}},
-                "project copy did not preserve project metadata");
+        require(copied_project.session_id == "copied-session",
+                "project copy did not reopen with its deterministic descriptor");
         second.close("copied-session");
 
         const auto same = first.open("another-session-id", {layout.database(), {}});

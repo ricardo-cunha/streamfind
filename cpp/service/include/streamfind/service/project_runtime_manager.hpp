@@ -2,12 +2,14 @@
 
 #include "streamfind/service/service_protocol.hpp"
 #include "streamfind/service/result_store.hpp"
+#include "streamfind/service/scheduler_dispatch.hpp"
 #include "streamfind/service/worker_supervisor.hpp"
 #include "streamfind/data_proxy_protocol.hpp"
 
 #include <memory>
 #include <filesystem>
 #include <mutex>
+#include <condition_variable>
 #include <set>
 #include <atomic>
 #include <cstddef>
@@ -36,13 +38,35 @@ private:
     int current_;
 };
 
+class ProjectConfigurationRevisionConflict final : public std::runtime_error {
+public:
+    ProjectConfigurationRevisionConflict(std::int64_t expected, std::int64_t current)
+        : std::runtime_error("project configuration revision conflict: expected " +
+                             std::to_string(expected) + ", current revision is " +
+                             std::to_string(current) + "; reload before saving"),
+          expected_(expected), current_(current) {}
+    std::int64_t expected() const noexcept { return expected_; }
+    std::int64_t current() const noexcept { return current_; }
+private:
+    std::int64_t expected_;
+    std::int64_t current_;
+};
+
 class ProjectRuntimeManager {
 public:
     static constexpr const char *kWorkflowIdle = "idle";
+    struct SchedulerHooks {
+        std::function<std::string()> utc_now;
+        std::function<void(const std::string &, const Json &)> launch;
+    };
     explicit ProjectRuntimeManager(OperationRegistry &operations,
                                    std::filesystem::path configuration_path = {},
-                                   std::uint16_t service_port = 0)
-        : operations_(&operations), configuration_path_(std::move(configuration_path)), service_port_(service_port) {}
+                                   std::uint16_t service_port = 0,
+                                   SchedulerHooks scheduler_hooks = {})
+        : operations_(&operations), configuration_path_(std::move(configuration_path)),
+          service_port_(service_port), scheduler_hooks_(std::move(scheduler_hooks)) {
+        scheduler_worker_ = std::thread([this] { scheduler_loop(); });
+    }
     ~ProjectRuntimeManager();
     ProjectRuntimeManager(const ProjectRuntimeManager &) = delete;
     ProjectRuntimeManager &operator=(const ProjectRuntimeManager &) = delete;
@@ -51,7 +75,11 @@ public:
     ProjectSessionDto open(const std::string &session_id, const ProjectOptions &options);
     ProjectSessionDto close(const std::string &session_id);
     Json workflow_definition(const std::string &session_id) const;
-    Json set_metadata(const std::string &session_id, const Json &metadata);
+    Json project_configuration(const std::string &session_id) const;
+    Json set_project_configuration(const std::string &session_id, const Json &configuration,
+                                   std::int64_t expected_revision);
+    Json scheduler_state(const std::string &session_id, std::size_t history_limit = 100,
+                         std::size_t history_offset = 0) const;
     Json audit_trail(const std::string &session_id) const;
     Json copy_project(const std::string &session_id, const std::filesystem::path &destination_project_path);
     Json resolve_workflow_inputs(const std::string &session_id, const std::string &operation_id,
@@ -73,7 +101,8 @@ public:
     Json result_cache_lookup(const std::string &session_id, const Json &request) const;
     std::string set_workflow_state(const std::string &session_id, const std::string &state);
     std::string start_workflow(const std::string &session_id,
-                               const std::string &execution_mode = "detailed");
+                               const std::string &execution_mode = "detailed",
+                               const Json &admission_context = Json::object());
     std::string cancel_workflow(const std::string &session_id);
     std::string cancel_operation(const std::string &session_id, const std::string &operation_instance);
     Json operation_snapshot(const std::string &session_id, const std::string &operation_instance) const;
@@ -95,7 +124,13 @@ private:
     static std::filesystem::path canonical_database_path(const std::filesystem::path &path);
     void ensure_database_is_not_open(const std::filesystem::path &path) const;
     void abort_worker_output_leases(const std::string &session_id, const std::string &run_id) noexcept;
+    void scheduler_loop();
     mutable std::mutex mutex_;
+    std::condition_variable scheduler_condition_;
+    std::thread scheduler_worker_;
+    bool scheduler_stopping_{false};
+    std::string scheduler_dispatch_cursor_;
+    static constexpr std::size_t kSchedulerDispatchBatchSize = 32;
     // Result file queries may outlive the session-map lookup. Keep result
     // cache access independent so immutable file reads never hold mutex_.
     mutable std::mutex result_cache_mutex_;
@@ -116,6 +151,7 @@ private:
     OperationRegistry *operations_;
     std::filesystem::path configuration_path_;
     std::uint16_t service_port_{0};
+    SchedulerHooks scheduler_hooks_;
     mutable std::unordered_map<std::string, ResultLease> data_proxy_leases_;
     mutable std::unordered_map<std::string, Json> decoded_trace_cache_;
     Json plugin_snapshot_ = Json{{"generation", 0}, {"plugins", Json::array()}};

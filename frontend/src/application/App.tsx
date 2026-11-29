@@ -9,6 +9,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import logo from '../assets/streamfind.png';
 import {
   blendPluginColors,
@@ -33,6 +34,7 @@ import type {
   WorkflowState,
   WorkflowDemoMetadata,
   WorkflowDefinition,
+  SchedulerSettingsSnapshot,
 } from '../framework/backend/protocol';
 import { notifyApp } from '../framework/notifications/notificationBus';
 import {
@@ -749,6 +751,7 @@ function projectPluginColor(plugins?: string[]): string {
 function ProjectCard({
   project,
   summary,
+  client,
   onPreview,
   onOpenWorkflow,
   onCopy,
@@ -756,11 +759,104 @@ function ProjectCard({
 }: {
   project: ProjectSession;
   summary?: WorkflowSummary;
+  client: StreamFindApiClient | null;
   onPreview: (project: ProjectSession) => void;
   onOpenWorkflow: (project: ProjectSession) => void;
   onCopy: (project: ProjectSession) => void;
   onClose: (project: ProjectSession) => void;
 }) {
+  const [configuration, setConfiguration] = useState<SchedulerSettingsSnapshot | null>(null);
+  const [runPending, setRunPending] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [draft, setDraft] = useState<SchedulerSettingsSnapshot | null>(null);
+  const [editorLoading, setEditorLoading] = useState(false);
+  const [editorSaving, setEditorSaving] = useState(false);
+  const [configurationConflict, setConfigurationConflict] = useState(false);
+  const projectName = projectFileName(project);
+
+  useEffect(() => {
+    let active = true;
+    if (!client) return undefined;
+    void client.schedulerSettings(project.session_id)
+      .then((value) => { if (active) setConfiguration(value); })
+      .catch((error: unknown) => {
+        if (active) notifyApp({ kind: 'error', message: `Could not load scheduler settings: ${String(error)}` });
+      });
+    return () => { active = false; };
+  }, [client, project.session_id]);
+
+  useEffect(() => {
+    if (!editorOpen) return undefined;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !editorSaving) setEditorOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [editorOpen, editorSaving]);
+
+  const openSettings = async () => {
+    if (!client) return;
+    setEditorOpen(true);
+    setEditorLoading(true);
+    setConfigurationConflict(false);
+    try {
+      const value = await client.schedulerSettings(project.session_id);
+      setConfiguration(value);
+      setDraft(value);
+    } catch (error) {
+      setEditorOpen(false);
+      notifyApp({ kind: 'error', message: `Could not open scheduler settings: ${String(error)}` });
+    } finally {
+      setEditorLoading(false);
+    }
+  };
+
+  const saveConfiguration = async (value: SchedulerSettingsSnapshot) => {
+    if (!client) return;
+    setEditorSaving(true);
+    try {
+      const saved = await client.setSchedulerSettings(project.session_id, value);
+      setConfiguration(saved);
+      setDraft(saved);
+      setEditorOpen(false);
+      setConfigurationConflict(false);
+      notifyApp({ kind: 'success', message: `Scheduler settings saved for ${projectName}.` });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/revision.*stale|stale.*revision|conflict/i.test(message)) {
+        setConfigurationConflict(true);
+        void client.schedulerSettings(project.session_id).then(setConfiguration).catch(() => undefined);
+      }
+      notifyApp({ kind: 'error', message: `Could not save scheduler settings: ${message}` });
+    } finally {
+      setEditorSaving(false);
+    }
+  };
+
+  const workflowIsActive = summary?.state === 'queued' || summary?.state === 'running' || summary?.state === 'cancelling';
+  const configuredSchedule = configuration?.scheduler_settings.enabled ? configuration.scheduler_settings : undefined;
+
+  const controlWorkflow = async () => {
+    if (!client) return;
+    setRunPending(true);
+    try {
+      if (workflowIsActive) {
+        const result = await client.cancelWorkflow(project.session_id);
+        notifyApp({ kind: 'info', message: `Workflow cancellation ${result.state} for ${projectName}.` });
+      } else {
+        const current = configuration ?? await client.schedulerSettings(project.session_id);
+        const executionMode = current.scheduler_settings.enabled ? current.scheduler_settings.execution_mode : 'detailed';
+        const result = await client.runWorkflow(project.session_id, executionMode);
+        setConfiguration(current);
+        notifyApp({ kind: 'success', message: `Workflow run ${result.state} for ${projectName}.` });
+      }
+    } catch (error) {
+      notifyApp({ kind: 'error', message: `Could not ${workflowIsActive ? 'stop' : 'start'} ${projectName}: ${String(error)}` });
+    } finally {
+      setRunPending(false);
+    }
+  };
+
   const copyDatabasePath = async () => {
     try {
       await navigator.clipboard.writeText(project.project_path);
@@ -793,10 +889,10 @@ function ProjectCard({
                   Workflow {summary.state}
                 </span>
               ) : null}
-              {summary.state === 'failed' ? (
+              {summary.state === 'failed' || summary.state === 'interrupted' ? (
                 <span className="sf-workflow-status sf-workflow-status--failed">
                   <i aria-hidden="true" />
-                  Workflow failed
+                  {summary.state === 'interrupted' ? 'Workflow interrupted' : 'Workflow failed'}
                 </span>
               ) : null}
               {summary.artifactCount !== undefined ? <span>Results: {summary.artifactCount} published</span> : null}
@@ -825,6 +921,17 @@ function ProjectCard({
         </span>
       </div>
       <div className="sf-project-actions">
+        <button type="button" onClick={() => void controlWorkflow()} disabled={!client || runPending || (workflowIsActive && summary?.state === 'cancelling')}
+          aria-label={`${workflowIsActive ? 'Stop' : 'Run'} workflow for ${projectName}`}
+          title={workflowIsActive ? 'Stop workflow' : configuredSchedule ? `Run now using ${configuredSchedule.execution_mode} schedule settings` : 'Run workflow once'}>
+          <i className={`fa-solid ${workflowIsActive ? 'fa-stop' : 'fa-play'}`} />
+        </button>
+        <button type="button" className="sf-project-scheduler-settings" onClick={() => void openSettings()} disabled={!client || editorLoading}
+          data-enabled={configuredSchedule ? 'true' : 'false'}
+          aria-label={`Scheduler settings for ${projectName}; scheduler ${configuredSchedule ? 'enabled' : 'disabled'}`}
+          title={`Scheduler ${configuredSchedule ? 'enabled' : 'disabled'} · Settings`}>
+          <i className="fa-solid fa-clock-rotate-left" />
+        </button>
         <button
           type="button"
           onClick={() => onPreview(project)}
@@ -859,6 +966,72 @@ function ProjectCard({
           <i className="fa-solid fa-xmark" />
         </button>
       </div>
+      {editorOpen ? createPortal(
+        <div className="sf-dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !editorSaving) setEditorOpen(false); }}>
+          <section className="sf-dialog sf-scheduler-dialog" role="dialog" aria-modal="true" aria-labelledby={`scheduler-title-${project.session_id}`}>
+            <div className="sf-dialog-heading">
+              <h2 id={`scheduler-title-${project.session_id}`}>Scheduler settings · {projectName}</h2>
+              <button type="button" className="sf-icon-button sf-close-button" onClick={() => setEditorOpen(false)} disabled={editorSaving} aria-label={`Close scheduler settings for ${projectName}`}>
+                <i className="fa-solid fa-xmark" />
+              </button>
+            </div>
+            {editorLoading || !draft ? <div className="sf-scheduler-body"><p>Loading project configuration…</p></div> : (
+              <>
+                <div className="sf-scheduler-body">
+                  <div className="sf-scheduler-row">
+                    <label className="sf-scheduler-check">
+                      <input type="checkbox" checked={draft.scheduler_settings.enabled}
+                        onChange={(event) => setDraft({ ...draft, scheduler_settings: {
+                          ...draft.scheduler_settings,
+                          enabled: event.target.checked,
+                        } })} />
+                      <span><strong>Enable scheduled runs</strong><small>When off, Play runs once. When on, Play starts a run now and repeats using these settings.</small></span>
+                    </label>
+                  </div>
+                  <div className="sf-scheduler-run-fields">
+                    <label>Run mode<select value={draft.scheduler_settings.execution_mode} onChange={(event) => setDraft({ ...draft, scheduler_settings: { ...draft.scheduler_settings, execution_mode: event.target.value as 'detailed' | 'pipeline' } })}>
+                      <option value="detailed">Detailed</option><option value="pipeline">Pipeline</option>
+                    </select></label>
+                    <label>Repeat<select value={draft.scheduler_settings.trigger.type} onChange={(event) => setDraft({ ...draft, scheduler_settings: {
+                      ...draft.scheduler_settings,
+                      trigger: event.target.value === 'interval' ? { type: 'interval', seconds: 300 } : { type: 'after_completion', delay_seconds: 5 },
+                    } })}>
+                      <option value="interval">At a fixed interval</option><option value="after_completion">After each run finishes</option>
+                    </select></label>
+                    {draft.scheduler_settings.trigger.type === 'interval' ? (
+                      <label>Interval (seconds)<input type="number" min="1" step="1" value={draft.scheduler_settings.trigger.seconds} onChange={(event) => setDraft({ ...draft, scheduler_settings: { ...draft.scheduler_settings, trigger: { type: 'interval', seconds: Number(event.target.value) } } })} /></label>
+                    ) : (
+                      <label>Delay after completion (seconds)<input type="number" min="0" step="1" value={draft.scheduler_settings.trigger.delay_seconds} onChange={(event) => setDraft({ ...draft, scheduler_settings: { ...draft.scheduler_settings, trigger: { type: 'after_completion', delay_seconds: Number(event.target.value) } } })} /></label>
+                    )}
+                  </div>
+                  <div className="sf-scheduler-row">
+                    <label className="sf-scheduler-check">
+                      <input type="checkbox" checked={Boolean(draft.scheduler_settings.retry_policy)} onChange={(event) => setDraft({ ...draft, scheduler_settings: {
+                        ...draft.scheduler_settings,
+                        retry_policy: event.target.checked ? (draft.scheduler_settings.retry_policy ?? { max_retries: 3, retry_delay_seconds: 30 }) : undefined,
+                      } })} />
+                      <span><strong>Retry failed scheduled runs</strong><small>Leave unchecked to suspend scheduling after a failed run.</small></span>
+                    </label>
+                  </div>
+                  {draft.scheduler_settings.retry_policy ? (
+                    <div className="sf-scheduler-retry-fields">
+                      <label>Retry attempts<input type="number" min="0" step="1" value={draft.scheduler_settings.retry_policy.max_retries} onChange={(event) => setDraft({ ...draft, scheduler_settings: { ...draft.scheduler_settings, retry_policy: { ...draft.scheduler_settings.retry_policy!, max_retries: Number(event.target.value) } } })} /></label>
+                      <label>Delay between attempts (seconds)<input type="number" min="1" step="1" value={draft.scheduler_settings.retry_policy.retry_delay_seconds} onChange={(event) => setDraft({ ...draft, scheduler_settings: { ...draft.scheduler_settings, retry_policy: { ...draft.scheduler_settings.retry_policy!, retry_delay_seconds: Number(event.target.value) } } })} /></label>
+                    </div>
+                  ) : null}
+                  {configurationConflict ? <div className="sf-workflow-failure">Configuration changed elsewhere. Your draft is preserved. Reload the saved settings before resolving the conflict.</div> : null}
+                </div>
+                <div className="sf-dialog-actions">
+                  {configurationConflict ? <button type="button" className="sf-button secondary" onClick={() => void openSettings()}>Reload saved settings</button> : null}
+                  <button type="button" className="sf-button secondary" onClick={() => setEditorOpen(false)} disabled={editorSaving}>Cancel</button>
+                  <button type="button" className="sf-button primary" onClick={() => void saveConfiguration(draft)} disabled={editorSaving}>{editorSaving ? 'Saving…' : 'Save settings'}</button>
+                </div>
+              </>
+            )}
+          </section>
+        </div>,
+        document.body,
+      ) : null}
     </article>
   );
 }
@@ -1484,6 +1657,7 @@ function ProjectHub({
             key={project.session_id}
             project={project}
             summary={summaries[project.session_id]}
+            client={client}
             onPreview={onPreview}
             onOpenWorkflow={onOpenWorkflow}
             onCopy={beginCopy}
@@ -1661,7 +1835,7 @@ function ProjectHub({
                 <i className="fa-solid fa-xmark" />
               </button>
             </div>
-            <p>Copying {projectFileName(copySource)} keeps its workflow and project metadata, and starts with an empty results store.</p>
+            <p>Copying {projectFileName(copySource)} keeps its workflow and workflow metadata, starts with scheduling disabled, and uses an empty results store.</p>
             <label>
               Parent folder
               <div className="sf-input-with-button">

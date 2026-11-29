@@ -91,7 +91,7 @@ the app in the default browser. See the [Web app](web-app.md) page for
 platform-specific instructions.
 
 The service is the shared control plane for the browser app, MCP, and CLI. It
-owns project sessions and DuckDB metadata access, supervises operation workers,
+owns project sessions and DuckDB project/workflow state, supervises operation workers,
 and publishes validated results in the project's `data/` directory. Closing the
 browser does not stop the service; use `bin/streamfind service status` or
 `bin/streamfind service stop` to inspect or stop it.

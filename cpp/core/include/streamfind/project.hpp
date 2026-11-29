@@ -416,21 +416,17 @@ private:
 struct STREAMFIND_CORE_API ProjectOptions {
     /// DuckDB file to create or open.
     std::filesystem::path database_path;
-    /// Project-owned metadata initialized on creation.
-    Json metadata = Json::object();
     /// User-defined metadata for the initial workflow definition.
     Json workflow_metadata = Json::object();
     /// Result-store identity supplied by the owning service container.
     std::string result_store_id;
 };
 
-/** @brief Persisted identity and metadata for an open Project. */
+/** @brief Persisted descriptor for an open Project. */
 struct STREAMFIND_CORE_API ProjectInfo {
     /// Plugins represented by persisted workflow operations.
     std::vector<std::string> plugins;
-    /// Project-owned metadata.
-    Json metadata = Json::object();
-    int schema_version{5};
+    int schema_version{6};
     /// Identity shared with data/store.json for this container.
     std::string result_store_id;
     std::string framework_version;
@@ -470,14 +466,25 @@ public:
     Project(const Project &) = delete;
     Project &operator=(const Project &) = delete;
 
-    /** @brief Return the current Project identity and metadata. */
+    /** @brief Return the current deterministic Project descriptor. */
     const ProjectInfo &info() const;
-    /** @brief Return a copy of the project metadata. */
-    Json get_metadata() const;
     const std::filesystem::path &get_database_path() const noexcept;
 
-    /** @brief Replace project metadata. */
-    void set_metadata(Json metadata);
+    /** @brief Read the persisted project configuration and revision. */
+    Json get_configuration() const;
+    /** @brief Replace project configuration if the supplied revision is current. */
+    Json set_configuration(Json configuration, std::int64_t expected_revision);
+    /** @brief Read durable project scheduler state, occurrences, and recent run history. */
+    Json get_scheduler_state(std::size_t history_limit = 100, std::size_t history_offset = 0) const;
+    /** @brief Persist and return due scheduler occurrences at the current or supplied UTC time. */
+    Json collect_due_schedule_occurrences(const std::string &now_utc = {});
+    /** @brief Record coordinator admission outcome for a due occurrence. */
+    void resolve_schedule_admission(const std::string &schedule_id, std::int64_t generation,
+                                    const std::string &occurrence_key, const std::string &disposition,
+                                    const std::string &diagnostic = {});
+    /** @brief Persist one deterministic schedule occurrence idempotently. */
+    Json record_schedule_occurrence(const std::string &schedule_id, std::int64_t generation,
+                                   const std::string &occurrence_key, const std::string &due_at);
     /** @brief Return plugins represented by persisted workflow operations. */
     std::vector<std::string> get_plugins() const;
     /** @brief Validate the project schema and persisted row state. */
@@ -541,9 +548,9 @@ public:
     Json get_result_inventory() const;
     /** @brief Return the newest published result for each producer/output contract. */
     Json get_current_result_inventory() const;
-    /** @brief Register a service-published immutable result payload in project metadata. */
+    /** @brief Register a service-published immutable result in the project result registry. */
     void register_result_manifest(const Json &manifest);
-    /** @brief Register several published result payloads as one project metadata transaction. */
+    /** @brief Register several published results in one project database transaction. */
     void register_result_manifests(const std::vector<Json> &manifests);
     /** @brief Resolve graph connections for one operation to published input artifacts. */
     Json resolve_workflow_inputs(const std::string &operation_id) const;

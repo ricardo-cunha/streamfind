@@ -724,6 +724,48 @@ h2 {
   border-radius: var(--sf-radius);
   background: var(--sf-surface);
 }
+.sf-project-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.sf-scheduler-check {
+  display: flex !important;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px !important;
+}
+.sf-scheduler-check input {
+  inline-size: 16px;
+  block-size: 16px;
+  margin: 0;
+}
+.sf-scheduler-run-fields,
+.sf-scheduler-retry-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.sf-scheduler-row {
+  display: grid;
+  min-width: 0;
+}
+.sf-scheduler-check > span {
+  display: grid;
+  gap: 3px;
+}
+.sf-scheduler-check strong {
+  color: var(--sf-text);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.sf-scheduler-check small {
+  color: var(--sf-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 400;
+}
 .sf-project-row div {
   display: grid;
   gap: 3px;
@@ -892,9 +934,51 @@ h2 {
 }
 .sf-dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 5px;
   padding-top: 5px;
+}
+.sf-scheduler-dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  height: min(820px, calc(100vh - 32px));
+  max-height: min(90vh, 900px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 20px;
+  overflow: hidden;
+}
+.sf-scheduler-dialog h2 {
+  min-width: 0;
+  margin: 0;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+.sf-scheduler-body {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px;
+}
+@media (max-width: 600px) {
+  .sf-scheduler-dialog {
+    width: calc(100vw - 20px);
+    max-width: calc(100vw - 20px);
+    height: calc(100vh - 20px);
+    max-height: calc(100vh - 20px);
+    padding: 14px;
+  }
+  .sf-scheduler-dialog .sf-dialog-actions > .sf-button {
+    flex: 1 1 auto;
+  }
+  .sf-scheduler-run-fields,
+  .sf-scheduler-retry-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .sf-canvas-confirmation-backdrop {
   z-index: 40;
@@ -1832,10 +1916,18 @@ h2 {
   background: transparent;
   color: var(--sf-accent);
   cursor: pointer;
+  transition: background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
 }
 .sf-project-actions button:hover {
   background: transparent;
   color: var(--sf-accent-hover);
+}
+.sf-project-actions button.sf-project-scheduler-settings[data-enabled='true'],
+.sf-project-actions button.sf-project-scheduler-settings[data-enabled='true']:hover {
+  background: color-mix(in srgb, var(--sf-success) 20%, var(--sf-surface));
+  color: var(--sf-success);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sf-success) 32%, transparent),
+    0 0 9px color-mix(in srgb, var(--sf-success) 22%, transparent);
 }
 .sf-project-preview {
   width: 95vw;
@@ -1850,6 +1942,25 @@ h2 {
 }
 .sf-project-preview .sf-icon-button,
 .sf-project-preview .sf-dialog-actions .sf-button {
+  border: 0;
+  background: transparent;
+}
+.sf-scheduler-dialog .sf-icon-button,
+.sf-scheduler-dialog .sf-button,
+.sf-copy-project-dialog .sf-icon-button,
+.sf-copy-project-dialog .sf-button {
+  border: 0;
+  background: transparent;
+}
+.sf-scheduler-dialog .sf-button,
+.sf-copy-project-dialog .sf-button,
+.sf-project-preview .sf-dialog-actions .sf-button {
+  color: var(--sf-text);
+}
+.sf-scheduler-dialog .sf-icon-button:hover,
+.sf-scheduler-dialog .sf-button:hover,
+.sf-copy-project-dialog .sf-icon-button:hover,
+.sf-copy-project-dialog .sf-button:hover {
   border: 0;
   background: transparent;
 }

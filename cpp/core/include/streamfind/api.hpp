@@ -23,8 +23,9 @@ enum class ProjectCommand {
     get_project_plugins,
     copy,
     run_workflow,
-    get_project_metadata,
-    set_project_metadata,
+    get_project_configuration,
+    set_project_configuration,
+    get_scheduler_state,
     get_workflow_metadata,
     set_workflow_metadata,
 

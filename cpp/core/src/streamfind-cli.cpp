@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
@@ -354,12 +355,93 @@ int main(int argc, char **argv) {
         if (argc >= 2 && std::string(argv[1]) == "dev")
             return finish(streamfind::service_cli::detail::forward_dev_command(argc, argv));
         streamfind::service::ServiceDiscovery::configure_runtime_scope();
+        if (argc >= 2 && std::string(argv[1]) == "scheduler") {
+            if (argc < 3) throw std::runtime_error(
+                "Usage: streamfind scheduler get --project-path <path>\n"
+                "       streamfind scheduler status --project-path <path> [--history-limit <n>] [--history-offset <n>]\n"
+                "       streamfind scheduler set --project-path <path> --settings-file <json> --revision <n>\n"
+                "Use scheduler get first. The settings file contains the complete scheduler_settings object; "
+                "required fields are enabled, execution_mode, and trigger; retry_policy is optional.");
+            const std::string action(argv[2]);
+            if (action == "--help" || action == "-h" ||
+                (action == "set" && argc >= 4 &&
+                 (std::string(argv[3]) == "--help" || std::string(argv[3]) == "-h"))) {
+                std::cout << "Usage: streamfind scheduler get --project-path <path>\n"
+                             "       streamfind scheduler status --project-path <path> [--history-limit <n>] [--history-offset <n>]\n"
+                             "       streamfind scheduler set --project-path <path> --settings-file <json> --revision <n>\n\n"
+                             "scheduler get returns {scheduler_settings, configuration_revision}. Pass the revision unchanged to set.\n"
+                             "scheduler status returns runtime state, recent occurrences, and paginated run history (newest first).\n"
+                             "history_limit defaults to 100 and must be 1..1000; history_offset defaults to 0.\n"
+                             "The settings file must contain scheduler_settings only, for example:\n"
+                             "{\"enabled\":true,\"execution_mode\":\"detailed\",\"trigger\":{\"type\":\"interval\",\"seconds\":300},\"retry_policy\":{\"max_retries\":3,\"retry_delay_seconds\":30}}\n"
+                             "Triggers: interval requires seconds >= 1; after_completion requires delay_seconds >= 0.\n"
+                             "retry_policy is optional and applies to failed scheduled runs for either trigger.\n";
+                return finish(0);
+            }
+            std::filesystem::path project_path;
+            std::filesystem::path settings_path;
+            std::int64_t revision = 0;
+            std::size_t history_limit = 100;
+            std::size_t history_offset = 0;
+            for (int index = 3; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if ((option == "--project-path" || option == "--settings-file" || option == "--revision" ||
+                     option == "--history-limit" || option == "--history-offset") &&
+                    index + 1 < argc) {
+                    const std::string value(argv[++index]);
+                    if (option == "--project-path") project_path = value;
+                    else if (option == "--settings-file") settings_path = value;
+                    else if (option == "--revision") revision = std::stoll(value);
+                    else if (option == "--history-limit") history_limit = std::stoull(value);
+                    else history_offset = std::stoull(value);
+                } else {
+                    throw std::runtime_error("unknown or incomplete scheduler option: " + option);
+                }
+            }
+            if (project_path.empty()) throw std::runtime_error("scheduler command requires --project-path");
+            const auto attachment = streamfind::service::attach_project(project_path);
+            if (action == "status") {
+                std::cout << streamfind::service::get_scheduler_state(
+                    attachment, history_limit, history_offset).dump(2) << '\n';
+                return finish(0);
+            }
+            if (action == "get") {
+                const auto configuration = streamfind::service::get_project_configuration(attachment);
+                std::cout << streamfind::Json{
+                    {"scheduler_settings", configuration.value("scheduler", streamfind::Json::object())},
+                    {"configuration_revision", configuration.value("configuration_revision", std::int64_t{0})}
+                }.dump(2) << '\n';
+                return finish(0);
+            }
+            if (action == "set") {
+                if (settings_path.empty() || revision < 1)
+                    throw std::runtime_error("scheduler set requires --settings-file and --revision from scheduler get");
+                std::ifstream input(settings_path);
+                if (!input) throw std::runtime_error("could not open scheduler settings file: " + settings_path.string());
+                const auto scheduler_settings = streamfind::Json::parse(input);
+                if (!scheduler_settings.is_object())
+                    throw std::runtime_error("scheduler settings file must contain the complete scheduler_settings JSON object, not a CLI response envelope");
+                const auto configuration = streamfind::service::set_project_configuration(
+                    attachment,
+                    streamfind::Json{{"configuration_schema_version", 2}, {"scheduler", scheduler_settings}},
+                    revision);
+                std::cout << streamfind::Json{
+                    {"scheduler_settings", configuration.value("scheduler", streamfind::Json::object())},
+                    {"configuration_revision", configuration.value("configuration_revision", std::int64_t{0})}
+                }.dump(2) << '\n';
+                return finish(0);
+            }
+            throw std::runtime_error("unknown scheduler action: " + action + " (expected get, status, or set)");
+        }
         if (argc < 3 || std::string(argv[1]) != "service") {
             std::cout << "Usage: streamfind service start [--port <port>] [--json]\n"
                          "       streamfind service list|status [--json]\n"
                          "       streamfind service stop [--instance <id>]\n"
                          "       streamfind service restart [--instance <id>]\n"
-                         "       streamfind service tray\n";
+                         "       streamfind service tray\n"
+                         "       streamfind scheduler get --project-path <path>\n"
+                         "       streamfind scheduler status --project-path <path> [--history-limit <n>] [--history-offset <n>]\n"
+                         "       streamfind scheduler set --project-path <path> --settings-file <json> --revision <n>\n";
             return finish(argc < 2 ? 0 : 2);
         }
         const std::string command = argv[2];

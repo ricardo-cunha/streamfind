@@ -7,6 +7,12 @@ target_link_libraries(streamfind_project_lifecycle_contract PRIVATE streamfind::
 add_test(NAME streamfind_project_lifecycle_contract COMMAND streamfind_project_lifecycle_contract)
 set_tests_properties(streamfind_project_lifecycle_contract PROPERTIES LABELS "framework")
 
+add_executable(streamfind_scheduler_configuration_contract unit/scheduler_configuration_contract.cpp)
+target_link_libraries(streamfind_scheduler_configuration_contract PRIVATE streamfind::cpp_core)
+target_include_directories(streamfind_scheduler_configuration_contract PRIVATE ../../service/include)
+add_test(NAME streamfind_scheduler_configuration_contract COMMAND streamfind_scheduler_configuration_contract)
+set_tests_properties(streamfind_scheduler_configuration_contract PROPERTIES LABELS "framework")
+
 add_executable(streamfind_fingerprint_contract unit/fingerprint_contract.cpp)
 target_link_libraries(streamfind_fingerprint_contract PRIVATE streamfind::cpp_core)
 add_test(NAME streamfind_fingerprint_contract COMMAND streamfind_fingerprint_contract)
@@ -222,6 +228,32 @@ add_test(NAME streamfind_project_runtime_execution_retry_contract
     COMMAND streamfind_project_runtime_execution_retry_contract)
 set_tests_properties(streamfind_project_runtime_execution_retry_contract PROPERTIES
     LABELS "framework" TIMEOUT 30)
+
+add_executable(streamfind_project_runtime_scheduler_coordinator_contract
+    ../../service/tests/project_runtime_scheduler_coordinator_contract.cpp
+    ../../service/src/project_runtime_manager.cpp
+    ../../service/src/result_store.cpp
+    ../../service/src/worker_supervisor.cpp
+    ../../service/src/worker_handle_broker.cpp)
+target_link_libraries(streamfind_project_runtime_scheduler_coordinator_contract PRIVATE
+    streamfind::cpp_core streamfind::cpp_sdk)
+target_include_directories(streamfind_project_runtime_scheduler_coordinator_contract PRIVATE
+    ../../service/include)
+target_compile_definitions(streamfind_project_runtime_scheduler_coordinator_contract PRIVATE
+    STREAMFIND_TEST_PROJECTS_DIR="${CMAKE_SOURCE_DIR}/../tmp/projects/native-tests"
+    STREAMFIND_RETRY_WORKER_DIR="${STREAMFIND_RUNTIME_RETRY_WORKER_DIR}")
+add_dependencies(streamfind_project_runtime_scheduler_coordinator_contract streamfind_worker_fixture)
+add_custom_command(TARGET streamfind_project_runtime_scheduler_coordinator_contract POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "$<TARGET_FILE:streamfind_worker_fixture>"
+        "${STREAMFIND_RUNTIME_RETRY_WORKER_DIR}/streamfind-worker${CMAKE_EXECUTABLE_SUFFIX}")
+if(WIN32)
+    target_link_libraries(streamfind_project_runtime_scheduler_coordinator_contract PRIVATE ws2_32 shell32)
+endif()
+add_test(NAME streamfind_project_runtime_scheduler_coordinator_contract
+    COMMAND streamfind_project_runtime_scheduler_coordinator_contract)
+set_tests_properties(streamfind_project_runtime_scheduler_coordinator_contract PROPERTIES
+    LABELS "framework" TIMEOUT 60)
 
 
 add_executable(streamfind_project_table_store_manifest_contract unit/project_table_store_manifest_contract.cpp)

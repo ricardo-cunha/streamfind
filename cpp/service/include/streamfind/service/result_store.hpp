@@ -61,7 +61,7 @@ private:
  * Service-owned filesystem boundary for external result payloads.
  *
  * It provides isolated staging, validation, and atomic promotion of closed
- * payloads. Project metadata registration is committed only after publish()
+ * payloads. Project result-registry registration is committed only after publish()
  * succeeds.
  */
 class ResultStore {

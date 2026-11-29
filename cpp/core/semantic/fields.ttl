@@ -161,3 +161,188 @@ sfcore:analysisFileBlankField
     sf:type "string" ;
     sf:required false ;
     sf:example "blank" .
+
+sfcore:schedulerEnabledField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler enabled" ;
+    skos:definition "Whether the service automatically admits scheduled runs for this project's saved workflow. False disables future automatic runs while leaving manual runs available." ;
+    sf:propertyName "enabled" ;
+    sf:type "boolean" ;
+    sf:required true ;
+    sf:default "false" ;
+    sf:example "true" .
+
+sfcore:schedulerExecutionModeField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler execution mode" ;
+    skos:definition "Result publication mode used for automatic scheduled workflow runs." ;
+    sf:propertyName "execution_mode" ;
+    sf:type "string" ;
+    sf:required true ;
+    sf:constraints "detailed|pipeline" ;
+    sf:default "detailed" ;
+    sf:example "pipeline" .
+
+sfcore:schedulerTriggerField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler trigger" ;
+    skos:definition "Exactly one automatic trigger object: interval requires a positive integer seconds; after_completion requires a nonnegative integer delay_seconds. Interval's first run is due after its period. after_completion starts immediately when activated and repeats after a successful run plus its delay." ;
+    sf:propertyName "trigger" ;
+    sf:type "object" ;
+    sf:required true ;
+    sf:hasProperty
+        sfcore:schedulerTriggerTypeField,
+        sfcore:schedulerIntervalSecondsField,
+        sfcore:schedulerCompletionDelayField .
+
+sfcore:schedulerTriggerTypeField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler trigger type" ;
+    skos:definition "Selects one trigger variant and determines which timing field is required." ;
+    sf:propertyName "type" ;
+    sf:type "string" ;
+    sf:required true ;
+    sf:constraints "interval|after_completion" ;
+    sf:example "interval" .
+
+sfcore:schedulerIntervalSecondsField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler interval period" ;
+    skos:definition "Positive integer interval in seconds; required only when trigger.type is interval." ;
+    sf:propertyName "seconds" ;
+    sf:type "integer" ;
+    sf:required false ;
+    sf:constraints "integer >= 1" ;
+    sf:example "300" .
+
+sfcore:schedulerCompletionDelayField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler completion delay" ;
+    skos:definition "Nonnegative integer delay in seconds after successful completion; required only when trigger.type is after_completion. Zero starts the next run as soon as the prior run completes." ;
+    sf:propertyName "delay_seconds" ;
+    sf:type "integer" ;
+    sf:required false ;
+    sf:constraints "integer >= 0" ;
+    sf:example "30" .
+
+sfcore:schedulerRetryPolicyField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler retry policy" ;
+    skos:definition "Optional policy for retrying failed scheduled runs with either trigger. Cancelled and interrupted runs are not retried and suspend scheduling. After retry exhaustion, after_completion is suspended; interval scheduling remains active for later intervals with a fresh retry budget for each future interval occurrence. Saving settings again reactivates a suspended schedule." ;
+    sf:propertyName "retry_policy" ;
+    sf:type "object" ;
+    sf:required false ;
+    sf:hasProperty
+        sfcore:schedulerMaxRetriesField,
+        sfcore:schedulerRetryDelayField .
+
+sfcore:schedulerMaxRetriesField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Maximum retries" ;
+    skos:definition "Number of additional attempts after the initial scheduled run fails. Zero disables retries." ;
+    sf:propertyName "max_retries" ;
+    sf:type "integer" ;
+    sf:required true ;
+    sf:constraints "integer >= 0" ;
+    sf:example "3" .
+
+sfcore:schedulerRetryDelayField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler retry delay" ;
+    skos:definition "Positive integer delay in seconds before each additional scheduled attempt." ;
+    sf:propertyName "retry_delay_seconds" ;
+    sf:type "integer" ;
+    sf:required true ;
+    sf:constraints "integer >= 1" ;
+    sf:example "30" .
+
+sfcore:schedulerSettingsField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler settings result field" ;
+    skos:definition "Canonical scheduler settings object returned by scheduler tools and stored under scheduler in the project configuration endpoint." ;
+    sf:propertyName "scheduler_settings" ;
+    sf:type "object" ;
+    sf:hasProperty
+        sfcore:schedulerEnabledField,
+        sfcore:schedulerExecutionModeField,
+        sfcore:schedulerTriggerField,
+        sfcore:schedulerRetryPolicyField .
+
+sfcore:configurationRevisionField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Configuration revision" ;
+    skos:definition "Concurrency token returned when scheduler settings are read. Pass it unchanged when saving; stale revisions are rejected." ;
+    sf:propertyName "configuration_revision" ;
+    sf:type "integer" ;
+    sf:required true ;
+    sf:constraints "integer >= 1" ;
+    sf:example "4" .
+
+sfcore:schedulerRuntimeField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler runtime state" ;
+    skos:definition "The project's single scheduler runtime record, or null if scheduling has not created one. Includes lifecycle, next due time, active work, retry count and diagnostic." ;
+    sf:propertyName "scheduler" ;
+    sf:type "object" .
+
+sfcore:schedulerOccurrencesField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler occurrences" ;
+    skos:definition "Recent trigger occurrences and their due times, attempts, launch association and status." ;
+    sf:propertyName "occurrences" ;
+    sf:type "array" ;
+    sf:items sfcore:schedulerOccurrenceItemParameter .
+
+sfcore:schedulerRunHistoryField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler run history" ;
+    skos:definition "A page of workflow launches for this project, including manual and scheduler-triggered runs, ordered newest first. Each entry reports its trigger, attempt, execution mode, timestamps, outcome, and redacted error when available." ;
+    sf:propertyName "run_history" ;
+    sf:type "array" ;
+    sf:items sfcore:schedulerRunHistoryItemParameter .
+
+sfcore:schedulerHistoryLimitField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler history page size result" ;
+    skos:definition "Requested maximum number of run-history entries in this response." ;
+    sf:propertyName "history_limit" ;
+    sf:type "integer" .
+
+sfcore:schedulerHistoryOffsetField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler history page offset result" ;
+    skos:definition "Zero-based offset used for this run-history page." ;
+    sf:propertyName "history_offset" ;
+    sf:type "integer" .

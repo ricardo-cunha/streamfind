@@ -25,7 +25,6 @@ struct ProjectSessionDto {
     std::string project_path;
     std::uintmax_t database_size_bytes{0};
     std::vector<std::string> plugins;
-    Json metadata = Json::object();
     Json result_store = Json::object();
     Json diagnostics = Json::array();
 };
@@ -38,7 +37,7 @@ inline void to_json(Json &json, const SessionDto &value) {
 inline void to_json(Json &json, const ProjectSessionDto &value) {
     json = Json{{"session_id", value.session_id}, {"project_path", value.project_path},
                 {"database_size_bytes", value.database_size_bytes},
-                {"plugins", value.plugins}, {"metadata", value.metadata},
+                {"plugins", value.plugins},
                 {"result_store", value.result_store}, {"diagnostics", value.diagnostics}};
 }
 

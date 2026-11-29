@@ -13,7 +13,6 @@ sfcore:create
     sf:availableInPlugin sfcore:streamfind ;
     sf:hasParameter
         sfcore:projectPathParameter,
-        sfcore:projectMetadataCreateParameter,
         sfcore:workflowMetadataParameter ;
     sf:returns sfcore:projectDescriptorResult ;
     sf:mutatesProject true .
@@ -23,9 +22,9 @@ sfcore:describe
     skos:inScheme sfcore:scheme ;
     sf:commandId "describe" ;
     skos:prefLabel "Describe a project" ;
-    skos:definition "Inspect a persisted project's identity, derived plugins, project metadata, saved workflow, schema version, and creation information without changing it. Use this as the normal first read after create or before other work." ;
+    skos:definition "Inspect a persisted project's deterministic identity, derived plugins, saved workflow, schema version, and creation information without changing it. Use this as the normal first read after create or before other work." ;
     sf:category "project-management" ;
-    sf:guidance "Call describe with the same project_path used by create. If the project does not exist, do not guess metadata; create it or correct the path." ;
+    sf:guidance "Call describe with the same project_path used by create. If the project does not exist, create it or correct the path." ;
     sf:availableInPlugin sfcore:streamfind ;
     sf:hasParameter sfcore:projectPathParameter ;
     sf:returns sfcore:projectDescriptorResult ;
@@ -54,38 +53,57 @@ sfcore:getPlugins
     sf:returns sfcore:pluginsResult ;
     sf:mutatesProject false .
 
-sfcore:getMetadata
+sfcore:getSchedulerSettings
     a sf:ApiCommand ;
     skos:inScheme sfcore:scheme ;
-    sf:commandId "get_project_metadata" ;
-    skos:prefLabel "Read project metadata" ;
-    skos:definition "Return user-defined project metadata owned by the .sf project workspace. Use describe for the deterministic project descriptor; workflow name and description are in workflow.metadata." ;
+    sf:commandId "get_scheduler_settings" ;
+    skos:prefLabel "Read scheduler settings" ;
+    skos:definition "Read the project's single scheduler settings object persisted in project.duckdb, together with the configuration_revision concurrency token required when replacing the settings." ;
     sf:category "project-management" ;
+    sf:guidance "Returns {scheduler_settings, configuration_revision}. scheduler_settings is the canonical settings object also used by the app and CLI; it contains enabled, execution_mode, trigger, and optional retry_policy. Call this immediately before set_scheduler_settings and pass configuration_revision unchanged. New projects are disabled by default. interval starts after its period; after_completion starts immediately when activated and repeats after a successful run plus delay_seconds. Workflow watcher, conditional, and loop behavior belongs to workflow nodes." ;
     sf:availableInPlugin sfcore:streamfind ;
     sf:hasParameter sfcore:projectPathParameter ;
-    sf:returns sfcore:metadataResult ;
+    sf:returns sfcore:schedulerSettingsResult ;
     sf:mutatesProject false .
 
-sfcore:setMetadata
+sfcore:setSchedulerSettings
     a sf:ApiCommand ;
     skos:inScheme sfcore:scheme ;
-    sf:commandId "set_project_metadata" ;
-    skos:prefLabel "Set project metadata" ;
-    skos:definition "Replace user-defined metadata stored on the .sf project workspace. This does not modify workflow metadata, operations, or connections." ;
-    sf:guidance "Use workflow metadata tools for workflow names and descriptions. Future scheduler settings will belong to the separate project configuration layer." ;
+    sf:commandId "set_scheduler_settings" ;
+    skos:prefLabel "Set scheduler settings" ;
+    skos:definition "Replace the project's complete canonical scheduler settings object using the current configuration_revision. Settings are stored in project.duckdb independently of workflow metadata and workflow revisions; a stale revision is rejected." ;
+    sf:category "project-management" ;
+    sf:guidance "Call get_scheduler_settings first and pass its configuration_revision unchanged. Submit the complete scheduler_settings object: enabled (boolean), execution_mode (detailed|pipeline), and exactly one trigger: {type: interval, seconds: positive integer} or {type: after_completion, delay_seconds: nonnegative integer}. Optional retry_policy is {max_retries: nonnegative integer, retry_delay_seconds: positive integer}; max_retries counts additional attempts and zero disables retries. Retry policy applies to scheduled failures for either trigger; cancelled and interrupted runs are not retried and suspend scheduling. Saving settings again reactivates a suspended schedule. Settings may be saved during a scheduled occurrence: that occurrence and its bounded retries retain the original definition, then the replacement is applied for the next recurrence. Disabling prevents future admissions while the active run finishes. Do not submit a schedules array, configuration_schema_version, configuration_revision inside scheduler_settings, workflow_id, or schedule identifiers. The service manages identifiers. Saving replaces all scheduler settings atomically. Runs for a project never overlap; missed interval deadlines coalesce to one run after the active run finishes." ;
     sf:availableInPlugin sfcore:streamfind ;
     sf:hasParameter
         sfcore:projectPathParameter,
-        sfcore:projectMetadataParameter ;
-    sf:returns sfcore:metadataResult ;
+        sfcore:schedulerSettingsParameter,
+        sfcore:schedulerSettingsRevisionParameter ;
+    sf:returns sfcore:schedulerSettingsResult ;
     sf:mutatesProject true .
+
+sfcore:getSchedulerState
+    a sf:ApiCommand ;
+    skos:inScheme sfcore:scheme ;
+    sf:commandId "get_scheduler_state" ;
+    skos:prefLabel "Read scheduler status and run history" ;
+    skos:definition "Read one project's scheduler runtime state, recent trigger occurrences, and a page of run history without changing project data." ;
+    sf:category "project-management" ;
+    sf:guidance "Use get_scheduler_settings for the saved configuration. This command returns runtime lifecycle and next due time, active occurrence and launch details, recent occurrences, and newest-first run history. Page history with history_limit (1..1000, default 100) and history_offset (zero-based, default 0); increase the offset by the page size to retrieve older runs." ;
+    sf:availableInPlugin sfcore:streamfind ;
+    sf:hasParameter
+        sfcore:projectPathParameter,
+        sfcore:schedulerHistoryLimitParameter,
+        sfcore:schedulerHistoryOffsetParameter ;
+    sf:returns sfcore:schedulerStateResult ;
+    sf:mutatesProject false .
 
 sfcore:getWorkflowMetadata
     a sf:ApiCommand ;
     skos:inScheme sfcore:scheme ;
     sf:commandId "get_workflow_metadata" ;
     skos:prefLabel "Read workflow metadata" ;
-    skos:definition "Return metadata attached to the saved workflow definition, including its name and description. This is distinct from user-defined project metadata." ;
+    skos:definition "Return descriptive metadata attached to the saved workflow definition, including its name and description." ;
     sf:category "workflow-planning" ;
     sf:availableInPlugin sfcore:streamfind ;
     sf:hasParameter sfcore:projectPathParameter ;
@@ -248,7 +266,7 @@ sfcore:copy
     skos:inScheme sfcore:scheme ;
     sf:commandId "copy" ;
     skos:prefLabel "Copy a project" ;
-    skos:definition "Copy a complete persisted project, including metadata, workflow, analyses, cached tables, and audit information, to a destination database." ;
+    skos:definition "Create a new project at the destination and copy the source project's saved workflow definition, including workflow metadata, operation nodes, connections, and layout. The destination starts with default project configuration and no copied execution history or published results." ;
     sf:availableInPlugin sfcore:streamfind ;
     sf:hasParameter
         sfcore:projectPathParameter,
@@ -374,14 +392,38 @@ sfcore:projectDescriptorResult
     sf:availableInPlugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project descriptor" ;
-    skos:definition "Project identity, derived plugins, metadata, workflow, table list, and cache summary." ;
+    skos:definition "Project identity, derived plugins, workflow, schema and framework versions, creation information, table list, and cache summary." ;
     sf:type "table" ;
     sf:hasProperty
-        sfcore:metadataObjectColumn,
         sfcore:schemaVersionColumn,
         sfcore:frameworkVersionColumn,
         sfcore:createdAtColumn,
         sfcore:projectWorkflowColumn .
+
+sfcore:schedulerSettingsResult
+    a sf:ApiCommandResult ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler settings result" ;
+    skos:definition "Object returned by get_scheduler_settings and set_scheduler_settings. It has scheduler_settings (the complete canonical settings object) and configuration_revision (the next concurrency token to use for a later update)." ;
+    sf:type "object" ;
+    sf:hasProperty
+        sfcore:schedulerSettingsField,
+        sfcore:configurationRevisionField .
+
+sfcore:schedulerStateResult
+    a sf:ApiCommandResult ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler runtime state result" ;
+    skos:definition "Read-only snapshot with scheduler (null before the project has a runtime record), recent occurrences, newest-first run_history, history_limit, and history_offset." ;
+    sf:type "object" ;
+    sf:hasProperty
+        sfcore:schedulerRuntimeField,
+        sfcore:schedulerOccurrencesField,
+        sfcore:schedulerRunHistoryField,
+        sfcore:schedulerHistoryLimitField,
+        sfcore:schedulerHistoryOffsetField .
 
 sfcore:validationResult
     a sf:ApiCommandResult ;
@@ -408,7 +450,7 @@ sfcore:metadataResult
     sf:availableInPlugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Metadata object result" ;
-    skos:definition "One metadata JSON object serialized in the metadata column, returned by a project- or workflow-metadata read or update." ;
+    skos:definition "The descriptive metadata JSON object attached to the saved workflow and returned by workflow metadata read or update commands." ;
     sf:type "table" ;
     sf:hasProperty sfcore:metadataObjectColumn .
 

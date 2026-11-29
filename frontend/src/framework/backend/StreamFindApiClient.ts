@@ -17,6 +17,7 @@ import type {
   DependencyDescriptor,
   DependencyInstallResult,
   WorkflowDemoMetadata,
+  SchedulerSettingsSnapshot,
 } from './protocol';
 
 export type { ProjectSession, ServiceCapabilities } from './protocol';
@@ -339,6 +340,30 @@ export class StreamFindApiClient {
     return response.json() as Promise<ProjectSession>;
   }
 
+  async schedulerSettings(sessionId: string): Promise<SchedulerSettingsSnapshot> {
+    const response = await fetch(`${this.baseUrl}/projects/${encodeURIComponent(sessionId)}/configuration`);
+    const result = (await response.json()) as SchedulerSettingsSnapshot & { error?: string };
+    if (!response.ok) throw new Error(result.error || `Scheduler settings request failed (${response.status})`);
+    return result;
+  }
+
+  async setSchedulerSettings(
+    sessionId: string,
+    configuration: SchedulerSettingsSnapshot,
+  ): Promise<SchedulerSettingsSnapshot> {
+    const response = await fetch(`${this.baseUrl}/projects/${encodeURIComponent(sessionId)}/configuration`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        configuration_revision: configuration.configuration_revision,
+        scheduler_settings: configuration.scheduler_settings,
+      }),
+    });
+    const result = (await response.json()) as SchedulerSettingsSnapshot & { error?: string };
+    if (!response.ok) throw new Error(result.error || `Scheduler settings save failed (${response.status})`);
+    return result;
+  }
+
   async copyProject(sessionId: string, destinationProjectPath: string): Promise<void> {
     const response = await fetch(`${this.baseUrl}/projects/${encodeURIComponent(sessionId)}/copy`, {
       method: 'POST',
@@ -614,19 +639,23 @@ export class StreamFindApiClient {
     return result;
   }
 
-  async runWorkflow(sessionId: string): Promise<WorkflowStateResponse> {
-    return this.workflowAction<WorkflowStateResponse>(sessionId, 'run');
+  async runWorkflow(sessionId: string, executionMode: 'detailed' | 'pipeline' = 'detailed'): Promise<WorkflowStateResponse> {
+    return this.workflowAction<WorkflowStateResponse>(sessionId, 'run', { execution_mode: executionMode });
   }
 
   async cancelWorkflow(sessionId: string): Promise<WorkflowStateResponse> {
     return this.workflowAction<WorkflowStateResponse>(sessionId, 'cancel');
   }
 
-  private async workflowAction<T extends WorkflowStateResponse>(sessionId: string, action: string): Promise<T> {
+  private async workflowAction<T extends WorkflowStateResponse>(
+    sessionId: string,
+    action: string,
+    request: Record<string, unknown> = {},
+  ): Promise<T> {
     const response = await fetch(`${this.baseUrl}/projects/${encodeURIComponent(sessionId)}/workflow/${action}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify(request),
     });
     if (!response.ok) throw new Error(`Workflow ${action} request failed (${response.status})`);
     return response.json() as Promise<T>;

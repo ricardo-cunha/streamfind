@@ -92,7 +92,7 @@ int run() {
     consumer_definition.input_ports.push_back({"input", "test.table", "one", "table", {"table"}, false});
     operations.register_operation(streamfind::Operation(consumer_definition));
 
-    auto project = streamfind::Project::create({path, {{"owner", "test"}}});
+    auto project = streamfind::Project::create({path, {}});
 
     auto incremental_workflow = project.get_workflow();
     incremental_workflow.operations.push_back({"1", "test.consumer", {streamfind::Json::object()},
@@ -201,9 +201,8 @@ int run() {
         std::cerr << "workflow execution table API failed\n";
         return 1;
     }
-    const auto metadata = project.get_metadata();
-    if (metadata.at("owner") != "test") {
-        std::cerr << "metadata API failed\n";
+    if (project.info().schema_version != 6) {
+        std::cerr << "project schema version is incorrect\n";
         return 1;
     }
     try {
@@ -273,8 +272,7 @@ int run() {
     }
     project.close();
     auto reopened = streamfind::Project::open({path, {}});
-    if (reopened.get_plugins().size() != 1 ||
-        reopened.get_metadata().at("owner") != "test") {
+    if (reopened.get_plugins().size() != 1 || reopened.info().schema_version != 6) {
         std::cerr << "project reopen failed\n";
         return 1;
     }

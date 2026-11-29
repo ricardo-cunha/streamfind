@@ -129,7 +129,6 @@ Native C++ preview packages are available from the
 ```cpp
 streamfind::ProjectOptions options{
     "project.duckdb",
-    streamfind::Json{{"name", "demo"}},
     streamfind::Json::object()
 };
 auto project = streamfind::Project::create(options);
@@ -137,16 +136,15 @@ auto project = streamfind::Project::create(options);
 
 Canonical methods use these prefixes:
 
-- `get_*`: read project state, metadata, workflow, cache, audit, identity, or
+- `get_*`: read project state, configuration, workflow metadata, cache, audit, identity, or
   database path.
-- `set_*`: mutate metadata, workflow, or cache entries.
+- `set_*`: update project configuration, workflow metadata/definition, or cache entries.
 - `run_*`: execute one method or the persisted workflow.
 - `delete_*`: remove project-owned cache data.
 
 Canonical `Project` methods:
 
 ```text
-get_metadata() / set_metadata(Json)
 get_database_path()
 get_plugins()
 validate()
@@ -162,7 +160,7 @@ close()
 
 `Project` is move-only and owns its native DuckDB state. `close()` marks the
 handle closed; later operations fail. Destruction closes the handle as well.
-`ProjectOptions` initializes project and workflow metadata; it does not assign
+`ProjectOptions` initializes workflow metadata; it does not assign
 plugins. `get_plugins()` derives the project's plugin list from operation IDs
 in its persisted workflow, so a new empty project has no plugins until workflow
 nodes are added.
@@ -180,8 +178,8 @@ Canonical commands are:
 
 ```text
 create, describe, validate
-get_project_metadata, set_project_metadata
 get_workflow_metadata, set_workflow_metadata
+get_project_configuration, set_project_configuration
 get_project_plugins
 get_workflow, set_workflow, validate_workflow, run_workflow
 add_operation, connect_operations, get_result_inventory
@@ -190,7 +188,7 @@ get_audit_trail
 close
 ```
 
-`set_project_metadata`, `set_workflow_metadata`, `set_workflow`, and `run_workflow`
+`set_project_configuration`, `set_workflow_metadata`, `set_workflow`, and `run_workflow`
 and `copy` require a writable project. `get_*`, `describe`, and validation
 commands are read-only.
 

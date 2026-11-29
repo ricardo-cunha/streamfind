@@ -53,10 +53,9 @@ void run() {
     std::filesystem::remove(second_path);
     const auto &first_spec = expected.at("databases").at(0);
     const auto &second_spec = expected.at("databases").at(1);
-    ProjectOptions first_options{first_path, {{"owner", "project-a"}}};
-    ProjectOptions second_options{second_path, {{"owner", "project-b"}}};
+    ProjectOptions first_options{first_path, {}};
+    ProjectOptions second_options{second_path, {}};
     auto first = Project::create(first_options);
-    first.set_metadata({{"owner", "project-a"}});
     const auto schema = plugin_schema_fixture();
     bool missing_plugin_table_rejected = false;
     try {
@@ -101,7 +100,6 @@ void run() {
     }
     if (!same_file_rejected) throw std::runtime_error("second project was accepted in one DuckDB file");
     auto second = Project::create(second_options);
-    second.set_metadata({{"owner", "project-b"}});
         first.close();
     second.close();
     auto reopened_first = Project::open(first_options);

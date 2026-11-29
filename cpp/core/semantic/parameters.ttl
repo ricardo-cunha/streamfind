@@ -61,34 +61,86 @@ sfcore:pluginParameter
     sf:constraints "mass_spec|raman|sensors|streamfind" ;
     sf:example "mass_spec" .
 
-sfcore:projectMetadataParameter
+sfcore:schedulerSettingsParameter
     a sf:Parameter ;
     sf:availableInPlugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Project metadata" ;
-    skos:definition "User-defined annotations stored on the .sf project workspace. Separate from workflow metadata and future operational project configuration. Each stored value must be a JSON scalar." ;
+    skos:prefLabel "Scheduler settings" ;
+    skos:definition "The complete canonical scheduler settings object accepted by the app, CLI, and MCP setter. Required keys are enabled (boolean, default false), execution_mode (detailed or pipeline), and trigger (exactly one interval or after_completion object). Optional retry_policy applies to failed scheduled runs for either trigger; max_retries counts additional attempts and zero disables retries. Cancelled and interrupted runs are not retried and suspend scheduling. Settings may be changed during an active scheduled occurrence; that occurrence and its bounded retries retain their original definition, and the replacement applies after the occurrence reaches a final outcome. Disabling prevents future admissions while the active run finishes. Interval deadlines missed during an active run coalesce into one run after completion, and runs for one project never overlap. Workflow and schedule identifiers are service-managed and must not be supplied." ;
+    sf:type "object" ;
+    sf:required true ;
+    sf:default "{\"enabled\":false,\"execution_mode\":\"detailed\",\"trigger\":{\"type\":\"interval\",\"seconds\":300}}" ;
+    sf:example "{\"enabled\":true,\"execution_mode\":\"detailed\",\"trigger\":{\"type\":\"interval\",\"seconds\":300},\"retry_policy\":{\"max_retries\":3,\"retry_delay_seconds\":30}}" ;
+    sf:hasProperty
+        sfcore:schedulerEnabledField,
+        sfcore:schedulerExecutionModeField,
+        sfcore:schedulerTriggerField,
+        sfcore:schedulerRetryPolicyField .
+
+sfcore:schedulerSettingsRevisionParameter
+    a sf:Parameter ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler settings revision" ;
+    skos:definition "Current configuration_revision returned by get_scheduler_settings or scheduler get. Pass it unchanged to set_scheduler_settings or scheduler set so concurrent edits do not silently overwrite one another; stale revisions are rejected." ;
+    sf:type "integer" ;
+    sf:required true ;
+    sf:default "" ;
+    sf:constraints "integer >= 1" ;
+    sf:example "1" .
+
+sfcore:schedulerHistoryLimitParameter
+    a sf:Parameter ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler history page size" ;
+    skos:definition "Maximum number of newest run-history entries returned by get_scheduler_state. Values are bounded to keep status responses manageable." ;
+    sf:type "integer" ;
+    sf:required false ;
+    sf:default "100" ;
+    sf:constraints "integer >= 1 and <= 1000" ;
+    sf:example "100" .
+
+sfcore:schedulerHistoryOffsetParameter
+    a sf:Parameter ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler history offset" ;
+    skos:definition "Zero-based offset into run history ordered newest first. Add the page size to the previous offset to request the next older page." ;
+    sf:type "integer" ;
+    sf:required false ;
+    sf:default "0" ;
+    sf:constraints "integer >= 0" ;
+    sf:example "100" .
+
+sfcore:schedulerOccurrenceItemParameter
+    a sf:Parameter ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler occurrence item" ;
+    skos:definition "One persisted trigger occurrence, including its key, due time, status, attempt and associated launch when admitted." ;
     sf:type "object" ;
     sf:required true ;
     sf:default "{}" ;
-    sf:example "{\"owner\":\"research\"}" .
+    sf:example "{\"status\":\"completed\",\"attempt\":1}" .
 
-sfcore:projectMetadataCreateParameter
+sfcore:schedulerRunHistoryItemParameter
     a sf:Parameter ;
     sf:availableInPlugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Initial project metadata" ;
-    skos:definition "Optional user-defined annotations for a new project workspace. Each value must be a JSON scalar; this field does not configure the workflow or scheduler." ;
+    skos:prefLabel "Scheduler run history item" ;
+    skos:definition "One workflow launch record with trigger, attempt, execution mode, timestamps, outcome and redacted error." ;
     sf:type "object" ;
-    sf:required false ;
+    sf:required true ;
     sf:default "{}" ;
-    sf:example "{\"owner\":\"research\"}" .
+    sf:example "{\"trigger_kind\":\"interval\",\"outcome\":\"completed\"}" .
 
 sfcore:workflowMetadataParameter
     a sf:Parameter ;
     sf:availableInPlugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow metadata" ;
-    skos:definition "JSON metadata attached to the saved workflow definition, including its required name and description. Distinct from project metadata; replacing it does not modify operations or connections." ;
+    skos:definition "Descriptive JSON metadata attached to the saved workflow definition, including its required name and description. Replacing it does not modify operations or connections." ;
     sf:type "object" ;
     sf:required false ;
     sf:default "{}" ;

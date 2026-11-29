@@ -3,6 +3,7 @@
 #include "streamfind/export.hpp"
 #include "streamfind/data_proxy_protocol.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -28,7 +29,6 @@ STREAMFIND_CORE_API ServiceProjectAttachment attach_project(
 
 STREAMFIND_CORE_API ServiceProjectAttachment create_project(
     const std::filesystem::path &project_path,
-    const data_proxy::Json &metadata = data_proxy::Json::object(),
     const data_proxy::Json &workflow_metadata = data_proxy::Json::object());
 
 STREAMFIND_CORE_API data_proxy::Json get_workflow(const ServiceProjectAttachment &attachment);
@@ -77,9 +77,13 @@ STREAMFIND_CORE_API data_proxy::Json save_workflow(
     const ServiceProjectAttachment &attachment, const data_proxy::Json &workflow);
 
 STREAMFIND_CORE_API data_proxy::Json get_project(const ServiceProjectAttachment &attachment);
-STREAMFIND_CORE_API data_proxy::Json set_metadata(
-    const ServiceProjectAttachment &attachment,
-    const data_proxy::Json &metadata);
+STREAMFIND_CORE_API data_proxy::Json get_project_configuration(const ServiceProjectAttachment &attachment);
+STREAMFIND_CORE_API data_proxy::Json get_scheduler_state(
+    const ServiceProjectAttachment &attachment, std::size_t history_limit = 100,
+    std::size_t history_offset = 0);
+STREAMFIND_CORE_API data_proxy::Json set_project_configuration(
+    const ServiceProjectAttachment &attachment, const data_proxy::Json &configuration,
+    std::int64_t configuration_revision);
 STREAMFIND_CORE_API data_proxy::Json get_audit_trail(
     const ServiceProjectAttachment &attachment);
 STREAMFIND_CORE_API data_proxy::Json copy_project(

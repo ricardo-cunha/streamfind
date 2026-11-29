@@ -306,11 +306,42 @@ Json tools() {
         {"properties", Json{{"name", Json{{"type", "string"}, {"minLength", 1}}},
                              {"description", Json{{"type", "string"}, {"minLength", 1}}}}},
         {"description", "Metadata belonging to the saved workflow definition, including its name and description. Replacing this object changes workflow.metadata only, not operations or connections."}};
-    const Json project_metadata_schema = Json{{"type", "object"},
-        {"additionalProperties", Json{{"type", Json::array({"string", "number", "boolean", "null"})}}},
-        {"description", "User-defined project-level metadata for the .sf workspace. Values must be JSON scalars. Separate from workflow metadata and future operational project configuration."}};
+    const Json retry_policy_schema = Json{{"type", "object"}, {"additionalProperties", false},
+        {"description", "Optional policy for failed scheduled workflow runs. max_retries counts additional attempts after the first failure; zero disables retries. Retries wait retry_delay_seconds between attempts. Cancelled or interrupted runs are not retried and suspend scheduling."},
+        {"required", Json::array({"max_retries", "retry_delay_seconds"})},
+        {"properties", Json{
+            {"max_retries", Json{{"type", "integer"}, {"minimum", 0},
+                {"description", "Number of additional attempts after the initial scheduled run fails. Use 0 to disable retries."}}},
+            {"retry_delay_seconds", Json{{"type", "integer"}, {"minimum", 1},
+                {"description", "Positive delay in seconds before each retry attempt."}}}}}};
+    const Json trigger_schema = Json{{"oneOf", Json::array({
+        Json{{"type", "object"}, {"additionalProperties", false},
+             {"description", "Run on a fixed interval. The first automatic run is due after this period. Missed interval deadlines coalesce while another run is active."},
+             {"required", Json::array({"type", "seconds"})},
+             {"properties", Json{{"type", Json{{"const", "interval"}, {"description", "Select fixed-interval scheduling."}}},
+                                  {"seconds", Json{{"type", "integer"}, {"minimum", 1},
+                                      {"description", "Interval period in seconds; must be a positive integer."}}}}}},
+        Json{{"type", "object"}, {"additionalProperties", false},
+             {"description", "Run immediately when scheduling is activated and again after each successful run plus this delay. If failures exhaust retry_policy, this trigger is suspended until settings are changed."},
+             {"required", Json::array({"type", "delay_seconds"})},
+             {"properties", Json{{"type", Json{{"const", "after_completion"}, {"description", "Select scheduling after successful workflow completion."}}},
+                                  {"delay_seconds", Json{{"type", "integer"}, {"minimum", 0},
+                                      {"description", "Delay in seconds after a successful scheduled run before the next run; zero means immediately."}}}}}}})},
+        {"description", "Choose exactly one trigger object: interval with seconds, or after_completion with delay_seconds."}};
+    const Json scheduler_settings_schema = Json{{"type", "object"}, {"additionalProperties", false},
+        {"description", "The complete scheduler settings object. This is the same object shown in the project settings UI and accepted by the CLI scheduler set command. Replace it as a whole; do not include configuration_schema_version, configuration_revision, schedules, workflow_id, or schedule IDs."},
+        {"required", Json::array({"enabled", "execution_mode", "trigger"})},
+        {"properties", Json{
+            {"enabled", Json{{"type", "boolean"}, {"default", false},
+                {"description", "Required boolean. Enables or disables automatic scheduling for this project's single saved workflow. Newly created projects default to false. A manual run remains available when disabled."}}},
+            {"execution_mode", Json{{"type", "string"}, {"enum", {"detailed", "pipeline"}}, {"default", "detailed"},
+                {"description", "Execution mode used by scheduled runs. detailed publishes node results during execution; pipeline publishes results when the workflow run ends."}}},
+            {"trigger", trigger_schema},
+            {"retry_policy", retry_policy_schema}}},
+        {"examples", Json::array({Json{{"enabled", true}, {"execution_mode", "detailed"},
+            {"trigger", Json{{"type", "interval"}, {"seconds", 300}}},
+            {"retry_policy", Json{{"max_retries", 3}, {"retry_delay_seconds", 30}}}}})}};
     const Json create_schema = schema(Json{{"project_path", project_path},
-                                           {"project_metadata", project_metadata_schema},
                                            {"workflow_metadata", workflow_metadata_schema}},
                                       Json::array({"project_path"}));
     const Json workflow_schema = schema(Json{{"project_path", project_path}, {"workflow", {{"type", "object"}}}},
@@ -358,7 +389,7 @@ Json tools() {
         const auto name = entry.value("name", "");
         if (name == "create") entry["inputSchema"] = create_schema;
         else if (name == "describe" || name == "connect" || name == "validate" ||
-            name == "get_project_plugins" || name == "get_project_metadata" ||
+            name == "get_project_plugins" ||
             name == "get_workflow_metadata" ||
             name == "get_workflow" || name == "create_workflow_execution" ||
             name == "get_execution" || name == "list_executions" ||
@@ -366,9 +397,22 @@ Json tools() {
             name == "get_audit_trail" || name == "get_result_inventory" ||
             name == "get_current_result_inventory" || name == "close")
             entry["inputSchema"] = project_path_schema;
-        else if (name == "set_project_metadata") entry["inputSchema"] = schema(
-            Json{{"project_path", project_path}, {"project_metadata", project_metadata_schema}},
-            Json::array({"project_path", "project_metadata"}));
+        else if (name == "get_scheduler_settings") entry["inputSchema"] = schema(
+            Json{{"project_path", Json{{"type", "string"},
+                {"description", "Path to the .sf project whose scheduler settings should be read. The project must be open or accessible to the running service."}}}},
+            Json::array({"project_path"}));
+        else if (name == "get_scheduler_state") entry["inputSchema"] = schema(
+            Json{{"project_path", project_path},
+                 {"history_limit", Json{{"type", "integer"}, {"minimum", 1}, {"maximum", 1000},
+                     {"default", 100}, {"description", "Maximum number of newest run-history entries to return."}}},
+                 {"history_offset", Json{{"type", "integer"}, {"minimum", 0}, {"default", 0},
+                     {"description", "Zero-based offset into run history ordered newest first. Increase by history_limit to fetch older pages."}}}},
+            Json::array({"project_path"}));
+        else if (name == "set_scheduler_settings") entry["inputSchema"] = schema(
+            Json{{"project_path", project_path}, {"scheduler_settings", scheduler_settings_schema},
+                 {"configuration_revision", Json{{"type", "integer"}, {"minimum", 1},
+                    {"description", "Current configuration_revision returned by get_scheduler_settings. Stale revisions are rejected."}}}},
+            Json::array({"project_path", "scheduler_settings", "configuration_revision"}));
         else if (name == "set_workflow_metadata") entry["inputSchema"] = schema(
             Json{{"project_path", project_path}, {"workflow_metadata", workflow_metadata_schema},
                  {"definition_revision", Json{{"type", "integer"}, {"minimum", 1},
@@ -392,8 +436,8 @@ Json tools() {
         else if (name == "get_workflow_execution") entry["inputSchema"] = workflow_execution_schema;
 
         if (name == "create") {
-            entry["description"] = "Create a new .sf project. Optionally supply project_metadata for workspace annotations and workflow_metadata for the initial workflow's name and description. Then add operation nodes or set the complete workflow.";
-            entry["_meta"]["streamfind"]["guidance"] = "Call create once with project_path. Use project_metadata only for workspace annotations, and workflow_metadata only for the saved workflow's name and description.";
+            entry["description"] = "Create a new .sf project workspace and its initial empty workflow. Optionally supply workflow_metadata for the workflow's name and description. Project configuration is initialized with scheduler settings disabled.";
+            entry["_meta"]["streamfind"]["guidance"] = "Call create once with project_path. Use workflow_metadata for the saved workflow's name and description. Use get_project_configuration or get_scheduler_settings to inspect project settings; scheduler settings are initialized Off.";
         } else if (name == "add_operation") {
             entry["description"] = "Add one configured operation node to the persisted workflow graph. The service assigns the next integer node ID automatically.";
             entry["_meta"]["streamfind"]["guidance"] = "The node ID is assigned as one greater than the highest integer ID already in the workflow. Add every node with its final parameters before connecting typed ports. Use get_operation to inspect the operation schema.";
@@ -403,13 +447,17 @@ Json tools() {
         } else if (name == "set_workflow") {
             entry["description"] = "Replace the complete saved workflow definition, including workflow metadata, operations, and typed connections.";
             entry["_meta"]["streamfind"]["guidance"] = "Read the latest workflow with get_workflow and preserve its definition_revision in the submitted workflow. A stale revision is rejected; reload and reconcile before retrying. For a metadata-only edit, use set_workflow_metadata so the operation graph is not resubmitted.";
-        } else if (name == "get_project_metadata") {
-            entry["description"] = "Read user-defined metadata for the .sf workspace. This is distinct from workflow metadata and from the deterministic project descriptor returned by describe.";
-        } else if (name == "set_project_metadata") {
-            entry["description"] = "Replace user-defined metadata for the .sf workspace. It does not change workflow metadata, operations, or connections; use set_workflow_metadata for the saved workflow's name or description.";
-            entry["_meta"]["streamfind"]["guidance"] = "Values must be JSON scalars. This stores user annotations only; future operational scheduler settings belong to project configuration.";
+        } else if (name == "get_scheduler_settings") {
+            entry["description"] = "Read the complete scheduler settings for a project's single saved workflow. Returns scheduler_settings (enabled, execution_mode, one trigger, and optional retry_policy) plus configuration_revision. Use this tool before setting or changing automatic scheduling; the project starts with scheduling disabled. This does not read or modify workflow nodes.";
+            entry["_meta"]["streamfind"]["guidance"] = "Use the returned scheduler_settings object as the canonical payload for both the app and CLI. Pass its configuration_revision unchanged to set_scheduler_settings. interval runs first after the configured period; after_completion runs immediately when activated, then after each successful run plus delay_seconds. The scheduler never overlaps runs; missed interval deadlines coalesce to one pending run. Workflow watcher, condition, and loop behavior belongs in workflow nodes.";
+        } else if (name == "get_scheduler_state") {
+            entry["description"] = "Read the project's scheduler runtime status, recent trigger occurrences, and a page of run history. Use get_scheduler_settings to read configuration or set_scheduler_settings to change it.";
+            entry["_meta"]["streamfind"]["guidance"] = "Returns scheduler (null when no runtime record exists, otherwise one project's status), occurrences, run_history, history_limit, and history_offset. Run history is ordered newest first; increase history_offset by history_limit to fetch older pages. history_limit defaults to 100 and must be 1..1000. Inspect lifecycle, next_due, active launch, retries, diagnostics, and terminal outcomes here. This tool is read-only.";
+        } else if (name == "set_scheduler_settings") {
+            entry["description"] = "Replace the project's complete scheduler settings object in project.duckdb. Supply scheduler_settings and the current configuration_revision returned by get_scheduler_settings. The setter validates the full object and rejects stale revisions.";
+            entry["_meta"]["streamfind"]["guidance"] = "First call get_scheduler_settings. Preserve the complete scheduler_settings object and edit only the desired fields, then pass the returned configuration_revision unchanged. Required fields: enabled (boolean), execution_mode (detailed|pipeline), and trigger (exactly {type: interval, seconds: positive integer} or {type: after_completion, delay_seconds: nonnegative integer}). Optional retry_policy is {max_retries: nonnegative integer, retry_delay_seconds: positive integer}; max_retries counts attempts after the initial failed scheduled run, and zero disables retries. Retry policy applies to scheduled failures with either trigger. Cancelled or interrupted runs are not retried and suspend scheduling; resaving settings reactivates it. Settings may be saved during a scheduled occurrence: that occurrence and its bounded retries keep the definition they started with, and the replacement takes effect after its final outcome. Disabling stops future automatic admissions while the active run finishes. Do not include configuration_schema_version, configuration_revision, schedules, workflow_id, or schedule IDs inside scheduler_settings. IDs are managed internally. Saving replaces the whole scheduler settings object. Scheduling is disabled by default; enabled=false does not change the workflow. A project never runs two workflow executions concurrently. Use workflow tools to edit nodes; use this tool only for run timing and execution mode.";
         } else if (name == "get_workflow_metadata") {
-            entry["description"] = "Read metadata attached to the saved workflow definition, including its name and description. Distinct from project metadata.";
+            entry["description"] = "Read metadata attached to the saved workflow definition, including its name and description.";
         } else if (name == "set_workflow_metadata") {
             entry["description"] = "Replace only metadata on the saved workflow definition, such as its name and description. Operations and connections are preserved.";
             entry["_meta"]["streamfind"]["guidance"] = "Call get_workflow immediately before this tool and pass its definition_revision. Supply the complete workflow_metadata object, including name and description. The update is revision-checked and preserves operations, connections, layout, and workflow result provenance.";
@@ -437,8 +485,9 @@ Json tools() {
 
 const char *command(const std::string &name) {
     static const std::array commands = {
-        "create", "describe", "validate", "get_project_plugins", "get_project_metadata",
-        "set_project_metadata", "get_workflow_metadata", "set_workflow_metadata",
+        "create", "describe", "validate", "get_project_plugins",
+        "get_workflow_metadata", "set_workflow_metadata",
+        "get_scheduler_settings", "set_scheduler_settings", "get_scheduler_state",
         "get_workflow", "get_workflow_execution", "transition_execution", "cancel_execution", "set_workflow", "validate_workflow",
         "run_workflow",
         "get_audit_trail", "copy", "close",
@@ -464,7 +513,7 @@ std::string interface_guidance() {
         "merges that result payload into the target operation parameters and validates "
         "the resulting parameter object. Do not infer dependencies from operation order "
         "or create next-operation edges.\n\n"
-        "Workflow metadata is descriptive and is edited independently with get_workflow_metadata/set_workflow_metadata; the setter preserves operations and connections and requires the current definition_revision. Project metadata is user-defined workspace annotation, distinct from workflow metadata and from the deterministic descriptor returned by describe. Scheduler settings will belong to the future project configuration layer. Use set_workflow only when changing the complete workflow definition. "
+        "Workflow metadata is descriptive and is edited independently with get_workflow_metadata/set_workflow_metadata; the setter preserves operations and connections and requires the current definition_revision. Project identity and capabilities are derived by describe; project-specific runtime settings belong in project configuration. Scheduler settings are edited with get_scheduler_settings/set_scheduler_settings, persisted in project.duckdb, and protected by configuration_revision. Scheduling is opt-in and disabled by default. The canonical scheduler_settings object is shared by the app, CLI, and MCP; it contains enabled, execution_mode, trigger, and optional retry_policy, with no schedules array or caller-supplied IDs. The scheduler decides when a workflow run starts; conditional and loop behavior belongs to workflow nodes. Use set_workflow only when changing the complete workflow definition. "
         "Recommended agent workflow: call tools/list to discover callable MCP tools and "
         "schemas; create or describe a project; discover canonical operations with get_operations "
         "and inspect their full schemas with get_operation; use add_operation and "
@@ -708,29 +757,51 @@ Json Session::handle(const Json &request) {
         }
     }
     if (name == "create" || name == "describe" || name == "validate" ||
-        name == "get_project_plugins" || name == "get_project_metadata" ||
-        name == "get_workflow_metadata" || name == "set_project_metadata" ||
+        name == "get_project_plugins" ||
+        name == "get_scheduler_settings" || name == "set_scheduler_settings" ||
+        name == "get_scheduler_state" ||
+        name == "get_workflow_metadata" ||
         name == "set_workflow_metadata" || name == "get_audit_trail") {
         try {
             const auto arguments = request.at("params").value("arguments", Json::object());
             const auto project_path = arguments.at("project_path").get<std::string>();
             if (name == "create") {
                 const auto attachment = service::create_project(
-                    path_from_utf8(project_path), arguments.value("project_metadata", Json::object()),
-                    arguments.value("workflow_metadata", Json::object()));
+                    path_from_utf8(project_path), arguments.value("workflow_metadata", Json::object()));
                 return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_project(attachment))}};
             }
             const auto attachment = service::attach_project(path_from_utf8(project_path));
+            if (name == "get_scheduler_state") {
+                const auto history_limit = arguments.value("history_limit", std::size_t{100});
+                const auto history_offset = arguments.value("history_offset", std::size_t{0});
+                if (history_limit == 0 || history_limit > 1000)
+                    throw Error(ErrorCode::InvalidArgument, "history_limit must be between 1 and 1000");
+                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(
+                    service::get_scheduler_state(attachment, history_limit, history_offset))}};
+            }
             if (name == "describe")
                 return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_project(attachment))}};
             if (name == "get_project_plugins")
                 return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_project(attachment).value("plugins", Json::array()))}};
-            if (name == "get_project_metadata")
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_project(attachment).value("metadata", Json::object()))}};
+            if (name == "get_scheduler_settings") {
+                const auto configuration = service::get_project_configuration(attachment);
+                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(Json{
+                    {"scheduler_settings", configuration.value("scheduler", Json::object())},
+                    {"configuration_revision", configuration.value("configuration_revision", std::int64_t{0})}})}};
+            }
+            if (name == "set_scheduler_settings") {
+                if (!arguments.contains("scheduler_settings") || !arguments.contains("configuration_revision"))
+                    throw Error(ErrorCode::InvalidArgument, "Scheduler settings update requires scheduler_settings and configuration_revision");
+                const Json configuration{{"configuration_schema_version", 2},
+                                         {"scheduler", arguments.at("scheduler_settings")}};
+                const auto saved = service::set_project_configuration(
+                    attachment, configuration, arguments.at("configuration_revision").get<std::int64_t>());
+                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(Json{
+                    {"scheduler_settings", saved.value("scheduler", Json::object())},
+                    {"configuration_revision", saved.value("configuration_revision", std::int64_t{0})}})}};
+            }
             if (name == "get_workflow_metadata")
                 return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_workflow(attachment).value("metadata", Json::object()))}};
-            if (name == "set_project_metadata")
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::set_metadata(attachment, arguments.at("project_metadata")).value("metadata", Json::object()))}};
             if (name == "set_workflow_metadata") {
                 if (!arguments.contains("workflow_metadata") || !arguments.contains("definition_revision"))
                     throw Error(ErrorCode::InvalidArgument, "Workflow metadata update requires workflow_metadata and definition_revision");
