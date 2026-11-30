@@ -608,12 +608,6 @@ Json Session::handle(const Json &request) {
         try {
             const auto arguments = request.at("params").value("arguments", Json::object());
             const auto project_path = arguments.at("project_path").get<std::string>();
-            if (name == "get_scheduler_settings" || name == "set_scheduler_settings" ||
-                name == "get_scheduler_state") {
-                const auto result = api::run_scheduler_command(name, arguments);
-                return {{"jsonrpc", "2.0"}, {"id", id},
-                        {"result", detail::operation_result(result)}};
-            }
             const auto attachment = service::attach_project(path_from_utf8(project_path));
             project_ = Json{{"project_path", project_path},
                             {"service_instance_id", attachment.service_instance_id},
@@ -752,33 +746,11 @@ Json Session::handle(const Json &request) {
         try {
             const auto arguments = request.at("params").value("arguments", Json::object());
             const auto project_path = arguments.at("project_path").get<std::string>();
-            if (name == "set_scheduler_settings") {
-                if (!arguments.contains("scheduler_settings") ||
-                    !arguments.at("scheduler_settings").is_object() ||
-                    !arguments.contains("configuration_revision") ||
-                    !arguments.at("configuration_revision").is_number_integer() ||
-                    arguments.at("configuration_revision").is_number_unsigned() &&
-                        arguments.at("configuration_revision").get<std::uint64_t>() >
-                            static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()) ||
-                    arguments.at("configuration_revision").get<std::int64_t>() < 1)
-                    throw Error(ErrorCode::InvalidArgument,
-                                "Scheduler settings update requires an object and a positive integer configuration_revision");
-            }
-            if (name == "get_scheduler_state") {
-                const auto validate_page_value = [&arguments](const char *field,
-                                                               std::uint64_t maximum) {
-                    if (!arguments.contains(field)) return;
-                    const auto &value = arguments.at(field);
-                    if (!value.is_number_integer() ||
-                        value.is_number_unsigned() && value.get<std::uint64_t>() > maximum ||
-                        !value.is_number_unsigned() &&
-                            (value.get<std::int64_t>() < 0 ||
-                             static_cast<std::uint64_t>(value.get<std::int64_t>()) > maximum))
-                        throw Error(ErrorCode::InvalidArgument,
-                                    std::string(field) + " must be a nonnegative integer in range");
-                };
-                validate_page_value("history_limit", 1000);
-                validate_page_value("history_offset", std::numeric_limits<std::size_t>::max());
+            if (name == "get_scheduler_settings" || name == "set_scheduler_settings" ||
+                name == "get_scheduler_state") {
+                const auto result = api::run_scheduler_command(name, arguments);
+                return {{"jsonrpc", "2.0"}, {"id", id},
+                        {"result", detail::operation_result(result)}};
             }
             if (name == "create") {
                 const auto attachment = service::create_project(
