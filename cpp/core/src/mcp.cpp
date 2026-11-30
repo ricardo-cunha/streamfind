@@ -810,30 +810,10 @@ Json Session::handle(const Json &request) {
         name == "cancel_execution") {
         try {
             const auto arguments = request.at("params").value("arguments", Json::object());
-            const auto project_path = arguments.at("project_path").get<std::string>();
-            const auto attachment = service::attach_project(path_from_utf8(project_path));
-            if (name == "cancel_execution")
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::cancel_workflow(attachment))}};
-            if (name == "transition_execution") {
-                const auto status = arguments.at("status").get<std::string>();
-                if (status == "running")
-                    service::start_workflow(attachment,
-                                            detail::requested_execution_mode(arguments));
-                else if (status == "cancelling" || status == "cancelled")
-                    service::cancel_workflow(attachment);
-                else
-                    throw Error(ErrorCode::InvalidArgument,
-                                "transition_execution status must be running, cancelling, or cancelled");
-            }
-            // The old execution rows are replaced by the service-owned
-            // workflow snapshot, which includes run, worker, progress, and
-            // cancellation state without reopening the project database.
-            auto snapshot = name == "get_workflow_execution" && arguments.contains("operation_instance")
-                ? service::operation_snapshot(attachment,
-                    detail::operation_instance_id(arguments.at("operation_instance")))
-                : service::workflow_snapshot(attachment);
-            snapshot["execution_model"] = "service_runtime";
-            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(snapshot)}};
+            const auto snapshot = api::run(
+                api::command_from_string(name), arguments, operations_);
+            return {{"jsonrpc", "2.0"}, {"id", id},
+                    {"result", detail::operation_result(snapshot)}};
         } catch (const std::exception &error) {
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
         }

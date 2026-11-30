@@ -153,9 +153,16 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
         const auto attachment = service::attach_project(detail::options_from_request(request).database_path.parent_path());
         return service::save_workflow(attachment, request.at("workflow"));
     }
-    case ProjectCommand::get_workflow_execution:
-        return service::workflow_snapshot(service::attach_project(
-            detail::options_from_request(request).database_path.parent_path()));
+    case ProjectCommand::get_workflow_execution: {
+        const auto attachment = service::attach_project(
+            detail::options_from_request(request).database_path.parent_path());
+        auto snapshot = request.contains("operation_instance")
+            ? service::operation_snapshot(
+                  attachment, detail::workflow_operation_id(request.at("operation_instance")))
+            : service::workflow_snapshot(attachment);
+        snapshot["execution_model"] = "service_runtime";
+        return snapshot;
+    }
     case ProjectCommand::create_workflow_execution: {
         const auto attachment = service::attach_project(
             detail::options_from_request(request).database_path.parent_path());
@@ -176,16 +183,23 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
             detail::options_from_request(request).database_path.parent_path());
         const auto status = request.at("status").get<std::string>();
         if (status == "running")
-            return service::start_workflow(attachment, request.value("execution_mode", std::string{"detailed"}));
-        if (status == "cancelling" || status == "cancelled")
-            return service::cancel_workflow(attachment);
-        throw Error(ErrorCode::InvalidArgument,
-                    "transition_execution supports running, cancelling, and cancelled through the service runtime");
+            service::start_workflow(attachment, request.value("execution_mode", std::string{"detailed"}));
+        else if (status == "cancelling" || status == "cancelled")
+            service::cancel_workflow(attachment);
+        else
+            throw Error(ErrorCode::InvalidArgument,
+                        "transition_execution supports running, cancelling, and cancelled through the service runtime");
+        auto snapshot = service::workflow_snapshot(attachment);
+        snapshot["execution_model"] = "service_runtime";
+        return snapshot;
     }
     case ProjectCommand::cancel_execution: {
         const auto attachment = service::attach_project(
             detail::options_from_request(request).database_path.parent_path());
-        return service::cancel_workflow(attachment);
+        service::cancel_workflow(attachment);
+        auto snapshot = service::workflow_snapshot(attachment);
+        snapshot["execution_model"] = "service_runtime";
+        return snapshot;
     }
 
     case ProjectCommand::add_operation: {

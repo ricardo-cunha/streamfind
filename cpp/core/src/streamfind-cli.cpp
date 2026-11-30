@@ -495,6 +495,45 @@ int main(int argc, char **argv) {
             std::cout << result.dump(2) << '\n';
             return finish(0);
         }
+        if (argc >= 4 && std::string(argv[1]) == "workflow" &&
+            std::string(argv[2]) == "execution") {
+            const std::string action(argv[3]);
+            const std::string command = action == "get" ? "get_workflow_execution" :
+                action == "cancel" ? "cancel_execution" :
+                action == "transition" ? "transition_execution" : "";
+            if (command.empty())
+                throw std::runtime_error("unknown workflow execution action: " + action);
+            streamfind::Json arguments = streamfind::Json::object();
+            for (int index = 4; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (index + 1 >= argc)
+                    throw std::runtime_error("missing value for workflow execution option: " + option);
+                const std::string value(argv[++index]);
+                if (option == "--project-path") arguments["project_path"] = value;
+                else if (option == "--operation-instance") {
+                    std::size_t consumed = 0;
+                    const auto instance = std::stoll(value, &consumed);
+                    if (consumed != value.size())
+                        throw std::runtime_error("--operation-instance must be an integer");
+                    arguments["operation_instance"] = instance;
+                } else if (option == "--status") arguments["status"] = value;
+                else if (option == "--execution-mode") arguments["execution_mode"] = value;
+                else throw std::runtime_error("unknown workflow execution option: " + option);
+            }
+            if (!arguments.contains("project_path"))
+                throw std::runtime_error("workflow execution command requires --project-path");
+            if (action == "transition" && !arguments.contains("status"))
+                throw std::runtime_error("workflow execution transition requires --status");
+            if (action != "transition" && arguments.contains("status"))
+                throw std::runtime_error("--status is only valid for workflow execution transition");
+            if (action != "transition" && arguments.contains("execution_mode"))
+                throw std::runtime_error("--execution-mode is only valid for workflow execution transition");
+            streamfind::OperationRegistry operation_registry;
+            const auto result = streamfind::api::run(
+                streamfind::api::command_from_string(command), arguments, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
         if (argc >= 2 && std::string(argv[1]) == "workflow") {
             if (argc < 3)
                 throw std::runtime_error("Usage: streamfind workflow get|validate|set|run --project-path <path> [options]");
