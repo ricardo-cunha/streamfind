@@ -402,6 +402,31 @@ int main(int argc, char **argv) {
             std::cout << streamfind::catalogue::query_operations(command, arguments).dump(2) << '\n';
             return finish(0);
         }
+        if (argc >= 2 && std::string(argv[1]) == "project") {
+            if (argc < 3)
+                throw std::runtime_error("Usage: streamfind project describe|validate|plugins --project-path <path>");
+            const std::string action(argv[2]);
+            const std::string command = action == "describe" ? "describe" :
+                action == "validate" ? "validate" :
+                action == "plugins" ? "get_project_plugins" : "";
+            if (command.empty())
+                throw std::runtime_error("unknown project action: " + action);
+            std::filesystem::path project_path;
+            for (int index = 3; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (option != "--project-path" || index + 1 >= argc)
+                    throw std::runtime_error("project command accepts only --project-path <path>");
+                project_path = std::filesystem::path(argv[++index]);
+            }
+            if (project_path.empty())
+                throw std::runtime_error("project command requires --project-path");
+            streamfind::OperationRegistry operation_registry;
+            const auto request = streamfind::Json{{"project_path", project_path.string()}};
+            const auto result = streamfind::api::run(
+                streamfind::api::command_from_string(command), request, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
         if (argc >= 2 && std::string(argv[1]) == "scheduler") {
             if (argc < 3) throw std::runtime_error(
                 "Usage: streamfind scheduler get --project-path <path>\n"

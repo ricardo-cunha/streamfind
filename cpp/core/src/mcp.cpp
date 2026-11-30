@@ -757,11 +757,24 @@ Json Session::handle(const Json &request) {
                     path_from_utf8(project_path), arguments.value("workflow_metadata", Json::object()));
                 return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_project(attachment))}};
             }
+            if (name == "describe" || name == "get_project_plugins" ||
+                name == "validate") {
+                const auto shared_result = api::run(
+                    api::command_from_string(name), arguments, operations_);
+                Json result = shared_result;
+                if (name == "describe" && shared_result.is_object() &&
+                    shared_result.contains("columns")) {
+                    result = Json::object();
+                    for (auto column = shared_result.at("columns").begin();
+                         column != shared_result.at("columns").end(); ++column) {
+                        if (column.value().is_array() && !column.value().empty())
+                            result[column.key()] = column.value().front();
+                    }
+                }
+                return {{"jsonrpc", "2.0"}, {"id", id},
+                        {"result", detail::operation_result(result)}};
+            }
             const auto attachment = service::attach_project(path_from_utf8(project_path));
-            if (name == "describe")
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_project(attachment))}};
-            if (name == "get_project_plugins")
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_project(attachment).value("plugins", Json::array()))}};
             if (name == "get_workflow_metadata")
                 return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_workflow(attachment).value("metadata", Json::object()))}};
             if (name == "set_workflow_metadata") {
@@ -776,8 +789,6 @@ Json Session::handle(const Json &request) {
             }
             if (name == "get_audit_trail")
                 return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_audit_trail(attachment))}};
-            if (name == "validate")
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::validate_workflow(attachment))}};
         } catch (const std::exception &error) {
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
         }
