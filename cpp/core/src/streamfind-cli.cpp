@@ -427,6 +427,74 @@ int main(int argc, char **argv) {
             std::cout << result.dump(2) << '\n';
             return finish(0);
         }
+        if (argc >= 4 && std::string(argv[1]) == "workflow" &&
+            std::string(argv[2]) == "operation" && std::string(argv[3]) == "add") {
+            std::filesystem::path project_path;
+            std::filesystem::path parameters_path;
+            std::filesystem::path inputs_path;
+            std::filesystem::path position_path;
+            std::string operation;
+            for (int index = 4; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (index + 1 >= argc)
+                    throw std::runtime_error("missing value for workflow operation option: " + option);
+                const std::string value(argv[++index]);
+                if (option == "--project-path") project_path = value;
+                else if (option == "--operation") operation = value;
+                else if (option == "--parameters-file") parameters_path = value;
+                else if (option == "--inputs-file") inputs_path = value;
+                else if (option == "--position-file") position_path = value;
+                else throw std::runtime_error("unknown workflow operation option: " + option);
+            }
+            if (project_path.empty() || operation.empty())
+                throw std::runtime_error("workflow operation add requires --project-path and --operation");
+            streamfind::Json arguments{{"project_path", project_path.string()},
+                                       {"operation", operation}};
+            const auto read_object = [](const std::filesystem::path &path, const char *name) {
+                if (path.empty()) return streamfind::Json::object();
+                std::ifstream input(path, std::ios::binary);
+                if (!input) throw std::runtime_error(std::string("could not open ") + name + " file: " + path.string());
+                auto value = streamfind::Json::parse(input);
+                if (!value.is_object()) throw std::runtime_error(std::string(name) + " file must contain a JSON object");
+                return value;
+            };
+            arguments["parameters"] = read_object(parameters_path, "parameters");
+            arguments["inputs"] = read_object(inputs_path, "inputs");
+            arguments["position"] = read_object(position_path, "position");
+            streamfind::OperationRegistry operation_registry;
+            const auto result = streamfind::api::run(
+                streamfind::api::ProjectCommand::add_operation, arguments, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
+        if (argc >= 4 && std::string(argv[1]) == "workflow" &&
+            std::string(argv[2]) == "connection" && std::string(argv[3]) == "add") {
+            streamfind::Json arguments = streamfind::Json::object();
+            for (int index = 4; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (index + 1 >= argc)
+                    throw std::runtime_error("missing value for workflow connection option: " + option);
+                const std::string value(argv[++index]);
+                if (option == "--project-path") arguments["project_path"] = value;
+                else if (option == "--source-operation" || option == "--target-operation") {
+                    std::size_t consumed = 0;
+                    const auto id = std::stoll(value, &consumed);
+                    if (consumed != value.size()) throw std::runtime_error(option + " must be an integer");
+                    arguments[option == "--source-operation" ? "source_operation" : "target_operation"] = id;
+                } else if (option == "--source-port") arguments["source_port"] = value;
+                else if (option == "--target-port") arguments["target_port"] = value;
+                else throw std::runtime_error("unknown workflow connection option: " + option);
+            }
+            for (const auto *field : {"project_path", "source_operation", "source_port",
+                                      "target_operation", "target_port"})
+                if (!arguments.contains(field))
+                    throw std::runtime_error(std::string("workflow connection add requires ") + field);
+            streamfind::OperationRegistry operation_registry;
+            const auto result = streamfind::api::run(
+                streamfind::api::ProjectCommand::connect_operations, arguments, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
         if (argc >= 2 && std::string(argv[1]) == "workflow") {
             if (argc < 3)
                 throw std::runtime_error("Usage: streamfind workflow get|validate|set|run --project-path <path> [options]");

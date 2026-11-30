@@ -49,7 +49,8 @@ std::string workflow_operation_id(const Json &value) {
 
 std::int64_t next_workflow_operation_id(const Json &workflow) {
     std::int64_t maximum = 0;
-    for (const auto &operation : workflow.value("operations", Json::array())) {
+    const auto operations = workflow.value("operations", Json::array());
+    for (const auto &operation : operations) {
         const auto id = operation.value("id", Json(nullptr));
         try {
             const auto text = id.is_string() ? id.get<std::string>()
@@ -60,6 +61,7 @@ std::int64_t next_workflow_operation_id(const Json &workflow) {
                 maximum = std::max(maximum, static_cast<std::int64_t>(parsed));
         } catch (const std::exception &) {}
     }
+    maximum = std::max(maximum, static_cast<std::int64_t>(operations.size()));
     if (maximum == std::numeric_limits<std::int64_t>::max())
         throw Error(ErrorCode::InvalidArgument, "workflow has no available integer operation id");
     return maximum + 1;
@@ -194,8 +196,6 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
         const auto attachment = service::attach_project(
             detail::options_from_request(request).database_path.parent_path());
         const auto workflow = service::get_workflow(attachment);
-        if (request.contains("operation_id"))
-            throw Error(ErrorCode::InvalidArgument, "operation_id is assigned automatically; omit it");
         auto updated = workflow;
         const auto assigned_id = detail::next_workflow_operation_id(updated);
         updated["operations"].push_back({{"id", assigned_id},

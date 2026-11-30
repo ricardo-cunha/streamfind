@@ -788,28 +788,8 @@ Json Session::handle(const Json &request) {
     if (name == "add_operation" || name == "connect_operations") {
         try {
             const auto arguments = request.at("params").value("arguments", Json::object());
-            const auto attachment = service::attach_project(path_from_utf8(arguments.at("project_path").get<std::string>()));
-            auto workflow = service::get_workflow(attachment);
-            if (name == "add_operation") {
-                if (arguments.contains("operation_id"))
-                    throw Error(ErrorCode::InvalidArgument, "operation_id is assigned automatically; omit it");
-                const auto operation_id = detail::next_workflow_operation_id(workflow);
-                workflow["operations"].push_back({
-                    {"id", operation_id},
-                    {"operation", arguments.at("operation")},
-                    {"parameters", arguments.value("parameters", Json::object())},
-                    {"inputs", arguments.value("inputs", Json::object())},
-                    {"position", arguments.value("position", Json::object())}});
-            } else {
-                workflow["connections"].push_back({
-                    {"source_operation", arguments.at("source_operation")},
-                    {"source_port", arguments.at("source_port")},
-                    {"target_operation", arguments.at("target_operation")},
-                    {"target_port", arguments.at("target_port")}});
-            }
-            auto saved = service::save_workflow(attachment, workflow);
-            if (name == "add_operation" && saved.is_object())
-                saved["assigned_operation_id"] = workflow.at("operations").back().at("id");
+            auto saved = api::run(
+                api::command_from_string(name), arguments, operations_);
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(saved)}};
         } catch (const std::exception &error) {
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
