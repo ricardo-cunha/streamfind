@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cerrno>
+#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -17,6 +18,7 @@
 #include <string>
 #include <vector>
 #include <thread>
+#include <type_traits>
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -363,6 +365,11 @@ int main(int argc, char **argv) {
                 "Use scheduler get first. The settings file contains the complete scheduler_settings object; "
                 "required fields are enabled, execution_mode, and trigger; retry_policy is optional.");
             const std::string action(argv[2]);
+            if (action != "get" && action != "status" && action != "set" &&
+                action != "--help" && action != "-h") {
+                throw std::runtime_error("unknown scheduler action: " + action +
+                                         " (expected get, status, or set)");
+            }
             if (action == "--help" || action == "-h" ||
                 (action == "set" && argc >= 4 &&
                  (std::string(argv[3]) == "--help" || std::string(argv[3]) == "-h"))) {
@@ -383,6 +390,17 @@ int main(int argc, char **argv) {
             std::int64_t revision = 0;
             std::size_t history_limit = 100;
             std::size_t history_offset = 0;
+            const auto parse_integer = [](const std::string &value, auto &result,
+                                          const std::string &option) {
+                using Value = std::remove_reference_t<decltype(result)>;
+                if (value.empty() || value.front() == '-')
+                    throw std::runtime_error(option + " must be a nonnegative integer");
+                Value parsed{};
+                const auto conversion = std::from_chars(value.data(), value.data() + value.size(), parsed);
+                if (conversion.ec != std::errc{} || conversion.ptr != value.data() + value.size())
+                    throw std::runtime_error(option + " must be a valid integer");
+                result = parsed;
+            };
             for (int index = 3; index < argc; ++index) {
                 const std::string option(argv[index]);
                 if ((option == "--project-path" || option == "--settings-file" || option == "--revision" ||
@@ -391,14 +409,33 @@ int main(int argc, char **argv) {
                     const std::string value(argv[++index]);
                     if (option == "--project-path") project_path = value;
                     else if (option == "--settings-file") settings_path = value;
-                    else if (option == "--revision") revision = std::stoll(value);
-                    else if (option == "--history-limit") history_limit = std::stoull(value);
-                    else history_offset = std::stoull(value);
+                    else if (option == "--revision") parse_integer(value, revision, option);
+                    else if (option == "--history-limit") parse_integer(value, history_limit, option);
+                    else parse_integer(value, history_offset, option);
                 } else {
                     throw std::runtime_error("unknown or incomplete scheduler option: " + option);
                 }
             }
             if (project_path.empty()) throw std::runtime_error("scheduler command requires --project-path");
+            if (action == "get" && (!settings_path.empty() || revision != 0 ||
+                                    history_limit != 100 || history_offset != 0))
+                throw std::runtime_error("scheduler get accepts only --project-path");
+            if (action == "status" && (!settings_path.empty() || revision != 0))
+                throw std::runtime_error("scheduler status accepts only --project-path, --history-limit, and --history-offset");
+            if (action == "set" && (history_limit != 100 || history_offset != 0))
+                throw std::runtime_error("scheduler set does not accept history options");
+            if (action == "set") {
+                if (settings_path.empty() || revision < 1)
+                    throw std::runtime_error("scheduler set requires --settings-file and --revision from scheduler get");
+            }
+            streamfind::Json scheduler_settings;
+            if (action == "set") {
+                std::ifstream input(settings_path);
+                if (!input) throw std::runtime_error("could not open scheduler settings file: " + settings_path.string());
+                scheduler_settings = streamfind::Json::parse(input);
+                if (!scheduler_settings.is_object())
+                    throw std::runtime_error("scheduler settings file must contain the complete scheduler_settings JSON object, not a CLI response envelope");
+            }
             const auto attachment = streamfind::service::attach_project(project_path);
             if (action == "status") {
                 std::cout << streamfind::service::get_scheduler_state(
@@ -414,13 +451,6 @@ int main(int argc, char **argv) {
                 return finish(0);
             }
             if (action == "set") {
-                if (settings_path.empty() || revision < 1)
-                    throw std::runtime_error("scheduler set requires --settings-file and --revision from scheduler get");
-                std::ifstream input(settings_path);
-                if (!input) throw std::runtime_error("could not open scheduler settings file: " + settings_path.string());
-                const auto scheduler_settings = streamfind::Json::parse(input);
-                if (!scheduler_settings.is_object())
-                    throw std::runtime_error("scheduler settings file must contain the complete scheduler_settings JSON object, not a CLI response envelope");
                 const auto configuration = streamfind::service::set_project_configuration(
                     attachment,
                     streamfind::Json{{"configuration_schema_version", 2}, {"scheduler", scheduler_settings}},
@@ -431,7 +461,7 @@ int main(int argc, char **argv) {
                 }.dump(2) << '\n';
                 return finish(0);
             }
-            throw std::runtime_error("unknown scheduler action: " + action + " (expected get, status, or set)");
+            throw std::runtime_error("unsupported scheduler action: " + action);
         }
         if (argc < 3 || std::string(argv[1]) != "service") {
             std::cout << "Usage: streamfind service start [--port <port>] [--json]\n"
