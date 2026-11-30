@@ -58,4 +58,8 @@ STREAMFIND_CORE_API ProjectCommand command_from_string(std::string_view name);
 STREAMFIND_CORE_API Json run(ProjectCommand command, const Json &request,
                              const OperationRegistry &registry);
 
+/** Execute a scheduler command from the canonical JSON contract used by CLI and MCP. */
+STREAMFIND_CORE_API Json run_scheduler_command(std::string_view command,
+                                              const Json &arguments);
+
 }

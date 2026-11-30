@@ -1,5 +1,6 @@
 #include "streamfind/service/service_discovery.hpp"
 #include "streamfind/service_runtime_client.hpp"
+#include "streamfind/api.hpp"
 
 #include <cstdlib>
 #include "streamfind/service_configuration.hpp"
@@ -436,29 +437,24 @@ int main(int argc, char **argv) {
                 if (!scheduler_settings.is_object())
                     throw std::runtime_error("scheduler settings file must contain the complete scheduler_settings JSON object, not a CLI response envelope");
             }
-            const auto attachment = streamfind::service::attach_project(project_path);
+            streamfind::Json arguments{{"project_path", project_path.string()}};
             if (action == "status") {
-                std::cout << streamfind::service::get_scheduler_state(
-                    attachment, history_limit, history_offset).dump(2) << '\n';
+                arguments["history_limit"] = history_limit;
+                arguments["history_offset"] = history_offset;
+                std::cout << streamfind::api::run_scheduler_command(
+                    "get_scheduler_state", arguments).dump(2) << '\n';
                 return finish(0);
             }
             if (action == "get") {
-                const auto configuration = streamfind::service::get_project_configuration(attachment);
-                std::cout << streamfind::Json{
-                    {"scheduler_settings", configuration.value("scheduler", streamfind::Json::object())},
-                    {"configuration_revision", configuration.value("configuration_revision", std::int64_t{0})}
-                }.dump(2) << '\n';
+                std::cout << streamfind::api::run_scheduler_command(
+                    "get_scheduler_settings", arguments).dump(2) << '\n';
                 return finish(0);
             }
             if (action == "set") {
-                const auto configuration = streamfind::service::set_project_configuration(
-                    attachment,
-                    streamfind::Json{{"configuration_schema_version", 2}, {"scheduler", scheduler_settings}},
-                    revision);
-                std::cout << streamfind::Json{
-                    {"scheduler_settings", configuration.value("scheduler", streamfind::Json::object())},
-                    {"configuration_revision", configuration.value("configuration_revision", std::int64_t{0})}
-                }.dump(2) << '\n';
+                arguments["scheduler_settings"] = scheduler_settings;
+                arguments["configuration_revision"] = revision;
+                std::cout << streamfind::api::run_scheduler_command(
+                    "set_scheduler_settings", arguments).dump(2) << '\n';
                 return finish(0);
             }
             throw std::runtime_error("unsupported scheduler action: " + action);

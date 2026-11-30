@@ -608,6 +608,12 @@ Json Session::handle(const Json &request) {
         try {
             const auto arguments = request.at("params").value("arguments", Json::object());
             const auto project_path = arguments.at("project_path").get<std::string>();
+            if (name == "get_scheduler_settings" || name == "set_scheduler_settings" ||
+                name == "get_scheduler_state") {
+                const auto result = api::run_scheduler_command(name, arguments);
+                return {{"jsonrpc", "2.0"}, {"id", id},
+                        {"result", detail::operation_result(result)}};
+            }
             const auto attachment = service::attach_project(path_from_utf8(project_path));
             project_ = Json{{"project_path", project_path},
                             {"service_instance_id", attachment.service_instance_id},
@@ -799,33 +805,10 @@ Json Session::handle(const Json &request) {
                 return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_project(attachment))}};
             }
             const auto attachment = service::attach_project(path_from_utf8(project_path));
-            if (name == "get_scheduler_state") {
-                const auto history_limit = arguments.value("history_limit", std::size_t{100});
-                const auto history_offset = arguments.value("history_offset", std::size_t{0});
-                if (history_limit == 0 || history_limit > 1000)
-                    throw Error(ErrorCode::InvalidArgument, "history_limit must be between 1 and 1000");
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(
-                    service::get_scheduler_state(attachment, history_limit, history_offset))}};
-            }
             if (name == "describe")
                 return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_project(attachment))}};
             if (name == "get_project_plugins")
                 return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_project(attachment).value("plugins", Json::array()))}};
-            if (name == "get_scheduler_settings") {
-                const auto configuration = service::get_project_configuration(attachment);
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(Json{
-                    {"scheduler_settings", configuration.value("scheduler", Json::object())},
-                    {"configuration_revision", configuration.value("configuration_revision", std::int64_t{0})}})}};
-            }
-            if (name == "set_scheduler_settings") {
-                const Json configuration{{"configuration_schema_version", 2},
-                                         {"scheduler", arguments.at("scheduler_settings")}};
-                const auto saved = service::set_project_configuration(
-                    attachment, configuration, arguments.at("configuration_revision").get<std::int64_t>());
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(Json{
-                    {"scheduler_settings", saved.value("scheduler", Json::object())},
-                    {"configuration_revision", saved.value("configuration_revision", std::int64_t{0})}})}};
-            }
             if (name == "get_workflow_metadata")
                 return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_workflow(attachment).value("metadata", Json::object()))}};
             if (name == "set_workflow_metadata") {

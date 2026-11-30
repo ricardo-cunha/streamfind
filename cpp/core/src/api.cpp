@@ -349,4 +349,73 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
     throw Error(ErrorCode::InvalidArgument, "Unsupported Project command");
 }
 
+Json run_scheduler_command(std::string_view command, const Json &arguments) {
+    if (!arguments.is_object() || !arguments.contains("project_path") ||
+        !arguments.at("project_path").is_string())
+        throw Error(ErrorCode::InvalidArgument, "Scheduler command requires project_path");
+
+    if (command == "get_scheduler_settings") {
+        const auto attachment = service::attach_project(
+            path_from_utf8(arguments.at("project_path").get<std::string>()));
+        const auto configuration = service::get_project_configuration(attachment);
+        return {{"scheduler_settings", configuration.value("scheduler", Json::object())},
+                {"configuration_revision", configuration.value("configuration_revision", std::int64_t{0})}};
+    }
+
+    if (command == "set_scheduler_settings") {
+        if (!arguments.contains("scheduler_settings") ||
+            !arguments.at("scheduler_settings").is_object() ||
+            !arguments.contains("configuration_revision") ||
+            !arguments.at("configuration_revision").is_number_integer())
+            throw Error(ErrorCode::InvalidArgument,
+                        "Scheduler settings update requires an object and integer configuration_revision");
+        const auto &revision_value = arguments.at("configuration_revision");
+        if ((revision_value.is_number_unsigned() &&
+             revision_value.get<std::uint64_t>() >
+                 static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) ||
+            revision_value.get<std::int64_t>() < 1)
+            throw Error(ErrorCode::InvalidArgument,
+                        "configuration_revision must be a positive integer");
+        const auto attachment = service::attach_project(
+            path_from_utf8(arguments.at("project_path").get<std::string>()));
+        const auto saved = service::set_project_configuration(
+            attachment,
+            Json{{"configuration_schema_version", 2},
+                 {"scheduler", arguments.at("scheduler_settings")}},
+            revision_value.get<std::int64_t>());
+        return {{"scheduler_settings", saved.value("scheduler", Json::object())},
+                {"configuration_revision", saved.value("configuration_revision", std::int64_t{0})}};
+    }
+
+    if (command == "get_scheduler_state") {
+        const auto read_page_value = [&arguments](const char *field,
+                                                   std::uint64_t default_value,
+                                                   std::uint64_t maximum) {
+            if (!arguments.contains(field)) return default_value;
+            const auto &value = arguments.at(field);
+            if (!value.is_number_integer() ||
+                (value.is_number_unsigned() && value.get<std::uint64_t>() > maximum) ||
+                (!value.is_number_unsigned() &&
+                 (value.get<std::int64_t>() < 0 ||
+                  static_cast<std::uint64_t>(value.get<std::int64_t>()) > maximum)))
+                throw Error(ErrorCode::InvalidArgument,
+                            std::string(field) + " must be a nonnegative integer in range");
+            return value.get<std::uint64_t>();
+        };
+        const auto history_limit = read_page_value("history_limit", 100, 1000);
+        const auto history_offset = read_page_value(
+            "history_offset", 0, std::numeric_limits<std::size_t>::max());
+        if (history_limit == 0)
+            throw Error(ErrorCode::InvalidArgument, "history_limit must be between 1 and 1000");
+        const auto attachment = service::attach_project(
+            path_from_utf8(arguments.at("project_path").get<std::string>()));
+        return service::get_scheduler_state(
+            attachment, static_cast<std::size_t>(history_limit),
+            static_cast<std::size_t>(history_offset));
+    }
+
+    throw Error(ErrorCode::InvalidArgument,
+                "Unknown scheduler command: " + std::string(command));
+}
+
 } // namespace streamfind::api
