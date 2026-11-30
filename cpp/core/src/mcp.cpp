@@ -832,23 +832,15 @@ Json Session::handle(const Json &request) {
         name == "resolve_operation_inputs") {
         try {
             const auto arguments = request.at("params").value("arguments", Json::object());
-            const auto attachment = service::attach_project(path_from_utf8(arguments.at("project_path").get<std::string>()));
-            if (name == "get_workflow")
+            if (name != "request_result") {
+                const auto result = api::run(
+                    api::command_from_string(name), arguments, operations_);
                 return {{"jsonrpc", "2.0"}, {"id", id},
-                        {"result", detail::operation_result(service::get_workflow(attachment))}};
-            if (name == "resolve_operation_inputs")
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(
-                    service::resolve_workflow_inputs(attachment,
-                        detail::operation_instance_id(arguments.at("operation_id"))))}};
-
-            auto inventory = name == "get_current_result_inventory"
-                ? service::get_current_results(attachment)
-                : service::get_results(attachment);
-            if (name == "get_result_inventory" || name == "get_current_result_inventory") {
-                for (auto &result : inventory) result.erase("payload");
-                return {{"jsonrpc", "2.0"}, {"id", id},
-                        {"result", detail::operation_result(inventory)}};
+                        {"result", detail::operation_result(result)}};
             }
+            const auto attachment = service::attach_project(path_from_utf8(arguments.at("project_path").get<std::string>()));
+
+            auto inventory = service::get_results(attachment);
 
             const bool include_data = arguments.value("include_data", false);
             Json selected = Json::array();

@@ -428,6 +428,32 @@ int main(int argc, char **argv) {
             return finish(0);
         }
         if (argc >= 4 && std::string(argv[1]) == "workflow" &&
+            std::string(argv[2]) == "operation" && std::string(argv[3]) == "inputs") {
+            streamfind::Json arguments = streamfind::Json::object();
+            for (int index = 4; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (index + 1 >= argc)
+                    throw std::runtime_error("missing value for workflow operation input option: " + option);
+                const std::string value(argv[++index]);
+                if (option == "--project-path") arguments["project_path"] = value;
+                else if (option == "--operation-id") {
+                    std::size_t consumed = 0;
+                    const auto id = std::stoll(value, &consumed);
+                    if (consumed != value.size())
+                        throw std::runtime_error("--operation-id must be an integer");
+                    arguments["operation_id"] = id;
+                } else throw std::runtime_error("unknown workflow operation input option: " + option);
+            }
+            if (!arguments.contains("project_path") || !arguments.contains("operation_id"))
+                throw std::runtime_error("workflow operation inputs requires --project-path and --operation-id");
+            streamfind::OperationRegistry operation_registry;
+            const auto result = streamfind::api::run(
+                streamfind::api::ProjectCommand::resolve_operation_inputs,
+                arguments, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
+        if (argc >= 4 && std::string(argv[1]) == "workflow" &&
             std::string(argv[2]) == "operation" && std::string(argv[3]) == "add") {
             std::filesystem::path project_path;
             std::filesystem::path parameters_path;
@@ -528,6 +554,29 @@ int main(int argc, char **argv) {
                 throw std::runtime_error("--status is only valid for workflow execution transition");
             if (action != "transition" && arguments.contains("execution_mode"))
                 throw std::runtime_error("--execution-mode is only valid for workflow execution transition");
+            streamfind::OperationRegistry operation_registry;
+            const auto result = streamfind::api::run(
+                streamfind::api::command_from_string(command), arguments, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
+        if (argc >= 3 && std::string(argv[1]) == "result") {
+            const std::string action(argv[2]);
+            const std::string command = action == "list" ? "get_result_inventory" :
+                action == "current" ? "get_current_result_inventory" : "";
+            if (command.empty())
+                throw std::runtime_error("unknown result action: " + action);
+            streamfind::Json arguments = streamfind::Json::object();
+            for (int index = 3; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (index + 1 >= argc)
+                    throw std::runtime_error("missing value for result option: " + option);
+                const std::string value(argv[++index]);
+                if (option == "--project-path") arguments["project_path"] = value;
+                else throw std::runtime_error("unknown result option: " + option);
+            }
+            if (!arguments.contains("project_path"))
+                throw std::runtime_error("result command requires --project-path");
             streamfind::OperationRegistry operation_registry;
             const auto result = streamfind::api::run(
                 streamfind::api::command_from_string(command), arguments, operation_registry);
