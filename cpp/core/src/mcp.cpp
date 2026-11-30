@@ -660,26 +660,7 @@ Json Session::handle(const Json &request) {
                 return {{"jsonrpc", "2.0"}, {"id", id},
                         {"result", detail::operation_result(std::move(accepted))}};
             }
-            Json result = Json::array();
-            std::set<std::string> values;
-            if (entries) for (const auto &entry : *entries) {
-                if (!detail::is_executable_operation(entry)) continue;
-                const auto plugin = entry.value("plugin", "");
-                if (name != "get_plugins" && name != "get_operation" && plugin != arguments.value("plugin", "")) continue;
-                if (name == "get_plugins") values.insert(plugin);
-                else if (name == "get_modules") values.insert(entry.value("module_id", ""));
-                else if (name == "get_operations" &&
-                         (arguments.value("module", "").empty() || entry.value("module_id", "") == arguments.value("module", "")) &&
-                         detail::matches_search(entry, arguments.value("search", "")))
-                    result.push_back(detail::operation_summary(entry));
-                else if (name == "get_operation" && entry.value("canonical_id", "") == arguments.value("operation", ""))
-                    result.push_back(entry);
-            }
-            if (name == "get_plugins" || name == "get_modules")
-                for (const auto &value : values) result.push_back(value);
-            if (name == "get_operation" && result.empty())
-                throw Error(ErrorCode::InvalidArgument,
-                            "operation not found: " + arguments.value("operation", ""));
+            const auto result = streamfind::catalogue::query_operations(name, arguments);
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"content", Json::array({{{"type", "text"}, {"text", result.dump()}}})}}}};
         } catch (const std::exception &error) {
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};

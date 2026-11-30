@@ -6,6 +6,8 @@
 #include "streamfind/catalogue.hpp"
 
 #include <cstdlib>
+#include <cctype>
+#include <algorithm>
 #include <filesystem>
 #include <set>
 #include <string>
@@ -485,6 +487,72 @@ std::optional<Json> methods_json() {
         if (entry.value("kind", "") == "method") methods.push_back(entry);
     }
     return methods;
+}
+
+Json query_operations(std::string_view command, const Json &arguments) {
+    if (command != "get_plugins" && command != "get_modules" &&
+        command != "get_operations" && command != "get_operation")
+        throw Error(ErrorCode::InvalidArgument,
+                    "Unknown operation catalogue query: " + std::string(command));
+    const auto entries = entries_json();
+    if (!entries)
+        throw Error(ErrorCode::DatabaseError, "operation catalogue is unavailable: " + load_error());
+
+    const auto lower = [](std::string value) {
+        std::transform(value.begin(), value.end(), value.begin(), [](unsigned char character) {
+            return static_cast<char>(std::tolower(character));
+        });
+        return value;
+    };
+    const auto search_matches = [&lower](const Json &entry, const std::string &search) {
+        if (search.empty()) return true;
+        const auto query = lower(search);
+        for (const auto *field : {"canonical_id", "label", "module_id"}) {
+            const auto value = lower(entry.value(field, ""));
+            if (query.size() >= 4 && value.find(query) != std::string::npos) return true;
+            std::string token;
+            for (const auto character : value + " ") {
+                if (std::isalnum(static_cast<unsigned char>(character))) token += character;
+                else {
+                    if (token == query) return true;
+                    token.clear();
+                }
+            }
+        }
+        return false;
+    };
+
+    Json result = Json::array();
+    std::set<std::string> values;
+    for (const auto &entry : *entries) {
+        if (entry.value("kind", "") != "operation" ||
+            !entry.value("exposed", false) || !entry.value("executable", false))
+            continue;
+        const auto plugin = entry.value("plugin", "");
+        if (command != "get_plugins" && command != "get_operation" &&
+            plugin != arguments.value("plugin", ""))
+            continue;
+        if (command == "get_plugins") values.insert(plugin);
+        else if (command == "get_modules") values.insert(entry.value("module_id", ""));
+        else if (command == "get_operations" &&
+                 (arguments.value("module", "").empty() ||
+                  entry.value("module_id", "") == arguments.value("module", "")) &&
+                 search_matches(entry, arguments.value("search", "")))
+            result.push_back(Json{{"canonical_id", entry.value("canonical_id", "")},
+                                  {"label", entry.value("label", "")},
+                                  {"plugin", plugin},
+                                  {"module_id", entry.value("module_id", "")},
+                                  {"definition", entry.value("definition", "")}});
+        else if (command == "get_operation" &&
+                 entry.value("canonical_id", "") == arguments.value("operation", ""))
+            result.push_back(entry);
+    }
+    if (command == "get_plugins" || command == "get_modules")
+        for (const auto &value : values) result.push_back(value);
+    if (command == "get_operation" && result.empty())
+        throw Error(ErrorCode::InvalidArgument,
+                    "operation not found: " + arguments.value("operation", ""));
+    return result;
 }
 
 std::string load_error() {

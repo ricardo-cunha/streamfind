@@ -1,6 +1,7 @@
 #include "streamfind/service/service_discovery.hpp"
 #include "streamfind/service_runtime_client.hpp"
 #include "streamfind/api.hpp"
+#include "streamfind/catalogue.hpp"
 
 #include <cstdlib>
 #include "streamfind/service_configuration.hpp"
@@ -358,6 +359,49 @@ int main(int argc, char **argv) {
         if (argc >= 2 && std::string(argv[1]) == "dev")
             return finish(streamfind::service_cli::detail::forward_dev_command(argc, argv));
         streamfind::service::ServiceDiscovery::configure_runtime_scope();
+        if (argc >= 2 && std::string(argv[1]) == "catalogue") {
+            if (argc < 3)
+                throw std::runtime_error("Usage: streamfind catalogue plugins|modules|operations|operation [options]");
+            const std::string action(argv[2]);
+            const std::string command = action == "plugins" ? "get_plugins" :
+                action == "modules" ? "get_modules" :
+                action == "operations" ? "get_operations" :
+                action == "operation" ? "get_operation" : "";
+            if (command.empty())
+                throw std::runtime_error("unknown catalogue action: " + action);
+            streamfind::Json arguments = streamfind::Json::object();
+            for (int index = 3; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (index + 1 >= argc)
+                    throw std::runtime_error("missing value for catalogue option: " + option);
+                const std::string value(argv[++index]);
+                if (option == "--plugin") arguments["plugin"] = value;
+                else if (option == "--module") arguments["module"] = value;
+                else if (option == "--search") arguments["search"] = value;
+                else if (option == "--operation") arguments["operation"] = value;
+                else throw std::runtime_error("unknown catalogue option: " + option);
+            }
+            if (command == "get_modules" && !arguments.contains("plugin"))
+                throw std::runtime_error("catalogue modules requires --plugin");
+            if (command == "get_operations" &&
+                (!arguments.contains("plugin") || arguments.at("plugin").get<std::string>().empty()))
+                throw std::runtime_error("catalogue operations requires --plugin");
+            if (command == "get_operation" && !arguments.contains("operation"))
+                throw std::runtime_error("catalogue operation requires --operation");
+            if (command == "get_plugins" && !arguments.empty())
+                throw std::runtime_error("catalogue plugins does not accept filters");
+            if (command == "get_modules" &&
+                (arguments.size() != 1 || !arguments.contains("plugin")))
+                throw std::runtime_error("catalogue modules accepts only --plugin");
+            if (command == "get_operations" &&
+                (arguments.size() > 3 || arguments.contains("operation")))
+                throw std::runtime_error("catalogue operations accepts --plugin, --module, and --search");
+            if (command == "get_operation" &&
+                (arguments.size() != 1 || !arguments.contains("operation")))
+                throw std::runtime_error("catalogue operation accepts only --operation");
+            std::cout << streamfind::catalogue::query_operations(command, arguments).dump(2) << '\n';
+            return finish(0);
+        }
         if (argc >= 2 && std::string(argv[1]) == "scheduler") {
             if (argc < 3) throw std::runtime_error(
                 "Usage: streamfind scheduler get --project-path <path>\n"

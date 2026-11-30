@@ -67,6 +67,10 @@ STREAMFIND_CORE_API std::optional<Json> table_manifest_json(const std::string &p
  */
 STREAMFIND_CORE_API std::optional<Json> methods_json();
 
+/** Execute the shared read-only operation catalogue queries used by CLI and MCP. */
+STREAMFIND_CORE_API Json query_operations(std::string_view command,
+                                         const Json &arguments);
+
 /** @brief Human-readable reason for the most recent load failure. */
 STREAMFIND_CORE_API std::string load_error();
 
