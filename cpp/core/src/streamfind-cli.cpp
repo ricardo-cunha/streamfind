@@ -427,6 +427,50 @@ int main(int argc, char **argv) {
             std::cout << result.dump(2) << '\n';
             return finish(0);
         }
+        if (argc >= 2 && std::string(argv[1]) == "workflow") {
+            if (argc < 3)
+                throw std::runtime_error("Usage: streamfind workflow get|validate|set|run --project-path <path> [options]");
+            const std::string action(argv[2]);
+            const std::string command = action == "get" ? "get_workflow" :
+                action == "validate" ? "validate_workflow" :
+                action == "set" ? "set_workflow" :
+                action == "run" ? "run_workflow" : "";
+            if (command.empty())
+                throw std::runtime_error("unknown workflow action: " + action);
+            std::filesystem::path project_path;
+            std::filesystem::path workflow_path;
+            std::string execution_mode = "detailed";
+            for (int index = 3; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (index + 1 >= argc)
+                    throw std::runtime_error("missing value for workflow option: " + option);
+                const std::string value(argv[++index]);
+                if (option == "--project-path") project_path = value;
+                else if (option == "--workflow-file") workflow_path = value;
+                else if (option == "--execution-mode") execution_mode = value;
+                else throw std::runtime_error("unknown workflow option: " + option);
+            }
+            if (project_path.empty())
+                throw std::runtime_error("workflow command requires --project-path");
+            if ((action == "set" || (action == "validate" && !workflow_path.empty())) &&
+                workflow_path.empty())
+                throw std::runtime_error("workflow set requires --workflow-file");
+            if (action != "run" && execution_mode != "detailed")
+                throw std::runtime_error("--execution-mode is only valid for workflow run");
+            streamfind::Json arguments{{"project_path", project_path.string()}};
+            if (action == "run") arguments["execution_mode"] = execution_mode;
+            if (!workflow_path.empty()) {
+                std::ifstream input(workflow_path, std::ios::binary);
+                if (!input)
+                    throw std::runtime_error("could not open workflow file: " + workflow_path.string());
+                arguments["workflow"] = streamfind::Json::parse(input);
+            }
+            streamfind::OperationRegistry operation_registry;
+            const auto result = streamfind::api::run(
+                streamfind::api::command_from_string(command), arguments, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
         if (argc >= 2 && std::string(argv[1]) == "scheduler") {
             if (argc < 3) throw std::runtime_error(
                 "Usage: streamfind scheduler get --project-path <path>\n"

@@ -710,13 +710,8 @@ Json Session::handle(const Json &request) {
                             name == "set_workflow"
                                 ? "Workflow update requires project_path and workflow"
                                 : "Workflow validation requires project_path");
-            const auto project_path = arguments.at("project_path").get<std::string>();
-            const auto attachment = service::attach_project(path_from_utf8(project_path));
-            const auto workflow = arguments.contains("workflow")
-                ? arguments.at("workflow") : Json(nullptr);
-            const Json result = name == "set_workflow"
-                ? service::save_workflow(attachment, workflow)
-                : service::validate_workflow(attachment, workflow);
+            const Json result = api::run(
+                api::command_from_string(name), arguments, operations_);
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"content", Json::array({{{"type", "text"}, {"text", result.dump()}}})}}}};
         } catch (const std::exception &error) {
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
@@ -727,11 +722,8 @@ Json Session::handle(const Json &request) {
             const auto arguments = request.at("params").value("arguments", Json::object());
             if (!arguments.contains("project_path"))
                 throw Error(ErrorCode::InvalidArgument, "Workflow execution requires project_path");
-            const auto project_path = arguments.at("project_path").get<std::string>();
-            const auto attachment = service::attach_project(path_from_utf8(project_path));
-            Json response = service::start_workflow(
-                attachment, detail::requested_execution_mode(arguments));
-            response["workflow"] = service::get_workflow(attachment);
+            Json response = api::run(
+                api::command_from_string(name), arguments, operations_);
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::workflow_result(response)}};
         } catch (const std::exception &error) {
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};

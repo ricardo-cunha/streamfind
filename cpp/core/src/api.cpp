@@ -297,7 +297,9 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
         const auto project_path = detail::options_from_request(request).database_path.parent_path();
         const auto attachment = service::attach_project(project_path);
         const auto workflow = service::get_workflow(attachment);
-        return {{"result", service::start_workflow(attachment)}, {"workflow", workflow}};
+        return {{"result", service::start_workflow(
+                               attachment, request.value("execution_mode", std::string{"detailed"}))},
+                {"workflow", workflow}};
     }
     case ProjectCommand::get_project_configuration: {
         const auto attachment = service::attach_project(detail::options_from_request(request).database_path.parent_path());
