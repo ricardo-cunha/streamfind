@@ -9,7 +9,6 @@ param(
 $packageRoot = (Resolve-Path $PackageRoot -ErrorAction Stop).Path
 $executable = Join-Path $packageRoot 'bin\streamfind-mcp.exe'
 $coreExecutable = Join-Path $packageRoot 'bin\streamfind-mcp.exe'
-$packageCli = Join-Path $packageRoot 'bin\streamfind.exe'
 $catalogue = Join-Path $packageRoot 'core\catalogue.duckdb'
 
 foreach ($path in @($executable, $coreExecutable, $catalogue, (Join-Path $packageRoot 'bin\streamfind.json'), (Join-Path $packageRoot 'plugins\native\native.plugin.mass_spec\streamfind_mass_spec.dll'))) {
@@ -52,9 +51,6 @@ try {
 } finally {
     if ($null -ne $process) {
         Stop-StreamfindMcp $process
-    }
-    if (Test-Path $packageCli -PathType Leaf) {
-        & $packageCli service stop 2>$null | Out-Null
     }
     if ($null -eq $previousCatalogue) {
         Remove-Item Env:STREAMFIND_CATALOGUE -ErrorAction SilentlyContinue
