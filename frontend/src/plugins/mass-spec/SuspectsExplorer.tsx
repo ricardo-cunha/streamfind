@@ -13,7 +13,7 @@ import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
 import type { PlotlyTrace, VisualizationSpec } from '../../framework/visualization/visualizationTypes';
-import { colorFor, stablePlotGroup } from './featurePlotUtils';
+import { colorFor, colorsForLegendKeys, stablePlotGroup } from './featurePlotUtils';
 import { StructureImage } from './SuspectTargetsViewer';
 
 type Row = Record<string, string | null>;
@@ -894,7 +894,7 @@ export function SuspectsExplorer({ context }: ViewerComponentProps): ReactNode {
   }, [filteredSuspects]);
 
   const plotPoints = useMemo<ScatterPoint[]>(() => {
-    return featureRows.flatMap((row, index) => {
+    const validRows = featureRows.flatMap((row, index) => {
       const mz = number(row, 'exp_mass');
       const rt = number(row, 'exp_rt');
       if (mz === null || rt === null) return [];
@@ -902,11 +902,16 @@ export function SuspectsExplorer({ context }: ViewerComponentProps): ReactNode {
         {
           row: { ...row, mz: String(mz), rt: String(rt) },
           index,
-          color: colorFor(stablePlotGroup(row, groupBy)),
+          group: stablePlotGroup(row, groupBy),
           intensity: number(row, 'intensity') ?? 1,
         },
       ];
     });
+    const groupColors = colorsForLegendKeys(validRows.map((point) => point.group));
+    return validRows.map(({ group, ...point }) => ({
+      ...point,
+      color: groupColors.get(group) ?? colorFor(group),
+    }));
   }, [featureRows, groupBy]);
 
   const selectedFeature = plotPoints.find((point) => featureKey(point.row) === selectedKey)?.row ?? null;

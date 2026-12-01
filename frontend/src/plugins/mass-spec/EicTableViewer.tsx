@@ -4,6 +4,7 @@ import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
 import type { VisualizationSpec } from '../../framework/visualization/visualizationTypes';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
+import { colorsForLegendKeys } from './featurePlotUtils';
 import { MassSpecFilterToolbar, type MassSpecFilterValues } from './MassSpecFilterToolbar';
 import { buildResultQueryFilter, filterValueMatches, formatFilterValue } from './massSpecFilterUtils';
 
@@ -59,32 +60,37 @@ function filterRows(rows: EicRow[], filters: MassSpecFilterValues): EicRow[] {
 }
 
 function makeSpec(rows: EicRow[], colorGrouping: string[], resultId: string, theme: PlotTheme): VisualizationSpec {
-  const groups = new Map<string, { rows: EicRow[]; colorKey: string; label: string }>();
+  const groups = new Map<string, { rows: EicRow[]; legendKey: string; legendLabel: string; traceLabel: string }>();
   for (const row of rows) {
-    const traceKey = [text(row, 'analysis'), text(row, 'name')].map((value) => value || '(empty)').join(' · ');
-    const colorKey = colorGrouping.map((column) => text(row, column) || '(empty)').join(' · ');
-    const group = groups.get(traceKey) ?? { rows: [], colorKey, label: traceKey };
+    const traceKey = JSON.stringify([row.analysis, row.name, row.polarity].map((value) => value ?? ''));
+    const legendValues = colorGrouping.map((column) => text(row, column) || '(empty)');
+    const legendKey = JSON.stringify(legendValues);
+    const legendLabel = legendValues.join(' · ') || 'All traces';
+    const traceLabel = [text(row, 'analysis'), text(row, 'name'), text(row, 'polarity')]
+      .filter(Boolean)
+      .join(' · ') || '(unnamed EIC trace)';
+    const group = groups.get(traceKey) ?? { rows: [], legendKey, legendLabel, traceLabel };
     group.rows.push(row);
     groups.set(traceKey, group);
   }
-  const colorKeys = [...new Set([...groups.values()].map((group) => group.colorKey))].sort();
-  const colors = new Map(colorKeys.map((key, index) => [key, `hsl(${(index * 137.508) % 360} 65% 45%)`]));
+  const legendKeys = [...new Set([...groups.values()].map((group) => group.legendKey))].sort();
+  const colors = colorsForLegendKeys(legendKeys);
   const legendGroups = new Set<string>();
-  const traces = [...groups.values()].map((group) => {
+  const traces = [...groups.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([, group]) => {
     const sorted = [...group.rows].sort((left, right) => number(left, 'rt') - number(right, 'rt'));
-    const color = colors.get(group.colorKey) ?? 'var(--sf-accent)';
-    const showlegend = !legendGroups.has(group.colorKey);
-    legendGroups.add(group.colorKey);
+    const color = colors.get(group.legendKey) ?? 'var(--sf-accent)';
+    const showlegend = !legendGroups.has(group.legendKey);
+    legendGroups.add(group.legendKey);
     return {
       type: 'scattergl',
       mode: 'lines',
-      name: group.colorKey,
+      name: group.legendLabel,
       showlegend,
-      legendgroup: group.colorKey,
+      legendgroup: group.legendKey,
       line: { color },
       x: sorted.map((row) => number(row, 'rt')),
       y: sorted.map((row) => number(row, 'intensity')),
-      hovertemplate: `${group.label}<br>Color group: ${group.colorKey}<br>RT: %{x}<br>Intensity: %{y}<extra></extra>`,
+      hovertemplate: `${group.traceLabel}<br>Legend group: ${group.legendLabel}<br>RT: %{x}<br>Intensity: %{y}<extra></extra>`,
     };
   });
   return {

@@ -4,7 +4,7 @@ import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
 import type { PlotlyTrace, VisualizationSpec } from '../../framework/visualization/visualizationTypes';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
-import { colorFor } from './featurePlotUtils';
+import { colorsForLegendKeys } from './featurePlotUtils';
 import { MassSpecFilterToolbar, type MassSpecFilterValues } from './MassSpecFilterToolbar';
 import { buildResultQueryFilter, filterValueMatches, formatFilterValue } from './massSpecFilterUtils';
 
@@ -139,15 +139,23 @@ function makeSpec(
     groups.set(key, group);
   }
 
-  const legendGroups = new Set<string>();
-  const traces: PlotlyTrace[] = [];
-  for (const groupRows of groups.values()) {
+  const plotGroups = [...groups.values()].map((groupRows) => {
     const sorted = [...groupRows].sort((left, right) => number(left, 'rt') - number(right, 'rt'));
     const first = sorted[0];
-    const label = compactLabel(first, selectBy);
-    const showLegend = !legendGroups.has(label);
-    legendGroups.add(label);
-    const color = colorFor(selectBy.map((column) => valueKey(first, column)).join('\n'));
+    return {
+      first,
+      sorted,
+      label: compactLabel(first, selectBy),
+      legendKey: JSON.stringify(selectBy.map((column) => valueKey(first, column))),
+    };
+  });
+  const legendColors = colorsForLegendKeys(plotGroups.map((group) => group.legendKey));
+  const legendGroups = new Set<string>();
+  const traces: PlotlyTrace[] = [];
+  for (const { first, sorted, label, legendKey } of plotGroups) {
+    const showLegend = !legendGroups.has(legendKey);
+    legendGroups.add(legendKey);
+    const color = legendColors.get(legendKey) ?? 'var(--sf-accent)';
     const x = sorted.map((row) => number(row, 'rt'));
     const intensity = sorted.map((row) => number(row, 'intensity'));
     const hover =
@@ -161,7 +169,7 @@ function makeSpec(
       mode: 'lines',
       name: label,
       showlegend: showLegend,
-      legendgroup: label,
+      legendgroup: legendKey,
       line: { color, width: 1.8 },
       x,
       y: intensity,

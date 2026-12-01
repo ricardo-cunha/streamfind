@@ -4,7 +4,7 @@ import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
 import type { PlotlyTrace, VisualizationSpec } from '../../framework/visualization/visualizationTypes';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
-import { colorFor } from './featurePlotUtils';
+import { colorsForLegendKeys } from './featurePlotUtils';
 import { MassSpecFilterToolbar, type MassSpecFilterValues } from './MassSpecFilterToolbar';
 import { buildResultQueryFilter, filterValueMatches, formatFilterValue } from './massSpecFilterUtils';
 
@@ -296,6 +296,7 @@ function parsePeakRows(rows: PeakRow[]): ParsedPeak[] {
 type PeakPlotGroup = {
   row: PeakRow;
   label: string;
+  legendKey: string;
   color: string;
   lineX: Array<number | null>;
   lineY: Array<number | null>;
@@ -319,17 +320,19 @@ function makePeakSpec(
   for (const peak of orderedPeaks) {
     const { row, x, y, integrated } = peak;
     const legendLabel = compactLegendLabel(row, selectBy);
+    const legendKey = JSON.stringify(selectBy.map((column) => text(row, column) || '(empty)'));
     const chromatogramKey = [
       text(row, 'analysis'),
       text(row, 'chromatogram_index') || text(row, 'index') || text(row, 'chromatogram_id'),
-      legendLabel,
+      legendKey,
     ].join('\n');
     let group = groups.get(chromatogramKey);
     if (!group) {
       group = {
         row,
         label: legendLabel,
-        color: colorFor(`${text(row, 'analysis')}\n${text(row, 'chromatogram_id')}`),
+        legendKey,
+        color: '',
         lineX: [],
         lineY: [],
         lineSnr: [],
@@ -363,16 +366,19 @@ function makePeakSpec(
     group.apexData.push(peakHoverData(row));
   }
 
+  const legendColors = colorsForLegendKeys([...groups.values()].map((group) => group.legendKey));
+  for (const group of groups.values()) group.color = legendColors.get(group.legendKey) ?? 'var(--sf-accent)';
+
   const traces: PlotlyTrace[] = [];
   for (const group of groups.values()) {
-    const showLegend = !legendGroups.has(group.label);
-    legendGroups.add(group.label);
+    const showLegend = !legendGroups.has(group.legendKey);
+    legendGroups.add(group.legendKey);
     traces.push({
       type: 'scattergl',
       mode: 'lines',
       name: group.label,
       showlegend: showLegend,
-      legendgroup: group.label,
+      legendgroup: group.legendKey,
       line: { color: group.color, width: 1.8 },
       x: group.lineX,
       y: group.lineY,
@@ -389,7 +395,7 @@ function makePeakSpec(
         mode: 'lines',
         name: `${group.label} integrated area`,
         showlegend: false,
-        legendgroup: group.label,
+        legendgroup: group.legendKey,
         line: { color: group.color, width: 0 },
         fill: 'tozeroy',
         fillcolor: withAlpha(group.color, 0.21),
@@ -402,7 +408,7 @@ function makePeakSpec(
       type: 'scattergl',
       mode: 'markers',
       name: `${group.label} apex`,
-      legendgroup: group.label,
+      legendgroup: group.legendKey,
       showlegend: false,
       marker: { color: group.color, size: 8, symbol: 'diamond' },
       x: group.apexX,

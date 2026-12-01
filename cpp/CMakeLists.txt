@@ -214,7 +214,16 @@ function(streamfind_add_windows_version_resource target executable_name descript
         "${CMAKE_CURRENT_SOURCE_DIR}/resources/streamfind-version.rc.in"
         "${_resource_file}"
         @ONLY)
-    target_sources(${target} PRIVATE "${_resource_file}")
+    set(STREAMFIND_LONG_PATH_MANIFEST_PATH
+        "${CMAKE_CURRENT_SOURCE_DIR}/resources/streamfind-long-path.manifest")
+    file(TO_CMAKE_PATH "${STREAMFIND_LONG_PATH_MANIFEST_PATH}"
+        STREAMFIND_LONG_PATH_MANIFEST_PATH)
+    set(_manifest_resource_file "${_resource_dir}/${target}-long-path.rc")
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/resources/streamfind-long-path.rc.in"
+        "${_manifest_resource_file}"
+        @ONLY)
+    target_sources(${target} PRIVATE "${_resource_file}" "${_manifest_resource_file}")
 endfunction()
 
 set(STREAMFIND_CORE_SOURCES

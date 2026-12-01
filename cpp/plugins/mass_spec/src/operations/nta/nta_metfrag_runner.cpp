@@ -197,6 +197,22 @@ namespace streamfind::mass_spec::nta::metfrag_runner
     return output.empty() ? fallback : output;
   }
 
+  fs::path windows_extended_path(const fs::path &path)
+  {
+#ifdef _WIN32
+    fs::path absolute_path = path.is_absolute() ? path : fs::absolute(path);
+    std::wstring value = absolute_path.wstring();
+    std::replace(value.begin(), value.end(), L'/', L'\\');
+    if (value.rfind(L"\\\\?\\", 0) == 0)
+      return fs::path(value);
+    if (value.rfind(L"\\\\", 0) == 0)
+      return fs::path(L"\\\\?\\UNC\\" + value.substr(2));
+    return fs::path(L"\\\\?\\" + value);
+#else
+    return path;
+#endif
+  }
+
   std::string default_metfrag_run_dir(const MetFragParams &params)
   {
     fs::path root = fs::path(".") / "log" / "metfrag";
@@ -218,9 +234,10 @@ namespace streamfind::mass_spec::nta::metfrag_runner
 
   void ensure_empty_peak_list_file(const std::string &path)
   {
-    if (fs::exists(path))
+    const fs::path native_path = windows_extended_path(path);
+    if (fs::exists(native_path))
       return;
-    std::ofstream f(path);
+    std::ofstream f(native_path);
   }
 
   // Build a safe filename component from analysis + feature names.
@@ -262,7 +279,7 @@ namespace streamfind::mass_spec::nta::metfrag_runner
       const std::vector<double> &mz,
       const std::vector<double> &intensity)
   {
-    std::ofstream f(path);
+    std::ofstream f(windows_extended_path(path));
     for (size_t i = 0; i < mz.size() && i < intensity.size(); ++i)
       f << mz[i] << " " << intensity[i] << "\n";
   }
@@ -275,7 +292,7 @@ namespace streamfind::mass_spec::nta::metfrag_runner
       const std::string &ms2_path,
       const std::string &sample_name)
   {
-    std::ofstream f(path);
+    std::ofstream f(windows_extended_path(path));
     // MetFrag (Java) requires forward slashes in paths on all platforms.
     auto fwd = [](std::string s) -> std::string {
       for (char &c : s) if (c == '\\') c = '/';
@@ -317,7 +334,8 @@ namespace streamfind::mass_spec::nta::metfrag_runner
     for (const auto &arg : args) command += L" \"" + arg + L"\"";
     std::vector<wchar_t> command_line(command.begin(), command.end());
     command_line.push_back(L'\0');
-    HANDLE output = CreateFileW(widen(log_path).c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+    const std::wstring native_log_path = windows_extended_path(log_path).wstring();
+    HANDLE output = CreateFileW(native_log_path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
                                 CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (output == INVALID_HANDLE_VALUE) return -1;
     STARTUPINFOW startup{}; startup.cb = sizeof(startup); startup.dwFlags = STARTF_USESTDHANDLES;
@@ -412,7 +430,7 @@ namespace streamfind::mass_spec::nta::metfrag_runner
 
   void forward_metfrag_log(const std::string &log_path)
   {
-    std::ifstream input(log_path);
+    std::ifstream input(windows_extended_path(log_path));
     std::string line;
     while (std::getline(input, line))
       if (!line.empty()) std::cerr << "[metfrag] " << line << std::endl;
@@ -749,7 +767,7 @@ namespace streamfind::mass_spec::nta::metfrag_runner
       bool extract_smiles_only)
   {
     std::vector<MetFragRow> out;
-    std::ifstream f(path);
+    std::ifstream f(windows_extended_path(path));
     if (!f.is_open())
       return out;
 
@@ -1006,7 +1024,7 @@ namespace streamfind::mass_spec::nta::metfrag_runner
   {
     if (db_path.empty()) return db_path;
 
-    std::ifstream in(db_path);
+    std::ifstream in(windows_extended_path(db_path));
     if (!in.is_open())
     {
       std::cerr << "[metfrag] LocalCSV database not found: " << db_path << "\n";
@@ -1086,7 +1104,7 @@ namespace streamfind::mass_spec::nta::metfrag_runner
     int name_idx = find_col(rules[6].aliases);
     int xlogp_idx = find_col({ "XLogP", "xLogP", "xlogp", "XLogP3", "LogP", "XLogP-3" });
     std::string out_path = run_dir_path + "/metfrag_localcsv_normalized.csv";
-    std::ofstream out(out_path);
+    std::ofstream out(windows_extended_path(out_path));
     if (!out.is_open())
     {
       std::cerr << "[metfrag] Cannot write normalised LocalCSV to: " << out_path << "\n";
@@ -1380,7 +1398,7 @@ namespace streamfind::mass_spec::nta::metfrag_runner
     // Ensure run directory exists.
     std::string run_dir = resolve_run_dir(params);
     access.report_progress(0.0, "MetFrag screening started.");
-    try { fs::create_directories(run_dir); }
+    try { fs::create_directories(windows_extended_path(run_dir)); }
     catch (const std::exception &e)
     {
       std::cerr << "[metfrag_runner] Failed to create run_dir '" << run_dir << "': " << e.what() << "\n";

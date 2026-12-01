@@ -4,6 +4,7 @@ import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
 import type { VisualizationSpec } from '../../framework/visualization/visualizationTypes';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
+import { colorsForLegendKeys } from './featurePlotUtils';
 import { MassSpecFilterToolbar, type MassSpecFilterValues } from './MassSpecFilterToolbar';
 import { buildResultQueryFilter, formatFilterValue } from './massSpecFilterUtils';
 
@@ -69,25 +70,38 @@ function downsample(points: Array<{ rt: number; tic: number }>): Array<{ rt: num
 }
 
 function makeSpec(rows: TicRow[], grouping: string[], resultId: string, theme: PlotTheme): VisualizationSpec | null {
-  const groups = new Map<string, Array<{ rt: number; tic: number }>>();
+  const seriesByAnalysis = new Map<
+    string,
+    { analysis: string; legendKey: string; legendLabel: string; points: Array<{ rt: number; tic: number }> }
+  >();
   for (const row of rows) {
-    const key = grouping.map((column) => `${column}: ${value(row, column)}`).join(' · ') || 'All spectra';
-    const points = groups.get(key) ?? [];
-    points.push({ rt: number(row, 'rt'), tic: number(row, 'tic') });
-    groups.set(key, points);
+    const analysis = value(row, 'analysis');
+    const legendValues = grouping.map((column) => value(row, column));
+    const legendKey = JSON.stringify(legendValues);
+    const legendLabel = grouping.map((column) => `${column}: ${value(row, column)}`).join(' · ') || 'All analyses';
+    const series = seriesByAnalysis.get(analysis) ?? { analysis, legendKey, legendLabel, points: [] };
+    series.points.push({ rt: number(row, 'rt'), tic: number(row, 'tic') });
+    seriesByAnalysis.set(analysis, series);
   }
-  if (groups.size === 0) return null;
-  const traces = [...groups.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([label, values]) => {
-      const points = downsample(values.sort((left, right) => left.rt - right.rt));
+  if (seriesByAnalysis.size === 0) return null;
+  const legendColors = colorsForLegendKeys([...seriesByAnalysis.values()].map((series) => series.legendKey));
+  const legendGroups = new Set<string>();
+  const traces = [...seriesByAnalysis.values()]
+    .sort((left, right) => left.analysis.localeCompare(right.analysis))
+    .map((series) => {
+      const points = downsample(series.points.sort((left, right) => left.rt - right.rt));
+      const showlegend = !legendGroups.has(series.legendKey);
+      legendGroups.add(series.legendKey);
       return {
         type: 'scattergl',
         mode: 'lines',
-        name: label,
+        name: series.legendLabel,
+        showlegend,
+        legendgroup: series.legendKey,
+        line: { color: legendColors.get(series.legendKey) ?? 'var(--sf-accent)' },
         x: points.map((point) => point.rt),
         y: points.map((point) => point.tic),
-        hovertemplate: `${label}<br>RT: %{x}<br>TIC: %{y}<extra></extra>`,
+        hovertemplate: `Analysis: ${series.analysis}<br>${series.legendLabel}<br>RT: %{x}<br>TIC: %{y}<extra></extra>`,
       };
     });
   return {

@@ -15,7 +15,7 @@ import { VisualizationRenderer } from '../../framework/visualization/Visualizati
 
 import type { VisualizationSpec } from '../../framework/visualization/visualizationTypes';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
-import { colorFor, stablePlotGroup } from './featurePlotUtils';
+import { colorFor, colorsForLegendKeys, stablePlotGroup } from './featurePlotUtils';
 
 type FeatureRow = Record<string, string | null>;
 type QueryKind = 'eic' | 'ms1' | 'ms2';
@@ -2041,19 +2041,24 @@ function booleanValue(value: string | null | undefined): boolean | undefined {
 }
 
 function makePoints(rows: FeatureRow[], groupBy: string): FeaturePlotPoint[] {
-  return rows.flatMap((row, index) => {
+  const validRows = rows.flatMap((row, index) => {
     const mz = numericValue(row, ['mz', 'feature_mz']);
     const rt = numericValue(row, ['rt', 'retention_time']);
     if (mz === undefined || rt === undefined) return [];
-    return [
-      {
-        row,
-        index,
-        color: colorFor(stablePlotGroup(row, groupBy)),
-        intensity: numericValue(row, ['intensity', 'feature_intensity', 'max_intensity']) ?? 0,
-      },
-    ];
+    return [{
+      row,
+      index,
+      group: stablePlotGroup(row, groupBy),
+      intensity: numericValue(row, ['intensity', 'feature_intensity', 'max_intensity']) ?? 0,
+    }];
   });
+  const groupColors = colorsForLegendKeys(validRows.map(({ group }) => group));
+  return validRows.map(({ row, index, group, intensity }) => ({
+    row,
+    index,
+    color: groupColors.get(group) ?? colorFor(group),
+    intensity,
+  }));
 }
 
 function selectionKey(row: FeatureRow, mode: SelectionMode): string {

@@ -30,3 +30,9 @@ export function colorFor(value: string): string {
   }
   return palette[(hash >>> 0) % palette.length];
 }
+
+export function colorsForLegendKeys(keys: Iterable<string>): Map<string, string> {
+  const uniqueKeys = [...new Set(keys)].sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
+  const hueStep = uniqueKeys.length ? 360 / uniqueKeys.length : 0;
+  return new Map(uniqueKeys.map((key, index) => [key, `hsl(${index * hueStep} 68% 45%)`]));
+}
