@@ -114,6 +114,7 @@ sfms:spectraHeadersTable
         sfms:ticColumn,
         sfms:rtColumn,
         sfms:mobilityColumn,
+        sfms:precursorScanColumn,
         sfms:windowMzColumn,
         sfms:windowMzLowColumn,
         sfms:windowMzHighColumn,

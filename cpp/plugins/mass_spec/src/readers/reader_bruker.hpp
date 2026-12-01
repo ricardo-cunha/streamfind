@@ -4,6 +4,7 @@
 #include "readers/reader.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -40,7 +41,7 @@ struct TsfMsMsInfo
   std::int64_t parent = 0;
   double trigger_mass = 0.0;
   double isolation_width = 0.0;
-  std::int32_t precursor_charge = 0;
+  std::int32_t precursor_charge = MASS_SPEC_MISSING_PRECURSOR_CHARGE;
   double collision_energy = 0.0;
 };
 
@@ -139,10 +140,10 @@ struct BafSpectrumMetadata
   std::int32_t scan_mode = 0;
   std::int32_t acquisition_mode = 0;
   std::int32_t ms_level = 0;
-  double precursor_mz = 0.0;
-  double isolation_width = 0.0;
-  double activation_ce = 0.0;
-  std::int32_t precursor_charge = 0;
+  double precursor_mz = std::numeric_limits<double>::quiet_NaN();
+  double isolation_width = std::numeric_limits<double>::quiet_NaN();
+  double activation_ce = std::numeric_limits<double>::quiet_NaN();
+  std::int32_t precursor_charge = MASS_SPEC_MISSING_PRECURSOR_CHARGE;
   BafCalibration calibration;
 };
 

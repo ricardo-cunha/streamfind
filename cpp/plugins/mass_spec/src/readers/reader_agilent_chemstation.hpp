@@ -53,10 +53,12 @@ struct Chromatogram
 };
 
 bool is_chemstation_directory(const std::string &path);
+std::vector<MASS_SPEC_ANALYSIS> read_analysis_catalog(const std::string &path);
 DataFile read_data_file(const std::string &path);
 Spectrum read_spectrum(const DataFile &data_file, std::size_t index);
 std::vector<Chromatogram> read_chromatograms(const std::string &directory);
 std::unique_ptr<MASS_SPEC_READER> create_reader(const std::string &path);
+std::unique_ptr<MASS_SPEC_READER> create_reader(const std::string &path, const std::string &source_file_name);
 }
 
 #endif

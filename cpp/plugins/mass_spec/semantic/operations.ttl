@@ -237,7 +237,7 @@ sfms:getChromatogramsHeaders
     sf:hasParameter
         sfcore:analysisNamesParameter,
         sfms:indicesParameter ;
-    sf:hasInputPort sfms:analysesTable ;
+    sf:hasInputPort sfms:analysesTable, sfms:chromatogramsHeadersTable ;
     sf:hasOutputPort sfms:chromatogramsHeadersTable, sfcore:operationSuccessSignal .
 
 sfms:getSpectraTic
@@ -271,7 +271,9 @@ sfms:getRawSpectra
         sfms:polarityParameter,
         sfms:ppmParameter,
         sfms:rtToleranceParameter,
-        sfms:chargeParameter ;
+        sfms:chargeParameter,
+        sfms:minIntensityMs1Parameter,
+        sfms:minIntensityMs2Parameter ;
     sf:hasInputPort sfms:analysesTable, sfms:spectraHeadersTable ;
     sf:hasOutputPort sfms:spectraTable, sfcore:operationSuccessSignal .
 

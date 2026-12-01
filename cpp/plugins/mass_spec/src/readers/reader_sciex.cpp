@@ -1,5 +1,6 @@
 #include "readers/reader_sciex.hpp"
 #include "readers/reader.hpp"
+#include "readers/reader_sciex_polarity.hpp"
 
 #include <algorithm>
 #include <array>
@@ -28,6 +29,7 @@ namespace mass_spec::reader::sciex
 namespace detail
 {
 std::atomic<int> tof_validation_budget{20};
+constexpr std::size_t sample_block_header_size = 24;
 
 bool consume_tof_validation_budget()
 {
@@ -164,12 +166,16 @@ std::vector<IndexedFloatRecord> read_idx_float_records(const std::string &wiff_p
   if (index_bytes.size() < header_size)
     throw std::runtime_error("Sciex WIFF Idx stream is shorter than its header.");
   std::vector<IndexedFloatRecord> records;
+  // Idx scan offsets are relative to the data area after the sample-block header.
+  const auto sample_data_base = sample_base + detail::sample_block_header_size;
   for (std::size_t offset = header_size; offset + record_size <= index_bytes.size(); offset += record_size)
   {
     const auto scan_offset = detail::read_u32_le(index_bytes, offset);
     const auto scan_size = detail::read_u32_le(index_bytes, offset + 4);
-    const auto global_offset = sample_base + scan_offset;
-    if (global_offset + scan_size > scan_bytes.size() || scan_size % 4 != 0)
+    if (sample_data_base > std::numeric_limits<std::size_t>::max() - scan_offset)
+      continue;
+    const auto global_offset = sample_data_base + scan_offset;
+    if (global_offset > scan_bytes.size() || scan_size > scan_bytes.size() - global_offset || scan_size % 4 != 0)
       continue;
     IdxRecord index;
     index.sample_number = static_cast<std::uint32_t>(source_analysis_number);
@@ -217,14 +223,14 @@ std::vector<CompactMrmPair> read_compact_mrm_pairs(const std::string &wiff_path,
                                                    int source_analysis_number)
 {
   const auto fragments = read_idx_float_records(wiff_path, source_analysis_number);
-  if (fragments.size() < 4)
+  if (fragments.empty())
     throw std::runtime_error("Sciex compact MRM payload has no data records.");
   for (const auto &fragment : fragments)
     if (fragment.fields.size() != 2)
       throw std::runtime_error("Sciex compact MRM payload is not a two-channel record stream.");
   std::vector<CompactMrmPair> pairs;
-  pairs.reserve(fragments.size() - 3);
-  for (std::size_t i = 3; i < fragments.size(); ++i)
+  pairs.reserve(fragments.size());
+  for (std::size_t i = 0; i < fragments.size(); ++i)
     pairs.push_back({fragments[i].fields[0], fragments[i].fields[1]});
   return pairs;
 }
@@ -240,8 +246,6 @@ MrmExperimentSeries build_compact_mrm_series(const std::string &wiff_path, int s
   series.transitions = transitions;
   series.intensities = {{}, {}};
   series.retention_times = {{}, {}};
-  series.intensities[0].insert(series.intensities[0].end(), 3, 0.0f);
-  series.intensities[1].insert(series.intensities[1].end(), 3, 0.0f);
   for (const auto &pair : pairs)
   {
     series.intensities[0].push_back(pair.first_intensity);
@@ -260,21 +264,19 @@ MrmExperimentSeries build_compact_mrm_series_from_records(
     int experiment_index, const std::vector<Transition> &transitions,
     const std::vector<IndexedFloatRecord> &records)
 {
-  if (transitions.empty() || records.size() < 4)
+  if (transitions.empty() || records.empty())
     throw std::runtime_error("SCIEX compact MRM payload has no data records.");
   for (const auto &record : records)
     if (record.fields.size() != transitions.size())
       throw std::runtime_error("SCIEX compact MRM record width does not match method transitions.");
 
-  constexpr std::size_t preamble_records = 3;
   MrmExperimentSeries series;
   series.experiment_index = experiment_index;
   series.transitions = transitions;
   series.intensities.assign(transitions.size(), {});
   series.retention_times.assign(transitions.size(), {});
-  for (std::size_t record_index = preamble_records; record_index < records.size(); ++record_index)
+  for (const auto &record : records)
   {
-    const auto &record = records[record_index];
     for (std::size_t channel = 0; channel < transitions.size(); ++channel)
     {
       series.intensities[channel].push_back(record.fields[channel]);
@@ -381,7 +383,8 @@ std::vector<ScanPoint> read_scan_points(const std::string &wiff_path, const IdxR
       throw std::runtime_error(std::string("SCIEX WIFF scan offset overflows while reading ") + field + ".");
     return left + right;
   };
-  const std::size_t payload_start = checked_add(checked_add(sample_base, record.scan_offset, "payload"), 24, "payload");
+  const std::size_t payload_start = checked_add(
+      checked_add(sample_base, record.scan_offset, "payload"), detail::sample_block_header_size, "payload");
   // Idx offsets and lengths are relative to the data area immediately after
   // the 24-byte sample-block header.  Include that same base when computing
   // the end; omitting it truncated the final 24 bytes of every compressed
@@ -407,9 +410,17 @@ struct TofDdeRecord
   std::uint32_t cycle = 0;
 };
 
+struct TofIsolationWindow
+{
+  float target_mz = 0.0f;
+  float low_mz = 0.0f;
+  float high_mz = 0.0f;
+};
+
 struct TofMetadata
 {
   std::vector<IdxRecord> records;
+  std::vector<int> polarity_by_experiment;
   double slope = 0.0;
   double intercept = 0.0;
   double tdc_bin_width_ns = 0.025;
@@ -419,7 +430,41 @@ struct TofMetadata
   std::size_t experiment_count = 1;
   std::size_t sample_base = 0;
   std::vector<TofDdeRecord> dde_records;
+  std::vector<TofIsolationWindow> swath_windows_by_experiment;
+  std::vector<float> isolation_width_by_experiment;
 };
+
+std::vector<int> read_tof_polarities(const std::string &wiff_path,
+                                     const std::size_t experiment_count)
+{
+  std::vector<int> polarities(experiment_count, 0);
+  const auto streams = ole::list_streams(wiff_path);
+  for (std::size_t experiment = 0; experiment < experiment_count; ++experiment)
+  {
+    const auto suffix = "/period0/experiment" + std::to_string(experiment) + "/experimentheader";
+    std::optional<int> observed;
+    bool conflict = false;
+    for (const auto &stream : streams)
+    {
+      if (!stream.normalized_path.starts_with("methodsubtree/method") ||
+          !stream.normalized_path.ends_with(suffix))
+        continue;
+      const auto bytes = ole::read_stream(wiff_path, stream.normalized_path);
+      const int polarity = detail::polarity_from_experiment_header(bytes);
+      if (polarity == 0)
+        continue;
+      if (observed.has_value() && *observed != polarity)
+      {
+        conflict = true;
+        break;
+      }
+      observed = polarity;
+    }
+    if (!conflict && observed.has_value())
+      polarities[experiment] = *observed;
+  }
+  return polarities;
+}
 
 std::vector<TofDdeRecord> read_tof_dde_records(const std::string &wiff_path, int source_analysis_number)
 {
@@ -515,6 +560,102 @@ float tof_precursor_intensity_for_position(const TofMetadata &metadata, std::siz
   return record == nullptr ? 0.0f : record->precursor_intensity;
 }
 
+std::vector<TofIsolationWindow> read_tof_swath_windows(const std::string &wiff_path)
+{
+  for (const auto &stream : ole::list_streams(wiff_path))
+  {
+    if (!stream.normalized_path.starts_with("methodsubtree/method") ||
+        !stream.normalized_path.ends_with("/swathmethod") || stream.size < 40)
+      continue;
+
+    const auto bytes = ole::read_stream(wiff_path, stream.normalized_path);
+    if (bytes.size() < 40)
+      throw std::runtime_error("SCIEX SWATH method stream is shorter than its header.");
+    const auto version = static_cast<std::uint16_t>(bytes[36]) |
+                         static_cast<std::uint16_t>(bytes[37] << 8);
+    const auto window_count = static_cast<std::uint16_t>(bytes[38]) |
+                              static_cast<std::uint16_t>(bytes[39] << 8);
+    if (version != 1 || window_count == 0 || window_count > 128)
+      continue;
+    if (bytes.size() != 40 + static_cast<std::size_t>(window_count) * 20)
+      throw std::runtime_error("SCIEX SWATH method window count does not match its stream size.");
+    std::vector<TofIsolationWindow> windows(static_cast<std::size_t>(window_count) + 1);
+    for (std::size_t index = 0; index < window_count; ++index)
+    {
+      const auto offset = 40 + index * 20;
+      const auto low = detail::read_f64_le(bytes, offset);
+      const auto high = detail::read_f64_le(bytes, offset + 8);
+      if (!std::isfinite(low) || !std::isfinite(high) || low < 0.0 || high <= low || high >= 5000.0)
+        throw std::runtime_error("SCIEX SWATH method contains an invalid isolation window.");
+      windows[index + 1] = {
+          static_cast<float>((low + high) / 2.0), static_cast<float>(low), static_cast<float>(high)};
+    }
+    return windows;
+  }
+  return {};
+}
+
+std::vector<float> read_tof_isolation_widths(const std::string &wiff_path,
+                                             const std::size_t experiment_count)
+{
+  std::vector<float> widths(experiment_count, 0.0f);
+  const auto streams = ole::list_streams(wiff_path);
+  for (std::size_t experiment = 1; experiment < experiment_count; ++experiment)
+  {
+    const auto suffix = "/period0/experiment" + std::to_string(experiment) + "/experimentheader";
+    for (const auto &stream : streams)
+    {
+      if (!stream.normalized_path.starts_with("methodsubtree/method") ||
+          !stream.normalized_path.ends_with(suffix) || stream.size < 140)
+        continue;
+      const auto bytes = ole::read_stream(wiff_path, stream.normalized_path);
+      if (bytes.size() < 140)
+        break;
+
+      // Legacy TOF DDA headers carry the scalar isolation width twice. Require
+      // both copies to agree; SWATH uses its explicit per-window edges above.
+      const auto first_width = detail::read_f64_le(bytes, 124);
+      const auto second_width = detail::read_f64_le(bytes, 132);
+      if (std::isfinite(first_width) && first_width > 0.0 && first_width < 5000.0 &&
+          std::isfinite(second_width) && std::fabs(first_width - second_width) < 1e-6)
+        widths[experiment] = static_cast<float>(first_width);
+      break;
+    }
+  }
+  return widths;
+}
+
+void apply_tof_isolation_window(MASS_SPEC_SPECTRUM &spectrum, const TofMetadata &metadata,
+                                const std::size_t position)
+{
+  if (spectrum.level < 2 || position >= metadata.records.size() || metadata.experiment_count == 0)
+    return;
+  const auto source_index = metadata.records[position].source_index;
+  const auto experiment = source_index % metadata.experiment_count;
+  if (!metadata.swath_windows_by_experiment.empty())
+  {
+    if (experiment < metadata.swath_windows_by_experiment.size())
+    {
+      const auto &window = metadata.swath_windows_by_experiment[experiment];
+      if (window.high_mz > window.low_mz)
+      {
+        spectrum.window_mz = window.target_mz;
+        spectrum.window_mzlow = window.low_mz;
+        spectrum.window_mzhigh = window.high_mz;
+      }
+    }
+    return;
+  }
+
+  if (experiment >= metadata.isolation_width_by_experiment.size() ||
+      metadata.isolation_width_by_experiment[experiment] <= 0.0f || spectrum.precursor_mz <= 0.0f)
+    return;
+  const auto half_width = metadata.isolation_width_by_experiment[experiment] / 2.0f;
+  spectrum.window_mz = spectrum.precursor_mz;
+  spectrum.window_mzlow = spectrum.precursor_mz - half_width;
+  spectrum.window_mzhigh = spectrum.precursor_mz + half_width;
+}
+
 TofMetadata read_tof_metadata(const std::string &wiff_path, int source_analysis_number)
 {
   const auto index_bytes = ole::read_stream(wiff_path, "SampleSubtree/Sample" + std::to_string(source_analysis_number) + "/Idx");
@@ -570,10 +711,16 @@ TofMetadata read_tof_metadata(const std::string &wiff_path, int source_analysis_
       metadata.experiment_count = i;
       break;
     }
+  metadata.swath_windows_by_experiment = read_tof_swath_windows(wiff_path);
+  if (!metadata.swath_windows_by_experiment.empty())
+    metadata.experiment_count = metadata.swath_windows_by_experiment.size();
+  metadata.polarity_by_experiment = read_tof_polarities(wiff_path, metadata.experiment_count);
   metadata.tdc_step = read_tof_tdc_step(wiff_path, 0);
   metadata.tdc_steps.assign(metadata.experiment_count, metadata.tdc_step);
   for (std::size_t experiment = 0; experiment < metadata.experiment_count; ++experiment)
     metadata.tdc_steps[experiment] = read_tof_tdc_step(wiff_path, static_cast<int>(experiment));
+  if (metadata.swath_windows_by_experiment.empty())
+    metadata.isolation_width_by_experiment = read_tof_isolation_widths(wiff_path, metadata.experiment_count);
   metadata.dde_records = read_tof_dde_records(wiff_path, source_analysis_number);
   return metadata;
 }
@@ -590,7 +737,9 @@ MASS_SPEC_SPECTRUM decode_tof_spectrum(const std::string &wiff_path, const TofMe
   spectrum.scan = static_cast<int>(record.source_index);
   spectrum.array_length = static_cast<int>(points.size());
   spectrum.level = is_ms1 ? 1 : 2;
-  spectrum.polarity = 1;
+  spectrum.polarity = experiment < metadata.polarity_by_experiment.size()
+                          ? metadata.polarity_by_experiment[experiment]
+                          : 0;
   spectrum.rt = record.retention_time_minutes * 60.0f;
   spectrum.tic = 0.0f;
   spectrum.bpint = 0.0f;
@@ -606,6 +755,7 @@ MASS_SPEC_SPECTRUM decode_tof_spectrum(const std::string &wiff_path, const TofMe
     spectrum.precursor_mz = tof_precursor_for_position(metadata, position);
     spectrum.precursor_intensity = tof_precursor_intensity_for_position(metadata, position);
   }
+  apply_tof_isolation_window(spectrum, metadata, position);
   double slope = metadata.slope;
   double intercept = metadata.intercept;
   if (record.source_index < metadata.scan_calibrations.size())
@@ -1287,13 +1437,19 @@ public:
           spectrum.scan = static_cast<int>(tof_metadata_.records[i].source_index);
           spectrum.array_length = -1;
           spectrum.level = tof_metadata_.experiment_count > 1 ? tof_metadata_.records[i].source_index % tof_metadata_.experiment_count == 0 ? 1 : 2 : tof_metadata_.records[i].ms_level_flag == 1 ? 1 : 2;
-          spectrum.polarity = 1;
+          const auto experiment = tof_metadata_.experiment_count > 1
+                                      ? tof_metadata_.records[i].source_index % tof_metadata_.experiment_count
+                                      : 0;
+          spectrum.polarity = experiment < tof_metadata_.polarity_by_experiment.size()
+                                  ? tof_metadata_.polarity_by_experiment[experiment]
+                                  : 0;
           spectrum.rt = tof_metadata_.records[i].retention_time_minutes * 60.0f;
           if (spectrum.level == 2)
           {
             spectrum.precursor_mz = tof_precursor_for_position(tof_metadata_, i);
             spectrum.precursor_intensity = tof_precursor_intensity_for_position(tof_metadata_, i);
           }
+          apply_tof_isolation_window(spectrum, tof_metadata_, i);
           spectrum.tic = static_cast<float>(tof_metadata_.records[i].tic);
           spectrum.binary_arrays_count = 2;
           spectrum.binary_names = {"m/z", "intensity"};
@@ -1385,26 +1541,51 @@ public:
   std::string get_format() override { return "SciexWIFF"; }
   std::string get_type() override { return spectra_.empty() ? "chromatogram" : "MS"; }
   std::string get_time_stamp() override { return {}; }
-  std::vector<int> get_polarity() override { return std::vector<int>(arrays_.size(), 0); }
-  std::vector<int> get_mode() override { return std::vector<int>(arrays_.size(), 0); }
-  std::vector<int> get_level() override { return std::vector<int>(arrays_.size(), 0); }
-  std::vector<int> get_configuration() override { return std::vector<int>(arrays_.size(), 0); }
+  std::vector<int> get_polarity() override { return get_spectra_polarity(); }
+  std::vector<int> get_mode() override { return std::vector<int>(spectra_.size(), 0); }
+  std::vector<int> get_level() override { return get_spectra_level(); }
+  std::vector<int> get_configuration() override { return std::vector<int>(spectra_.size(), 0); }
   float get_min_mz() override { if (tof_) return 0.0f; float value = std::numeric_limits<float>::infinity(); for (std::size_t i = 0; i < spectra_.size(); ++i) { const auto spectrum = spectra_[i]; for (float mz : spectrum.binary_data.empty() ? std::vector<float>{} : spectrum.binary_data[0]) if (mz > 0.0f) value = std::min(value, mz); } return std::isfinite(value) ? value : 0.0f; }
   float get_max_mz() override { if (tof_) return 0.0f; float value = 0.0f; for (const auto &spectrum : spectra_) for (float mz : spectrum.binary_data.empty() ? std::vector<float>{} : spectrum.binary_data[0]) value = std::max(value, mz); return value; }
   float get_start_rt() override { if (!spectra_.empty()) return spectra_.front().rt; for (const auto &experiment : mrm_metadata_.experiments) for (const auto &transition : experiment.transitions) if (transition.start_time < transition.end_time) return transition.start_time * 60.0f; return 0.0f; } float get_end_rt() override { if (!spectra_.empty()) return spectra_.back().rt; float value = 0.0f; for (const auto &experiment : mrm_metadata_.experiments) for (const auto &transition : experiment.transitions) value = std::max(value, transition.end_time * 60.0f); return value; }
   bool has_ion_mobility() override { return false; }
-  MASS_SPEC_SUMMARY get_summary() override { MASS_SPEC_SUMMARY s{}; s.format = get_format(); s.type = get_type(); s.number_spectra = static_cast<int>(spectra_.size()); s.number_chromatograms = static_cast<int>(arrays_.size()); s.number_spectra_binary_arrays = static_cast<int>(spectra_.size() * 2); s.min_mz = get_min_mz(); s.max_mz = get_max_mz(); s.start_rt = get_start_rt(); s.end_rt = get_end_rt(); return s; }
+  MASS_SPEC_SUMMARY get_summary() override
+  {
+    MASS_SPEC_SUMMARY summary{};
+    const std::filesystem::path source(file_);
+    summary.file_name = source.filename().string();
+    summary.file_path = file_;
+    summary.file_dir = source.parent_path().string();
+    summary.file_extension = source.extension().string();
+    summary.number_spectra = get_number_spectra();
+    summary.number_chromatograms = get_number_chromatograms();
+    summary.number_spectra_binary_arrays = get_number_spectra_binary_arrays();
+    summary.format = get_format();
+    summary.time_stamp = get_time_stamp();
+    summary.polarity = get_polarity();
+    summary.mode = get_mode();
+    summary.level = get_level();
+    summary.configuration = get_configuration();
+    summary.type = get_type();
+    summary.min_mz = get_min_mz();
+    summary.max_mz = get_max_mz();
+    summary.start_rt = get_start_rt();
+    summary.end_rt = get_end_rt();
+    summary.has_ion_mobility = has_ion_mobility();
+    return summary;
+  }
   std::vector<int> get_spectra_index(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<int> out; for (int i : indices) out.push_back(spectra_.at(i).index); return out; } std::vector<int> get_spectra_scan_number(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<int> out; for (int i : indices) out.push_back(spectra_.at(i).scan); return out; }
   std::vector<int> get_spectra_array_length(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<int> out; for (int i : indices) out.push_back(spectra_.at(i).array_length); return out; } std::vector<int> get_spectra_level(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<int> out; for (int i : indices) out.push_back(spectra_.at(i).level); return out; }
-  std::vector<int> get_spectra_configuration(std::vector<int> = {}) override { return {}; } std::vector<int> get_spectra_mode(std::vector<int> = {}) override { return {}; }
+  std::vector<int> get_spectra_configuration(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); return std::vector<int>(indices.size(), 0); } std::vector<int> get_spectra_mode(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); return std::vector<int>(indices.size(), 0); }
   std::vector<int> get_spectra_polarity(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<int> out; for (int i : indices) out.push_back(spectra_.at(i).polarity); return out; } std::vector<float> get_spectra_lowmz(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<float> out; for (int i : indices) out.push_back(spectra_.at(i).lowmz); return out; }
   std::vector<float> get_spectra_highmz(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<float> out; for (int i : indices) out.push_back(spectra_.at(i).highmz); return out; } std::vector<float> get_spectra_bpmz(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<float> out; for (int i : indices) out.push_back(spectra_.at(i).bpmz); return out; }
   std::vector<float> get_spectra_bpint(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<float> out; for (int i : indices) out.push_back(spectra_.at(i).bpint); return out; } std::vector<float> get_spectra_tic(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<float> out; for (int i : indices) out.push_back(spectra_.at(i).tic); return out; }
   std::vector<float> get_spectra_rt(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<float> out; for (int i : indices) out.push_back(spectra_.at(i).rt); return out; } std::vector<float> get_spectra_mobility(std::vector<int> = {}) override { return {}; }
-  std::vector<int> get_spectra_precursor_scan(std::vector<int> = {}) override { return {}; } std::vector<float> get_spectra_precursor_mz(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<float> out; for (int i : indices) out.push_back(spectra_.at(i).precursor_mz); return out; }
-  std::vector<float> get_spectra_precursor_window_mz(std::vector<int> = {}) override { return {}; } std::vector<float> get_spectra_precursor_window_mzlow(std::vector<int> = {}) override { return {}; }
-  std::vector<float> get_spectra_precursor_window_mzhigh(std::vector<int> = {}) override { return {}; } std::vector<float> get_spectra_collision_energy(std::vector<int> = {}) override { return {}; }
-  MASS_SPEC_SPECTRA_HEADERS get_spectra_headers(std::vector<int> indices = {}, bool = false) override { MASS_SPEC_SPECTRA_HEADERS out; if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); out.resize_all(indices.size()); for (std::size_t i = 0; i < indices.size(); ++i) { const auto &s = spectra_.at(indices[i]); out.index[i] = s.index; out.scan[i] = s.scan; out.array_length[i] = s.array_length; out.level[i] = s.level; out.polarity[i] = s.polarity; out.lowmz[i] = s.lowmz; out.highmz[i] = s.highmz; out.bpmz[i] = s.bpmz; out.bpint[i] = s.bpint; out.tic[i] = s.tic; out.rt[i] = s.rt; out.precursor_mz[i] = s.precursor_mz; out.precursor_intensity[i] = s.precursor_intensity; } return out; }
+  std::vector<int> get_spectra_precursor_scan(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<int> out; out.reserve(indices.size()); for (int i : indices) { (void)spectra_.at(i); out.push_back(MASS_SPEC_MISSING_SCAN_NUMBER); } return out; } std::vector<float> get_spectra_precursor_mz(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<float> out; for (int i : indices) out.push_back(spectra_.at(i).precursor_mz); return out; }
+  std::vector<float> get_spectra_precursor_window_mz(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<float> out; for (int i : indices) out.push_back(spectra_.at(i).window_mz); return out; }
+  std::vector<float> get_spectra_precursor_window_mzlow(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<float> out; for (int i : indices) out.push_back(spectra_.at(i).window_mzlow); return out; }
+  std::vector<float> get_spectra_precursor_window_mzhigh(std::vector<int> indices = {}) override { if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); std::vector<float> out; for (int i : indices) out.push_back(spectra_.at(i).window_mzhigh); return out; } std::vector<float> get_spectra_collision_energy(std::vector<int> = {}) override { return {}; }
+  MASS_SPEC_SPECTRA_HEADERS get_spectra_headers(std::vector<int> indices = {}, bool = false) override { MASS_SPEC_SPECTRA_HEADERS out; if (indices.empty()) for (std::size_t i = 0; i < spectra_.size(); ++i) indices.push_back(static_cast<int>(i)); out.resize_all(indices.size()); for (std::size_t i = 0; i < indices.size(); ++i) { const auto &s = spectra_.at(indices[i]); out.index[i] = s.index; out.scan[i] = s.scan; out.array_length[i] = s.array_length; out.level[i] = s.level; out.polarity[i] = s.polarity; out.lowmz[i] = s.lowmz; out.highmz[i] = s.highmz; out.bpmz[i] = s.bpmz; out.bpint[i] = s.bpint; out.tic[i] = s.tic; out.rt[i] = s.rt; out.window_mz[i] = s.window_mz; out.window_mzlow[i] = s.window_mzlow; out.window_mzhigh[i] = s.window_mzhigh; out.precursor_mz[i] = s.precursor_mz; out.precursor_intensity[i] = s.precursor_intensity; } return out; }
   MASS_SPEC_CHROMATOGRAMS_HEADERS get_chromatograms_headers(std::vector<int> indices = {}) override { if (indices.empty()) return headers_; return select_chromatogram_headers(headers_, indices); }
   std::vector<std::vector<std::vector<float>>> get_spectra(std::vector<int> indices = {}) override
   {

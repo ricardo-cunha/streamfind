@@ -44,7 +44,7 @@ ms_spiked_estrogens.csv
 internal_standards.csv
 suspects.csv
 
-[C:/Users/cunha/Documents/GitHub/streamfind.data/data/mass_spec/basic_tof]
+[C:/Users/cunha/.streamfind/streamfind.data/data/mass_spec/basic_tof]
 00_tof_s_is_pos_cent-r001.mzML
 00_tof_s_is_pos_cent-r002.mzML
 00_tof_s_is_pos_cent-r003.mzML
@@ -56,6 +56,13 @@ suspects.csv
 00_tof_s_is_pos_prof-r003.mzML
 internal_standards.csv
 suspects.csv
+
+All three `mzxml_cent` runs have matched `cent` mzML files and passed packaged
+public-reader checks. They contain flattened centroid scans only (1,886,
+1,880, and 1,892 scans); they do not cover nested mzXML scans or profile-mode
+mzXML. External profile mzXML and a synthetic nested mzXML fixture are listed
+below. The managed shared-data checkout contains no mass-spec chromatographic
+ASC example.
 
 [C:/Users/cunha/Documents/GitHub/streamfind.data/data/mass_spec/mrm/environment]
 04_ms_mrm_pos_s_is_9ngml.mzML
@@ -149,6 +156,17 @@ suspects.csv
 00_hrms_mix1_pos_prof-r001.mzML
 00_hrms_mix1_pos_prof-r002.mzML
 00_hrms_mix1_pos_prof-r003.mzML
+
+The three external centroid mzXML/mzML pairs were verified through the
+packaged reader (6,716/6,744/6,783 headers); selected arrays match exactly and
+the largest RT delta is 0.005 s. mzXML omits `high_mz` for 226/256/248 scans;
+each paired mzML has one derived chromatogram absent from mzXML. The three
+`00_hrms_s_is_pos_mzxml_prof` files (about 2.11–2.16 GB) also passed public
+summary/header, selected-array, zero-chromatogram, and project-reopen checks.
+No matching `00_hrms_s_is_pos_prof*.mzML` exists anywhere under
+`E:/example_files`; the listed `00_hrms_mix1_pos_prof*.mzML` files are a
+different sample and are not a matched reference. Detailed results and reports
+are in the dated mzXML evidence in the implementation plan.
 
 [E:/example_files/ms_ion_mobility]
 im_tof_cyclophosphamide_ifosfamide.mzML
@@ -384,6 +402,19 @@ tof_profile_00_hrms_mix1_pos-r003.mzML
 201026_targetScreening_effluent_POS_Blank3.mzXML
 201026_targetScreening_effluent_POS_QC3.mzML
 201026_targetScreening_effluent_POS_QC3.mzXML
+
+Both mzXML files contain 31,691 flat scans and no chromatogram elements. Their
+paired mzML files have the same scan counts and two derived chromatograms.
+Packaged public-reader checks pass all headers, first/middle/last profile
+arrays, and project reopen: Blank3 has 18,586 selected points and QC3 has
+21,794, with exact paired arrays and max RT delta 0.005 s. The mzML references
+omit precursor intensity on 2,020 rows; this is reported as a source field gap.
+The 27,601 explicitly unclassified MS levels are retained as unknown. No real
+nested mzXML file was found; a synthetic nested fixture passed through the
+packaged public reader. A structural sweep of all 11 mzXML files under
+`E:/example_files` found no nested scans or chromatogram elements. All `.asc`
+files discovered in `E:/example_files` are Raman data, not chromatographic
+exports.
 
 [E:/example_files/ms_uv_bvcz_quant_ident]
 0.5.d
@@ -6437,12 +6468,65 @@ ACC1_25777_1_P1-A-7_1_2022_9272.mzML
 [E:/example_files/raw_vendor_files/sciex/tof/profile]
 220104_1_1-vorl1.mzML
 
+[H:/Project_241206_Kooperationslabor]
+Swath-Fenster.xlsx
+
+[H:/Project_241206_Kooperationslabor/neg/241022_1]
+241022_1_1.wiff
+241022_1_1.wiff.scan
+241022_1_23.wiff
+241022_1_23.wiff.scan
+
+[C:/Users/cunha/Documents/GitHub/streamfind/.worktrees/mass-spec-reader-extension/tmp/reader-parity/sciex/negative/241022_1_1/profile]
+241022_1_1-vorl1.mzML
+
+[C:/Users/cunha/Documents/GitHub/streamfind/.worktrees/mass-spec-reader-extension/tmp/reader-parity/sciex/negative/241022_1_1/vendor-centroided]
+241022_1_1-vorl1.mzML
+
+[C:/Users/cunha/Documents/GitHub/streamfind/.worktrees/mass-spec-reader-extension/tmp/reader-parity/sciex/negative/241022_1_23/profile-ms2]
+241022_1_23-ZAW1322900_swath.mzML
+
+[C:/Users/cunha/Documents/GitHub/streamfind/.worktrees/mass-spec-reader-extension/tmp/reader-parity/sciex/negative/241022_1_23/vendor-centroided-ms2]
+241022_1_23-ZAW1322900_swath.mzML
+
+SCIEX TOF isolation inventory, 2026-11-27: H:/Project_241206_Kooperationslabor
+contains 960 positive and 932 negative WIFF files, all with scan sidecars.
+The read-only method sweep plus E:/example_files/raw_vendor_files/sciex/tof
+covered 1,893 WIFFs with no open errors: 24,648 ExperimentHeader values at
+offsets 124/132 were equal pairs (1.0, 1.0), and all 319 SWATHMethod streams
+had 12 explicit low/high m/z windows. No asymmetric isolation fixture was
+found. The workbook has 12 negative and 11 positive SWATH ranges; the negative
+schedule is recorded in the implementation plan. Both negative and positive
+SWATH now have public paired-mzML comparisons; the positive workbook's
+339.2–442.1 interval combines two raw windows in the checked 2022 run. Use
+each matched WIFF method with its paired mzML as the run-specific reference.
+Public-reader references and their MSConvert options/results are recorded in
+the implementation plan.
+
 [E:/example_files/raw_vendor_files/shimadzu]
 adc.lcd
 adc.txt
 karl.lcd
 karl.mzML
 karl.txt
+
+Public Shimadzu LCD/mzML full-spectrum verification (2026-11-30): all 10,458
+core headers and 20,916 spectrum points match; the reader reports centroid
+mode. Summary, headers, 90 chromatogram headers, and 45,862 chromatogram
+points survived project close/reopen. Report:
+`tmp/reader-parity/shimadzu/karl-lcd-mzml-all-spectra-comparison.json`.
+Non-core differences and source requirements are documented in the active
+plan's Shimadzu dated entry.
+
+MSConvert 3.0.22340 conversion attempt (2026-11-30): `adc.lcd` was rejected
+with `[ShimadzuReader::ctor] LoadData error: E_UNSUPPORTEDFILE`; process exit
+code was 1 and no mzML was produced. Log:
+`tmp/logs/msconvert-shimadzu-adc-20261130.log`. Gather a vendor-exported
+numeric trace table with channel names/units or a supported matched mzML.
+No chromatographic `.asc` input was found in this Shimadzu folder. The `.asc`
+files in the managed shared corpus are Raman spectra and do not substitute for
+a Shimadzu chromatogram. Gather a representative chromatography ASC file with
+a known time unit and numeric channel export.
 
 [E:/example_files/raw_vendor_files/thermo]
 210705_mix1_1_01.raw
@@ -6473,6 +6557,59 @@ karl.txt
 22090921_H2O_3_pos.raw
 22090935_H2O_4_pos.raw
 
+Matched public-reader verification triplet (2026-11-28):
+`22090901_H2O_1_pos.raw` with the same-basename exports under `profile/` and
+`centroided/`. Existing references were used; no new MSConvert conversion was
+needed. Each returned 7,028 scans (1,172 MS1, 5,856 MS2); mzML CV declarations
+identify profile versus centroid, and profile arrays are longer on all scans.
+The full first RAW and centroid arrays match exactly. See the dated Thermo
+entry in `reader_metadata_parity_and_mzml_verification_plan.md` for public
+workflow details and source-dependent header fields. After project reopen,
+the public API returned the 3-row summary, all 21,084 headers, and all 10,430
+selected first-scan points.
+
+Full Thermo corpus public-reader verification (2026-11-30)
+The expanded packaged check covers every one of the 12 `others` acquisitions
+and the three `210705_mix1` concentration runs listed above. Each run was read
+as RAW, matched profile mzML, and matched centroid mzML. Every workflow
+published summary, complete spectrum headers, first-scan arrays, chromatogram
+headers, and chromatogram points, then passed project close/reopen checks.
+
+| Acquisition | Scans | MS2 | RAW/centroid first points | Profile first points | RAW trace points (TIC+BPC) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `210705_mix1_1_01` | 13,171 | 9,705 | 1,524 | 22,236 | 26,342 |
+| `210705_mix1_10_01` | 13,140 | 9,650 | 1,469 | 21,409 | 26,280 |
+| `210705_mix1_100_01` | 13,172 | 9,697 | 1,424 | 20,824 | 26,344 |
+| `22090901_H2O_1_pos` | 7,028 | 5,856 | 639 | 9,152 | 14,056 |
+| `22090902_Kali_Pu_Penc_2.9HCO3_0_pos` | 7,077 | 5,897 | 468 | 6,503 | 14,154 |
+| `22090903_Kali_Pu_Penc_2.9HCO3_0.01_pos` | 7,095 | 5,912 | 232 | 2,935 | 14,190 |
+| `22090904_Kali_Pu_Penc_2.9HCO3_0.02_pos` | 7,105 | 5,920 | 218 | 2,813 | 14,210 |
+| `22090905_Kali_Pu_Penc_2.9HCO3_0.05_pos` | 7,106 | 5,921 | 219 | 2,859 | 14,212 |
+| `22090906_Kali_Pu_Penc_2.9HCO3_0.1_pos` | 7,094 | 5,911 | 230 | 3,010 | 14,188 |
+| `22090914_Kali_Pu_Penc_2.9HCO3_0.02_Indigo_neg` | 7,028 | 5,856 | 217 | 2,584 | 14,056 |
+| `22090915_Kali_Pu_Penc_2.9HCO3_0.05_Indigo_pos` | 7,112 | 5,926 | 220 | 2,843 | 14,224 |
+| `22090917_Kali_Pu_Penc_2.9HCO3_0.2_Indigo_pos` | 7,112 | 5,926 | 244 | 3,174 | 14,224 |
+| `22090920_Kali_Pu_Penc_2.9HCO3_2_Indigo_neg` | 7,032 | 5,860 | 212 | 2,573 | 14,064 |
+| `22090921_H2O_3_pos` | 7,118 | 5,931 | 215 | 2,762 | 14,236 |
+| `22090935_H2O_4_pos` | 7,118 | 5,931 | 233 | 3,017 | 14,236 |
+
+Across the matrix: 124,508 scans and 99,899 MS2 headers align. All first RAW
+and centroid arrays match exactly, and each profile first-array point count
+matches its header. Profile arrays are longer than centroid arrays on all
+124,508 scans. TIC/BPC values match exactly across RAW and mzML scan headers.
+Native RAW returns two chromatogram headers (TIC and BPC) and 249,016 points
+total; each paired profile and centroid mzML returns one TIC header and
+124,508 points per export set. All traces match their scan-header RT/TIC/BPI
+values with maximum time delta 0.0000005 s and intensity delta 0.000000501.
+All 15 projects retained their summary, 3x scan headers, selected spectra,
+chromatogram headers, and chromatogram points after close/reopen.
+
+The public check passes the lowest finite double as the spectrum minimum
+intensity. A zero cutoff had excluded negative profile baseline values and
+made the flattened spectrum row count smaller than the array length in the
+header. It also retries up to four transient service-response errors during
+workflow-state polling. Detailed run logs are in worktree `tmp/logs/`.
+
 [E:/example_files/raw_vendor_files/thermo/others/centroided]
 22090901_H2O_1_pos.mzML
 22090902_Kali_Pu_Penc_2.9HCO3_0_pos.mzML
@@ -6487,6 +6624,193 @@ karl.txt
 22090921_H2O_3_pos.mzML
 22090935_H2O_4_pos.mzML
 
+Bruker public-reader verification notes (2026-11-27)
+TSF source: E:/example_files/ms_merck/More Data OLED Routine for Ricardo/ACC1_28203_3_blank_P1-E-1_1_2022_13794.d
+TSF reference: same-basename .mzML in the source directory
+TSF result: 2,953 spectra; 18 native chromatograms; 1,268,469 points. All
+  native chromatogram headers and points match chromatography-data.sqlite.
+  Sampled spectra 0/1476/2952 match point counts and intensity arrays; m/z
+  differs from mzML by up to 0.03198 Da. mzML contains only TIC/BPC; native
+    data also has four DAD wavelengths and 13 analog traces. The existing mzML
+    and a fresh MSConvert vendor-centroided export are centroided; a fresh
+    unfiltered MSConvert export is profile and is not point-comparable. The
+    vendor-centroided export matches acquisition MzCalibration coefficients
+    within 0.00000022 Da, while the native reader matches the later DataAnalysis
+    state (2025-09-30) within 0.00012 Da. The difference is calibration-state
+    selection, not representation. User confirmed that a valid, frame-mapped
+    DataAnalysis calibration is authoritative when present; `analysis.tsf`
+    calibration is the acquisition-time fallback. A post-DataAnalysis vendor
+    export would add an independent numerical reference for the selected state.
+
+BAF source: E:/example_files/raw_vendor_files/bruker/ACC1_25777_1_blank_P1-A-1_1_2022_9271.d
+BAF centroid reference: E:/example_files/raw_vendor_files/bruker/centroided/ACC1_25777_1_blank_P1-A-1_1_2022_9271.mzML
+BAF profile reference is also available beside it under the profile directory.
+BAF result: 4,194 spectra; 11 native chromatograms; 751,621 points. All native
+  chromatogram headers and points match chromatography-data.sqlite. Sampled
+  spectra 0/2097/4193 match point counts and intensity arrays; maximum m/z
+  difference is 0.002214 Da. mzML contains only TIC/BPC; native data also has
+  two DAD channels and eight analog traces.
+
+Second BAF run verified 2026-11-28:
+  Raw: E:/example_files/raw_vendor_files/bruker/ACC1_25777_1_P1-A-7_1_2022_9272.d
+  Centroid mzML: E:/example_files/raw_vendor_files/bruker/centroided/ACC1_25777_1_P1-A-7_1_2022_9272.mzML
+  Result: 4,172 spectra; all public headers align with mzML, with maximum RT
+  delta 0.000242 s. Spectra 0/2085/4171 have identical intensities and maximum
+  m/z delta 0.001168 Da. All 11 chromatogram headers and 751,584 points match
+  raw chromatography-data.sqlite exactly. Sparse native BPC (1,010 points)
+  matches nearest mzML BPC points within 0.001227 s with identical intensity.
+  Report: .worktrees/mass-spec-reader-extension/tmp/reader-parity/bruker/2d17b7d47fa445dc976be16af80cb355/comparison.json
+  Profile mzML references are available for both BAF acquisitions at about
+  17 GB each; both have now been checked with selected-array streaming.
+
+BAF nullable transition metadata verified 2026-11-28 through the packaged
+  public reader on port 8791:
+  Raw: E:/example_files/raw_vendor_files/bruker/ACC1_25777_1_blank_P1-A-1_1_2022_9271.d
+  Centroid mzML: E:/example_files/raw_vendor_files/bruker/centroided/ACC1_25777_1_blank_P1-A-1_1_2022_9271.mzML
+  After project close and result reload, all 10 UV/analog chromatogram headers
+  retained null precursor_mz and product_mz. The run preserved 4,194 spectrum
+  headers, 2,631 selected spectrum points, 11 chromatogram headers, and 751,621
+  chromatogram points; matched comparison passed with zero warnings.
+  The later all-header comparison also found and fixed BAF MS1 precursor,
+  isolation, collision-energy, charge, and precursor-intensity placeholders.
+  All 4,194 headers now match mzML for those fields as well as level, polarity,
+  RT, and array length. BAF charge zero is treated as unknown; real signed
+  charges are retained. The Bruker comparator reports zero metadata mismatches.
+  Report: .worktrees/mass-spec-reader-extension/tmp/reader-parity/bruker/37386f8e471841d5af88aca475b0292b/comparison.json
+  The verifier explicitly sets MS1/MS2 intensity cutoffs to zero so raw point
+  counts are compared without the operation's default intensity filtering.
+
+BAF profile references verified 2026-11-28 through the packaged reader on
+  http://127.0.0.1:8791:
+  Blank run profile: E:/example_files/raw_vendor_files/bruker/profile/ACC1_25777_1_blank_P1-A-1_1_2022_9271.mzML
+  Report: .worktrees/mass-spec-reader-extension/tmp/reader-parity/bruker/5d848c4d9be54a408d4b7e92b08ee2e3/comparison.json
+  4,194 spectrum headers aligned with native data; max RT delta 0.000242 s.
+  Selected profile scans 0/2097/4193 each had 513,281 points; native centroid
+  scans had 1,108/727/796 points. No pointwise profile-to-centroid comparison
+  was made. All 11 chromatogram traces (751,621 points) matched raw SQLite;
+  sparse BPC points matched profile mzML within 0.001301 s and intensity delta 0.
+  Second run profile: E:/example_files/raw_vendor_files/bruker/profile/ACC1_25777_1_P1-A-7_1_2022_9272.mzML
+  Report: .worktrees/mass-spec-reader-extension/tmp/reader-parity/bruker/edc69b974ed14408ad3bb191bf77b13b/comparison.json
+  4,172 headers aligned; max RT delta 0.000242 s. Selected profile scans
+  0/2085/4171 had 513,281 points each; native centroid scans had 1,052/670/704
+  points. All 11 chromatogram traces (751,584 points) matched raw SQLite;
+  sparse BPC points matched profile mzML within 0.001227 s and intensity delta 0.
+  The streaming decoder retained all headers and only selected spectrum arrays;
+  observed working set was about 107 MB during one 17 GB input read.
+
+TSF nullable precursor metadata verified 2026-11-28 through the packaged
+  public reader on port 8791:
+  Raw: E:/example_files/ms_merck/More Data OLED Routine for Ricardo/ACC1_27989_3_blank_P1-E-3_1_2022_13395.d
+  Matched mzML: same-basename mzML in that directory.
+  `FrameMsMsInfo` has 2,144 MS/MS rows with 1,483 SQL-null charges, 635 charges
+  of 1, and 26 charges of 14. The public reader retains all 661 non-null
+  source charges and publishes the missing charges as null. All 811 MS1 scans
+  publish null precursor, isolation, energy, charge, and precursor-intensity
+  fields. All 2,144 native MS/MS collision energies match raw SQLite, even
+  though the mzML export omits collision energy. All 2,955 precursor metadata
+  header comparisons passed; selected scans 0/1477/2954 retained exact
+  intensities with maximum m/z deltas of 0.0001209/0.0001216/0.0001212 Da.
+  All 11 chromatogram headers and 530,578 points matched raw SQLite. The public
+  project close/reopen check retained all 2,955 headers and all 530,578
+  chromatogram points. There were zero warnings. Reports:
+  .worktrees/mass-spec-reader-extension/tmp/reader-parity/bruker/853ac97648f14a1fa767d7f3cacfc2b1/comparison.json
+  and `comparison-rechecked.json` in the same directory; the latter also
+  asserts each native header against raw `FrameMsMsInfo`.
+
+Additional TSF variation verified 2026-11-28:
+  Raw: E:/example_files/ms_merck/More Data OLED Routine for Ricardo/ACC1_27170_1_blank_P1-A-1_1_2022_11833.d
+  Matched mzML: same-basename mzML in that directory.
+  Result: 3,051 headers align; max RT delta 0.000122 s. Selected spectra
+  0/1525/3050 have equal point counts and intensity arrays; maximum
+  public-minus-mzML m/z deltas are 0.010762/0.010741/0.010746 Da. All 17
+  chromatogram headers and 1,124,503 points match raw SQLite exactly. The
+  sparse 774-point BPC matches nearest mzML points within 0.000234 s, with
+  identical intensity. Channels include DAD 270/350/254 nm and analog
+  pressure, flow, solvent ratios, tuning, temperatures, and UV lamp voltage.
+  Report: .worktrees/mass-spec-reader-extension/tmp/reader-parity/bruker/294a5ce48a56483d94be438663435e26/comparison.json
+  calibration.sqlite state 1 (2025-05-12, ModelType 1) maps all 3,051 frames;
+  analysis.tsf assigns all to acquisition calibration ID 1. A fresh
+  ProteoWizard 3.0.22340 vendor-centroided export reproduces the same selected
+  m/z delta metrics and exact intensity arrays as the existing mzML comparison,
+  supporting an acquisition-calibrated reference. No post-DataAnalysis export
+  or calibrant reference masses are available for independent absolute m/z
+  validation. Fresh export:
+  .worktrees/mass-spec-reader-extension/tmp/reader-parity/bruker/msconvert-3.0.22340/tsf-27170-blank-centroid/ACC1_27170_1_blank_P1-A-1_1_2022_11833.mzML
+
+TSF acquisition-calibration fallback verified 2026-11-28:
+  Raw: E:/example_files/ms_merck/More Data OLED Routine for Ricardo/ACC1_27989_3_blank_P1-E-3_1_2022_13395.d
+  Matched mzML: same-basename mzML in that directory.
+  No calibration.sqlite is present. analysis.tsf has two MzCalibration rows;
+  all 2,955 frames use acquisition calibration ID 1.
+  Result: 2,955 headers align; max RT delta 0.0001224 s. Spectra
+  0/1477/2954 have identical intensities and maximum m/z delta 0.000122 Da.
+  All 11 trace headers and 530,578 points match raw SQLite exactly. DAD
+  channels are 370 and 254 nm; native sparse BPC (763 points) matches the mzML
+  reference within 0.000221 s and intensity delta 0.
+  Report: .worktrees/mass-spec-reader-extension/tmp/reader-parity/bruker/22e640e096244f4d9391fbbe93dfc856/comparison.json
+
+Bruker TSF full OLED Routine public-reader verification (2026-11-30)
+All 31 TSF acquisitions under
+E:/example_files/ms_merck/More Data OLED Routine for Ricardo were compared
+through the packaged public reader with their same-basename mzML references.
+All 31 passed summary and full-header checks, selected first/middle/final
+spectra, all chromatogram headers and points, and project close/reopen. Totals:
+115,828 spectra and 36,617,502 chromatogram points. Trace identities, times,
+and intensities match `chromatography-data.sqlite` exactly; all 93 selected
+spectrum arrays have exact intensities.
+
+Calibration observations: 3/31 acquisitions have no `calibration.sqlite`; all
+three match acquisition-time mzML within 0.000122 Da with zero m/z warnings.
+Among 28 runs with mapped DataAnalysis calibration, 26 have selected m/z
+warnings against acquisition-time mzML (76 warning entries, maximum delta
+0.041352426 Da), while intensities remain exact. This is consistent with a
+calibration-state difference but is not independent absolute m/z validation.
+Policy: use a valid frame-mapped DataAnalysis calibration when present and the
+`analysis.tsf` acquisition calibration otherwise. Request a post-DataAnalysis
+vendor spectrum export or calibrant reference set for absolute validation.
+
+Per-acquisition public-reader report table:
+| TSF acquisition | Scans | Trace headers | Trace points | Selected m/z max delta (Da) | m/z warnings | `calibration.sqlite` | Report |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| `ACC1_27166_4_blank_P1-E-5_1_2022_11895.d` | 3018 | 11 | 530546 | 0.0044180363 | 0 | yes | `e065d8ff41874a79b9962eaefe758059` |
+| `ACC1_27166_4_P1-F-1_1_2022_11896.d` | 3058 | 11 | 530569 | 0.0076685926 | 3 | yes | `b83a393d8f664112ae7ec78dcb1bad48` |
+| `ACC1_27170_1_blank_P1-A-1_1_2022_11833.d` | 3051 | 17 | 1124503 | 0.010762394 | 3 | yes | `c2fcb611be824d929d4fa219181cce20` |
+| `ACC1_27170_1_P1-A-2_1_2022_11834.d` | 3072 | 17 | 1124497 | 0.015434144 | 3 | yes | `4320a7ab1caf4e3abfb56707897986f2` |
+| `ACC1_27249_1_blank_P1-A-1_1_2022_11987.d` | 3006 | 18 | 1268489 | 0.012870921 | 3 | yes | `e2412d3f0b35461c9924073f90ca844c` |
+| `ACC1_27249_1_P1-A-2_1_2022_11988.d` | 3141 | 18 | 1268531 | 0.016204534 | 3 | yes | `17ec68221c8348759d1f571a688b0a4c` |
+| `ACC1_27332_1_blank_P1-B-1_1_2022_12031.d` | 3012 | 18 | 1268505 | 0.018340222 | 3 | yes | `4c1f0d217d324e788ff25946ad1079c8` |
+| `ACC1_27332_1_P1-B-2_1_2022_12032.d` | 3141 | 18 | 1268532 | 0.017546772 | 3 | yes | `afa864f746a64c98875471db02d3a15f` |
+| `ACC1_27803_1_blank_P1-A-1_1_2022_12982.d` | 3016 | 18 | 1268487 | 0.0040908516 | 0 | yes | `c2888b9f021b461498c26c91d4e70b4c` |
+| `ACC1_27803_1_P1-A-3_1_2022_12984.d` | 3108 | 18 | 1268503 | 0.010725091 | 3 | yes | `ee96146faf6e46bbb327067cf3dda33c` |
+| `ACC1_27989_3_blank_P1-E-3_1_2022_13395.d` | 2955 | 11 | 530578 | 0.00012160963 | 0 | no | `853ac97648f14a1fa767d7f3cacfc2b1` |
+| `ACC1_27989_3_P1-E-2_1_2022_13377.d` | 2984 | 11 | 530571 | 0.00012190428 | 0 | no | `f2c231a683864e7691a6e834e5f7ed12` |
+| `ACC1_27989_3_P1-E-2_1_2022_13396.d` | 2980 | 11 | 530577 | 0.00012089926 | 0 | no | `53aa0c94338f4688b9bb978b04fa4e20` |
+| `ACC1_28081_1_blank_P1-C-1_1_2022_13543.d` | 3975 | 18 | 1691497 | 0.013265596 | 3 | yes | `b3cc6999bf9942b29338799e7b5a6089` |
+| `ACC1_28081_1_P1-C-2_1_2022_13544.d` | 4195 | 18 | 1691659 | 0.012946927 | 3 | yes | `ea0f4b7f2ad340e282858716de396bb4` |
+| `ACC1_28097_2_blank_P1-D-1_1_2022_13559.d` | 7631 | 18 | 2855652 | 0.010317926 | 3 | yes | `9758b712ea8e467db9ad97bec9bae4fe` |
+| `ACC1_28097_2_P1-E-3_1_2022_13561.d` | 7106 | 18 | 2854716 | 0.0050048302 | 1 | yes | `23ac3c71958d44de99cdf40e48306b89` |
+| `ACC1_28127_1_blank_P1-A-1_1_2022_13602.d` | 4451 | 16 | 1308166 | 0.016955551 | 3 | yes | `07dd8bb68cc54ffbb316dc8b2f1b8432` |
+| `ACC1_28127_1_P1-B-9_1_2022_13603.d` | 4067 | 16 | 1307608 | 0.01596608 | 3 | yes | `4fa1a43d73d94ab88ddac574a4783c5c` |
+| `ACC1_28144_1_blank_P1-A-1_1_2022_13627.d` | 6590 | 18 | 2538106 | 0.013618051 | 3 | yes | `d4bea66e5bc540968eb9743e17802c68` |
+| `ACC1_28144_1_P1-D-5_1_2022_13628.d` | 6225 | 18 | 2537618 | 0.016567325 | 3 | yes | `192b0bee9acd461ba9625552a7523fbe` |
+| `ACC1_28146_1_blank_P1-A-1_1_2022_13654.d` | 2973 | 5 | 576633 | 0.014335624 | 3 | yes | `961ac48ffe794bc6aba4290b232c6410` |
+| `ACC1_28146_1_P1-B-1_1_2022_13656.d` | 2993 | 5 | 576621 | 0.014914835 | 3 | yes | `4a6c5c4778184dfd8fc15cb112d70b29` |
+| `ACC1_28147_1_blank_P1-A-1_1_2022_13648.d` | 2975 | 5 | 576617 | 0.010979801 | 3 | yes | `dad9886f5f1542ce92018049552bd17e` |
+| `ACC1_28147_1_P1-A-6_1_2022_13650.d` | 2989 | 5 | 576599 | 0.015601568 | 3 | yes | `72628b3967354e599e6bbf9aa6d67fa4` |
+| `ACC1_28194_1_blank_P1-B-1_1_2022_13740.d` | 3935 | 11 | 707364 | 0.041352426 | 3 | yes | `140105c086374ad399ec0285acb1968d` |
+| `ACC1_28194_1_P1-B-3_1_2022_13742.d` | 4011 | 11 | 707355 | 0.041030501 | 3 | yes | `260baa1d3eb548c4ab5ecb06ffa9969a` |
+| `ACC1_28203_3_blank_P1-E-1_1_2022_13794.d` | 2953 | 18 | 1268469 | 0.031976075 | 3 | yes | `370a5e8e0bf346ecb6ab68855375b718` |
+| `ACC1_28203_3_P1-E-9_1_2022_13795.d` | 2978 | 18 | 1268456 | 0.033154976 | 3 | yes | `ef461e703c7640a3bc8805b03ebc0d56` |
+| `ACC1_28472_11_blank_P1-A-8_1_2022_14259.d` | 3175 | 11 | 530837 | 0.013963035 | 3 | yes | `66d3ad3f7be34f259c0550555e624941` |
+| `ACC1_28472_11_P1-B-9_1_2022_14260.d` | 3064 | 11 | 530641 | 0.015478536 | 3 | yes | `ca91d90001fc4786a04faf12d3fc6bd2` |
+To close remaining Bruker reference gaps, gather (1) numeric vendor-exported
+UV/DAD/analog time-intensity tables with channel labels and units, and (2) a
+post-DataAnalysis calibrated spectrum export or calibrant reference masses and
+calibration report for absolute m/z validation. The missing 2020 Impact runs
+14151_2, 14327_1, and 14329_3 also require complete `.d` directories, their
+calibration state, matched mzML, and calibrant reference masses. Per-run
+comparison reports are in worktree `tmp/reader-parity/bruker/<report-id>/`.
+
 [E:/example_files/raw_vendor_files/thermo/others/profile]
 22090901_H2O_1_pos.mzML
 22090902_Kali_Pu_Penc_2.9HCO3_0_pos.mzML
@@ -6500,3 +6824,717 @@ karl.txt
 22090920_Kali_Pu_Penc_2.9HCO3_2_Indigo_neg.mzML
 22090921_H2O_3_pos.mzML
 22090935_H2O_4_pos.mzML
+
+SCIEX compact MRM public-reader verification (2026-11-28)
+Reader fix: Idx scan offsets are relative to the scan data area after the
+  24-byte sample-block header. The float-record reader now includes that base;
+  compact traces keep all records and original seconds-normalized times. This
+  removes the old three-record skip/time-origin workaround and fixes channel
+  order and point shifts for different transition counts.
+
+Single-period pair: E:/example_files/raw_vendor_files/sciex/201023_Pac.wiff
+  with 201023_Pac.wiff.scan
+Reference: E:/example_files/raw_vendor_files/sciex/as_mzML/201023_Pac (2)..mzML
+Verified sample: 31 -> public analysis 201023_Pac_CStk1-04 (4)
+Public output: TIC, BPC, and two SRM traces; 1,091 points per trace. All
+  intensities match exactly; max RT difference is 0.00000696 s. Reopen retained
+  81 summary rows, 4 headers, and 4,364 points. Report: tmp/reader-parity/
+  sciex-mrm/public-sample-31-37be9d8b21d54ab7b20d23da700b68c2.json.
+
+Two-period pair: E:/example_files/raw_vendor_files/sciex/201209_MM_2.wiff
+  with 201209_MM_2.wiff.scan
+Reference: E:/example_files/raw_vendor_files/sciex/as_mzML/201209_MM_2.mzML
+Verified sample: 7 -> public analysis 201209_MM_2_CStk1-02
+Public output: TIC, BPC, 10 period-1 SRMs (800 points each), and 4 period-2
+  SRMs (900 points each), 15,000 total. All intensities match exactly; max RT
+  difference is 0.00001465 s. Reopen retained 74 summary rows, 16 headers, and
+  15,000 points. Report: tmp/reader-parity/sciex-mrm/
+  public-sample-7-cdf657b8f47841fca256782cde7ff3e9.json.
+
+Both mzML references include a non-MS Agilent pump-pressure trace that is not
+  exposed from the matching WIFF data. Temporary MSConvert references remain
+  under worktree tmp/reader-parity/sciex-mrm/.
+
+SCIEX analysis catalogue stability and selection (2026-11-28)
+The public MRM checker verifies analysis_index and source_analysis_number for
+every catalogue row, checks contiguous zero-based indices and strictly
+ascending unique source sample numbers, and compares the ordered catalogue
+before and after project reopen.
+  201023_Pac.wiff: 81 rows, source samples 1–81; sample 31 selected analysis
+  index 30/source number 31, 201023_Pac_CStk1-04 (4). Public paired MRM check
+  passed with 4,364 points; ordered catalogue stable after reopen. Report:
+  tmp/reader-parity/sciex-mrm/public-sample-31-e10552db270947d1a1b691fd5b7e42cb.json.
+  201209_MM_2.wiff: 74 rows, source samples 1–74; sample 7 selected analysis
+  index 6/source number 7, 201209_MM_2_CStk1-02. Public paired MRM check passed
+  with 15,000 points; ordered catalogue stable after reopen. Report:
+  tmp/reader-parity/sciex-mrm/public-sample-7-6d6f98179128456891a762a7b8bcb882.json.
+Both checks ran through the packaged worktree service on port 8791; service
+stopped and port released after verification.
+
+Single-analysis source number semantics (2026-11-28)
+`MASS_SPEC_ANALYSIS::source_analysis_number` is optional. SCIEX catalogues
+retain their vendor sample numbers; readers without a native source number
+publish null, not zero. The packaged mzXML public check asserts
+analysis_index=0 and source_analysis_number=null after project reopen.
+  Source: E:/example_files/ms_basic_mzxml/00_hrms_mix1_pos_mzxml_cent-r001.mzXML
+  6,716 spectrum headers and the first/middle/final selected arrays (117 total
+  points) passed; zero chromatograms were reported. Public output:
+  tmp/reader-parity/mzxml/21b843c4cedc46a6aaa346d47813f137/public-reader.json.
+Package validation: mass-spec SDK validation passed and all 54 CTest checks
+passed. The worktree service on port 8791 was stopped afterward.
+
+Agilent MassHunter IMS corpus and first public check (2026-11-28)
+Raw location: E:/example_files/raw_vendor_files/agilent_mass_hunter/ion_mobility/
+  mix1.d (760,028 raw scan records, 1,514 frames)
+  calibrant.d (37,801 raw scan records)
+Matched exports beside raw:
+  mix1_profile.mzML (758,457 spectra; profile representation; drift-time CV in ms)
+  mix1.mzML (centroid representation; first spectrum checked)
+  calibrant.mzML (37,599 spectra; MS1 only)
+Raw frame evidence:
+  757 MS1 frames and 757 MS2/fragment frames; fragment-frame energy is 20 eV.
+  IMSFrameMeth.xml specifies Hi/Lo fragmentation and FrameDtPeriod=0.119736 ms.
+  All frame isolation start/target/end values are NaN. Do not copy the paired
+  mzML's selected precursor and full-range isolation values into native fields.
+  Per-frame calibration offsets point into MSMassCal.bin; use them when decoding
+  each frame's profile m/z axis.
+Reference alignment:
+  All 758,457 exported spectra uniquely match raw rows by (RT seconds, drift
+  time ms). Maximum deltas: RT 2.1e-11 s; drift time 7.2e-15 ms. Frame class
+  agrees with MS level and frame energy/null agrees with mzML for all matched
+  rows. The mzML omits 1,571 raw scan records.
+Public packaged check:
+  sfdev script run cpp/test-vendor-readers.ps1 -- -Vendor AgilentIms
+  -InputPath '<raw location>mix1.d' -Packaged -ServiceEndpoint
+  http://127.0.0.1:8791 -SkipBuild
+  Project reopen passed: 760,028 spectra; sampled raw indices 0, 379,990, and
+  760,026; first spectrum 165,376 points with zero MS1/MS2 cutoffs; 15
+  chromatogram headers and 324,060 chromatogram points. Package passed 54/54
+  CTest checks and mass-spec SDK validation; service stopped and port released.
+Raw channel integrity check:
+  Re-exported the public chromatogram headers/points after project reopen and
+  compared them with AcqData/*.cd descriptors plus their *.cg value blocks
+  using compare_agilent_dad_source.py. All 15 traces and all 324,060 points
+  matched; maximum RT delta 0.00006055 s and intensity delta 0.00000379.
+  DAD1B is 254 nm mAU and DAD1C is 280 nm mAU; the 13 auxiliary channels
+  retain source units (°C, V, bar, mL/min, %, or unspecified). No standalone
+  vendor-application channel export was found, so independent verification of
+  labels/physical units remains outstanding. Report:
+  tmp/reader-parity/agilent-ims/mix1-dad-source-comparison.json.
+Unresolved reference differences:
+  A no-extra-filter MSConvert export of raw spectrum index 0 is identical to
+  the first `mix1_profile.mzML` row: frame 1, RT 4.339 s, mobility 0 ms, MS2,
+  20 eV, 26 points, TIC 9. `mix1.mzML` marks the same row centroided and has
+  26 points/TIC 9 with slightly shifted m/z values. Raw `MSScan.bin` row 1
+  declares 165,376 profile points and TIC 1,652,813; the native public reader
+  returns this full profile. Therefore the supplied profile-mzML export is not
+  a pointwise reference for the native full profile until its processing
+  provenance is explained. Direct native profile parity is recorded below;
+  DAD raw channel values match, while the independent vendor export remains
+  missing.
+  Single-scan artifacts: `tmp/reader-parity/agilent-ims/
+  single-scan/`; plan and history:
+  .plans/completed/reader_metadata_parity_and_mzml_verification_plan.md.
+
+[Agilent MassHunter IMS native profile arrays, checked 2026-11-29]
+The public-reader harness exported selected arrays after the packaged workflow
+closed and reopened its project:
+  sfdev script run cpp/test-vendor-readers.ps1 -- -Vendor AgilentIms
+  -InputPath 'E:/example_files/raw_vendor_files/agilent_mass_hunter/ion_mobility/mix1.d'
+  -SpectrumIndices '0,379990,760026' -ExportSpectrumPath
+  tmp/reader-parity/agilent-ims/mix1-public-profile-selected.json
+  -Packaged -ServiceEndpoint http://127.0.0.1:8791 -SkipBuild
+Independent reference:
+  `scripts/dev/cpp/compare_agilent_ims_source.py` decodes the corresponding
+  `MSScan.bin` records and selected RLE blocks from `MSProfile.bin`, then uses
+  each frame's `MSMassCal.bin` calibration. Report:
+  `tmp/reader-parity/agilent-ims/mix1-source-profile-comparison.json`.
+Results:
+  All 496,128 profile points matched exactly (maximum m/z delta 0 Da,
+  maximum intensity delta 0). Each scan has 165,376 points. Raw indices
+  0/379990/760026 use profile format IDs 2/1/1 and frame calibration offsets
+  72/63576/127164. Decoded intensity sums match `MSScan.bin` TIC values
+  1,652,813/30/9. Source NaN base-peak values and MS1 collision energy remain
+  null in the public headers. The paired 26-point profile mzML is not used as
+  a pointwise reference; its processing provenance remains unresolved.
+
+[Agilent MassHunter QTOF profile parity, checked 2026-11-28]
+Raw acquisition:
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/020_Aceton_Uracil_Mix1_01-r001.d
+Paired full mzML:
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/as_mzML/020_Aceton_Uracil_Mix1_01-r001.mzML
+  The paired mzML is centroided; use it for common-header alignment, not
+  pointwise comparison to the native raw profile spectra.
+Profile array references:
+  Generate one-scan mzML files from the raw acquisition with MSConvert and no
+  peak-picking filter. Decoder JSON artifacts are in
+  tmp/reader-parity/agilent-qtof-020-profile/; sampled raw indices are 0,
+  3,880, and 7,760 (first, middle, and final). The public reader export is
+  tmp/reader-parity/agilent-qtof-020-public-profile-selected.json, and the
+  paired-header report is
+  tmp/reader-parity/agilent-qtof-020-cross-representation-comparison.json.
+Results:
+  All 7,761 public scan headers align to the centroid mzML; selected RT deltas
+  are at most 0.000057 s. Native profile nonzero-bin counts are 4,777,
+  107,074, and 1,806 and intensities match exactly at every nonzero bin.
+  Maximum m/z deltas are 0.00006085, 0.00006102, and 0.00003050 Da. Raw
+  public TIC/BPI match array sums/maxima. MSConvert's final profile scan
+  metadata reports TIC 13,364.90137 and BPI 952.00098 while its decoded arrays
+  sum to 9,420 and peak at 671; the middle scan TIC differs from its array sum
+  by two counts. This is a converter header/array inconsistency; preserve the
+  exact arrays and raw header evidence separately.
+Implementation:
+  MSProfile.bin stores the first flight time and step, while the MSScan record
+  points to the applicable calibration in MSMassCal.bin. The reader now
+  calibrates every profile bin on this source-specific axis instead of
+interpolating scan-window MinX/MaxX values. The 021 and 022 concentration
+series are now verified in the dated 2026-11-29 entry below; QTOF wastewater
+and instrument-calibration variations are still needed.
+
+[SCIEX positive SWATH isolation parity, checked 2026-11-28]
+Matched pair:
+  H:/Project_241206_Kooperationslabor/pos/220104_1/220104_1_23.wiff
+  H:/Project_241206_Kooperationslabor/pos/220104_1/220104_1_23-ZAW1299374_swath.mzML
+Public comparison:
+  The packaged worktree service on port 8791 returned 32,178 spectrum headers,
+  including 29,703 MS2 source headers. All 29,700 converted mzML MS2 headers
+  aligned to the native public reader; the three missing trailing raw scans
+  are scans 32176–32178. All 12 windows matched, maximum target and RT deltas
+  were zero, and maximum lower/upper-bound delta was 0.00003 Da. No asymmetric
+  offset rows were present. Report:
+  tmp/reader-parity/sciex-isolation/220104_1_23-a88e969856fb4ee080f52bd9d2526e2e.json.
+Workbook cross-check:
+  Swath-Fenster.xlsx lists 11 positive intervals. This 2022 acquisition uses
+  12: it splits the workbook's 339.2–442.1 range into 339.2–385.7 and
+  384.7–442.1. The workbook schedule is not a direct method reference for this
+  file; compare against the paired raw method/mzML. The separately checked
+  negative 2024 method has its own 12 workbook-matched ranges.
+
+[Agilent ChemStation source-level reference, checked 2026-11-29]
+Source acquisition already used for public reader checks and direct decoding:
+  E:/example_files/raw_vendor_files/agilent_chemstation/2DLC/250626_Mix-1_50x100ng-mL 2025-06-26 09-05-34/001-D2F-B1-Flush.D
+Available source files include `MSD1.MS`, `MSD2.MS`, and `DAD1A.ch` inside
+that `.D`. The public analysis catalog now exposes `MSD1` and `MSD2` as
+separate, deterministically ordered analyses. Both spectrum streams and the
+`.CH` time/intensity arrays passed direct binary-source comparisons through
+the packaged public reader.
+MSConvert attempt retained as provenance:
+  Installed ProteoWizard MSConvert 3.0.22340 rejected the `.D` directory and
+  both embedded `.MS` files with `[ReaderFail] don't know how to read`.
+  No mzML output was created; no mzML is required for ChemStation validation.
+  The exact log files are under
+  tmp/logs/msconvert-chemstation-2dlc-20261128.log,
+  tmp/logs/msconvert-chemstation-MSD1.MS-20261128.log, and
+  tmp/logs/msconvert-chemstation-MSD2.MS-20261128.log.
+Corpus sweep:
+  Under E:/example_files/raw_vendor_files/agilent_chemstation, 75 `.D`
+  directories contain `MSD1.MS` only and 52 contain both `MSD1.MS` and
+  `MSD2.MS`; no `MSD2.MS`-only directory was found. Preserve these as separate
+  source streams instead of merging their scan arrays. ChemStation's direct
+  record decoding is the comparison reference; do not request a paired mzML.
+
+Public source-level comparison reports (packaged service on worktree port
+8791; each workflow closed/reopened its project):
+  `tmp/reader-parity/agilent-chemstation/MSD1-source-comparison.json` — all
+  466 scans and 8,854 points matched; maximum RT delta 0.000015 s, maximum m/z
+  delta 0.00001221 Da, intensity delta 0.
+  `tmp/reader-parity/agilent-chemstation/MSD2-source-comparison.json` — all
+  466 scans and 426,207 points matched; maximum RT delta 0.000015 s, maximum
+  m/z delta 0.00002442 Da, intensity delta 0.
+  The `DAD1A.ch` trace in both analyses matched all 33,601 points; maximum
+  time delta 0.00002466 s and maximum intensity delta 0.00009531.
+  `tmp/reader-parity/agilent-chemstation/uv-only-source-comparison.json` —
+  the UV-only source `E:/example_files/raw_vendor_files/agilent_chemstation/250513_Pac_Frei 2025-05-13 18-16-09/250313_Pac_Frei--002.D`
+  matched 108 `.UV`/`.CH` traces and all 72,900 points; maximum time delta
+  0.00002442 s and maximum intensity delta 0.00000763.
+  `tmp/reader-parity/agilent-chemstation/single-MSD1-source-comparison.json` —
+  single-stream 2DLC source
+  `E:/example_files/raw_vendor_files/agilent_chemstation/2DLC/250702_Mix-1+IS_50x100ng-mL 2025-07-02 09-46-06/001-D2F-B1-Flush.D`;
+  all 676 `MSD1` scans and 13,520 spectral points matched, with maximum RT
+  delta 0.000015 s, maximum m/z delta 0.00001221 Da, and intensity delta 0.
+  Its `DAD1A.ch` trace matched all 33,601 points, with maximum time delta
+  0.00002466 s and maximum intensity delta 0.00007201.
+  `tmp/reader-parity/agilent-chemstation/multi-dad-source-comparison.json` —
+  UV-only source
+  `E:/example_files/raw_vendor_files/agilent_chemstation/251001_Ocaspar 2025-10-01 16-33-32/251001_Ocaspar--023.D`;
+  106 `DAD1.UV` traces plus four saved `.CH` traces (214, 220, 254, and
+  280 nm) matched all 1,320,440 public points. Maximum time delta was
+  0.00004883 s and maximum intensity delta was 0.00006104. Trace times are
+  seconds. The public workflow persisted the UV-only summary, all 110 headers,
+  and arrays after closing and reopening the project.
+Package evidence: `sfdev package` passed all 54 CTest checks and mass-spec SDK
+validation. Public checks used the package built in this worktree and port
+8791; the package service is stopped after verification.
+
+[Agilent IMS calibrant raw-profile and chromatogram parity, checked 2026-11-29]
+Source and paired reference:
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/ion_mobility/calibrant.d
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/ion_mobility/calibrant.mzML
+The raw acquisition contains 37,801 scans and 103 frames; all scans are MS1.
+Its frame method declares positive polarity and a 0.163904 ms drift-time
+period. `IMSFrame.bin` has no calibration override on the sampled records, so
+the default mass calibration from the frame method is used.
+
+The packaged public reader on worktree port 8791 exported raw indices 0,
+18,900, and 37,800 plus all chromatograms. Direct `MSScan.bin` and
+`MSProfile.bin` decoding matched all 539,424 selected profile points exactly;
+each scan has 179,808 points, with zero m/z and intensity delta. Raw TICs
+(15,541,141; 655,468; 7) equal the decoded intensity sums. The paired mzML
+crosswalk uniquely matched all 37,599 mzML headers by RT and mobility, with
+maximum deltas of 4.00002e-6 s and 2.0e-6 ms and no MS-level, polarity, or
+collision-energy mismatches. There are 202 raw-only scans. Every matched mzML
+array is shorter than the native profile and the maximum TIC delta is
+16,356,261, so arrays were not compared pointwise across these representations.
+
+All 15 public chromatogram headers and 19,641 points match the acquisition's
+raw `.cd/.cg` records; times are normalized to seconds. Reports and exports:
+  tmp/reader-parity/agilent-ims/calibrant-source-profile-comparison.json
+  tmp/reader-parity/agilent-ims/calibrant-dad-source-comparison.json
+  tmp/reader-parity/agilent-ims/calibrant-public-profile-selected.json
+  tmp/reader-parity/agilent-ims/calibrant-public-chromatograms.json
+The comparison scripts are `scripts/dev/cpp/compare_agilent_ims_source.py`
+and `scripts/dev/cpp/compare_agilent_dad_source.py`. The paired mzML is a
+header/crosswalk reference, not a native-profile array oracle; its processing
+provenance remains unresolved.
+
+[Agilent MassHunter embedded sample-name analysis labels, checked 2026-11-29]
+The 95 QQQ acquisitions under
+`E:/example_files/raw_vendor_files/agilent_mass_hunter/triple quad` all have a
+non-empty `Sample Name` field in `AcqData/sample_info.xml`; the corpus contains
+42 distinct sample labels. The raw filename remains the analysis prefix, and
+the metadata value is appended with an underscore. For example:
+  20250918/001.d: Sample Name `TW` -> analysis `001_TW`
+  20251009/001.d: Sample Name
+    `1µg/l_Neo_O4__47541+Mix2_240426+Dicamba` ->
+    `001_1µg/l_Neo_O4__47541+Mix2_240426+Dicamba`
+When Sample Name is absent or equals the filename stem, the filename stem is
+used alone. The summary's file name/path/directory continue to identify the
+original `.d` source.
+
+Public packaged checks (worktree package and port 8791; each project was
+closed/reopened before reading the summary):
+  Positive `20250918/001.d` passed as `001_TW`: 15,005 spectra, 60
+  chromatograms, 76,755 points; all 49 SRM traces matched mzML.
+  Negative `20251009/001.d` passed as
+  `001_1µg/l_Neo_O4__47541+Mix2_240426+Dicamba`: 11,515 spectra, 37
+  chromatograms, 55,245 points; all 26 SRM traces matched mzML.
+  QTOF `020_Aceton_Uracil_Mix1_01-r001.d` passed with its distinct embedded
+  sample label; the 7,761-spectrum and 343,706-point workflow still passed.
+  IMS `mix1.d` passed with analysis name `mix1`, since its metadata name
+  equals the filename stem; all 760,028 spectra and 324,060 chromatogram
+  points remained available.
+The reader uses PugiXML to parse the exact `Sample Name` field. Development
+workflow option `-ExpectedAnalysisName` asserts the public name after reopen.
+Logs are in `tmp/logs/sfdev-script-766a0fdc2b484516ad669e51a3e9447b.log`,
+`tmp/logs/sfdev-script-b4667626c4124fe3b0bac8d6db8a1caf.log`,
+`tmp/logs/sfdev-script-301ed738306f4644a23f2dc3695de427.log`, and
+`tmp/logs/sfdev-script-c0766d1dfc3a47a6ab7ca2e89042e5d2.log`.
+
+[Agilent MassHunter QTOF concentration-series profiles, checked 2026-11-29]
+Raw and paired centroid mzML inputs:
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/021_Aceton_Uracil_Mix1_1-r001.d
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/as_mzML/021_Aceton_Uracil_Mix1_1-r001.mzML
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/022_Aceton_Uracil_Mix1_10-r001.d
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/as_mzML/022_Aceton_Uracil_Mix1_10-r001.mzML
+Both full mzML references are centroided; use them for header crosswalk only,
+not pointwise comparison with native profile arrays. Raw sample labels are:
+  021: `021_Aceton_Uracil_Mix1_0.3mlmin_1ngml`
+  022: `022_Aceton_Uracil_Mix1_0.3mlmin_10ngml`
+
+For each raw file, MSConvert 3.0.22340 generated individual unfiltered
+single-scan profile mzML files with `--mzML --filter "index N"` and no
+peak-picking filter. They were decoded by `reader_mzml_reference.py` and
+compared to selected arrays exported through the packaged public reader after
+project close/reopen (worktree package, port 8791).
+
+021 `...Mix1_1-r001.d`: 7,805 spectra; public analysis name
+`021_Aceton_Uracil_Mix1_1-r001_021_Aceton_Uracil_Mix1_0.3mlmin_1ngml`;
+15 chromatograms/343,702 points. Indices 0, 3,902, and 7,804 had 3,823, 666,
+and 1,837 nonzero bins respectively. Every nonzero intensity matched exactly;
+maximum m/z delta was 0.00006103 Da. Full public headers and the 7,805-header
+paired centroid mzML crosswalk passed with no comparison issues; selected RT
+deltas were at most 0.000113 s. MSConvert profile metadata differed from its
+array/raw-header values at indices 3,902 (TIC 112,884; BPI 7,500.67871) and
+7,804 (TIC 1,328.45313; BPI 72.79196). The public raw TIC/BPI equal the
+decoded native profile array sums/maxima.
+
+022 `...Mix1_10-r001.d`: 7,870 spectra; public analysis name
+`022_Aceton_Uracil_Mix1_10-r001_022_Aceton_Uracil_Mix1_0.3mlmin_10ngml`;
+15 chromatograms/343,703 points. Indices 0, 3,934, and 7,869 had 3,811,
+2,148, and 52,200 nonzero bins respectively. Every nonzero intensity matched
+exactly; maximum m/z delta was 0.00006104 Da. Full public headers and the
+7,870-header paired centroid mzML crosswalk passed with no comparison issues;
+selected RT deltas were at most 0.000121 s. MSConvert profile metadata differed
+from the array/raw-header values at index 3,934 (TIC 723.71411; BPI 6.85076)
+and index 7,869 (TIC -2 counts). The public raw TIC/BPI equal decoded profile
+array statistics.
+
+Public exports and reports:
+  tmp/reader-parity/agilent-qtof-021-public-profile-selected.json
+  tmp/reader-parity/agilent-qtof-021-mzml-reference.json
+  tmp/reader-parity/agilent-qtof-021-cross-representation-comparison.json
+  tmp/reader-parity/agilent-qtof-021-profile/scan-{0,3902,7804}/profile-reference.json
+  tmp/reader-parity/agilent-qtof-021-profile/scan-{0,3902,7804}/profile-comparison.json
+  tmp/reader-parity/agilent-qtof-022-public-profile-selected.json
+  tmp/reader-parity/agilent-qtof-022-mzml-reference.json
+  tmp/reader-parity/agilent-qtof-022-cross-representation-comparison.json
+  tmp/reader-parity/agilent-qtof-022-profile/scan-{0,3934,7869}/profile-reference.json
+  tmp/reader-parity/agilent-qtof-022-profile/scan-{0,3934,7869}/profile-comparison.json
+The three concentration series (020/021/022) now have sampled profile-array
+coverage. Representative wastewater profile checks for negative r001, positive
+r001, and positive r003 are recorded below; the other wastewater replicates
+and standalone calibration acquisitions remain open.
+
+[Agilent MassHunter timestamps and BVCZ QTOF parity, checked 2026-11-29]
+MassHunter `.d` summary timestamps now prefer `AcqData/Contents.xml`
+`AcquiredTime`, falling back to `AcqData/sample_info.xml` `AcqTime`. The exact
+ISO 8601 string, including fractional seconds and its timezone offset, is
+preserved. The development MCP helper uses `ConvertFrom-Json -DateKind String`
+for both protocol and tool-result JSON so PowerShell does not reinterpret the
+timestamp in local time.
+
+Packaged QTOF input:
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/BVCZ_Intra-Day_1.d
+Paired centroid mzML:
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/as_mzML/BVCZ_Intra-Day_1.mzML
+Raw `Contents.xml` and `sample_info.xml` both report
+`2021-01-26T18:27:21.7392660+01:00`. The paired mzML reports
+`2021-01-26T18:27:21Z`, preserving wall time but dropping the source offset;
+the raw timestamp is authoritative. The `.d` contains both profile and
+centroid data blocks. The public reader reports centroid mode when the raw
+centroid block exists, so only centroid references are used for array parity.
+
+The packaged public workflow passed after project close/reopen with 677
+spectra, 18 chromatograms, and 101,059 points. All public spectrum headers
+aligned with the paired mzML. Selected indices 0/338/676 had exact intensity
+arrays, maximum m/z delta 0.00013213 Da, and RT deltas no greater than
+0.000008 s. TIC deltas were 0/2/3 counts. All 18 chromatogram traces and all
+101,059 points matched raw `.cd/.cg` and `MSScan.bin` records. Reports:
+  tmp/reader-parity/agilent-qtof-bvcz/BVCZ_Intra-Day_1-centroid-comparison-final-confirmed.json
+  tmp/reader-parity/agilent-qtof-bvcz/BVCZ_Intra-Day_1-chromatogram-source-comparison-final-confirmed.json
+  tmp/reader-parity/agilent-qtof-bvcz/BVCZ_Intra-Day_1-public-final.json
+  tmp/reader-parity/agilent-qtof-bvcz/BVCZ_Intra-Day_1-public-chromatograms-final.json
+
+Timestamp regressions on the same packaged service, each checked after project
+close/reopen:
+  Positive QQQ `triple quad/20250918/001.d`: analysis `001_TW`, timestamp
+  `2025-09-18T12:25:20.6143543+02:00`, 15,005 spectra, 60 chromatograms,
+  76,755 points; all 49 MRM traces matched paired mzML.
+  IMS `ion_mobility/mix1.d`: timestamp
+  `2019-10-09T11:08:06.7392846+02:00`, 760,028 spectra, 15 chromatograms,
+  324,060 points.
+The packaged service executable belonged to this worktree's
+`tmp/packaged_build`; service port 8791 was stopped and confirmed released.
+Logs:
+  tmp/logs/sfdev-script-524e183beecc4b2599b8de82644b36a6.log (BVCZ public export)
+  tmp/logs/sfdev-script-2c693c194d4341d79ecc7478c1f75129.log (centroid comparison)
+  tmp/logs/sfdev-script-16f31c4250f04d91a3e04aaf01a72f8b.log (chromatogram comparison)
+  tmp/logs/sfdev-script-b8b1f291356d4117babc547ebacbfda1.log (positive QQQ)
+  tmp/logs/sfdev-script-de53c010215c4552b00ff2d61ae05831.log (IMS timestamp)
+
+[Agilent MassHunter QTOF wastewater profiles and calibration, checked 2026-11-29]
+All six wastewater QTOF blank acquisitions have paired mzML files:
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/06_neg_Blank-r001.d
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/06_neg_Blank-r002.d
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/06_neg_Blank-r003.d
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/06_pos_Blank-r001.d
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/06_pos_Blank-r002.d
+  E:/example_files/raw_vendor_files/agilent_mass_hunter/06_pos_Blank-r003.d
+Paired files are under `E:/example_files/raw_vendor_files/agilent_mass_hunter/as_mzML/`
+with corresponding `01_ww_neg_blank-r00N.mzML` and
+`01_ww_pos_blank-r00N.mzML` names. The full references are centroided while the
+raw acquisitions expose profile mode, so they were used for scan/header
+crosswalk only and their selected arrays were not compared pointwise.
+
+Three distinct raw calibration files were checked:
+  negative r001: 577,236 bytes,
+  SHA256 `06872BB3CE1159FF19FE6A637748F4BC61575998A5D08BF3C90825B3752423FC`
+  positive r001: 665,604 bytes,
+  SHA256 `9DE93C556F24F9ED7450B3E3746F08BF4D30DD53B860F83EFB2B9EB86FD2411F`
+  positive r003: 681,732 bytes,
+  SHA256 `185D056FF25BC859B32044603F517720F3BB5B6C3D46B2A2E22AD63FA12690E4`
+
+All six public workflows ran on this worktree's packaged service and closed /
+reopened their projects before reading results. The three profile-verified
+acquisitions below were compared with individual MSConvert 3.0.22340 exports
+generated with `--mzML --filter "index N"` and no peak-picking filter. Every
+nonzero intensity matched exactly; maximum m/z deltas were below 0.0001 Da:
+
+| Raw run | Public analysis name | Timestamp | Scan count | Selected indices / nonzero bins | Max m/z delta | Chromatogram result |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| `06_neg_Blank-r001.d` | `06_neg_Blank-r001_06_neg_Blank` | `2022-06-17T19:47:05.3445384+02:00` | 6,871 | 0/3435/6870: 691/108/73 | 0.00005944 Da | 16 traces; 303,842/303,842 points exact |
+| `06_pos_Blank-r001.d` | `06_pos_Blank-r001_06_pos_Blank` | `2022-06-17T17:53:52.5984791+02:00` | 7,923 | 0/3961/7922: 77/173/57 | 0.00005923 Da | 16 traces; 305,946/305,946 points exact |
+| `06_pos_Blank-r003.d` | `06_pos_Blank-r003_06_pos_Blank` | `2022-06-17T19:09:14.5593695+02:00` | 8,115 | 0/4057/8114: 104/188/85 | 0.00005987 Da | 16 traces; 306,332/306,332 points exact |
+
+The MSConvert profile reference omitted zero-valued bins, so comparisons use
+the ordered nonzero bins against the full public profile arrays (165,376
+points for negative r001; 165,344 for the positive runs). On selected middle
+scans, MSConvert TIC/base-peak header values differ from the decoded profile
+array sums/maxima; the public raw header values match its own profile array
+statistics, and the reference array values match the public arrays exactly.
+This is kept as a converter metadata observation, not an array mismatch.
+
+The paired mzML files are centroided while the raw reader exposes profile
+mode, so their arrays are not pointwise references. CE was compared on every
+MS/MS header in all six pairs: all 27,329 values match exactly and only the
+configured 10/35 eV settings occur.
+
+| Raw run | MS/MS headers | 10 eV | 35 eV | CE mismatches |
+| --- | ---: | ---: | ---: | ---: |
+| `06_neg_Blank-r001.d` | 3,492 | 1,746 | 1,746 | 0 |
+| `06_neg_Blank-r002.d` | 3,691 | 1,846 | 1,845 | 0 |
+| `06_neg_Blank-r003.d` | 3,836 | 1,918 | 1,918 | 0 |
+| `06_pos_Blank-r001.d` | 5,363 | 2,682 | 2,681 | 0 |
+| `06_pos_Blank-r002.d` | 5,438 | 2,719 | 2,719 | 0 |
+| `06_pos_Blank-r003.d` | 5,509 | 2,755 | 2,754 | 0 |
+
+The fixed energies are stored in `AcqMethod.xml` under
+`MethodReport/SCICDevicesXml`. The reader uses these configured values to
+filter `MSPeriodicActuals.bin` candidates and infer a missing scan value only
+when direct observations validate the complete ordered cycle and all method
+energies occur repeatedly. This removes unrelated 15/20/25/30 eV binary values
+and prevents stale energy carry-forward. Positive r001/r003 have no matching
+configured energy in the final actuals group; the validated cycle yields 10 eV
+for both final scans, matching mzML. The earlier false `29.99785`/`29.997433`
+values from elapsed-time fields are also gone.
+
+The corrected package passed all 54 CTest checks. All six public workflows
+passed after project reopen, each with 16 chromatograms. At this 2026-11-29
+checkpoint, the three independent profile checks listed above were complete;
+negative r002/r003 and positive r002 were pending first/middle/final MSConvert
+profile comparisons, which are completed in the 2026-11-30 follow-up below.
+Corrected final profile arrays
+match MSConvert with zero intensity mismatches and maximum m/z deltas of
+0.00002611 Da (positive r001) and 0.00003011 Da (positive r003).
+
+Public exports and reports:
+  tmp/reader-parity/agilent-qtof-wastewater/ce-method-crosswalk.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_neg_Blank-r001-public-profile-ce-fixed.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_neg_Blank-r002-public-profile-ce-fixed.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_neg_Blank-r003-public-profile-ce-fixed.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r001-public-profile-ce-fixed.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r002-public-profile-ce-fixed.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r003-public-profile-ce-fixed.json
+  tmp/reader-parity/agilent-qtof-wastewater/01_ww_{neg,pos}_blank-r00N-mzml-reference.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_neg_Blank-r001-public-profile-selected.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_neg_Blank-r001-public-chromatograms.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_neg_Blank-r001-mzml-crosswalk.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_neg_Blank-r001-chromatogram-source-comparison.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r001-public-profile-selected.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r001-public-chromatograms.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r001-mzml-crosswalk.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r001-chromatogram-source-comparison.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r003-public-profile-selected.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r003-public-chromatograms.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r003-mzml-crosswalk.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r003-chromatogram-source-comparison.json
+  tmp/reader-parity/agilent-qtof-wastewater/profile/{scan-*,pos-scan-*,pos-r003-scan-*}/profile-reference.json
+  tmp/reader-parity/agilent-qtof-wastewater/profile/{scan-*,pos-scan-*,pos-r003-scan-*}/profile-comparison.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r001-public-profile-selected-after-ce-fix.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r001-mzml-crosswalk-after-ce-fix.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r003-public-profile-selected-after-ce-fix.json
+  tmp/reader-parity/agilent-qtof-wastewater/06_pos_Blank-r003-mzml-crosswalk-after-ce-fix.json
+  tmp/reader-parity/agilent-qtof-wastewater/profile/pos-scan-7922/profile-comparison-after-ce-fix.json
+  tmp/reader-parity/agilent-qtof-wastewater/profile/pos-r003-scan-8114/profile-comparison-after-ce-fix.json
+  tmp/logs/msconvert-qtof-wastewater-profile.log
+Build and current public-workflow logs:
+  tmp/logs/package-cpp-20261129_214009.log (package build; 54 CTest checks passed)
+  tmp/logs/sfdev-script-67c8232b02164a99a45f2c7eabf20c24.log (negative r001)
+  tmp/logs/sfdev-script-cb6eb33944ac4d88b0f4e66654e6264f.log (negative r002)
+  tmp/logs/sfdev-script-bff0c8855487420681a695ca80288c7b.log (negative r003)
+  tmp/logs/sfdev-script-e1fb699c86eb4178bc6c74cedc127551b.log (positive r001)
+  tmp/logs/sfdev-script-1351faa86863411695c160dc2b715259.log (positive r002)
+  tmp/logs/sfdev-script-97fa521a86d640a08e92cbd7883550e0.log (positive r003)
+Independent profile-array comparisons for negative r002/r003 and positive r002
+were pending at this checkpoint and are completed in the 2026-11-30 follow-up
+below. Standalone calibration acquisitions, remaining paired precursor/TIC
+differences, and independent channel-label/unit confirmation remain open. The
+isolated packaged service was stopped and port 8791 confirmed released.
+
+[Agilent MassHunter QTOF wastewater profile follow-up, checked 2026-11-30]
+
+Completed first/middle/final profile comparisons for the three remaining
+wastewater runs through the packaged public reader. Each spectra-only workflow
+saved its result project, closed/reopened it, and exported three selected
+headers and dense arrays. The paired full mzMLs are centroided; MSConvert
+3.0.22340 generated one-scan unfiltered profile references from each raw `.d`
+file using `--mzML --filter "index N"`, without peak picking.
+
+| Raw acquisition | Scans | Selected index / nonzero bins | Maximum m/z delta | Intensity mismatches | Result |
+| --- | ---: | --- | ---: | ---: | --- |
+| `06_neg_Blank-r002.d` | 6,906 | 0/3452/6905: 430/164/96 | 0.00005979 Da | 0 | 3/3 passed |
+| `06_neg_Blank-r003.d` | 6,850 | 0/3425/6849: 534/92/136 | 0.00005979 Da | 0 | 3/3 passed |
+| `06_pos_Blank-r002.d` | 8,017 | 0/4008/8016: 176/252/70,525 | 0.00006103 Da | 0 | 3/3 passed |
+
+The public arrays contain 165,376 bins per negative scan and 165,344 per
+positive scan. MSConvert omits zero-valued bins, so the comparator aligned
+ordered nonzero bins and verified exact intensities, calibrated m/z within
+0.0001 Da, scan/level/polarity, profile representation, retention time, and
+public TIC/base-peak consistency. All nine comparisons passed. Together with
+the three earlier runs, all six wastewater acquisitions now have independent
+first/middle/final profile checks; the maximum m/z delta across all six is
+0.00006103 Da.
+
+Public-reader exports and per-scan reports:
+  tmp/reader-parity/agilent-qtof-wastewater/public-profile/06_neg_Blank-r002-public-profile.json
+  tmp/reader-parity/agilent-qtof-wastewater/public-profile/06_neg_Blank-r003-public-profile.json
+  tmp/reader-parity/agilent-qtof-wastewater/public-profile/06_pos_Blank-r002-public-profile.json
+  tmp/reader-parity/agilent-qtof-wastewater/profile/06_neg_Blank-r002-scan-{0,3452,6905}/reference.json
+  tmp/reader-parity/agilent-qtof-wastewater/profile/06_neg_Blank-r003-scan-{0,3425,6849}/reference.json
+  tmp/reader-parity/agilent-qtof-wastewater/profile/06_pos_Blank-r002-scan-{0,4008,8016}/reference.json
+  tmp/reader-parity/agilent-qtof-wastewater/profile-reports/06_neg_Blank-r002-scan-{0,3452,6905}.json
+  tmp/reader-parity/agilent-qtof-wastewater/profile-reports/06_neg_Blank-r003-scan-{0,3425,6849}.json
+  tmp/reader-parity/agilent-qtof-wastewater/profile-reports/06_pos_Blank-r002-scan-{0,4008,8016}.json
+  tmp/logs/agilent-qtof-profile-public-reader.log
+  tmp/logs/agilent-qtof-profile-msconvert-*.log
+  tmp/logs/agilent-qtof-profile-compare-*.log
+  scripts/dev/cpp/verify-agilent-qtof-profile.ps1
+
+The spectra-only projects are retained in `tmp/projects/` for review. The
+worktree packaged service was stopped after verification and port 8791 was
+confirmed released. Standalone calibration acquisitions are covered in the
+2026-11-30 follow-up below. Remaining paired precursor/TIC differences and
+independent channel-label/unit confirmation remain open.
+
+[Agilent MassHunter QTOF standalone calibration corpus, checked 2026-11-30]
+
+Raw acquisitions and their paired centroid mzML files are colocated in
+`E:\example_files\ms_uv_bvcz_quant_ident`:
+
+| Run | Raw input | Paired reference | Scans | Chromatograms / points | Public check |
+| --- | --- | --- | ---: | ---: | --- |
+| 0.5 | `0.5.d` | `0.5.mzML` | 591 | 19 / 102,382 | Pass |
+| 1 | `1.d` | `1.mzML` | 591 | 19 / 102,383 | Pass |
+| 1.5 | `1.5.d` | `1.5.mzML` | 591 | 19 / 102,382 | Pass |
+| 2 | `2.d` | `2.mzML` | 591 | 19 / 102,382 | Pass |
+| 2.5 | `2.5.d` | `2.5.mzML` | 591 | 19 / 102,384 | Pass |
+| 3 | `3.d` | `3.mzML` | 591 | 19 / 102,382 | Pass |
+| 3.5 | `3.5.d` | `3.5.mzML` | 592 | 19 / 102,390 | Pass |
+| 4 | `4.d` | `4.mzML` | 591 | 19 / 102,382 | Pass |
+| 4.5 | `4.5.d` | `4.5.mzML` | 591 | 19 / 102,382 | Pass |
+| 5 | `5.d` | `5.mzML` | 591 | 19 / 102,385 | Pass |
+| Blank | `Blank.d` | `Blank.mzML` | 591 | 19 / 102,382 | Pass |
+| BVCZ calibration repeat | `BVCZ Kal 24-3 0.5.d` | `BVCZ Kal 24-3 0.5.mzML` | 591 | 19 / 102,382 | Pass |
+
+All 12 packaged public-reader workflows passed after project close/reopen.
+Their 7,093 spectrum headers align with paired mzML. First/middle/final
+centroid arrays (36 scans total; indices `0,295,590`, except final index `591`
+for `3.5.d`) pass; intensities match exactly. The largest public-float32 to
+mzML-double m/z delta is 0.000244059 Da and equals the measured float32
+rounding distance at that point. The comparator retains full-precision deltas
+and includes the per-value float32 rounding distance in its 0.0002 Da base
+tolerance. A point in `2.5.d` whose float32-rounded arrays differ by one ULP
+has a full-precision delta of 0.0001221 Da. Direct decoding of raw
+`MSPeak.bin` coordinates and `MSMassCal.bin` coefficients reproduced all
+selected public arrays exactly for `BVCZ Kal 24-3 0.5.d` and the final scan of
+`2.5.d`.
+
+Every workflow returned 19 chromatogram headers and full points. All 228
+traces (819,070 points) matched their native `.cd/.cg` records and `MSScan.bin`
+TIC/BPC records for channel identity, descriptor metadata, point count, time,
+and intensity within the source comparator's per-value tolerances. Maximum
+chromatogram time delta was 0.000030274 s and maximum intensity delta was 16.
+Spectrum-header maximum RT delta was 0.000028 s; maximum TIC delta was 50
+counts and within the comparator's relative tolerance.
+
+MSConvert 3.0.22340 also generated a fresh BVCZ vendor-centroid reference with
+`--filter 'peakPicking vendor msLevel=1-'`. Its selected arrays pass against
+the public reader, as do the paired mzML arrays. The paired references are
+centroided; this corpus check does not establish profile-mode array parity.
+
+Public exports and reports:
+  tmp/reader-parity/agilent-qtof-calibration/<run>-public.json
+  tmp/reader-parity/agilent-qtof-calibration/<run>-public-chromatograms.json
+  tmp/reader-parity/agilent-qtof-calibration/<run>/reference.json
+  tmp/reader-parity/agilent-qtof-calibration/<run>-f32-comparison.json
+  tmp/reader-parity/agilent-qtof-calibration/<run>-chromatogram-source-comparison.json
+  tmp/reader-parity/agilent-qtof-calibration/BVCZ Kal 24-3 0.5-vendor-centroid/reference.json
+  tmp/reader-parity/agilent-qtof-calibration/BVCZ Kal 24-3 0.5-fresh-msconvert-comparison.json
+  tmp/logs/agilent-qtof-calibration-*.log
+  scripts/dev/cpp/compare_agilent_qtof_mzml.py
+  scripts/dev/cpp/compare_agilent_dad_source.py
+
+The isolated worktree service was stopped after these checks and port 8791
+was confirmed released. Independent vendor confirmation of MassHunter channel
+labels/units and profile-array parity for this calibration corpus remain open.
+
+[SCIEX TOF polarity and profile-array parity, checked 2026-11-30]
+
+The E: positive DDA source is
+`E:/example_files/raw_vendor_files/sciex/tof/220104_1_1.wiff`, with its adjacent
+`.wiff.scan` file and MSConvert profile reference under
+`tmp/reader-parity/sciex/tof-positive-dda-profile/`. The packaged public reader
+matched 8,963/8,964 profile-reference headers, reported zero polarity
+mismatches, and passed first/middle/final selected arrays with exact
+intensities. One final public header has no reference counterpart.
+
+The H: negative DDA source is
+`H:/Project_241206_Kooperationslabor/neg/241022_1/241022_1_1.wiff`, with its
+adjacent `.wiff.scan` and MSConvert 3.0.22340 unfiltered MS2 profile reference
+at `tmp/reader-parity/sciex/negative-dda-profile/241022_1_1-vorl1.mzML`.
+The public packaged workflow returned all 9,272 spectrum headers at polarity
+`-1`; all 3,129 reference MS2 headers crosswalked and had no polarity
+mismatch. First/middle/final MS2 arrays passed against the reference's
+nonzero bins: public/reference counts 166/166, 119/119, and 162/162, exact
+intensities, maximum m/z delta 0.00003010 Da. Both public workflows closed
+and reopened their disposable projects.
+
+The polarity field mapping is tested by
+`cpp/plugins/mass_spec/tests/unit/sciex_tof_polarity_contract.cpp`. The
+profile comparator accepts multiple public-array exports and explicitly checks
+polarity on every matched header. Full evidence and remaining asymmetric
+isolation requirements are in the implementation plan's dated SCIEX section.
+
+[Follow-up data requests, reviewed 2026-11-30]
+
+Gather the following same-acquisition pairs before attempting to resolve the
+remaining source/reference questions. Keep the unmodified raw input and its
+sidecars; include numeric exports, units, instrument/software version, and the
+export or MSConvert settings.
+
+| Reader / location | Required material | Purpose |
+| --- | --- | --- |
+| SCIEX TOF, any positive/negative `.wiff` corpus location | `.wiff`, adjacent `.wiff.scan`, matched mzML, and method/vendor report with target plus unequal lower/upper offsets | Verify asymmetric isolation parsing |
+| Bruker OLED Routine, `E:\example_files\ms_merck\More Data OLED Routine for Ricardo` | Numeric time/intensity export for UV, DAD, pump, status, and analog channels; channel labels, detector, wavelength, units, time base; plus DataAnalysis-calibrated spectrum export or certified same-run calibrant masses for a `calibration.sqlite` acquisition | Independently validate chromatogram labels/units and post-acquisition calibration |
+| Agilent MassHunter `.d` runs, `E:\example_files\raw_vendor_files\agilent_mass_hunter` | Vendor numeric DAD/auxiliary channel export with labels, wavelengths, units and time; for QQQ, transition method/report with Q1/Q3/CE/mode and documented isolation fields | Confirm independent channel semantics and expected QQQ metadata |
+| Agilent IMS `mix1.d` or `calibrant.d` under `agilent_mass_hunter\ion_mobility` | Exact MSConvert command/version/filters/peak-picking settings for paired profile mzML, or vendor-exported profile spectrum with native scan ID | Explain why paired mzML arrays are shorter than native `MSProfile.bin` |
+| Thermo RAW/profile/centroid triplet under `E:\example_files\raw_vendor_files\thermo` | Exact MSConvert command/options and vendor scan report for source low/high m/z, base-peak m/z, and precursor intensity on identified MS1 and MS2 scans | Separate native values from conversion-dependent fields |
+| Shimadzu `karl.lcd` / `karl.txt` and `adc.lcd` in the existing Shimadzu corpus | Method/export settings and numeric vendor trace/header export for TIC, MRM and status; supported conversion or vendor export for `adc.lcd` (MSConvert 3.0.22340 reports `E_UNSUPPORTEDFILE`) | Resolve TIC/MRM and header differences |
+| Shimadzu chromatographic `.asc` | Real chromatography export with known time unit and numeric points; current `.asc` examples are Raman spectra | Verify chromatographic ASC parsing |
+| Additional MassHunter/ChemStation acquisition layouts | One unmodified representative raw acquisition, method/settings and matched report/reference for each extra version/layout that must be supported | Extend variation coverage beyond the files already inventoried |
+| Real nested mzXML (optional) | Vendor-generated nested scan file, only if real-file nested coverage is required | Supplement the passing synthetic nested fixture |
+
+The closure audit and detailed format-specific acceptance criteria are in
+`.plans/completed/reader_metadata_parity_and_mzml_verification_plan.md`. The public
+malformed-input, array-length, invalid-offset, and no-partial-publication matrix
+was completed on 2026-11-30; its cases and reports are recorded in that plan.
+
+[Unknown polarity persistence regression, checked 2026-11-30]
+
+`E:/example_files/ms_tisler_examples/201026_targetScreening_effluent_POS_QC3.mzXML`
+was read through the rebuilt packaged service on port 8791 and survived project
+reopen. All 31,691 headers matched the independent mzXML decoder; 27,601
+unclassified scans persisted polarity as SQL NULL, while 4,090 known positive
+scans remained `+1`. The comparison passed with zero issues at
+`tmp/reader-parity/mzxml/eb7477d52806497aba28293581b5f332/comparison.json`.
+The package passed 55/55 CTest checks and mass-spec SDK validation. The
+comparator now equates the reference decoder's internal zero with public NULL
+only for polarity; positive/negative polarity comparisons remain exact.
+
+[Reader failure and bounds matrix, checked 2026-11-30]
+
+The worktree package on port 8791 completed 13 public workflow failure checks:
+malformed inputs for mzML, mzXML, SCIEX WIFF, Shimadzu LCD, ChemStation,
+MassHunter QQQ, MassHunter IMS, Thermo RAW, and Bruker TSF/BAF; an mzML binary
+array length mismatch; and invalid TSF frame and BAF profile offsets. Every
+failing operation published zero artifacts after project reopen. Two cases
+failed in the raw-spectrum operation after the header operation had published
+four upstream artifacts; none came from the failing operation. Report files
+are under `tmp/reader-parity/errors/`, listed in the implementation plan.
+
+The Bruker offset cases used worktree copies of the raw files named in the
+plan; the original acquisitions were not modified. The Bruker missing-schema
+cases initially triggered a DuckDB internal error, so the reader now checks
+required `sqlite_master` tables before querying them. Current diagnostics are
+bounded and parser-specific. These cases are representative regression checks,
+not an exhaustive integer-overflow fuzz campaign.

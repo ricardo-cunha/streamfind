@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <algorithm>
+#include <initializer_list>
 #include <fstream>
 #include <limits>
 #include <cstring>
@@ -12,12 +13,15 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <zstd.h>
 
 namespace mass_spec::reader::bruker
 {
 namespace detail
 {
+std::string value_string(duckdb_result &result, idx_t column, idx_t row);
+
 class SqliteScan
 {
 public:
@@ -62,6 +66,27 @@ public:
       quoted.push_back(value);
     }
     return "sqlite_scan('" + quoted + "','" + table + "')";
+  }
+
+  void require_tables(std::initializer_list<const char *> required)
+  {
+    auto result = query("SELECT name FROM " + scan("sqlite_master") + " WHERE type='table'");
+    std::unordered_set<std::string> available;
+    for (idx_t row = 0; row < duckdb_row_count(&result); ++row)
+      available.emplace(value_string(result, 0, row));
+    duckdb_destroy_result(&result);
+
+    std::string missing;
+    for (const auto *table : required)
+    {
+      if (available.find(table) != available.end())
+        continue;
+      if (!missing.empty())
+        missing += ", ";
+      missing += table;
+    }
+    if (!missing.empty())
+      throw std::runtime_error("Bruker SQLite database is missing required table(s): " + missing);
   }
 
 private:
@@ -238,6 +263,7 @@ std::vector<TsfCalibration> read_tsf_calibrations(const std::string &path, const
     return {};
 
   detail::SqliteScan acquisition((std::filesystem::path(path) / "analysis.tsf").string());
+  acquisition.require_tables({"MzCalibration", "GlobalMetadata"});
   std::unordered_map<std::int32_t, TsfCalibration> acquisition_calibrations;
   auto calibration_result = acquisition.query(
       "SELECT CAST(Id AS VARCHAR),CAST(ModelType AS VARCHAR),CAST(DigitizerTimebase AS VARCHAR),"
@@ -411,6 +437,7 @@ std::vector<TsfFrame> read_tsf_frames(const std::string &path)
   if (detect_family(path) != Family::Tsf)
     throw std::runtime_error("Not a Bruker TSF directory: " + path);
   detail::SqliteScan database((std::filesystem::path(path) / "analysis.tsf").string());
+  database.require_tables({"Frames"});
   auto result = database.query("SELECT Id,Time,Polarity,ScanMode,MsMsType,TimsId,MaxIntensity,SummedIntensities,NumPeaks,MzCalibration,T1,T2,PropertyGroup FROM " + database.scan("Frames") + " ORDER BY Id");
   std::vector<TsfFrame> frames;
   frames.reserve(duckdb_row_count(&result));
@@ -442,14 +469,21 @@ std::vector<TsfMsMsInfo> read_tsf_msms_info(const std::string &path)
   if (detect_family(path) != Family::Tsf)
     throw std::runtime_error("Not a Bruker TSF directory: " + path);
   detail::SqliteScan database((std::filesystem::path(path) / "analysis.tsf").string());
+  database.require_tables({"FrameMsMsInfo"});
   auto result = database.query("SELECT Frame,Parent,TriggerMass,IsolationWidth,PrecursorCharge,CollisionEnergy FROM " + database.scan("FrameMsMsInfo") + " ORDER BY Frame");
   std::vector<TsfMsMsInfo> infos;
   infos.reserve(duckdb_row_count(&result));
   for (idx_t row = 0; row < duckdb_row_count(&result); ++row)
   {
+    const auto raw_charge = duckdb_value_is_null(&result, 4, row)
+        ? MASS_SPEC_MISSING_PRECURSOR_CHARGE
+        : static_cast<std::int32_t>(duckdb_value_int64(&result, 4, row));
+    const auto precursor_charge = raw_charge == 0
+        ? MASS_SPEC_MISSING_PRECURSOR_CHARGE
+        : raw_charge;
     infos.push_back({duckdb_value_int64(&result, 0, row), duckdb_value_int64(&result, 1, row),
                      duckdb_value_double(&result, 2, row), duckdb_value_double(&result, 3, row),
-                     static_cast<std::int32_t>(duckdb_value_int64(&result, 4, row)),
+                     precursor_charge,
                      duckdb_value_double(&result, 5, row)});
   }
   duckdb_destroy_result(&result);
@@ -504,7 +538,14 @@ std::vector<BafSpectrumMetadata> read_baf_spectra_metadata(const std::string &pa
   if (detect_family(path) != Family::Baf)
     throw std::runtime_error("Not a Bruker BAF directory: " + path);
   detail::SqliteScan database((std::filesystem::path(path) / "analysis.sqlite").string());
-  const auto query = "SELECT s.Id,s.Rt,s.AcquisitionKey,COALESCE(s.Parent,0),s.MzAcqRangeLower,s.MzAcqRangeUpper,s.SumIntensity,s.MaxIntensity,s.TransformatorId,s.ProfileMzId,s.ProfileIntensityId,s.LineMzId,s.LineIntensityId,COALESCE(a.Polarity,0),COALESCE(a.ScanMode,0),COALESCE(a.AcquisitionMode,0),COALESCE(a.MsLevel,0),COALESCE((SELECT TRY_CAST(CAST(v.Value AS VARCHAR) AS DOUBLE) FROM " + database.scan("PerSpectrumVariables") + " v WHERE v.Spectrum=s.Id AND v.Variable=7),0.0),COALESCE((SELECT TRY_CAST(CAST(v.Value AS VARCHAR) AS DOUBLE) FROM " + database.scan("PerSpectrumVariables") + " v WHERE v.Spectrum=s.Id AND v.Variable=8),0.0),COALESCE((SELECT TRY_CAST(CAST(v.Value AS VARCHAR) AS DOUBLE) FROM " + database.scan("PerSpectrumVariables") + " v WHERE v.Spectrum=s.Id AND v.Variable=5),0.0),COALESCE((SELECT TRY_CAST(CAST(v.Value AS VARCHAR) AS INTEGER) FROM " + database.scan("PerSpectrumVariables") + " v WHERE v.Spectrum=s.Id AND v.Variable=6),0),hex(t.Blob) FROM " + database.scan("Spectra") + " s LEFT JOIN " + database.scan("AcquisitionKeys") + " a ON a.Id=s.AcquisitionKey LEFT JOIN " + database.scan("Transformators") + " t ON t.Id=s.TransformatorId ORDER BY s.Id";
+  database.require_tables({"Spectra", "AcquisitionKeys", "Transformators", "PerSpectrumVariables"});
+  const auto query = "SELECT s.Id,s.Rt,s.AcquisitionKey,COALESCE(s.Parent,0),s.MzAcqRangeLower,s.MzAcqRangeUpper,s.SumIntensity,s.MaxIntensity,s.TransformatorId,s.ProfileMzId,s.ProfileIntensityId,s.LineMzId,s.LineIntensityId,COALESCE(a.Polarity,0),COALESCE(a.ScanMode,0),COALESCE(a.AcquisitionMode,0),COALESCE(a.MsLevel,0),"
+                     "(SELECT TRY_CAST(CAST(v.Value AS VARCHAR) AS DOUBLE) FROM " + database.scan("PerSpectrumVariables") + " v WHERE v.Spectrum=s.Id AND v.Variable=7),"
+                     "(SELECT TRY_CAST(CAST(v.Value AS VARCHAR) AS DOUBLE) FROM " + database.scan("PerSpectrumVariables") + " v WHERE v.Spectrum=s.Id AND v.Variable=8),"
+                     "(SELECT TRY_CAST(CAST(v.Value AS VARCHAR) AS DOUBLE) FROM " + database.scan("PerSpectrumVariables") + " v WHERE v.Spectrum=s.Id AND v.Variable=5),"
+                     "(SELECT TRY_CAST(CAST(v.Value AS VARCHAR) AS INTEGER) FROM " + database.scan("PerSpectrumVariables") + " v WHERE v.Spectrum=s.Id AND v.Variable=6),"
+                     "hex(t.Blob) FROM " + database.scan("Spectra") + " s LEFT JOIN " + database.scan("AcquisitionKeys") +
+                     " a ON a.Id=s.AcquisitionKey LEFT JOIN " + database.scan("Transformators") + " t ON t.Id=s.TransformatorId ORDER BY s.Id";
   auto result = database.query(query);
   std::vector<BafSpectrumMetadata> spectra;
   spectra.reserve(duckdb_row_count(&result));
@@ -529,10 +570,16 @@ std::vector<BafSpectrumMetadata> read_baf_spectra_metadata(const std::string &pa
     spectrum.scan_mode = static_cast<std::int32_t>(duckdb_value_int64(&result, 14, row));
     spectrum.acquisition_mode = static_cast<std::int32_t>(duckdb_value_int64(&result, 15, row));
     spectrum.ms_level = static_cast<std::int32_t>(duckdb_value_int64(&result, 16, row));
-    spectrum.precursor_mz = duckdb_value_double(&result, 17, row);
-    spectrum.isolation_width = duckdb_value_double(&result, 18, row);
-    spectrum.activation_ce = duckdb_value_double(&result, 19, row);
-    spectrum.precursor_charge = static_cast<std::int32_t>(duckdb_value_int64(&result, 20, row));
+    const auto missing_real = std::numeric_limits<double>::quiet_NaN();
+    spectrum.precursor_mz = duckdb_value_is_null(&result, 17, row) ? missing_real : duckdb_value_double(&result, 17, row);
+    spectrum.isolation_width = duckdb_value_is_null(&result, 18, row) ? missing_real : duckdb_value_double(&result, 18, row);
+    spectrum.activation_ce = duckdb_value_is_null(&result, 19, row) ? missing_real : duckdb_value_double(&result, 19, row);
+    const auto precursor_charge = duckdb_value_is_null(&result, 20, row)
+        ? MASS_SPEC_MISSING_PRECURSOR_CHARGE
+        : static_cast<std::int32_t>(duckdb_value_int64(&result, 20, row));
+    spectrum.precursor_charge = precursor_charge == 0
+        ? MASS_SPEC_MISSING_PRECURSOR_CHARGE
+        : precursor_charge;
     const auto transformator_blob = detail::value_string(result, 21, row);
     if (transformator_blob.empty()) throw std::runtime_error("Missing Bruker transformator calibration.");
     try
@@ -558,6 +605,7 @@ std::vector<BrukerChromatogram> read_chromatograms(const std::string &path)
     return {};
 
   detail::SqliteScan database(database_path.string());
+  database.require_tables({"TraceSources", "TraceChunks"});
   auto sources = database.query("SELECT Id,Description,Instrument,InstrumentId FROM " +
                                 database.scan("TraceSources") +
                                 " ORDER BY Id");
@@ -916,7 +964,9 @@ public:
   bool has_ion_mobility() override { return false; }
   MASS_SPEC_SUMMARY get_summary() override
   {
-    MASS_SPEC_SUMMARY s{}; s.number_spectra = get_number_spectra(); s.number_chromatograms = get_number_chromatograms();
+    MASS_SPEC_SUMMARY s{}; const std::filesystem::path source(file_);
+    s.file_name = source.filename().string(); s.file_path = file_; s.file_dir = source.parent_path().string(); s.file_extension = source.extension().string();
+    s.number_spectra = get_number_spectra(); s.number_chromatograms = get_number_chromatograms();
     s.number_spectra_binary_arrays = get_number_spectra_binary_arrays(); s.format = get_format(); s.type = get_type();
     s.min_mz = get_min_mz(); s.max_mz = get_max_mz(); s.start_rt = get_start_rt(); s.end_rt = get_end_rt();
     s.has_ion_mobility = false; s.polarity = get_polarity(); s.mode = get_mode(); s.level = get_level(); s.configuration = get_configuration(); return s;
@@ -935,16 +985,17 @@ public:
   std::vector<float> get_spectra_tic(std::vector<int> indices = {}) override { return values_float(indices, [](const TsfFrame &f) { return static_cast<float>(f.summed_intensities); }); }
   std::vector<float> get_spectra_rt(std::vector<int> indices = {}) override { return values_float(indices, [](const TsfFrame &f) { return static_cast<float>(f.retention_time); }); }
   std::vector<float> get_spectra_mobility(std::vector<int> indices = {}) override { return std::vector<float>(normalize(std::move(indices)).size(), 0.0f); }
-  std::vector<int> get_spectra_precursor_scan(std::vector<int> indices = {}) override { return values(indices, [this](const TsfFrame &f) { const auto *i = find_msms(f.id); return i ? static_cast<int>(i->parent) : 0; }); }
-  std::vector<float> get_spectra_precursor_mz(std::vector<int> indices = {}) override { return values_float(indices, [this](const TsfFrame &f) { const auto *i = find_msms(f.id); return i ? static_cast<float>(i->trigger_mass) : 0.0f; }); }
+  std::vector<int> get_spectra_precursor_scan(std::vector<int> indices = {}) override { return values(indices, [this](const TsfFrame &f) { const auto *i = find_msms(f.id); return i && i->parent > 0 ? static_cast<int>(i->parent) : MASS_SPEC_MISSING_SCAN_NUMBER; }); }
+  std::vector<float> get_spectra_precursor_mz(std::vector<int> indices = {}) override { return values_float(indices, [this](const TsfFrame &f) { const auto *i = find_msms(f.id); return i ? static_cast<float>(i->trigger_mass) : std::numeric_limits<float>::quiet_NaN(); }); }
   std::vector<float> get_spectra_precursor_window_mz(std::vector<int> indices = {}) override { return get_spectra_precursor_mz(indices); }
-  std::vector<float> get_spectra_precursor_window_mzlow(std::vector<int> indices = {}) override { return values_float(indices, [this](const TsfFrame &f) { const auto *i = find_msms(f.id); return i ? static_cast<float>(i->trigger_mass - i->isolation_width / 2.0) : 0.0f; }); }
-  std::vector<float> get_spectra_precursor_window_mzhigh(std::vector<int> indices = {}) override { return values_float(indices, [this](const TsfFrame &f) { const auto *i = find_msms(f.id); return i ? static_cast<float>(i->trigger_mass + i->isolation_width / 2.0) : 0.0f; }); }
-  std::vector<float> get_spectra_collision_energy(std::vector<int> indices = {}) override { return values_float(indices, [this](const TsfFrame &f) { const auto *i = find_msms(f.id); return i ? static_cast<float>(i->collision_energy) : 0.0f; }); }
+  std::vector<float> get_spectra_precursor_window_mzlow(std::vector<int> indices = {}) override { return values_float(indices, [this](const TsfFrame &f) { const auto *i = find_msms(f.id); return i ? static_cast<float>(i->trigger_mass - i->isolation_width / 2.0) : std::numeric_limits<float>::quiet_NaN(); }); }
+  std::vector<float> get_spectra_precursor_window_mzhigh(std::vector<int> indices = {}) override { return values_float(indices, [this](const TsfFrame &f) { const auto *i = find_msms(f.id); return i ? static_cast<float>(i->trigger_mass + i->isolation_width / 2.0) : std::numeric_limits<float>::quiet_NaN(); }); }
+  std::vector<float> get_spectra_collision_energy(std::vector<int> indices = {}) override { return values_float(indices, [this](const TsfFrame &f) { const auto *i = find_msms(f.id); return i ? static_cast<float>(i->collision_energy) : std::numeric_limits<float>::quiet_NaN(); }); }
   MASS_SPEC_SPECTRA_HEADERS get_spectra_headers(std::vector<int> indices = {}, bool = false) override
   {
     const auto selected = normalize(indices); MASS_SPEC_SPECTRA_HEADERS out; out.resize_all(selected.size());
-    for (std::size_t n = 0; n < selected.size(); ++n) { const auto &f = frames_.at(selected[n]); out.index[n] = static_cast<int>(selected[n]); out.scan[n] = static_cast<int>(f.id); out.array_length[n] = f.num_peaks; out.level[n] = f.msms_type == 0 ? 1 : 2; out.mode[n] = 1; out.polarity[n] = f.polarity == "+" ? 1 : f.polarity == "-" ? -1 : 0; out.lowmz[n] = 95.0f; out.highmz[n] = 2505.0f; out.bpint[n] = static_cast<float>(f.max_intensity); out.tic[n] = static_cast<float>(f.summed_intensities); out.rt[n] = static_cast<float>(f.retention_time); const auto *i = find_msms(f.id); if (i) { out.precursor_mz[n] = static_cast<float>(i->trigger_mass); out.window_mz[n] = static_cast<float>(i->trigger_mass); out.window_mzlow[n] = static_cast<float>(i->trigger_mass - i->isolation_width / 2.0); out.window_mzhigh[n] = static_cast<float>(i->trigger_mass + i->isolation_width / 2.0); out.activation_ce[n] = static_cast<float>(i->collision_energy); out.precursor_charge[n] = i->precursor_charge; } }
+    const auto missing = std::numeric_limits<float>::quiet_NaN();
+    for (std::size_t n = 0; n < selected.size(); ++n) { const auto &f = frames_.at(selected[n]); out.index[n] = static_cast<int>(selected[n]); out.scan[n] = static_cast<int>(f.id); out.array_length[n] = f.num_peaks; out.level[n] = f.msms_type == 0 ? 1 : 2; out.mode[n] = 1; out.polarity[n] = f.polarity == "+" ? 1 : f.polarity == "-" ? -1 : 0; out.lowmz[n] = 95.0f; out.highmz[n] = 2505.0f; out.bpint[n] = static_cast<float>(f.max_intensity); out.tic[n] = static_cast<float>(f.summed_intensities); out.rt[n] = static_cast<float>(f.retention_time); out.precursor_mz[n] = missing; out.precursor_intensity[n] = missing; out.window_mz[n] = missing; out.window_mzlow[n] = missing; out.window_mzhigh[n] = missing; out.activation_ce[n] = missing; out.precursor_charge[n] = MASS_SPEC_MISSING_PRECURSOR_CHARGE; const auto *i = find_msms(f.id); if (i) { out.precursor_mz[n] = static_cast<float>(i->trigger_mass); out.window_mz[n] = static_cast<float>(i->trigger_mass); out.window_mzlow[n] = static_cast<float>(i->trigger_mass - i->isolation_width / 2.0); out.window_mzhigh[n] = static_cast<float>(i->trigger_mass + i->isolation_width / 2.0); out.activation_ce[n] = static_cast<float>(i->collision_energy); out.precursor_charge[n] = i->precursor_charge; } }
     return out;
   }
   MASS_SPEC_CHROMATOGRAMS_HEADERS get_chromatograms_headers(std::vector<int> indices = {}) override { return detail::make_chromatogram_headers(chromatograms_, std::move(indices)); }
@@ -955,7 +1006,7 @@ public:
   MASS_SPEC_SPECTRUM get_spectrum(const int &index) override
   {
     trace_spectrum_decode(index);
-    const auto &frame = frames_.at(static_cast<std::size_t>(index)); const auto raw = read_tsf_line_spectrum(file_, frame); const auto &calibration = calibrations_.at(static_cast<std::size_t>(index)); const auto mz = tsf_tof_to_mz(calibration, frame.t1, frame.t2, raw.tof); const auto *info = find_msms(frame.id); MASS_SPEC_SPECTRUM out{}; out.index = index; out.scan = static_cast<int>(frame.id); out.array_length = static_cast<int>(mz.size()); out.level = frame.msms_type == 0 ? 1 : 2; out.mode = 1; out.polarity = frame.polarity == "+" ? 1 : frame.polarity == "-" ? -1 : 0; out.lowmz = 95.0f; out.highmz = 2505.0f; out.bpint = static_cast<float>(frame.max_intensity); out.tic = static_cast<float>(frame.summed_intensities); out.rt = static_cast<float>(frame.retention_time); if (info) { out.window_mz = static_cast<float>(info->trigger_mass); out.window_mzlow = static_cast<float>(info->trigger_mass - info->isolation_width / 2.0); out.window_mzhigh = static_cast<float>(info->trigger_mass + info->isolation_width / 2.0); out.precursor_mz = static_cast<float>(info->trigger_mass); out.precursor_charge = info->precursor_charge; out.activation_ce = static_cast<float>(info->collision_energy); } out.binary_arrays_count = 2; out.binary_names = {"m/z", "intensity"}; out.binary_data.resize(2); out.binary_data[0].reserve(mz.size()); out.binary_data[1].reserve(raw.intensity.size()); for (std::size_t n = 0; n < mz.size(); ++n) { out.binary_data[0].push_back(static_cast<float>(mz[n])); out.binary_data[1].push_back(raw.intensity[n]); } return out;
+    const auto &frame = frames_.at(static_cast<std::size_t>(index)); const auto raw = read_tsf_line_spectrum(file_, frame); const auto &calibration = calibrations_.at(static_cast<std::size_t>(index)); const auto mz = tsf_tof_to_mz(calibration, frame.t1, frame.t2, raw.tof); const auto *info = find_msms(frame.id); MASS_SPEC_SPECTRUM out{}; out.index = index; out.scan = static_cast<int>(frame.id); out.array_length = static_cast<int>(mz.size()); out.level = frame.msms_type == 0 ? 1 : 2; out.mode = 1; out.polarity = frame.polarity == "+" ? 1 : frame.polarity == "-" ? -1 : 0; out.lowmz = 95.0f; out.highmz = 2505.0f; out.bpint = static_cast<float>(frame.max_intensity); out.tic = static_cast<float>(frame.summed_intensities); out.rt = static_cast<float>(frame.retention_time); const auto missing = std::numeric_limits<float>::quiet_NaN(); out.window_mz = missing; out.window_mzlow = missing; out.window_mzhigh = missing; out.precursor_mz = missing; out.precursor_intensity = missing; out.activation_ce = missing; out.precursor_charge = MASS_SPEC_MISSING_PRECURSOR_CHARGE; if (info) { out.window_mz = static_cast<float>(info->trigger_mass); out.window_mzlow = static_cast<float>(info->trigger_mass - info->isolation_width / 2.0); out.window_mzhigh = static_cast<float>(info->trigger_mass + info->isolation_width / 2.0); out.precursor_mz = static_cast<float>(info->trigger_mass); out.precursor_charge = info->precursor_charge; out.activation_ce = static_cast<float>(info->collision_energy); } out.binary_arrays_count = 2; out.binary_names = {"m/z", "intensity"}; out.binary_data.resize(2); out.binary_data[0].reserve(mz.size()); out.binary_data[1].reserve(raw.intensity.size()); for (std::size_t n = 0; n < mz.size(); ++n) { out.binary_data[0].push_back(static_cast<float>(mz[n])); out.binary_data[1].push_back(raw.intensity[n]); } return out;
   }
 private:
   std::vector<int> normalize(std::vector<int> indices) const { if (indices.empty()) { indices.resize(frames_.size()); std::iota(indices.begin(), indices.end(), 0); } return indices; }
@@ -1170,7 +1221,9 @@ public:
   bool has_ion_mobility() override { return false; }
   MASS_SPEC_SUMMARY get_summary() override
   {
-    MASS_SPEC_SUMMARY s{}; s.number_spectra = get_number_spectra(); s.number_chromatograms = get_number_chromatograms();
+    MASS_SPEC_SUMMARY s{}; const std::filesystem::path source(file_);
+    s.file_name = source.filename().string(); s.file_path = file_; s.file_dir = source.parent_path().string(); s.file_extension = source.extension().string();
+    s.number_spectra = get_number_spectra(); s.number_chromatograms = get_number_chromatograms();
     s.number_spectra_binary_arrays = get_number_spectra_binary_arrays(); s.format = get_format(); s.type = get_type();
     s.min_mz = get_min_mz(); s.max_mz = get_max_mz(); s.start_rt = get_start_rt(); s.end_rt = get_end_rt();
     s.has_ion_mobility = false; s.polarity = get_polarity(); s.mode = get_mode(); s.level = get_level(); s.configuration = get_configuration(); return s;
@@ -1189,12 +1242,12 @@ public:
   std::vector<float> get_spectra_tic(std::vector<int> indices = {}) override { return selected_float(indices, [this](const auto &s) { return total_intensity(s); }); }
   std::vector<float> get_spectra_rt(std::vector<int> indices = {}) override { return selected_float(indices, [](const auto &s) { return static_cast<float>(s.retention_time); }); }
   std::vector<float> get_spectra_mobility(std::vector<int> indices = {}) override { return std::vector<float>(normalize(std::move(indices)).size(), 0.0f); }
-  std::vector<int> get_spectra_precursor_scan(std::vector<int> indices = {}) override { return selected(indices, [](const auto &s) { return static_cast<int>(s.parent); }); }
-  std::vector<float> get_spectra_precursor_mz(std::vector<int> indices = {}) override { return selected_float(indices, [this](const auto &s) { return static_cast<float>(correct_mass_value(s.precursor_mz)); }); }
+  std::vector<int> get_spectra_precursor_scan(std::vector<int> indices = {}) override { return selected(indices, [](const auto &s) { return s.parent > 0 ? static_cast<int>(s.parent) : MASS_SPEC_MISSING_SCAN_NUMBER; }); }
+  std::vector<float> get_spectra_precursor_mz(std::vector<int> indices = {}) override { return selected_float(indices, [this](const auto &s) { return s.ms_level > 0 ? static_cast<float>(correct_mass_value(s.precursor_mz)) : std::numeric_limits<float>::quiet_NaN(); }); }
   std::vector<float> get_spectra_precursor_window_mz(std::vector<int> indices = {}) override { return get_spectra_precursor_mz(indices); }
-  std::vector<float> get_spectra_precursor_window_mzlow(std::vector<int> indices = {}) override { return selected_float(indices, [this](const auto &s) { return static_cast<float>(correct_mass_value(s.precursor_mz - s.isolation_width / 2.0)); }); }
-  std::vector<float> get_spectra_precursor_window_mzhigh(std::vector<int> indices = {}) override { return selected_float(indices, [this](const auto &s) { return static_cast<float>(correct_mass_value(s.precursor_mz + s.isolation_width / 2.0)); }); }
-  std::vector<float> get_spectra_collision_energy(std::vector<int> indices = {}) override { return selected_float(indices, [](const auto &s) { return static_cast<float>(s.activation_ce); }); }
+  std::vector<float> get_spectra_precursor_window_mzlow(std::vector<int> indices = {}) override { return selected_float(indices, [this](const auto &s) { return s.ms_level > 0 ? static_cast<float>(correct_mass_value(s.precursor_mz - s.isolation_width / 2.0)) : std::numeric_limits<float>::quiet_NaN(); }); }
+  std::vector<float> get_spectra_precursor_window_mzhigh(std::vector<int> indices = {}) override { return selected_float(indices, [this](const auto &s) { return s.ms_level > 0 ? static_cast<float>(correct_mass_value(s.precursor_mz + s.isolation_width / 2.0)) : std::numeric_limits<float>::quiet_NaN(); }); }
+  std::vector<float> get_spectra_collision_energy(std::vector<int> indices = {}) override { return selected_float(indices, [](const auto &s) { return s.ms_level > 0 ? static_cast<float>(s.activation_ce) : std::numeric_limits<float>::quiet_NaN(); }); }
   MASS_SPEC_SPECTRA_HEADERS get_spectra_headers(std::vector<int> indices = {}, bool = false) override
   {
     const auto selected_indices = normalize(indices); MASS_SPEC_SPECTRA_HEADERS out; out.resize_all(selected_indices.size());
@@ -1204,7 +1257,23 @@ public:
       out.index[n] = static_cast<int>(selected_indices[n]); out.scan[n] = static_cast<int>(selected_indices[n]); out.array_length[n] = length;
       out.level[n] = s.ms_level + 1; out.mode[n] = has_line ? 1 : 0; out.polarity[n] = s.polarity; out.configuration[n] = 0;
       out.lowmz[n] = has_line && !line.coordinate.empty() ? static_cast<float>(to_mz(s, line.coordinate.front())) : calibrated_lowmz(s); out.highmz[n] = has_line && !line.coordinate.empty() ? static_cast<float>(to_mz(s, line.coordinate.back())) : calibrated_highmz(s); out.bpmz[n] = base_peak_mz(s); out.bpint[n] = base_peak_intensity(s);
-      out.tic[n] = total_intensity(s); out.rt[n] = static_cast<float>(s.retention_time); out.precursor_mz[n] = static_cast<float>(correct_mass_value(s.precursor_mz)); out.window_mz[n] = static_cast<float>(correct_mass_value(s.precursor_mz)); out.window_mzlow[n] = static_cast<float>(correct_mass_value(s.precursor_mz - s.isolation_width / 2.0)); out.window_mzhigh[n] = static_cast<float>(correct_mass_value(s.precursor_mz + s.isolation_width / 2.0)); out.activation_ce[n] = static_cast<float>(s.activation_ce); out.precursor_charge[n] = s.precursor_charge;
+      out.tic[n] = total_intensity(s); out.rt[n] = static_cast<float>(s.retention_time);
+      out.precursor_mz[n] = std::numeric_limits<float>::quiet_NaN();
+      out.precursor_intensity[n] = std::numeric_limits<float>::quiet_NaN();
+      out.precursor_charge[n] = MASS_SPEC_MISSING_PRECURSOR_CHARGE;
+      out.window_mz[n] = std::numeric_limits<float>::quiet_NaN();
+      out.window_mzlow[n] = std::numeric_limits<float>::quiet_NaN();
+      out.window_mzhigh[n] = std::numeric_limits<float>::quiet_NaN();
+      out.activation_ce[n] = std::numeric_limits<float>::quiet_NaN();
+      if (s.ms_level > 0)
+      {
+        out.precursor_mz[n] = static_cast<float>(correct_mass_value(s.precursor_mz));
+        out.precursor_charge[n] = s.precursor_charge;
+        out.window_mz[n] = static_cast<float>(correct_mass_value(s.precursor_mz));
+        out.window_mzlow[n] = static_cast<float>(correct_mass_value(s.precursor_mz - s.isolation_width / 2.0));
+        out.window_mzhigh[n] = static_cast<float>(correct_mass_value(s.precursor_mz + s.isolation_width / 2.0));
+        out.activation_ce[n] = static_cast<float>(s.activation_ce);
+      }
     }
     return out;
   }
@@ -1220,7 +1289,23 @@ public:
     const auto profile = has_line ? BafProfileSpectrum{} : read_baf_profile_spectrum(file_, s.profile_intensity_id);
     MASS_SPEC_SPECTRUM out{}; out.index = index; out.scan = index; out.array_length = has_line ? static_cast<int>(line.intensity.size()) : static_cast<int>(profile.intensity.size()); out.level = s.ms_level + 1;
     out.mode = has_line ? 1 : 0; out.polarity = s.polarity; out.lowmz = has_line && !line.coordinate.empty() ? static_cast<float>(to_mz(s, line.coordinate.front())) : calibrated_lowmz(s); out.highmz = has_line && !line.coordinate.empty() ? static_cast<float>(to_mz(s, line.coordinate.back())) : calibrated_highmz(s);
-    out.bpint = static_cast<float>(s.maximum_intensity); out.tic = static_cast<float>(s.summed_intensity); out.rt = static_cast<float>(s.retention_time); out.precursor_mz = static_cast<float>(correct_mass_value(s.precursor_mz)); out.window_mz = static_cast<float>(correct_mass_value(s.precursor_mz)); out.window_mzlow = static_cast<float>(correct_mass_value(s.precursor_mz - s.isolation_width / 2.0)); out.window_mzhigh = static_cast<float>(correct_mass_value(s.precursor_mz + s.isolation_width / 2.0)); out.activation_ce = static_cast<float>(s.activation_ce); out.precursor_charge = s.precursor_charge;
+    out.bpint = static_cast<float>(s.maximum_intensity); out.tic = static_cast<float>(s.summed_intensity); out.rt = static_cast<float>(s.retention_time);
+    out.precursor_mz = std::numeric_limits<float>::quiet_NaN();
+    out.precursor_intensity = std::numeric_limits<float>::quiet_NaN();
+    out.precursor_charge = MASS_SPEC_MISSING_PRECURSOR_CHARGE;
+    out.window_mz = std::numeric_limits<float>::quiet_NaN();
+    out.window_mzlow = std::numeric_limits<float>::quiet_NaN();
+    out.window_mzhigh = std::numeric_limits<float>::quiet_NaN();
+    out.activation_ce = std::numeric_limits<float>::quiet_NaN();
+    if (s.ms_level > 0)
+    {
+      out.precursor_mz = static_cast<float>(correct_mass_value(s.precursor_mz));
+      out.precursor_charge = s.precursor_charge;
+      out.window_mz = static_cast<float>(correct_mass_value(s.precursor_mz));
+      out.window_mzlow = static_cast<float>(correct_mass_value(s.precursor_mz - s.isolation_width / 2.0));
+      out.window_mzhigh = static_cast<float>(correct_mass_value(s.precursor_mz + s.isolation_width / 2.0));
+      out.activation_ce = static_cast<float>(s.activation_ce);
+    }
     out.binary_arrays_count = 2; out.binary_names = {"m/z", "intensity"}; out.binary_data.resize(2); out.binary_data[0].resize(out.array_length); out.binary_data[1].resize(out.array_length);
 
     double decoded_tic = 0.0; for (std::size_t n = 0; n < static_cast<std::size_t>(out.array_length); ++n) { const auto coordinate = has_line ? line.coordinate[n] : static_cast<double>(n); const auto intensity = has_line ? line.intensity[n] : static_cast<float>(profile.intensity[n]); out.binary_data[0][n] = static_cast<float>(to_mz(s, coordinate)); out.binary_data[1][n] = intensity; decoded_tic += intensity; } out.tic = has_line ? static_cast<float>(decoded_tic) : static_cast<float>(decoded_tic); return out;
