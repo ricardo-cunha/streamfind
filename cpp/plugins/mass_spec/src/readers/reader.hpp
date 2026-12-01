@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <functional>
+#include <optional>
 
 #include "streamfind/export.hpp"
 
@@ -144,6 +145,10 @@ namespace mass_spec
       std::vector<std::uint8_t> read_stream(const std::string &file_path, const std::string &normalized_path);
     } // namespace ole
 
+    inline constexpr int MASS_SPEC_MISSING_SCAN_NUMBER = -1;
+    // INT_MIN is outside the range of a valid precursor charge state.
+    inline constexpr int MASS_SPEC_MISSING_PRECURSOR_CHARGE = std::numeric_limits<int>::min();
+
     struct MASS_SPEC_SPECTRUM
     {
       int index;
@@ -165,8 +170,10 @@ namespace mass_spec
       float window_mzhigh;
       float precursor_mz;
       float precursor_intensity;
-      int precursor_charge;
+      int precursor_charge = MASS_SPEC_MISSING_PRECURSOR_CHARGE;
       float activation_ce;
+      int precursor_scan = MASS_SPEC_MISSING_SCAN_NUMBER;
+      std::string precursor_spectrum_ref;
       int binary_arrays_count;
       std::vector<std::string> binary_names;
       std::vector<std::vector<float>> binary_data;
@@ -217,7 +224,7 @@ namespace mass_spec
         window_mzhigh.resize(n);
         precursor_mz.resize(n);
         precursor_intensity.resize(n);
-        precursor_charge.resize(n);
+        precursor_charge.assign(n, MASS_SPEC_MISSING_PRECURSOR_CHARGE);
         activation_ce.resize(n);
       }
 
@@ -250,7 +257,9 @@ namespace mass_spec
     struct MASS_SPEC_ANALYSIS
     {
       int analysis_index = 0;
-      int source_analysis_number = 0;
+      // Null when the source format does not expose a vendor analysis number.
+      std::optional<int> source_analysis_number;
+      // Vendor-specific name for this analysis within the source file.
       std::string name;
 
     };
@@ -336,6 +345,8 @@ namespace mass_spec
       virtual std::vector<float> get_spectra_tic(std::vector<int> indices = {}) = 0;
       virtual std::vector<float> get_spectra_rt(std::vector<int> indices = {}) = 0;
       virtual std::vector<float> get_spectra_mobility(std::vector<int> indices = {}) = 0;
+      // Values stay aligned with the selected spectrum indices; -1 means no
+      // source link, while scan identifier zero remains a valid value.
       virtual std::vector<int> get_spectra_precursor_scan(std::vector<int> indices = {}) = 0;
       virtual std::vector<float> get_spectra_precursor_mz(std::vector<int> indices = {}) = 0;
       virtual std::vector<float> get_spectra_precursor_window_mz(std::vector<int> indices = {}) = 0;

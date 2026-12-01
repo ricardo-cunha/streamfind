@@ -285,12 +285,27 @@ namespace streamfind::mass_spec::chromatograms
                     selected_indices.push_back(utils::integer(header, "index"));
                     selected_headers.push_back(header);
                 }
+                if (selected_indices.empty())
+                    continue;
+                const auto source_headers = file.get_chromatograms_headers(selected_indices);
+                if (source_headers.index != selected_indices ||
+                    source_headers.array_length.size() != selected_indices.size())
+                    throw std::runtime_error("Chromatogram headers do not match the selected index order for analysis '" + analysis + "'");
                 const auto arrays = file.get_chromatograms(selected_indices);
+                if (arrays.size() != selected_indices.size())
+                    throw std::runtime_error("Chromatogram array count does not match the selected headers for analysis '" + analysis + "'");
                 for (std::size_t selected = 0; selected < selected_headers.size(); ++selected)
                 {
-                    if (selected >= arrays.size() || arrays[selected].size() < 2)
-                        continue;
-                    const auto count = std::min(arrays[selected][0].size(), arrays[selected][1].size());
+                    if (arrays[selected].size() != 2)
+                        throw std::runtime_error("Chromatogram must contain exactly a time and intensity array for analysis '" + analysis + "'");
+                    const auto &times = arrays[selected][0];
+                    const auto &intensities = arrays[selected][1];
+                    const auto declared_length = source_headers.array_length[selected];
+                    if (declared_length < -1 || times.size() != intensities.size() ||
+                        (declared_length >= 0 && times.size() != static_cast<std::size_t>(declared_length)))
+                        throw std::runtime_error("Chromatogram arrays do not match their declared length for analysis '" + analysis + "', index " +
+                                                 std::to_string(selected_indices[selected]));
+                    const auto count = times.size();
                     for (std::size_t j = 0; j < count; ++j)
                     {
                         const auto index = utils::integer(selected_headers[selected], "index");

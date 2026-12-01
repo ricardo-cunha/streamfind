@@ -65,7 +65,7 @@ function Send-McpRequest {
         throw "MCP process returned no response."
     }
     try {
-        return $line | ConvertFrom-Json
+        return $line | ConvertFrom-Json -DateKind String
     } catch {
         throw "MCP returned invalid JSON: $line"
     }
@@ -97,7 +97,7 @@ function Invoke-McpTool {
         return $response.result
     }
     try {
-        return $text | ConvertFrom-Json
+        return $text | ConvertFrom-Json -DateKind String
     } catch {
         return $text
     }

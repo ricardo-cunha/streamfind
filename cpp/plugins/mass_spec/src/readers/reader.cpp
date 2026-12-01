@@ -2,6 +2,7 @@
 #include <pugixml.hpp>
 
 #include "readers/reader.hpp"
+#include "readers/reader_mzml_precursor.hpp"
 #include "readers/reader_thermo.hpp"
 #include "readers/reader_agilent.hpp"
 #include "readers/reader_agilent_chemstation.hpp"
@@ -27,6 +28,7 @@
 #include <set>
 #include <string_view>
 #include <sstream>
+#include <unordered_map>
 
 #include <iomanip>
 #include <zlib.h>
@@ -893,13 +895,29 @@ namespace mass_spec
         {
           return "TIC";
         }
+        if (lower.find("bpc") != std::string::npos)
+        {
+          return "BPC";
+        }
         if (label.find('>') != std::string::npos)
         {
           return "MRM";
         }
+        if (lower.find("mic") != std::string::npos)
+        {
+          return "MIC";
+        }
         if (lower.find("xic") != std::string::npos)
         {
           return "XIC";
+        }
+        if (lower.find("sic") != std::string::npos)
+        {
+          return "SIC";
+        }
+        if (lower.find("sim") != std::string::npos)
+        {
+          return "SIM";
         }
         return "MS Chromatogram";
       }
@@ -1078,12 +1096,37 @@ namespace mass_spec
       float parse_rt(const std::string &rt)
       {
         if (rt.empty())
-          return 0.0f;
-        if (rt.rfind("PT", 0) == 0 && rt.back() == 'S')
+          return std::numeric_limits<float>::quiet_NaN();
+        if (rt.rfind("PT", 0) != 0)
+          throw std::runtime_error("Unsupported mzXML retention-time duration: " + rt);
+
+        double seconds = 0.0;
+        std::size_t position = 2;
+        while (position < rt.size())
         {
-          return std::stof(rt.substr(2, rt.size() - 3));
+          const std::size_t value_start = position;
+          while (position < rt.size() && (std::isdigit(static_cast<unsigned char>(rt[position])) || rt[position] == '.'))
+            ++position;
+          if (value_start == position || position >= rt.size())
+            throw std::runtime_error("Invalid mzXML retention-time duration: " + rt);
+
+          const double value = std::stod(rt.substr(value_start, position - value_start));
+          switch (rt[position++])
+          {
+          case 'H':
+            seconds += value * 3600.0;
+            break;
+          case 'M':
+            seconds += value * 60.0;
+            break;
+          case 'S':
+            seconds += value;
+            break;
+          default:
+            throw std::runtime_error("Unsupported mzXML retention-time unit: " + rt);
+          }
         }
-        return 0.0f;
+        return static_cast<float>(seconds);
       }
 
       std::vector<float> decode_peaks(const pugi::xml_node &peaks_node, int precision, bool compressed)
@@ -1111,6 +1154,8 @@ namespace mass_spec
         auto peaks = scan.child("peaks");
         if (!peaks)
         {
+          if (s.array_length > 0)
+            throw std::runtime_error("mzXML scan declares peaks but has no binary payload: " + std::to_string(s.scan));
           s.binary_names.clear();
           s.binary_data.clear();
           s.binary_arrays_count = 0;
@@ -1120,44 +1165,75 @@ namespace mass_spec
         int precision = peaks.attribute("precision").as_int(32);
         bool compressed = std::string(peaks.attribute("compressionType").as_string()).find("zlib") != std::string::npos;
         std::vector<float> vals = decode_peaks(peaks, precision, compressed);
+        if (vals.size() % 2 != 0)
+          throw std::runtime_error("mzXML peaks array has an odd number of values at scan " + std::to_string(s.scan));
+
+        const std::string content_type = peaks.attribute("contentType").as_string("m/z-int");
+        const std::string pair_order = peaks.attribute("pairOrder").as_string();
+        const std::string order = pair_order.empty() ? content_type : pair_order;
+        const bool intensity_first = order == "int-m/z";
+        if (order != "m/z-int" && !intensity_first)
+          throw std::runtime_error("Unsupported mzXML peak pair order: " + order);
+
         std::vector<float> mz;
         std::vector<float> intensity;
         mz.reserve(vals.size() / 2);
         intensity.reserve(vals.size() / 2);
         for (size_t i = 0; i + 1 < vals.size(); i += 2)
         {
-          mz.push_back(vals[i]);
-          intensity.push_back(vals[i + 1]);
+          mz.push_back(vals[i + (intensity_first ? 1 : 0)]);
+          intensity.push_back(vals[i + (intensity_first ? 0 : 1)]);
         }
+        const int declared_count = scan.attribute("peaksCount").as_int(-1);
+        if (declared_count >= 0 && static_cast<std::size_t>(declared_count) != mz.size())
+          throw std::runtime_error("mzXML decoded peak count differs from peaksCount at scan " + std::to_string(s.scan));
         s.binary_names = {"mz", "intensity"};
         s.binary_data = {std::move(mz), std::move(intensity)};
         s.binary_arrays_count = static_cast<int>(s.binary_data.size());
       }
 
-      MASS_SPEC_SPECTRUM make_spectrum(const pugi::xml_node &scan, bool decode_binary_arrays)
+      MASS_SPEC_SPECTRUM make_spectrum(const pugi::xml_node &scan, int index, bool decode_binary_arrays)
       {
         MASS_SPEC_SPECTRUM s{};
-        s.index = scan.attribute("num").as_int();
-        s.scan = s.index;
-        s.array_length = scan.attribute("peaksCount").as_int();
+        const float missing = std::numeric_limits<float>::quiet_NaN();
+        s.index = index;
+        s.scan = scan.attribute("num").as_int(index + 1);
+        s.array_length = scan.attribute("peaksCount").as_int(-1);
         s.level = scan.attribute("msLevel").as_int(1);
-        s.mode = 0;
+        const std::string centroided = scan.attribute("centroided").as_string();
+        s.mode = centroided == "1" || centroided == "true" ? 1 : 0;
         s.polarity = parse_polarity(scan);
-        s.lowmz = scan.attribute("lowMz").as_float(0.0f);
-        s.highmz = scan.attribute("highMz").as_float(0.0f);
-        s.bpmz = scan.attribute("basePeakMz").as_float(0.0f);
-        s.bpint = scan.attribute("basePeakIntensity").as_float(0.0f);
-        s.tic = scan.attribute("totIonCurrent").as_float(0.0f);
+        s.lowmz = scan.attribute("lowMz").as_float(missing);
+        s.highmz = scan.attribute("highMz").as_float(missing);
+        s.bpmz = scan.attribute("basePeakMz").as_float(missing);
+        s.bpint = scan.attribute("basePeakIntensity").as_float(missing);
+        s.tic = scan.attribute("totIonCurrent").as_float(missing);
         s.configuration = 0;
         s.rt = parse_rt(scan.attribute("retentionTime").as_string());
-        s.mobility = 0.0f;
+        s.mobility = missing;
+        s.window_mz = missing;
+        s.window_mzlow = missing;
+        s.window_mzhigh = missing;
+        s.precursor_mz = missing;
+        s.precursor_intensity = missing;
+        s.activation_ce = scan.attribute("collisionEnergy").as_float(missing);
 
         auto prec = scan.child("precursorMz");
         if (prec)
         {
-          s.precursor_mz = prec.text().as_float(0.0f);
+          s.precursor_mz = prec.text().as_float(missing);
           s.precursor_charge = prec.attribute("precursorCharge").as_int(0);
-          s.activation_ce = prec.attribute("collisionEnergy").as_float(0.0f);
+          s.precursor_intensity = prec.attribute("precursorIntensity").as_float(missing);
+          const int precursor_scan = prec.attribute("precursorScanNum").as_int(MASS_SPEC_MISSING_SCAN_NUMBER);
+          s.precursor_scan = precursor_scan;
+          s.activation_ce = prec.attribute("collisionEnergy").as_float(s.activation_ce);
+          const float window_width = prec.attribute("windowWideness").as_float(missing);
+          if (window_width > 0.0f)
+          {
+            s.window_mz = s.precursor_mz;
+            s.window_mzlow = s.precursor_mz - window_width / 2.0f;
+            s.window_mzhigh = s.precursor_mz + window_width / 2.0f;
+          }
         }
 
         if (decode_binary_arrays)
@@ -1178,6 +1254,39 @@ namespace mass_spec
         std::vector<bool> spectrum_binary_loaded;
         bool loaded = false;
       };
+
+      void collect_scans(const pugi::xml_node &parent, Impl &impl)
+      {
+        for (auto child : parent.children())
+        {
+          if (std::string_view(child.name()) != "scan")
+            continue;
+          const int index = static_cast<int>(impl.scan_nodes.size());
+          impl.scan_nodes.push_back(child);
+          impl.spectra.push_back(make_spectrum(child, index, false));
+          impl.spectrum_binary_loaded.push_back(false);
+          collect_scans(child, impl);
+        }
+      }
+
+      template <typename T>
+      std::vector<T> select_spectrum_field(const Impl &impl, std::vector<int> indices, T MASS_SPEC_SPECTRUM::*field)
+      {
+        if (indices.empty())
+        {
+          indices.resize(impl.spectra.size());
+          std::iota(indices.begin(), indices.end(), 0);
+        }
+        std::vector<T> out;
+        out.reserve(indices.size());
+        for (const int index : indices)
+        {
+          if (index < 0 || static_cast<std::size_t>(index) >= impl.spectra.size())
+            throw std::out_of_range("mzXML spectrum index is out of range: " + std::to_string(index));
+          out.push_back(impl.spectra[static_cast<std::size_t>(index)].*field);
+        }
+        return out;
+      }
 
       void ensure_spectrum_binary_loaded(Impl &impl, std::size_t index)
       {
@@ -1203,14 +1312,7 @@ namespace mass_spec
 
         auto root = pimpl->doc.document_element();
         for (auto msrun : root.children("msRun"))
-        {
-          for (auto scan : msrun.children("scan"))
-          {
-            pimpl->scan_nodes.push_back(scan);
-            pimpl->spectra.push_back(make_spectrum(scan, false));
-            pimpl->spectrum_binary_loaded.push_back(false);
-          }
-        }
+          collect_scans(msrun, *pimpl);
         pimpl->loaded = true;
       }
 
@@ -1229,7 +1331,7 @@ namespace mass_spec
           out.push_back(s.polarity);
         return out;
       }
-      std::vector<int> Reader::get_mode() { return std::vector<int>(pimpl->spectra.size(), 0); }
+      std::vector<int> Reader::get_mode() { return select_spectrum_field(*pimpl, {}, &MASS_SPEC_SPECTRUM::mode); }
       std::vector<int> Reader::get_level()
       {
         std::vector<int> out;
@@ -1263,7 +1365,7 @@ namespace mass_spec
         float out = std::numeric_limits<float>::max();
         for (const auto &s : pimpl->spectra)
         {
-          if (s.rt > 0.0f && s.rt < out)
+          if (std::isfinite(s.rt) && s.rt < out)
             out = s.rt;
         }
         return out == std::numeric_limits<float>::max() ? 0.0f : out;
@@ -1273,7 +1375,7 @@ namespace mass_spec
         float out = 0.0f;
         for (const auto &s : pimpl->spectra)
         {
-          if (s.rt > out)
+          if (std::isfinite(s.rt) && s.rt > out)
             out = s.rt;
         }
         return out;
@@ -1290,6 +1392,10 @@ namespace mass_spec
         s.number_spectra = static_cast<int>(pimpl->spectra.size());
         s.number_chromatograms = 0;
         s.number_spectra_binary_arrays = get_number_spectra_binary_arrays();
+        s.polarity = get_polarity();
+        s.mode = get_mode();
+        s.level = get_level();
+        s.configuration = get_configuration();
         s.format = "mzXML";
         s.type = "MS";
         s.min_mz = get_min_mz();
@@ -1300,111 +1406,26 @@ namespace mass_spec
         return s;
       }
 
-      std::vector<int> Reader::get_spectra_index(std::vector<int> indices)
-      {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<int> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].index);
-        return out;
-      }
-
-      std::vector<int> Reader::get_spectra_scan_number(std::vector<int> indices) { return get_spectra_index(std::move(indices)); }
-      std::vector<int> Reader::get_spectra_array_length(std::vector<int> indices)
-      {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<int> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].array_length);
-        return out;
-      }
-      std::vector<int> Reader::get_spectra_level(std::vector<int> indices)
-      {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<int> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].level);
-        return out;
-      }
+      std::vector<int> Reader::get_spectra_index(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::index); }
+      std::vector<int> Reader::get_spectra_scan_number(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::scan); }
+      std::vector<int> Reader::get_spectra_array_length(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::array_length); }
+      std::vector<int> Reader::get_spectra_level(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::level); }
       std::vector<int> Reader::get_spectra_configuration(std::vector<int> indices) { return std::vector<int>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0); }
-      std::vector<int> Reader::get_spectra_mode(std::vector<int> indices) { return std::vector<int>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0); }
-      std::vector<int> Reader::get_spectra_polarity(std::vector<int> indices)
-      {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<int> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].polarity);
-        return out;
-      }
-      std::vector<float> Reader::get_spectra_lowmz(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_highmz(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_bpmz(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_bpint(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_tic(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_rt(std::vector<int> indices)
-      {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<float> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].rt);
-        return out;
-      }
-      std::vector<float> Reader::get_spectra_mobility(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<int> Reader::get_spectra_precursor_scan(std::vector<int> indices) { return std::vector<int>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0); }
-      std::vector<float> Reader::get_spectra_precursor_mz(std::vector<int> indices)
-      {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<float> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].precursor_mz);
-        return out;
-      }
-      std::vector<float> Reader::get_spectra_precursor_window_mz(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_precursor_window_mzlow(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_precursor_window_mzhigh(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_collision_energy(std::vector<int> indices)
-      {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<float> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].activation_ce);
-        return out;
-      }
+      std::vector<int> Reader::get_spectra_mode(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::mode); }
+      std::vector<int> Reader::get_spectra_polarity(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::polarity); }
+      std::vector<float> Reader::get_spectra_lowmz(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::lowmz); }
+      std::vector<float> Reader::get_spectra_highmz(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::highmz); }
+      std::vector<float> Reader::get_spectra_bpmz(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::bpmz); }
+      std::vector<float> Reader::get_spectra_bpint(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::bpint); }
+      std::vector<float> Reader::get_spectra_tic(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::tic); }
+      std::vector<float> Reader::get_spectra_rt(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::rt); }
+      std::vector<float> Reader::get_spectra_mobility(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::mobility); }
+      std::vector<int> Reader::get_spectra_precursor_scan(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::precursor_scan); }
+      std::vector<float> Reader::get_spectra_precursor_mz(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::precursor_mz); }
+      std::vector<float> Reader::get_spectra_precursor_window_mz(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::window_mz); }
+      std::vector<float> Reader::get_spectra_precursor_window_mzlow(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::window_mzlow); }
+      std::vector<float> Reader::get_spectra_precursor_window_mzhigh(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::window_mzhigh); }
+      std::vector<float> Reader::get_spectra_collision_energy(std::vector<int> indices) { return select_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::activation_ce); }
 
       MASS_SPEC_SPECTRA_HEADERS Reader::get_spectra_headers(std::vector<int> indices, bool derive_missing_stats)
       {
@@ -1419,7 +1440,7 @@ namespace mass_spec
         for (int i : indices)
         {
           if (i < 0 || static_cast<size_t>(i) >= pimpl->spectra.size())
-            continue;
+            throw std::out_of_range("mzXML spectrum header index is out of range: " + std::to_string(i));
           const auto &s = pimpl->spectra[i];
           h.index[j] = s.index;
           h.scan[j] = s.scan;
@@ -1459,12 +1480,13 @@ namespace mass_spec
         std::vector<std::vector<std::vector<float>>> out;
         out.reserve(indices.size());
         for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-          {
-            trace_spectrum_decode(i);
-            ensure_spectrum_binary_loaded(*pimpl, static_cast<std::size_t>(i));
-            out.push_back(pimpl->spectra[i].binary_data);
-          }
+        {
+          if (i < 0 || static_cast<size_t>(i) >= pimpl->spectra.size())
+            throw std::out_of_range("mzXML spectrum index is out of range: " + std::to_string(i));
+          trace_spectrum_decode(i);
+          ensure_spectrum_binary_loaded(*pimpl, static_cast<std::size_t>(i));
+          out.push_back(pimpl->spectra[i].binary_data);
+        }
         return out;
       }
 
@@ -1473,11 +1495,11 @@ namespace mass_spec
       std::vector<std::vector<std::string>> Reader::get_hardware() { return {}; }
       MASS_SPEC_SPECTRUM Reader::get_spectrum(const int &idx)
       {
-        trace_spectrum_decode(idx);
         if (idx < 0 || static_cast<size_t>(idx) >= pimpl->spectra.size())
         {
           return MASS_SPEC_SPECTRUM{};
         }
+        trace_spectrum_decode(idx);
         ensure_spectrum_binary_loaded(*pimpl, static_cast<std::size_t>(idx));
         return pimpl->spectra[idx];
       }
@@ -1493,6 +1515,47 @@ namespace mass_spec
         std::string unit;
         std::vector<float> values;
       };
+
+      using ReferenceableParamGroups = std::unordered_map<std::string, pugi::xml_node>;
+
+      void collect_cv_params(const pugi::xml_node &node,
+                             const ReferenceableParamGroups &groups,
+                             std::vector<pugi::xml_node> &params,
+                             std::set<std::string> &active_groups)
+      {
+        for (auto child = node.first_child(); child; child = child.next_sibling())
+        {
+          const std::string_view name = child.name();
+          if (name == "cvParam")
+          {
+            params.push_back(child);
+          }
+          else if (name == "referenceableParamGroupRef")
+          {
+            const std::string group_id = child.attribute("ref").as_string();
+            const auto found = groups.find(group_id);
+            if (found == groups.end())
+              throw std::runtime_error("mzML references an unknown referenceable parameter group: " + group_id);
+            if (!active_groups.insert(group_id).second)
+              throw std::runtime_error("mzML contains a cyclic referenceable parameter group: " + group_id);
+            collect_cv_params(found->second, groups, params, active_groups);
+            active_groups.erase(group_id);
+          }
+          else if (child.type() == pugi::node_element)
+          {
+            collect_cv_params(child, groups, params, active_groups);
+          }
+        }
+      }
+
+      std::vector<pugi::xml_node> cv_params(const pugi::xml_node &node,
+                                           const ReferenceableParamGroups &groups)
+      {
+        std::vector<pugi::xml_node> params;
+        std::set<std::string> active_groups;
+        collect_cv_params(node, groups, params, active_groups);
+        return params;
+      }
 
       constexpr std::string_view accession_ms_level = "MS:1000511";
       constexpr std::string_view accession_centroid_spectrum = "MS:1000127";
@@ -1515,10 +1578,22 @@ namespace mass_spec
       constexpr std::string_view accession_ion_mobility_drift_time = "MS:1002476";
       constexpr std::string_view accession_inverse_reduced_ion_mobility = "MS:1002815";
       constexpr std::string_view accession_zlib_compression = "MS:1000574";
+      constexpr std::string_view accession_no_compression = "MS:1000576";
+      constexpr std::string_view accession_big_endian = "MS:1000140";
+      constexpr std::string_view accession_8_bit_integer = "MS:1000517";
+      constexpr std::string_view accession_16_bit_integer = "MS:1000518";
+      constexpr std::string_view accession_32_bit_integer = "MS:1000519";
+      constexpr std::string_view accession_64_bit_integer = "MS:1000522";
+      constexpr std::string_view accession_32_bit_float = "MS:1000521";
       constexpr std::string_view accession_64_bit_float = "MS:1000523";
       constexpr std::string_view accession_mz_array = "MS:1000514";
       constexpr std::string_view accession_intensity_array = "MS:1000515";
       constexpr std::string_view accession_time_array = "MS:1000595";
+      constexpr std::string_view accession_tic_chromatogram = "MS:1000235";
+      constexpr std::string_view accession_sic_chromatogram = "MS:1000627";
+      constexpr std::string_view accession_bpc_chromatogram = "MS:1000628";
+      constexpr std::string_view accession_sim_chromatogram = "MS:1001472";
+      constexpr std::string_view accession_srm_chromatogram = "MS:1001473";
 
       constexpr std::string_view unit_second = "UO:0000010";
       constexpr std::string_view unit_minute = "UO:0000031";
@@ -1558,9 +1633,9 @@ namespace mass_spec
         return root.child("mzML");
       }
 
-      float parse_scan_time(const pugi::xml_node &scan_node)
+      float parse_scan_time(const pugi::xml_node &scan_node, const ReferenceableParamGroups &groups)
       {
-        for (auto cv : scan_node.children("cvParam"))
+        for (auto cv : cv_params(scan_node, groups))
         {
           const std::string_view accession = cv.attribute("accession").as_string();
           const bool is_scan_time = !accession.empty()
@@ -1583,9 +1658,9 @@ namespace mass_spec
         return 0.0f;
       }
 
-      float parse_scan_mobility(const pugi::xml_node &scan_node)
+      float parse_scan_mobility(const pugi::xml_node &scan_node, const ReferenceableParamGroups &groups)
       {
-        for (auto cv : scan_node.children("cvParam"))
+        for (auto cv : cv_params(scan_node, groups))
         {
           const std::string_view accession = cv.attribute("accession").as_string();
           const bool is_mobility = !accession.empty()
@@ -1610,23 +1685,50 @@ namespace mass_spec
         return 0.0f;
       }
 
-      std::vector<float> decode_binary(const pugi::xml_node &array_node)
+      std::vector<float> decode_binary(const pugi::xml_node &array_node,
+                                       const ReferenceableParamGroups &groups)
       {
         std::string encoded = array_node.child_value("binary");
         if (encoded.empty())
           return {};
 
         bool compressed = false;
-        bool precision64 = false;
-        for (auto cv : array_node.children("cvParam"))
+        bool big_endian = false;
+        std::string numeric_type;
+        for (auto cv : cv_params(array_node, groups))
         {
           const std::string_view accession = cv.attribute("accession").as_string();
           if ((!accession.empty() && accession == accession_zlib_compression) ||
               (accession.empty() && name_contains(cv, "zlib compression")))
             compressed = true;
-          if ((!accession.empty() && accession == accession_64_bit_float) ||
-              (accession.empty() && name_contains(cv, "64-bit float")))
-            precision64 = true;
+          else if ((!accession.empty() && accession == accession_no_compression) ||
+                   (accession.empty() && name_contains(cv, "no compression")))
+            compressed = false;
+
+          if (accession == accession_big_endian)
+            big_endian = true;
+
+          const bool is_numeric_type = accession == accession_8_bit_integer ||
+            accession == accession_16_bit_integer || accession == accession_32_bit_integer ||
+            accession == accession_64_bit_integer || accession == accession_32_bit_float ||
+            accession == accession_64_bit_float;
+          if (is_numeric_type)
+          {
+            if (!numeric_type.empty() && numeric_type != accession)
+              throw std::runtime_error("mzML binary array declares multiple numeric data types.");
+            numeric_type = accession;
+          }
+
+          if (accession == "MS:1002312" || accession == "MS:1002313" || accession == "MS:1002314" ||
+              accession == "MS:1002746" || accession == "MS:1002747" || accession == "MS:1002748")
+          {
+            throw std::runtime_error("Unsupported mzML binary encoding: " + std::string(accession));
+          }
+          if (!accession.empty() && name_contains(cv, "compression") &&
+              accession != accession_zlib_compression && accession != accession_no_compression)
+          {
+            throw std::runtime_error("Unsupported mzML binary compression: " + std::string(accession));
+          }
         }
 
         std::string decoded = utils::decode_base64(encoded);
@@ -1634,13 +1736,63 @@ namespace mass_spec
           decoded = utils::decompress_zlib(decoded);
         if (decoded.empty())
           return {};
-        return utils::decode_little_endian_to_float(decoded, precision64 ? 8 : 4);
+
+        int width = 0;
+        bool is_float = false;
+        if (numeric_type == accession_8_bit_integer) width = 1;
+        else if (numeric_type == accession_16_bit_integer) width = 2;
+        else if (numeric_type == accession_32_bit_integer) width = 4;
+        else if (numeric_type == accession_64_bit_integer) width = 8;
+        else if (numeric_type == accession_32_bit_float) { width = 4; is_float = true; }
+        else if (numeric_type == accession_64_bit_float) { width = 8; is_float = true; }
+        else
+          throw std::runtime_error("mzML binary array has no supported numeric data type CV term.");
+
+        if (decoded.size() % static_cast<std::size_t>(width) != 0)
+          throw std::runtime_error("mzML binary payload byte length does not match its numeric data type.");
+
+        if (is_float)
+          return big_endian
+            ? utils::decode_big_endian_to_float(decoded, width)
+            : utils::decode_little_endian_to_float(decoded, width);
+
+        const std::size_t count = decoded.size() / static_cast<std::size_t>(width);
+        std::vector<float> values(count);
+        for (std::size_t index = 0; index < count; ++index)
+        {
+          std::uint64_t raw = 0;
+          for (int byte = 0; byte < width; ++byte)
+          {
+            const auto source_index = index * static_cast<std::size_t>(width) + static_cast<std::size_t>(byte);
+            const auto value = static_cast<std::uint64_t>(static_cast<unsigned char>(decoded[source_index]));
+            if (big_endian)
+              raw = (raw << 8) | value;
+            else
+              raw |= value << (byte * 8);
+          }
+          std::int64_t signed_value = 0;
+          if (width == 8)
+          {
+            std::memcpy(&signed_value, &raw, sizeof(signed_value));
+          }
+          else
+          {
+            const int bits = width * 8;
+            const std::uint64_t sign = std::uint64_t{1} << (bits - 1);
+            if (raw & sign)
+              raw |= (~std::uint64_t{0}) << bits;
+            signed_value = static_cast<std::int64_t>(raw);
+          }
+          values[index] = static_cast<float>(signed_value);
+        }
+        return values;
       }
 
-      ParsedArray parse_array(const pugi::xml_node &array_node)
+      ParsedArray parse_array(const pugi::xml_node &array_node,
+                              const ReferenceableParamGroups &groups)
       {
         ParsedArray out;
-        for (auto cv : array_node.children("cvParam"))
+        for (auto cv : cv_params(array_node, groups))
         {
           const std::string_view accession = cv.attribute("accession").as_string();
           if ((!accession.empty() && accession == accession_mz_array) ||
@@ -1661,15 +1813,33 @@ namespace mass_spec
             out.name = "time array";
             // Capture the unit from the same or associated cvParam
             const std::string_view unit_accession = cv.attribute("unitAccession").as_string();
-            out.unit = std::string(unit_accession);
+            out.unit = unit_accession.empty()
+              ? cv.attribute("unitName").as_string()
+              : std::string(unit_accession);
             break;
           }
         }
-        out.values = decode_binary(array_node);
+        out.values = decode_binary(array_node, groups);
         return out;
       }
 
-      void populate_spectrum_binary_data(const pugi::xml_node &spectrum_node, MASS_SPEC_SPECTRUM &s)
+      void normalize_mzml_time_to_seconds(std::vector<float> &values, std::string_view unit)
+      {
+        float multiplier = 1.0f;
+        if (unit == unit_minute || unit == "minute" || unit == "minutes")
+          multiplier = 60.0f;
+        else if (unit == unit_millisecond || unit == "millisecond" || unit == "milliseconds")
+          multiplier = 0.001f;
+        else if (!unit.empty() && unit != unit_second && unit != "second" && unit != "seconds")
+          throw std::runtime_error("Unsupported mzML chromatogram time unit: " + std::string(unit));
+        if (multiplier != 1.0f)
+          for (auto &value : values)
+            value *= multiplier;
+      }
+
+      void populate_spectrum_binary_data(const pugi::xml_node &spectrum_node,
+                                         MASS_SPEC_SPECTRUM &s,
+                                         const ReferenceableParamGroups &groups)
       {
         auto bdal = spectrum_node.child("binaryDataArrayList");
         if (!bdal)
@@ -1684,7 +1854,7 @@ namespace mass_spec
         std::vector<float> intensity;
         for (auto bda : bdal.children("binaryDataArray"))
         {
-          ParsedArray arr = parse_array(bda);
+          ParsedArray arr = parse_array(bda, groups);
           if (arr.name.find("m/z array") != std::string::npos)
             mz = std::move(arr.values);
           else if (arr.name.find("intensity array") != std::string::npos)
@@ -1730,23 +1900,32 @@ namespace mass_spec
         }
       }
 
-      MASS_SPEC_SPECTRUM make_spectrum(const pugi::xml_node &spectrum_node, bool decode_binary_arrays)
+      MASS_SPEC_SPECTRUM make_spectrum(const pugi::xml_node &spectrum_node,
+                                       bool decode_binary_arrays,
+                                       const ReferenceableParamGroups &groups)
       {
         MASS_SPEC_SPECTRUM s{};
         s.index = spectrum_node.attribute("index").as_int();
-        s.scan = s.index;
+        s.scan = detail::scan_number_from_id(spectrum_node.attribute("id").as_string(), s.index);
         s.array_length = spectrum_node.attribute("defaultArrayLength").as_int();
+        const float missing = std::numeric_limits<float>::quiet_NaN();
+        s.window_mz = missing;
+        s.window_mzlow = missing;
+        s.window_mzhigh = missing;
+        s.precursor_mz = missing;
+        s.precursor_intensity = missing;
+        s.activation_ce = missing;
 
         int ms_level = 1;
         int mode = 0;
         int polarity = 0;
         float rt = 0.0f;
-        float prec_mz = 0.0f;
-        float prec_int = 0.0f;
+        float prec_mz = missing;
+        float prec_int = missing;
         int prec_charge = 0;
-        float ce = 0.0f;
+        float ce = missing;
 
-        for (auto cv : spectrum_node.children("cvParam"))
+        for (auto cv : cv_params(spectrum_node, groups))
         {
           const std::string_view accession = cv.attribute("accession").as_string();
           if (!accession.empty())
@@ -1806,8 +1985,8 @@ namespace mass_spec
           auto scan = scan_list.child("scan");
           if (scan)
           {
-            rt = parse_scan_time(scan);
-            s.mobility = parse_scan_mobility(scan);
+            rt = parse_scan_time(scan, groups);
+            s.mobility = parse_scan_mobility(scan, groups);
           }
         }
         s.rt = rt;
@@ -1818,12 +1997,13 @@ namespace mass_spec
           auto precursor = prec_list.child("precursor");
           if (precursor)
           {
-            float isolation_lower_offset = 0.0f;
-            float isolation_upper_offset = 0.0f;
+            s.precursor_spectrum_ref = precursor.attribute("spectrumRef").as_string();
+            float isolation_lower_offset = missing;
+            float isolation_upper_offset = missing;
             auto isolation_window = precursor.child("isolationWindow");
             if (isolation_window)
             {
-              for (auto cv : isolation_window.children("cvParam"))
+              for (auto cv : cv_params(isolation_window, groups))
               {
                 const std::string_view accession = cv.attribute("accession").as_string();
                 const float value = cv.attribute("value").as_float(0.0f);
@@ -1838,14 +2018,16 @@ namespace mass_spec
                   isolation_upper_offset = value;
               }
             }
-            if (s.window_mz > 0.0f)
+            if (s.window_mz > 0.0f && std::isfinite(isolation_lower_offset))
             {
               s.window_mzlow = s.window_mz - isolation_lower_offset;
+            }
+            if (s.window_mz > 0.0f && std::isfinite(isolation_upper_offset))
+            {
               s.window_mzhigh = s.window_mz + isolation_upper_offset;
             }
-            for (auto match : precursor.select_nodes(".//cvParam"))
+            for (auto cv : cv_params(precursor, groups))
             {
-              auto cv = match.node();
               const std::string_view accession = cv.attribute("accession").as_string();
               if ((!accession.empty() && accession == accession_collision_energy) ||
                   (accession.empty() &&
@@ -1855,7 +2037,7 @@ namespace mass_spec
             auto selected = precursor.child("selectedIonList").child("selectedIon");
             if (selected)
             {
-              for (auto cv : selected.children("cvParam"))
+              for (auto cv : cv_params(selected, groups))
               {
                 const std::string_view accession = cv.attribute("accession").as_string();
                 if (!accession.empty())
@@ -1880,12 +2062,6 @@ namespace mass_spec
             }
           }
         }
-        if (s.window_mz == 0.0f)
-          s.window_mz = prec_mz;
-        if (s.window_mzlow == 0.0f && s.window_mz > 0.0f)
-          s.window_mzlow = s.window_mz;
-        if (s.window_mzhigh == 0.0f && s.window_mz > 0.0f)
-          s.window_mzhigh = s.window_mz;
         s.precursor_mz = prec_mz;
         s.precursor_intensity = prec_int;
         s.precursor_charge = prec_charge;
@@ -1893,71 +2069,142 @@ namespace mass_spec
 
         if (decode_binary_arrays)
         {
-          populate_spectrum_binary_data(spectrum_node, s);
+          populate_spectrum_binary_data(spectrum_node, s, groups);
         }
         return s;
       }
 
-      MASS_SPEC_CHROMATOGRAMS_HEADERS make_chrom_headers(const std::vector<MASS_SPEC_SPECTRUM> &specs, const std::vector<pugi::xml_node> &chrom_nodes)
+      MASS_SPEC_CHROMATOGRAMS_HEADERS make_chrom_headers(const std::vector<pugi::xml_node> &chrom_nodes,
+                                                         const std::vector<int> &indices,
+                                                         const ReferenceableParamGroups &groups)
       {
         MASS_SPEC_CHROMATOGRAMS_HEADERS out;
-        out.resize_all(static_cast<int>(chrom_nodes.size()));
-        for (size_t i = 0; i < chrom_nodes.size(); ++i)
+        out.resize_all(static_cast<int>(indices.size()));
+        for (size_t output = 0; output < indices.size(); ++output)
         {
-          const auto &ch = chrom_nodes[i];
-          out.index[i] = ch.attribute("index").as_int(static_cast<int>(i));
-          out.chromatogram_id[i] = ch.attribute("id").as_string();
-          out.array_length[i] = ch.attribute("defaultArrayLength").as_int();
-          out.polarity[i] = 0;
-          out.precursor_mz[i] = 0.0f;
-          out.activation_ce[i] = 0.0f;
-          out.product_mz[i] = 0.0f;
-          for (auto cv : ch.children("cvParam"))
+          const auto index = indices[output];
+          if (index < 0 || static_cast<size_t>(index) >= chrom_nodes.size())
+            throw std::out_of_range("mzML chromatogram index is outside the available traces.");
+          const auto &ch = chrom_nodes[static_cast<size_t>(index)];
+          out.index[output] = ch.attribute("index").as_int(index);
+          out.chromatogram_id[output] = ch.attribute("id").as_string();
+          out.array_length[output] = ch.attribute("defaultArrayLength").as_int();
+          out.polarity[output] = 0;
+          out.signal_type[output] = "MS";
+          out.detector[output] = "MS";
+          out.channel[output] = out.chromatogram_id[output];
+          out.chromatogram_type[output] = "MS Chromatogram";
+          for (auto cv : cv_params(ch, groups))
           {
             const std::string_view accession = cv.attribute("accession").as_string();
+            const std::string_view name = cv.attribute("name").as_string();
             if ((!accession.empty() && accession == accession_positive_scan) ||
-                (accession.empty() && name_contains(cv, "positive scan")))
-              out.polarity[i] = 1;
+                (accession.empty() && name.find("positive scan") != std::string_view::npos))
+              out.polarity[output] = 1;
             if ((!accession.empty() && accession == accession_negative_scan) ||
-                (accession.empty() && name_contains(cv, "negative scan")))
-              out.polarity[i] = -1;
+                (accession.empty() && name.find("negative scan") != std::string_view::npos))
+              out.polarity[output] = -1;
+            if ((!accession.empty() && accession == accession_tic_chromatogram) ||
+                (accession.empty() && name.find("total ion current chromatogram") != std::string_view::npos))
+              out.chromatogram_type[output] = "TIC";
+            else if ((!accession.empty() && accession == accession_bpc_chromatogram) ||
+                     (accession.empty() && name.find("basepeak chromatogram") != std::string_view::npos))
+              out.chromatogram_type[output] = "BPC";
+            else if ((!accession.empty() && accession == accession_sic_chromatogram) ||
+                     (accession.empty() && name.find("selected ion current chromatogram") != std::string_view::npos))
+              out.chromatogram_type[output] = "SIC";
+            else if ((!accession.empty() && accession == accession_sim_chromatogram) ||
+                     (accession.empty() && name.find("selected ion monitoring chromatogram") != std::string_view::npos))
+              out.chromatogram_type[output] = "SIM";
+            else if ((!accession.empty() && accession == accession_srm_chromatogram) ||
+                     (accession.empty() && name.find("selected reaction monitoring chromatogram") != std::string_view::npos))
+              out.chromatogram_type[output] = "SRM";
           }
+
           auto prec = ch.child("precursor");
           if (prec)
           {
-            auto sel = prec.child("isolationWindow");
-            if (sel)
+            auto isolation_window = prec.child("isolationWindow");
+            if (isolation_window)
             {
-              for (auto cv : sel.children("cvParam"))
+              for (auto cv : cv_params(isolation_window, groups))
               {
                 const std::string_view accession = cv.attribute("accession").as_string();
                 if ((!accession.empty() && accession == accession_isolation_window_target_mz) ||
                     (accession.empty() && name_contains(cv, "isolation window target m/z")))
-                  out.precursor_mz[i] = cv.attribute("value").as_float(0.0f);
+                  out.precursor_mz[output] = cv.attribute("value").as_float();
               }
             }
-            for (auto match : prec.select_nodes(".//cvParam"))
+            for (auto cv : cv_params(prec, groups))
             {
-              auto cv = match.node();
               const std::string_view accession = cv.attribute("accession").as_string();
               if ((!accession.empty() && accession == accession_collision_energy) ||
                   (accession.empty() &&
                     (name_contains(cv, "collision energy") || name_contains(cv, "activation energy"))))
-                out.activation_ce[i] = cv.attribute("value").as_float(0.0f);
+                out.activation_ce[output] = cv.attribute("value").as_float();
             }
           }
-          auto bdal = ch.child("binaryDataArrayList");
-          if (bdal)
+
+          auto product = ch.child("product");
+          if (product)
           {
-            for (auto bda : bdal.children("binaryDataArray"))
+            auto isolation_window = product.child("isolationWindow");
+            if (isolation_window)
             {
-              ParsedArray arr = parse_array(bda);
-              if (arr.name.find("time array") != std::string::npos)
+              for (auto cv : cv_params(isolation_window, groups))
               {
-                // no-op for headers
+                const std::string_view accession = cv.attribute("accession").as_string();
+                if ((!accession.empty() && accession == accession_isolation_window_target_mz) ||
+                    (accession.empty() && name_contains(cv, "isolation window target m/z")))
+                  out.product_mz[output] = cv.attribute("value").as_float();
               }
             }
           }
+
+          auto arrays = ch.child("binaryDataArrayList");
+          if (arrays)
+          {
+            for (auto array : arrays.children("binaryDataArray"))
+            {
+              bool is_intensity = false;
+              bool is_time = false;
+              const auto array_parameters = cv_params(array, groups);
+              for (auto cv : array_parameters)
+              {
+                const auto accession = std::string_view(cv.attribute("accession").as_string());
+                const auto name = std::string_view(cv.attribute("name").as_string());
+                if (accession == accession_intensity_array ||
+                    (accession.empty() && name.find("intensity array") != std::string_view::npos))
+                  is_intensity = true;
+                if (accession == accession_time_array ||
+                    (accession.empty() && name.find("time array") != std::string_view::npos))
+                  is_time = true;
+              }
+              if (is_time)
+              {
+                ParsedArray time_array = parse_array(array, groups);
+                normalize_mzml_time_to_seconds(time_array.values, time_array.unit);
+                if (!time_array.values.empty())
+                {
+                  out.start_time[output] = time_array.values.front();
+                  out.end_time[output] = time_array.values.back();
+                }
+              }
+              if (is_intensity)
+              {
+                for (auto cv : array_parameters)
+                {
+                  const auto unit_name = cv.attribute("unitName").as_string();
+                  if (unit_name[0] != '\0')
+                  {
+                    out.units[output] = unit_name;
+                    break;
+                  }
+                }
+              }
+            }
+          }
+
         }
         return out;
       }
@@ -1967,6 +2214,8 @@ namespace mass_spec
         pugi::xml_document doc;
         std::string file_path;
         std::string file_name;
+        std::string time_stamp;
+        ReferenceableParamGroups referenceable_param_groups;
         std::vector<MASS_SPEC_SPECTRUM> spectra;
         std::vector<pugi::xml_node> spectrum_nodes;
         std::vector<pugi::xml_node> chrom_nodes;
@@ -1989,7 +2238,7 @@ namespace mass_spec
 
         if (spectrum_needs_derived_metrics(impl.spectra[index]) && index < impl.spectrum_nodes.size())
         {
-          populate_spectrum_binary_data(impl.spectrum_nodes[index], impl.spectra[index]);
+          populate_spectrum_binary_data(impl.spectrum_nodes[index], impl.spectra[index], impl.referenceable_param_groups);
           impl.spectrum_binary_loaded[index] = true;
         }
 
@@ -2005,7 +2254,7 @@ namespace mass_spec
 
         if (!impl.spectrum_binary_loaded[index] && index < impl.spectrum_nodes.size())
         {
-          populate_spectrum_binary_data(impl.spectrum_nodes[index], impl.spectra[index]);
+          populate_spectrum_binary_data(impl.spectrum_nodes[index], impl.spectra[index], impl.referenceable_param_groups);
           impl.spectrum_binary_loaded[index] = true;
         }
 
@@ -2020,7 +2269,17 @@ namespace mass_spec
         if (!result)
           throw std::runtime_error(std::string("Failed to parse mzML file: ") + result.description());
         auto mzml_root = mzml_root_node(pimpl->doc);
+        auto parameter_group_list = mzml_root.child("referenceableParamGroupList");
+        for (auto group = parameter_group_list.child("referenceableParamGroup");
+             group;
+             group = group.next_sibling("referenceableParamGroup"))
+        {
+          const std::string group_id = group.attribute("id").as_string();
+          if (!group_id.empty())
+            pimpl->referenceable_param_groups.emplace(group_id, group);
+        }
         auto run = mzml_root.child("run");
+        pimpl->time_stamp = run.attribute("startTimeStamp").as_string();
         auto spectrum_list = run.child("spectrumList");
         auto chromatogram_list = run.child("chromatogramList");
 
@@ -2036,10 +2295,27 @@ namespace mass_spec
         for (auto node = spectrum_list.child("spectrum"); node; node = node.next_sibling("spectrum"))
         {
           pimpl->spectrum_nodes.push_back(node);
-          pimpl->spectra.push_back(make_spectrum(node, false));
+          pimpl->spectra.push_back(make_spectrum(node, false, pimpl->referenceable_param_groups));
           pimpl->spectrum_binary_loaded.push_back(false);
           pimpl->spectrum_stats_resolved.push_back(false);
         }
+
+        std::vector<std::string> spectrum_ids;
+        std::vector<int> scan_numbers;
+        std::vector<std::string> precursor_refs;
+        spectrum_ids.reserve(pimpl->spectrum_nodes.size());
+        scan_numbers.reserve(pimpl->spectra.size());
+        precursor_refs.reserve(pimpl->spectra.size());
+        for (std::size_t index = 0; index < pimpl->spectrum_nodes.size(); ++index)
+        {
+          spectrum_ids.emplace_back(pimpl->spectrum_nodes[index].attribute("id").as_string());
+          scan_numbers.push_back(pimpl->spectra[index].scan);
+          precursor_refs.push_back(pimpl->spectra[index].precursor_spectrum_ref);
+        }
+        const auto precursor_scans = detail::resolve_precursor_scans(
+            spectrum_ids, scan_numbers, precursor_refs);
+        for (std::size_t index = 0; index < pimpl->spectra.size(); ++index)
+          pimpl->spectra[index].precursor_scan = precursor_scans[index];
 
         const auto chromatogram_count = static_cast<std::size_t>(chromatogram_list.attribute("count").as_ullong());
         if (chromatogram_count > 0)
@@ -2058,42 +2334,69 @@ namespace mass_spec
       std::string Reader::get_type() { return "MS"; }
       int Reader::get_number_spectra() { return static_cast<int>(pimpl->spectra.size()); }
       int Reader::get_number_chromatograms() { return static_cast<int>(pimpl->chrom_nodes.size()); }
+
+      std::vector<int> normalize_mzml_indices(std::vector<int> indices, std::size_t size, const char *kind)
+      {
+        if (indices.empty())
+        {
+          indices.resize(size);
+          std::iota(indices.begin(), indices.end(), 0);
+        }
+        for (const int index : indices)
+        {
+          if (index < 0 || static_cast<std::size_t>(index) >= size)
+          {
+            throw std::out_of_range(std::string("mzML ") + kind + " index is outside the available data.");
+          }
+        }
+        return indices;
+      }
+
+      template <typename Value>
+      std::vector<Value> select_mzml_spectrum_field(
+          const Impl &impl, std::vector<int> indices, Value MASS_SPEC_SPECTRUM::*field)
+      {
+        const auto selected = normalize_mzml_indices(std::move(indices), impl.spectra.size(), "spectrum");
+        std::vector<Value> values;
+        values.reserve(selected.size());
+        for (const int index : selected)
+          values.push_back(impl.spectra[static_cast<std::size_t>(index)].*field);
+        return values;
+      }
+
       std::vector<std::vector<std::vector<float>>> Reader::get_spectra(std::vector<int> indices)
       {
-        std::vector<int> idx = indices;
-        if (idx.empty())
-        {
-          idx.resize(pimpl->spectra.size());
-          std::iota(idx.begin(), idx.end(), 0);
-        }
+        const auto idx = normalize_mzml_indices(std::move(indices), pimpl->spectra.size(), "spectrum");
         std::vector<std::vector<std::vector<float>>> out;
         out.reserve(idx.size());
         for (int i : idx)
         {
-          if (i < 0 || static_cast<size_t>(i) >= pimpl->spectra.size())
-            continue;
           trace_spectrum_decode(i);
           ensure_spectrum_binary_loaded(*pimpl, static_cast<std::size_t>(i));
-          out.push_back(pimpl->spectra[i].binary_data);
+          const auto &arrays = pimpl->spectra[static_cast<std::size_t>(i)].binary_data;
+          if (arrays.size() < 2 || arrays[0].size() != arrays[1].size())
+          {
+            throw std::runtime_error("mzML spectrum arrays are missing or have mismatched lengths.");
+          }
+          const auto node = pimpl->spectrum_nodes[static_cast<std::size_t>(i)];
+          if (node.attribute("defaultArrayLength") &&
+              static_cast<std::size_t>(node.attribute("defaultArrayLength").as_ullong()) != arrays[0].size())
+          {
+            throw std::runtime_error("mzML spectrum array length differs from defaultArrayLength.");
+          }
+          out.push_back(arrays);
         }
         return out;
       }
       std::vector<std::vector<std::vector<float>>> Reader::get_chromatograms(std::vector<int> indices)
       {
-        std::vector<int> idx = indices;
-        if (idx.empty())
-        {
-          idx.resize(pimpl->chrom_nodes.size());
-          std::iota(idx.begin(), idx.end(), 0);
-        }
+        const auto idx = normalize_mzml_indices(std::move(indices), pimpl->chrom_nodes.size(), "chromatogram");
         std::vector<std::vector<std::vector<float>>> out;
         out.reserve(idx.size());
         for (int i : idx)
         {
-          if (i < 0 || static_cast<size_t>(i) >= pimpl->chrom_nodes.size())
-            continue;
           trace_chromatogram_decode(i);
-          auto node = pimpl->chrom_nodes[i];
+          auto node = pimpl->chrom_nodes[static_cast<std::size_t>(i)];
           std::vector<float> rt;
           std::vector<float> inten;
           auto bdal = node.child("binaryDataArrayList");
@@ -2101,31 +2404,31 @@ namespace mass_spec
           {
             for (auto bda : bdal.children("binaryDataArray"))
             {
-              ParsedArray arr = parse_array(bda);
+              ParsedArray arr = parse_array(bda, pimpl->referenceable_param_groups);
               if (arr.name.find("time array") != std::string::npos)
               {
-                // Convert time to seconds if needed
-                if (arr.unit == std::string(unit_minute))
-                {
-                  for (auto &value : arr.values) value *= 60.0f;
-                }
-                else if (arr.unit == std::string(unit_millisecond))
-                {
-                  for (auto &value : arr.values) value /= 1000.0f;
-                }
-                // unit_second (UO:0000010) or empty → already seconds
+                normalize_mzml_time_to_seconds(arr.values, arr.unit);
                 rt = std::move(arr.values);
               }
               else if (arr.name.find("intensity array") != std::string::npos)
                 inten = std::move(arr.values);
             }
           }
+          if (rt.size() != inten.size())
+          {
+            throw std::runtime_error("mzML chromatogram time and intensity arrays have mismatched lengths.");
+          }
+          if (node.attribute("defaultArrayLength") &&
+              static_cast<std::size_t>(node.attribute("defaultArrayLength").as_ullong()) != rt.size())
+          {
+            throw std::runtime_error("mzML chromatogram array length differs from defaultArrayLength.");
+          }
           out.push_back({std::move(rt), std::move(inten)});
         }
         return out;
       }
       int Reader::get_number_spectra_binary_arrays() { return static_cast<int>(pimpl->spectra.size() * 2); }
-      std::string Reader::get_time_stamp() { return {}; }
+      std::string Reader::get_time_stamp() { return pimpl->time_stamp; }
       std::vector<int> Reader::get_polarity()
       {
         std::vector<int> out;
@@ -2133,7 +2436,10 @@ namespace mass_spec
           out.push_back(s.polarity);
         return out;
       }
-      std::vector<int> Reader::get_mode() { return std::vector<int>(pimpl->spectra.size(), 0); }
+      std::vector<int> Reader::get_mode()
+      {
+        return select_mzml_spectrum_field(*pimpl, {}, &MASS_SPEC_SPECTRUM::mode);
+      }
       std::vector<int> Reader::get_level()
       {
         std::vector<int> out;
@@ -2198,6 +2504,11 @@ namespace mass_spec
         s.number_chromatograms = static_cast<int>(pimpl->chrom_nodes.size());
         s.number_spectra_binary_arrays = get_number_spectra_binary_arrays();
         s.format = "mzML";
+        s.time_stamp = pimpl->time_stamp;
+        s.polarity = get_polarity();
+        s.mode = get_mode();
+        s.level = get_level();
+        s.configuration = get_configuration();
         s.type = "MS";
         s.min_mz = get_min_mz();
         s.max_mz = get_max_mz();
@@ -2209,136 +2520,94 @@ namespace mass_spec
 
       std::vector<int> Reader::get_spectra_index(std::vector<int> indices)
       {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<int> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].index);
-        return out;
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::index);
       }
-      std::vector<int> Reader::get_spectra_scan_number(std::vector<int> indices) { return get_spectra_index(std::move(indices)); }
+      std::vector<int> Reader::get_spectra_scan_number(std::vector<int> indices)
+      {
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::scan);
+      }
       std::vector<int> Reader::get_spectra_array_length(std::vector<int> indices)
       {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<int> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].array_length);
-        return out;
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::array_length);
       }
       std::vector<int> Reader::get_spectra_level(std::vector<int> indices)
       {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<int> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].level);
-        return out;
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::level);
       }
-      std::vector<int> Reader::get_spectra_configuration(std::vector<int> indices) { return std::vector<int>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0); }
-      std::vector<int> Reader::get_spectra_mode(std::vector<int> indices) { return std::vector<int>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0); }
+      std::vector<int> Reader::get_spectra_configuration(std::vector<int> indices)
+      {
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::configuration);
+      }
+      std::vector<int> Reader::get_spectra_mode(std::vector<int> indices)
+      {
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::mode);
+      }
       std::vector<int> Reader::get_spectra_polarity(std::vector<int> indices)
       {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<int> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].polarity);
-        return out;
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::polarity);
       }
-      std::vector<float> Reader::get_spectra_lowmz(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_highmz(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_bpmz(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_bpint(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_tic(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
+      std::vector<float> Reader::get_spectra_lowmz(std::vector<int> indices)
+      {
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::lowmz);
+      }
+      std::vector<float> Reader::get_spectra_highmz(std::vector<int> indices)
+      {
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::highmz);
+      }
+      std::vector<float> Reader::get_spectra_bpmz(std::vector<int> indices)
+      {
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::bpmz);
+      }
+      std::vector<float> Reader::get_spectra_bpint(std::vector<int> indices)
+      {
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::bpint);
+      }
+      std::vector<float> Reader::get_spectra_tic(std::vector<int> indices)
+      {
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::tic);
+      }
       std::vector<float> Reader::get_spectra_rt(std::vector<int> indices)
       {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<float> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].rt);
-        return out;
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::rt);
       }
       std::vector<float> Reader::get_spectra_mobility(std::vector<int> indices)
       {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<float> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].mobility);
-        return out;
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::mobility);
       }
-      std::vector<int> Reader::get_spectra_precursor_scan(std::vector<int> indices) { return std::vector<int>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0); }
+      std::vector<int> Reader::get_spectra_precursor_scan(std::vector<int> indices)
+      {
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::precursor_scan);
+      }
       std::vector<float> Reader::get_spectra_precursor_mz(std::vector<int> indices)
       {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<float> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].precursor_mz);
-        return out;
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::precursor_mz);
       }
-      std::vector<float> Reader::get_spectra_precursor_window_mz(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_precursor_window_mzlow(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<float> Reader::get_spectra_precursor_window_mzhigh(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
+      std::vector<float> Reader::get_spectra_precursor_window_mz(std::vector<int> indices)
+      {
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::window_mz);
+      }
+      std::vector<float> Reader::get_spectra_precursor_window_mzlow(std::vector<int> indices)
+      {
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::window_mzlow);
+      }
+      std::vector<float> Reader::get_spectra_precursor_window_mzhigh(std::vector<int> indices)
+      {
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::window_mzhigh);
+      }
       std::vector<float> Reader::get_spectra_collision_energy(std::vector<int> indices)
       {
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
-        std::vector<float> out;
-        for (int i : indices)
-          if (i >= 0 && static_cast<size_t>(i) < pimpl->spectra.size())
-            out.push_back(pimpl->spectra[i].activation_ce);
-        return out;
+        return select_mzml_spectrum_field(*pimpl, std::move(indices), &MASS_SPEC_SPECTRUM::activation_ce);
       }
 
       MASS_SPEC_SPECTRA_HEADERS Reader::get_spectra_headers(std::vector<int> indices, bool derive_missing_stats)
       {
         (void)derive_missing_stats;
-        if (indices.empty())
-        {
-          indices.resize(pimpl->spectra.size());
-          std::iota(indices.begin(), indices.end(), 0);
-        }
+        indices = normalize_mzml_indices(std::move(indices), pimpl->spectra.size(), "spectrum");
         MASS_SPEC_SPECTRA_HEADERS h;
         h.resize_all(static_cast<int>(indices.size()));
         int j = 0;
         for (int i : indices)
         {
-          if (i < 0 || static_cast<size_t>(i) >= pimpl->spectra.size())
-            continue;
           if (derive_missing_stats)
           {
             ensure_spectrum_stats(*pimpl, static_cast<std::size_t>(i));
@@ -2377,29 +2646,7 @@ namespace mass_spec
           indices.resize(pimpl->chrom_nodes.size());
           std::iota(indices.begin(), indices.end(), 0);
         }
-        MASS_SPEC_CHROMATOGRAMS_HEADERS h;
-        h.resize_all(static_cast<int>(indices.size()));
-        int j = 0;
-        for (int i : indices)
-        {
-          if (i < 0 || static_cast<size_t>(i) >= pimpl->chrom_nodes.size())
-            continue;
-          const auto &ch = pimpl->chrom_nodes[i];
-          h.index[j] = ch.attribute("index").as_int();
-          h.chromatogram_id[j] = ch.attribute("id").as_string();
-          h.array_length[j] = ch.attribute("defaultArrayLength").as_int();
-          h.polarity[j] = 0;
-          h.precursor_mz[j] = 0.0f;
-          h.activation_ce[j] = 0.0f;
-          h.product_mz[j] = 0.0f;
-          h.signal_type[j] = "MS";
-          h.chromatogram_type[j] = h.chromatogram_id[j].find("TIC") != std::string::npos ? "TIC" : "MS Chromatogram";
-          h.detector[j] = "MS";
-          h.channel[j] = h.chromatogram_id[j];
-          h.units[j] = "counts";
-          ++j;
-        }
-        return h;
+        return make_chrom_headers(pimpl->chrom_nodes, indices, pimpl->referenceable_param_groups);
       }
 
       std::vector<std::vector<std::string>> Reader::get_software() { return {}; }
@@ -3408,7 +3655,8 @@ namespace mass_spec
           spectrum.scan = static_cast<int>(i);
           spectrum.array_length = point_count;
           spectrum.level = 2;
-          spectrum.mode = 0;
+          // TLM stores discrete transition peaks rather than profile bins.
+          spectrum.mode = 1;
           spectrum.polarity = 1;
           spectrum.configuration = 0;
           spectrum.rt = static_cast<float>(read_u32_le(rt_bytes, i * 4)) / 1000.0f;
@@ -3700,7 +3948,7 @@ namespace mass_spec
       MASS_SPEC_SUMMARY Reader::get_summary()
       {
         MASS_SPEC_SUMMARY s{};
-        s.file_name = std::filesystem::path(pimpl->file_path).stem().string();
+        s.file_name = std::filesystem::path(pimpl->file_path).filename().string();
         s.file_path = pimpl->file_path;
         s.file_dir = std::filesystem::path(pimpl->file_path).parent_path().string();
         s.file_extension = std::filesystem::path(pimpl->file_path).extension().string();
@@ -3709,8 +3957,11 @@ namespace mass_spec
         s.number_spectra_binary_arrays = get_number_spectra_binary_arrays();
         s.format = "ShimadzuLCD";
         s.type = get_type();
-        s.polarity = get_polarity();
-        s.level = get_level();
+        s.time_stamp = get_time_stamp();
+        s.polarity = get_spectra_polarity();
+        s.mode = get_spectra_mode();
+        s.level = get_spectra_level();
+        s.configuration = get_spectra_configuration();
         s.min_mz = get_min_mz();
         s.max_mz = get_max_mz();
         s.start_rt = get_start_rt();
@@ -3822,7 +4073,7 @@ namespace mass_spec
         return out;
       }
       std::vector<float> Reader::get_spectra_mobility(std::vector<int> indices) { return std::vector<float>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0.0f); }
-      std::vector<int> Reader::get_spectra_precursor_scan(std::vector<int> indices) { return std::vector<int>(indices.empty() ? pimpl->spectra.size() : indices.size(), 0); }
+      std::vector<int> Reader::get_spectra_precursor_scan(std::vector<int> indices) { return std::vector<int>(indices.empty() ? pimpl->spectra.size() : indices.size(), MASS_SPEC_MISSING_SCAN_NUMBER); }
       std::vector<float> Reader::get_spectra_precursor_mz(std::vector<int> indices)
       {
         indices = normalized_indices(std::move(indices), pimpl->spectra.size());
@@ -4034,8 +4285,12 @@ namespace mass_spec
         format_case = 4;
       if (format == "SciexWIFF")
         analysis_catalog = sciex::read_analysis_catalog(file);
+      else if (format == "AgilentChemStationD")
+        analysis_catalog = agilent_chemstation::read_analysis_catalog(file);
+      else if (format == "AgilentMassHunterD")
+        analysis_catalog = agilent::read_analysis_catalog(file);
       else
-        analysis_catalog.push_back({0, 0, file_name});
+        analysis_catalog.push_back({0, std::nullopt, file_name});
       ms = create_reader(file);
     }
 
@@ -4044,7 +4299,18 @@ namespace mass_spec
       if (index < 0 || static_cast<std::size_t>(index) >= analysis_catalog.size())
         throw std::out_of_range("Mass spectrometry analysis index is out of range: " + std::to_string(index));
       if (format == "SciexWIFF")
-        ms = sciex::create_reader(file_path, analysis_catalog[static_cast<std::size_t>(index)].source_analysis_number);
+      {
+        const auto &descriptor = analysis_catalog[static_cast<std::size_t>(index)];
+        if (!descriptor.source_analysis_number)
+          throw std::logic_error("SCIEX analysis is missing its source sample number.");
+        ms = sciex::create_reader(file_path, *descriptor.source_analysis_number);
+      }
+      else if (format == "AgilentChemStationD")
+      {
+        const auto &descriptor = analysis_catalog[static_cast<std::size_t>(index)];
+        const auto source_file_name = descriptor.name == "UV" ? std::string{} : descriptor.name + ".MS";
+        ms = agilent_chemstation::create_reader(file_path, source_file_name);
+      }
       else if (index != 0)
         throw std::runtime_error("Selected analysis is not yet supported by this reader.");
       selected_analysis = index;

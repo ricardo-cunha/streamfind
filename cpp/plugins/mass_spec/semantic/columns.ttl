@@ -28,7 +28,7 @@ sfms:sourceAnalysisNumberColumn
     sf:availableInPlugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Source analysis number" ;
-    skos:definition "Vendor-provided analysis number within the physical source file." ;
+    skos:definition "Vendor-provided analysis number within the physical source file; null when the source does not expose one." ;
     sf:columnName "source_analysis_number" ;
     sf:type "integer" ;
     sf:storageType "INTEGER" .
@@ -235,6 +235,16 @@ sfms:scanColumn
     sf:type "integer" ;
     sf:storageType "INTEGER" .
 
+sfms:precursorScanColumn
+    a sf:Column ;
+    sf:availableInPlugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Precursor scan" ;
+    skos:definition "Scan identifier of the spectrum used as the precursor, when the source records this link." ;
+    sf:columnName "precursor_scan" ;
+    sf:type "integer" ;
+    sf:storageType "INTEGER" .
+
 sfms:arrayLengthColumn
     a sf:Column ;
     sf:availableInPlugin sfms:mass_spec ;
@@ -411,7 +421,7 @@ sfms:precursorChargeColumn
     sf:availableInPlugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Precursor charge" ;
-    skos:definition "Precursor charge." ;
+    skos:definition "Precursor ion charge state; null when the source does not provide a charge." ;
     sf:columnName "precursor_charge" ;
     sf:type "integer" ;
     sf:storageType "INTEGER" .

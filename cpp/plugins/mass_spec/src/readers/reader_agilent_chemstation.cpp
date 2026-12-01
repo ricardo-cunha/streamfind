@@ -1,12 +1,14 @@
 #include "readers/reader_agilent_chemstation.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <limits>
 #include <numeric>
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 
@@ -203,6 +205,108 @@ std::vector<int> normalize(std::vector<int> indices, std::size_t count)
       throw std::out_of_range("Agilent ChemStation spectrum index is out of range: " + std::to_string(index));
   return indices;
 }
+
+std::string acquisition_timestamp_from_run_log(const std::filesystem::path &directory)
+{
+  std::ifstream file(directory / "RUN.LOG", std::ios::binary);
+  if (!file)
+    return {};
+  const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+  std::string contents;
+  if (bytes.size() >= 2 && ((bytes[0] == 0xff && bytes[1] == 0xfe) || (bytes[0] == 0xfe && bytes[1] == 0xff)))
+  {
+    const bool little_endian = bytes[0] == 0xff;
+    contents.reserve((bytes.size() - 2) / 2);
+    for (std::size_t offset = 2; offset + 1 < bytes.size(); offset += 2)
+    {
+      const auto character = little_endian
+                                 ? static_cast<std::uint16_t>(bytes[offset] | (static_cast<std::uint16_t>(bytes[offset + 1]) << 8))
+                                 : static_cast<std::uint16_t>((static_cast<std::uint16_t>(bytes[offset]) << 8) | bytes[offset + 1]);
+      contents.push_back(character < 128 ? static_cast<char>(character) : '?');
+    }
+  }
+  else
+  {
+    contents.assign(bytes.begin(), bytes.end());
+  }
+  std::istringstream input(contents);
+  std::string line;
+  while (std::getline(input, line))
+  {
+    if (line.find("Method started:") == std::string::npos)
+      continue;
+    std::istringstream fields(line);
+    std::string token;
+    std::string time;
+    std::string date;
+    while (fields >> token)
+    {
+      time = date;
+      date = token;
+    }
+    if (time.size() != 8 || date.size() != 8 || time[2] != ':' || time[5] != ':' || date[2] != '/' || date[5] != '/')
+      continue;
+    const auto is_digit = [](const char value) { return value >= '0' && value <= '9'; };
+    if (!std::all_of(time.begin(), time.end(), [&](const char value) { return value == ':' || is_digit(value); }) ||
+        !std::all_of(date.begin(), date.end(), [&](const char value) { return value == '/' || is_digit(value); }))
+      continue;
+    return time + " " + date;
+  }
+  return {};
+}
+
+std::vector<std::string> source_ms_file_names(const std::filesystem::path &directory)
+{
+  std::vector<std::string> files;
+  if (!std::filesystem::is_directory(directory))
+    return files;
+  for (const auto &entry : std::filesystem::directory_iterator(directory))
+  {
+    if (!entry.is_regular_file())
+      continue;
+    auto name = entry.path().filename().string();
+    auto normalized = name;
+    std::transform(normalized.begin(), normalized.end(), normalized.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    const bool data_file = normalized == "DATA.MS";
+    const bool numbered_msd_file = normalized.starts_with("MSD") && normalized.ends_with(".MS") &&
+                                   normalized.size() > 6 &&
+                                   std::all_of(normalized.begin() + 3, normalized.end() - 3,
+                                               [](const char c) { return c >= '0' && c <= '9'; });
+    if (data_file || numbered_msd_file)
+      files.push_back(std::move(name));
+  }
+  const auto ordering_key = [](std::string name) {
+    std::transform(name.begin(), name.end(), name.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    if (name == "DATA.MS")
+      return std::pair<int, int>{1, 0};
+    const auto number = std::stoi(name.substr(3, name.size() - 6));
+    return std::pair<int, int>{0, number};
+  };
+  std::sort(files.begin(), files.end(), [&](const auto &left, const auto &right) {
+    return ordering_key(left) < ordering_key(right);
+  });
+  return files;
+}
+
+std::filesystem::path locate_ms_file(const std::filesystem::path &directory, const std::string &requested_name)
+{
+  auto normalized_requested = requested_name;
+  std::transform(normalized_requested.begin(), normalized_requested.end(), normalized_requested.begin(),
+                 [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+  for (const auto &entry : std::filesystem::directory_iterator(directory))
+  {
+    if (!entry.is_regular_file())
+      continue;
+    auto name = entry.path().filename().string();
+    std::transform(name.begin(), name.end(), name.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    if (name == normalized_requested)
+      return entry.path();
+  }
+  throw std::runtime_error("Agilent ChemStation MS stream was not found: " + requested_name);
+}
 }
 
 bool is_chemstation_directory(const std::string &path)
@@ -210,16 +314,35 @@ bool is_chemstation_directory(const std::string &path)
   const std::filesystem::path root(path);
   if (!std::filesystem::is_directory(root))
     return false;
+  if (!detail::source_ms_file_names(root).empty())
+    return true;
   for (const auto &entry : std::filesystem::directory_iterator(root))
   {
     if (!entry.is_regular_file())
       continue;
-    std::string name = entry.path().filename().string();
+    auto name = entry.path().filename().string();
     std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-    if (name == "DATA.MS" || name == "MSD1.MS" || name == "MSD2.MS" || name.ends_with(".CH") || name.ends_with(".UV"))
+    if (name.ends_with(".CH") || name.ends_with(".UV"))
       return true;
   }
   return false;
+}
+
+std::vector<MASS_SPEC_ANALYSIS> read_analysis_catalog(const std::string &path)
+{
+  const std::filesystem::path requested(path);
+  const auto root = std::filesystem::is_directory(requested) ? requested : requested.parent_path();
+  const auto files = detail::source_ms_file_names(root);
+  std::vector<MASS_SPEC_ANALYSIS> catalog;
+  catalog.reserve(std::max<std::size_t>(files.size(), 1));
+  for (const auto &file : files)
+  {
+    const auto name = std::filesystem::path(file).stem().string();
+    catalog.push_back({static_cast<int>(catalog.size()), std::nullopt, name});
+  }
+  if (catalog.empty())
+    catalog.push_back({0, std::nullopt, "UV"});
+  return catalog;
 }
 
 DataFile read_data_file(const std::string &path)
@@ -424,26 +547,17 @@ std::vector<Chromatogram> read_chromatograms(const std::string &directory)
 class Reader final : public MASS_SPEC_READER
 {
 public:
-  explicit Reader(const std::string &file) : MASS_SPEC_READER(file)
+  Reader(const std::string &file, const std::string &source_file_name) : MASS_SPEC_READER(file)
   {
     const auto path = std::filesystem::path(file);
     const auto root = std::filesystem::is_directory(path) ? path : path.parent_path();
     if (path.extension() == ".MS" || path.extension() == ".ms")
       data_file_ = read_data_file(file);
-    else
-    {
-      for (const auto &entry : std::filesystem::directory_iterator(root))
-      {
-        auto name = entry.path().filename().string();
-        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-        if (entry.is_regular_file() && (name == "MSD1.MS" || name == "DATA.MS"))
-        {
-          data_file_ = read_data_file(entry.path().string());
-          break;
-        }
-      }
-    }
+    else if (!source_file_name.empty())
+      data_file_ = read_data_file(detail::locate_ms_file(root, source_file_name).string());
     chromatograms_ = read_chromatograms(root.string());
+    if (data_file_.acquisition_date.empty())
+      data_file_.acquisition_date = detail::acquisition_timestamp_from_run_log(root);
   }
   int get_number_spectra() override { return static_cast<int>(data_file_.index.size()); }
   int get_number_chromatograms() override { return static_cast<int>(chromatograms_.size()); }
@@ -462,8 +576,28 @@ public:
   bool has_ion_mobility() override { return false; }
   MASS_SPEC_SUMMARY get_summary() override
   {
-    MASS_SPEC_SUMMARY summary{}; summary.file_name = std::filesystem::path(file_).filename().string(); summary.file_path = file_; summary.format = get_format(); summary.type = get_type();
-    summary.number_spectra = get_number_spectra(); summary.number_chromatograms = get_number_chromatograms(); summary.number_spectra_binary_arrays = get_number_spectra_binary_arrays(); summary.min_mz = get_min_mz(); summary.max_mz = get_max_mz(); summary.start_rt = get_start_rt(); summary.end_rt = get_end_rt(); summary.has_ion_mobility = false; summary.level = get_level(); summary.mode = get_mode(); summary.polarity = get_polarity(); return summary;
+    MASS_SPEC_SUMMARY summary{};
+    const std::filesystem::path source(file_);
+    summary.file_name = source.filename().string();
+    summary.file_path = file_;
+    summary.file_dir = source.parent_path().string();
+    summary.file_extension = source.extension().string();
+    summary.number_spectra = get_number_spectra();
+    summary.number_chromatograms = get_number_chromatograms();
+    summary.number_spectra_binary_arrays = get_number_spectra_binary_arrays();
+    summary.format = get_format();
+    summary.time_stamp = get_time_stamp();
+    summary.polarity = get_polarity();
+    summary.mode = get_mode();
+    summary.level = get_level();
+    summary.configuration = get_configuration();
+    summary.type = get_type();
+    summary.min_mz = get_min_mz();
+    summary.max_mz = get_max_mz();
+    summary.start_rt = get_start_rt();
+    summary.end_rt = get_end_rt();
+    summary.has_ion_mobility = has_ion_mobility();
+    return summary;
   }
   std::vector<int> get_spectra_index(std::vector<int> indices = {}) override { return detail::normalize(std::move(indices), data_file_.index.size()); }
   std::vector<int> get_spectra_scan_number(std::vector<int> indices = {}) override { const auto selected = detail::normalize(std::move(indices), data_file_.index.size()); std::vector<int> out; for (const auto index : selected) out.push_back(static_cast<int>(index + 1)); return out; }
@@ -479,7 +613,7 @@ public:
   std::vector<float> get_spectra_tic(std::vector<int> indices = {}) override { return selected_float(std::move(indices), [this](const auto &entry) { const auto spectrum = read_spectrum(data_file_, static_cast<std::size_t>(&entry - data_file_.index.data())); return std::accumulate(spectrum.intensity.begin(), spectrum.intensity.end(), 0.0f); }); }
   std::vector<float> get_spectra_rt(std::vector<int> indices = {}) override { return selected_float(std::move(indices), [](const auto &entry) { return entry.retention_time_ms / 1000.0f; }); }
   std::vector<float> get_spectra_mobility(std::vector<int> indices = {}) override { return std::vector<float>(detail::normalize(std::move(indices), data_file_.index.size()).size(), 0.0f); }
-  std::vector<int> get_spectra_precursor_scan(std::vector<int> indices = {}) override { return std::vector<int>(detail::normalize(std::move(indices), data_file_.index.size()).size(), 0); }
+  std::vector<int> get_spectra_precursor_scan(std::vector<int> indices = {}) override { return std::vector<int>(detail::normalize(std::move(indices), data_file_.index.size()).size(), MASS_SPEC_MISSING_SCAN_NUMBER); }
   std::vector<float> get_spectra_precursor_mz(std::vector<int> indices = {}) override { return std::vector<float>(detail::normalize(std::move(indices), data_file_.index.size()).size(), 0.0f); }
   std::vector<float> get_spectra_precursor_window_mz(std::vector<int> indices = {}) override { return get_spectra_precursor_mz(std::move(indices)); }
   std::vector<float> get_spectra_precursor_window_mzlow(std::vector<int> indices = {}) override { return get_spectra_precursor_mz(std::move(indices)); }
@@ -487,8 +621,31 @@ public:
   std::vector<float> get_spectra_collision_energy(std::vector<int> indices = {}) override { return std::vector<float>(detail::normalize(std::move(indices), data_file_.index.size()).size(), 0.0f); }
   MASS_SPEC_SPECTRA_HEADERS get_spectra_headers(std::vector<int> indices = {}, bool = false) override
   {
-    const auto selected = detail::normalize(std::move(indices), data_file_.index.size()); MASS_SPEC_SPECTRA_HEADERS out; out.resize_all(selected.size());
-    for (std::size_t n = 0; n < selected.size(); ++n) { const auto spectrum = read_spectrum(data_file_, selected[n]); out.index[n] = static_cast<int>(selected[n]); out.scan[n] = static_cast<int>(selected[n] + 1); out.array_length[n] = static_cast<int>(spectrum.mz.size()); out.level[n] = 1; out.rt[n] = spectrum.retention_time_ms / 1000.0f; out.lowmz[n] = spectrum.mz.empty() ? 0.0f : spectrum.mz.front(); out.highmz[n] = spectrum.mz.empty() ? 0.0f : spectrum.mz.back(); out.bpint[n] = base_peak(data_file_, selected[n], false); out.bpmz[n] = base_peak(data_file_, selected[n], true); out.tic[n] = std::accumulate(spectrum.intensity.begin(), spectrum.intensity.end(), 0.0f); }
+    const auto selected = detail::normalize(std::move(indices), data_file_.index.size());
+    MASS_SPEC_SPECTRA_HEADERS out;
+    out.resize_all(selected.size());
+    for (std::size_t n = 0; n < selected.size(); ++n)
+    {
+      const auto spectrum = read_spectrum(data_file_, selected[n]);
+      out.index[n] = static_cast<int>(selected[n]);
+      out.scan[n] = static_cast<int>(selected[n] + 1);
+      out.array_length[n] = static_cast<int>(spectrum.mz.size());
+      out.level[n] = 1;
+      out.rt[n] = spectrum.retention_time_ms / 1000.0f;
+      out.lowmz[n] = spectrum.mz.empty() ? 0.0f : spectrum.mz.front();
+      out.highmz[n] = spectrum.mz.empty() ? 0.0f : spectrum.mz.back();
+      out.tic[n] = std::accumulate(spectrum.intensity.begin(), spectrum.intensity.end(), 0.0f);
+      const auto maximum = std::max_element(spectrum.intensity.begin(), spectrum.intensity.end());
+      if (maximum != spectrum.intensity.end())
+      {
+        const auto peak = static_cast<std::size_t>(std::distance(spectrum.intensity.begin(), maximum));
+        if (peak < spectrum.mz.size())
+        {
+          out.bpint[n] = *maximum;
+          out.bpmz[n] = spectrum.mz[peak];
+        }
+      }
+    }
     return out;
   }
   MASS_SPEC_CHROMATOGRAMS_HEADERS get_chromatograms_headers(std::vector<int> indices = {}) override
@@ -518,14 +675,16 @@ private:
 std::unique_ptr<MASS_SPEC_READER> create_reader(const std::string &path)
 {
   const auto requested = std::filesystem::path(path);
-  const auto root = std::filesystem::is_directory(requested) ? requested : requested.parent_path();
-  for (const auto &entry : std::filesystem::directory_iterator(root))
-  {
-  auto name = entry.path().filename().string();
-  std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-  if (entry.is_regular_file() && (name == "MSD1.MS" || name == "DATA.MS" || name.ends_with(".CH") || name.ends_with(".UV")))
-    return std::make_unique<Reader>(root.string());
-  }
-  throw std::runtime_error("Agilent ChemStation directory has no supported MSD1.MS/DATA.MS file: " + path);
+  const auto catalog = read_analysis_catalog(path);
+  if (catalog.empty())
+    throw std::runtime_error("Agilent ChemStation directory has no supported data stream: " + path);
+  const auto &name = catalog.front().name;
+  const auto source_file_name = name == "UV" ? std::string{} : name + ".MS";
+  return std::make_unique<Reader>(path, source_file_name);
+}
+
+std::unique_ptr<MASS_SPEC_READER> create_reader(const std::string &path, const std::string &source_file_name)
+{
+  return std::make_unique<Reader>(path, source_file_name);
 }
 }

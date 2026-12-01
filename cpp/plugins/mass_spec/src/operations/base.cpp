@@ -61,8 +61,14 @@ namespace streamfind::mass_spec::base
 
         void append_spectrum_point(sdk::TableBatchBuilder &builder, const SpectrumPoint &point)
         {
+            const auto nullable_real = [](double value) -> sdk::TableBatchBuilder::Cell {
+                return std::isfinite(value)
+                    ? sdk::TableBatchBuilder::Cell(value)
+                    : sdk::TableBatchBuilder::Cell(std::monostate{});
+            };
             builder.append_row({point.analysis, point.replicate, point.name, point.polarity, point.level,
-                point.precursor_mz, point.precursor_mz_low, point.precursor_mz_high, point.collision_energy,
+                nullable_real(point.precursor_mz), nullable_real(point.precursor_mz_low),
+                nullable_real(point.precursor_mz_high), nullable_real(point.collision_energy),
                 point.rt, point.mobility, point.mz, point.intensity});
         }
 
@@ -137,6 +143,13 @@ namespace streamfind::mass_spec::base
             return std::string(first, last);
         }
 
+        std::optional<std::string> normalized_mz_text(float value)
+        {
+            if (!std::isfinite(value))
+                return std::nullopt;
+            return std::to_string(chromatograms::utils::normalize_mz(value));
+        }
+
         void harmonize_chromatogram_ids(::mass_spec::reader::MASS_SPEC_CHROMATOGRAMS_HEADERS &headers)
         {
             for (std::size_t index = 0; index < headers.chromatogram_id.size(); ++index)
@@ -179,7 +192,13 @@ namespace streamfind::mass_spec::base
                     if (types[index] == "integer")
                         row.emplace_back(static_cast<std::int64_t>(std::stoll(value)));
                     else if (types[index] == "real")
-                        row.emplace_back(std::stod(value));
+                    {
+                        const double numeric = std::stod(value);
+                        if (std::isfinite(numeric))
+                            row.emplace_back(numeric);
+                        else
+                            row.emplace_back(std::monostate{});
+                    }
                     else if (types[index] == "boolean")
                         row.emplace_back(value == "true");
                     else
@@ -191,6 +210,40 @@ namespace streamfind::mass_spec::base
         }
 
     } // namespace
+
+    static void require_spectrum_headers_aligned(
+        const ::mass_spec::reader::MASS_SPEC_SPECTRA_HEADERS &headers,
+        const std::string &analysis)
+    {
+        const auto count = headers.index.size();
+        if (headers.scan.size() != count || headers.array_length.size() != count ||
+            headers.level.size() != count || headers.mode.size() != count ||
+            headers.polarity.size() != count || headers.lowmz.size() != count ||
+            headers.highmz.size() != count || headers.bpmz.size() != count ||
+            headers.bpint.size() != count || headers.tic.size() != count ||
+            headers.configuration.size() != count || headers.rt.size() != count ||
+            headers.mobility.size() != count || headers.window_mz.size() != count ||
+            headers.window_mzlow.size() != count || headers.window_mzhigh.size() != count ||
+            headers.precursor_mz.size() != count || headers.precursor_intensity.size() != count ||
+            headers.precursor_charge.size() != count || headers.activation_ce.size() != count)
+            throw std::runtime_error("Spectrum header columns are misaligned for analysis '" + analysis + "'");
+    }
+
+    static void require_chromatogram_headers_aligned(
+        const ::mass_spec::reader::MASS_SPEC_CHROMATOGRAMS_HEADERS &headers,
+        const std::string &analysis)
+    {
+        const auto count = headers.index.size();
+        if (headers.chromatogram_id.size() != count || headers.array_length.size() != count ||
+            headers.polarity.size() != count || headers.precursor_mz.size() != count ||
+            headers.activation_ce.size() != count || headers.product_mz.size() != count ||
+            headers.signal_type.size() != count || headers.chromatogram_type.size() != count ||
+            headers.detector.size() != count || headers.channel.size() != count ||
+            headers.units.size() != count || headers.wavelength_nm.size() != count ||
+            headers.interval_ms.size() != count || headers.start_time.size() != count ||
+            headers.end_time.size() != count || headers.intensity_multiplier.size() != count)
+            throw std::runtime_error("Chromatogram header columns are misaligned for analysis '" + analysis + "'");
+    }
 
     int analysis_index(const Json &row)
     {
@@ -243,11 +296,11 @@ namespace streamfind::mass_spec::base
             "string", "string", "string", "integer", "integer", "integer", "real", "real", "real", "real", "boolean", "real"};
         const std::vector<std::string> spectra_columns = {
             "analysis", "index", "scan", "array_length", "level", "mode", "polarity", "configuration", "lowmz",
-            "highmz", "bpmz", "bpint", "tic", "rt", "mobility", "window_mz", "window_mzlow", "window_mzhigh",
+            "highmz", "bpmz", "bpint", "tic", "rt", "mobility", "precursor_scan", "window_mz", "window_mzlow", "window_mzhigh",
             "precursor_mz", "precursor_intensity", "precursor_charge", "activation_ce"};
         const std::vector<std::string> spectra_types = {
             "string", "integer", "integer", "integer", "integer", "integer", "integer", "integer", "real", "real",
-            "real", "real", "real", "real", "real", "real", "real", "real", "real", "real", "integer", "real"};
+            "real", "real", "real", "real", "real", "integer", "real", "real", "real", "real", "real", "integer", "real"};
         const std::vector<std::string> chromatogram_columns = {
             "analysis", "index", "chromatogram_id", "array_length", "polarity", "precursor_mz", "activation_ce",
             "product_mz", "signal_type", "chromatogram_type", "detector", "channel", "units", "wavelength_nm",
@@ -272,18 +325,25 @@ namespace streamfind::mass_spec::base
             {
                 file.select_analysis(descriptor.analysis_index);
                 const auto summary = file.get_summary();
-                const std::string analysis = path.stem().string() + "_" + descriptor.name;
+                const std::string analysis = descriptor.name.empty()
+                    ? path.stem().string()
+                    : path.stem().string() + "_" + descriptor.name;
                 analysis_rows.push_back({analysis, std::to_string(descriptor.analysis_index),
-                                         std::to_string(descriptor.source_analysis_number),
-                                         replicate, blank, path.filename().string(), path.string(), path.parent_path().string(),
-                                         lower(path.extension().string()), summary.format, "MS", summary.time_stamp,
+                                         descriptor.source_analysis_number
+                                             ? std::optional<std::string>(std::to_string(*descriptor.source_analysis_number))
+                                             : std::nullopt,
+                                         replicate, blank, summary.file_name, summary.file_path, summary.file_dir,
+                                         lower(summary.file_extension), summary.format, file.get_type(),
+                                         summary.time_stamp.empty() ? std::nullopt : std::optional<std::string>(summary.time_stamp),
                                          std::to_string(summary.number_spectra), std::to_string(summary.number_chromatograms),
                                          std::to_string(summary.number_spectra_binary_arrays), std::to_string(summary.min_mz),
                                          std::to_string(summary.max_mz), std::to_string(summary.start_rt), std::to_string(summary.end_rt),
                                          summary.has_ion_mobility ? "true" : "false", std::nullopt});
                 Json added_analysis = {{"analysis", analysis}, {"file_path", path.string()},
                                        {"analysis_index", descriptor.analysis_index},
-                                       {"source_analysis_number", descriptor.source_analysis_number},
+                                       {"source_analysis_number", descriptor.source_analysis_number
+                                                                      ? Json(*descriptor.source_analysis_number)
+                                                                      : Json(nullptr)},
                                        {"replicate", replicate}, {"blank", blank}};
                 const auto calibration_provenance = file.get_calibration_provenance();
                 if (!calibration_provenance.empty())
@@ -291,26 +351,36 @@ namespace streamfind::mass_spec::base
                 added.push_back(std::move(added_analysis));
 
                 const auto spectra = file.get_spectra_headers();
+                const auto precursor_scans = file.get_spectra_precursor_scan();
+                if (precursor_scans.size() != spectra.index.size())
+                    throw std::runtime_error("Precursor scan numbers are misaligned for analysis '" + analysis + "'");
                 for (std::size_t index = 0; index < spectra.index.size(); ++index)
                     spectra_rows.push_back({analysis, std::to_string(spectra.index[index]), std::to_string(spectra.scan[index]),
-                                            std::to_string(spectra.array_length[index]), std::to_string(spectra.level[index]),
-                                            std::to_string(spectra.mode[index]), std::to_string(spectra.polarity[index]),
+                                            spectra.array_length[index] < 0 ? std::nullopt : std::optional<std::string>(std::to_string(spectra.array_length[index])), std::to_string(spectra.level[index]),
+                                            std::to_string(spectra.mode[index]),
+                                            spectra.polarity[index] == 0
+                                                ? std::nullopt : std::optional<std::string>(std::to_string(spectra.polarity[index])),
                                             std::to_string(spectra.configuration[index]), std::to_string(spectra.lowmz[index]),
                                             std::to_string(spectra.highmz[index]), std::to_string(spectra.bpmz[index]),
                                             std::to_string(spectra.bpint[index]), std::to_string(spectra.tic[index]),
                                             std::to_string(spectra.rt[index]), std::to_string(spectra.mobility[index]),
+                                            precursor_scans[index] == ::mass_spec::reader::MASS_SPEC_MISSING_SCAN_NUMBER ? std::nullopt : std::optional<std::string>(std::to_string(precursor_scans[index])),
                                             std::to_string(spectra.window_mz[index]), std::to_string(spectra.window_mzlow[index]),
                                             std::to_string(spectra.window_mzhigh[index]), std::to_string(spectra.precursor_mz[index]),
-                                            std::to_string(spectra.precursor_intensity[index]), std::to_string(spectra.precursor_charge[index]),
+                                            std::to_string(spectra.precursor_intensity[index]),
+                                            spectra.precursor_charge[index] == ::mass_spec::reader::MASS_SPEC_MISSING_PRECURSOR_CHARGE
+                                                ? std::nullopt : std::optional<std::string>(std::to_string(spectra.precursor_charge[index])),
                                             std::to_string(spectra.activation_ce[index])});
 
                 auto chromatograms = file.get_chromatograms_headers();
                 harmonize_chromatogram_ids(chromatograms);
                 for (std::size_t index = 0; index < chromatograms.chromatogram_id.size(); ++index)
                     chromatogram_rows.push_back({analysis, std::to_string(chromatograms.index[index]),
-                                                 chromatograms.chromatogram_id[index], std::to_string(chromatograms.array_length[index]),
-                                                 std::to_string(chromatograms.polarity[index]), std::to_string(chromatograms::utils::normalize_mz(chromatograms.precursor_mz[index])),
-                                                 std::to_string(chromatograms.activation_ce[index]), std::to_string(chromatograms::utils::normalize_mz(chromatograms.product_mz[index])),
+                                                 chromatograms.chromatogram_id[index], chromatograms.array_length[index] < 0 ? std::nullopt : std::optional<std::string>(std::to_string(chromatograms.array_length[index])),
+                                                 chromatograms.polarity[index] == 0
+                                                     ? std::nullopt : std::optional<std::string>(std::to_string(chromatograms.polarity[index])),
+                                                 normalized_mz_text(chromatograms.precursor_mz[index]),
+                                                 std::to_string(chromatograms.activation_ce[index]), normalized_mz_text(chromatograms.product_mz[index]),
                                                  chromatograms.signal_type[index], chromatograms.chromatogram_type[index], chromatograms.detector[index],
                                                  chromatograms.channel[index], chromatograms.units[index], std::to_string(chromatograms.wavelength_nm[index]),
                                                  std::to_string(chromatograms.interval_ms[index]), std::to_string(chromatograms.start_time[index]),
@@ -318,9 +388,9 @@ namespace streamfind::mass_spec::base
             }
         }
 
-        if (!analysis_rows.empty()) emit_typed_rows(access, "analysesTable", analysis_rows, analysis_columns, analysis_types);
-        if (!spectra_rows.empty()) emit_typed_rows(access, "spectraHeadersTable", spectra_rows, spectra_columns, spectra_types);
-        if (!chromatogram_rows.empty()) emit_typed_rows(access, "chromatogramsHeadersTable", chromatogram_rows, chromatogram_columns, chromatogram_types);
+        emit_typed_rows(access, "analysesTable", analysis_rows, analysis_columns, analysis_types);
+        emit_typed_rows(access, "spectraHeadersTable", spectra_rows, spectra_columns, spectra_types);
+        emit_typed_rows(access, "chromatogramsHeadersTable", chromatogram_rows, chromatogram_columns, chromatogram_types);
         return added;
     }
 
@@ -697,7 +767,7 @@ namespace streamfind::mass_spec::base
     {
         const std::vector<std::string> columns = {
             "analysis", "index", "scan", "array_length", "level", "mode", "polarity", "configuration", "lowmz",
-            "highmz", "bpmz", "bpint", "tic", "rt", "mobility", "window_mz", "window_mzlow", "window_mzhigh",
+            "highmz", "bpmz", "bpint", "tic", "rt", "mobility", "precursor_scan", "window_mz", "window_mzlow", "window_mzhigh",
             "precursor_mz", "precursor_intensity", "precursor_charge", "activation_ce"};
         const auto wanted = analysis_names(parameters);
         const auto analysis_indices = analysis_row_indices(access, parameters);
@@ -963,6 +1033,9 @@ namespace streamfind::mass_spec::base
             const auto headers = (indexed || eic_logging)
                 ? file.get_spectra_headers(selected_indices)
                 : file.get_spectra_headers();
+            require_spectrum_headers_aligned(headers, analysis);
+            if ((indexed || eic_logging) && headers.index != selected_indices)
+                throw std::runtime_error("Spectrum headers did not preserve the requested index order for analysis '" + analysis + "'");
 
             std::unordered_map<int, std::size_t> header_positions;
             header_positions.reserve(headers.index.size());
@@ -982,28 +1055,39 @@ namespace streamfind::mass_spec::base
                     decode_indices.begin() + static_cast<std::ptrdiff_t>(batch_start),
                     decode_indices.begin() + static_cast<std::ptrdiff_t>(batch_end));
                 const auto spectra = file.get_spectra(batch_indices);
+                if (spectra.size() != batch_indices.size())
+                    throw std::runtime_error("Spectrum array count does not match the requested indices for analysis '" + analysis + "'");
                 for (std::size_t batch_offset = 0; batch_offset < spectra.size(); ++batch_offset)
                 {
                     const auto position = header_positions.find(batch_indices[batch_offset]);
-                    if (position == header_positions.end() || spectra[batch_offset].size() < 2)
-                        continue;
+                    if (position == header_positions.end())
+                        throw std::runtime_error("Spectrum array has no matching header for analysis '" + analysis + "'");
+                    if (spectra[batch_offset].size() < 2)
+                        throw std::runtime_error("Spectrum is missing its m/z or intensity array for analysis '" + analysis + "'");
                     const auto source = position->second;
-                    if (!indexed && candidate_lookup.find(batch_indices[batch_offset]) == candidate_lookup.end())
+                    if (eic_logging && candidate_lookup.find(batch_indices[batch_offset]) == candidate_lookup.end())
                         continue;
-                    for (std::size_t j = 0; j < spectra[batch_offset][0].size() && j < spectra[batch_offset][1].size(); ++j)
+                    const auto &mz_values = spectra[batch_offset][0];
+                    const auto &intensity_values = spectra[batch_offset][1];
+                    if (headers.array_length[source] < -1 || mz_values.size() != intensity_values.size() ||
+                        (headers.array_length[source] >= 0 &&
+                         mz_values.size() != static_cast<std::size_t>(headers.array_length[source])))
+                        throw std::runtime_error("Spectrum arrays do not match their declared length for analysis '" + analysis + "', index " +
+                                                 std::to_string(batch_indices[batch_offset]));
+                    for (std::size_t j = 0; j < mz_values.size(); ++j)
                     {
-                        const auto mz = spectra[batch_offset][0][j];
+                        const auto mz = mz_values[j];
                         const auto level = headers.level[source];
                         const double minimum_intensity = level == 1
                                                              ? parameters.value("min_intensity_ms1", 0.0)
                                                              : parameters.value("min_intensity_ms2", 0.0);
                         if ((!requested_levels.empty() && std::find(requested_levels.begin(), requested_levels.end(), level) == requested_levels.end()) ||
-                            spectra[batch_offset][1][j] < minimum_intensity)
+                            intensity_values[j] < minimum_intensity)
                             continue;
                         SpectrumPoint point{analysis, row.value("replicate", std::string{}), {},
                             headers.polarity[source], headers.level[source], headers.precursor_mz[source],
                             headers.window_mzlow[source], headers.window_mzhigh[source], headers.activation_ce[source],
-                            headers.rt[source], headers.mobility[source], mz, spectra[batch_offset][1][j]};
+                            headers.rt[source], headers.mobility[source], mz, intensity_values[j]};
                         if (indexed)
                             result.push_back(std::move(point));
                         else
@@ -1098,7 +1182,28 @@ namespace streamfind::mass_spec::base
     {
         const auto analyses = selected_analysis_rows(access, parameters);
         const auto indices = parameters.value("indices", Json::array());
-        Json result = Json::array();
+        sdk::TableBatchBuilder points({
+            {"analysis", STREAMFIND_PLUGIN_COLUMN_UTF8}, {"index", STREAMFIND_PLUGIN_COLUMN_INT64},
+            {"chromatogram_id", STREAMFIND_PLUGIN_COLUMN_UTF8}, {"polarity", STREAMFIND_PLUGIN_COLUMN_INT64},
+            {"precursor_mz", STREAMFIND_PLUGIN_COLUMN_FLOAT64}, {"activation_ce", STREAMFIND_PLUGIN_COLUMN_FLOAT64},
+            {"product_mz", STREAMFIND_PLUGIN_COLUMN_FLOAT64}, {"signal_type", STREAMFIND_PLUGIN_COLUMN_UTF8},
+            {"chromatogram_type", STREAMFIND_PLUGIN_COLUMN_UTF8}, {"detector", STREAMFIND_PLUGIN_COLUMN_UTF8},
+            {"channel", STREAMFIND_PLUGIN_COLUMN_UTF8}, {"wavelength_nm", STREAMFIND_PLUGIN_COLUMN_FLOAT64},
+            {"units", STREAMFIND_PLUGIN_COLUMN_UTF8}, {"rt", STREAMFIND_PLUGIN_COLUMN_FLOAT64},
+            {"raw_intensity", STREAMFIND_PLUGIN_COLUMN_FLOAT64}, {"baseline", STREAMFIND_PLUGIN_COLUMN_FLOAT64},
+            {"intensity", STREAMFIND_PLUGIN_COLUMN_FLOAT64}});
+        std::size_t emitted = 0;
+        std::size_t selected_chromatograms = 0;
+        const auto optional_real = [](float value) -> sdk::TableBatchBuilder::Cell {
+            return std::isfinite(value)
+                ? sdk::TableBatchBuilder::Cell(static_cast<double>(value))
+                : sdk::TableBatchBuilder::Cell(std::monostate{});
+        };
+        const auto optional_mz = [](float value) -> sdk::TableBatchBuilder::Cell {
+            if (!std::isfinite(value))
+                return sdk::TableBatchBuilder::Cell(std::monostate{});
+            return sdk::TableBatchBuilder::Cell(chromatograms::utils::normalize_mz(value));
+        };
         for (const auto &row : analyses)
         {
             const auto analysis = row.value("analysis", std::string{});
@@ -1109,12 +1214,48 @@ namespace streamfind::mass_spec::base
             for (const auto &value : indices)
                 selected_indices.push_back(value.get<int>());
             const auto headers = file.get_chromatograms_headers(selected_indices);
+            require_chromatogram_headers_aligned(headers, analysis);
+            if (!selected_indices.empty() && headers.index != selected_indices)
+                throw std::runtime_error("Chromatogram headers did not preserve the requested index order for analysis '" + analysis + "'");
             const auto arrays = file.get_chromatograms(selected_indices);
-            for (std::size_t i = 0; i < arrays.size() && i < headers.chromatogram_id.size(); ++i)
-                for (std::size_t j = 0; j < arrays[i][0].size() && j < arrays[i][1].size(); ++j)
-                    result.push_back({{"analysis", analysis}, {"replicate", row.value("replicate", std::string{})}, {"index", headers.index[i]}, {"chromatogram_id", headers.chromatogram_id[i]}, {"polarity", headers.polarity[i]}, {"precursor_mz", chromatograms::utils::normalize_mz(headers.precursor_mz[i])}, {"activation_ce", headers.activation_ce[i]}, {"product_mz", chromatograms::utils::normalize_mz(headers.product_mz[i])}, {"signal_type", headers.signal_type[i]}, {"chromatogram_type", headers.chromatogram_type[i]}, {"detector", headers.detector[i]}, {"channel", headers.channel[i]}, {"units", headers.units[i]}, {"wavelength_nm", headers.wavelength_nm[i]}, {"rt", arrays[i][0][j]}, {"raw_intensity", arrays[i][1][j]}, {"baseline", 0.0}, {"intensity", arrays[i][1][j]}});
+            if (arrays.size() != headers.index.size())
+                throw std::runtime_error("Chromatogram array count does not match its headers for analysis '" + analysis + "'");
+            selected_chromatograms += arrays.size();
+            for (std::size_t i = 0; i < arrays.size(); ++i)
+            {
+                if (arrays[i].size() != 2)
+                    throw std::runtime_error("Chromatogram must contain exactly a time and intensity array for analysis '" + analysis + "'");
+                if (headers.array_length[i] < -1 || arrays[i][0].size() != arrays[i][1].size() ||
+                    (headers.array_length[i] >= 0 &&
+                     arrays[i][0].size() != static_cast<std::size_t>(headers.array_length[i])))
+                    throw std::runtime_error("Chromatogram arrays do not match their declared length for analysis '" + analysis + "', index " +
+                                             std::to_string(headers.index[i]));
+                for (std::size_t j = 0; j < arrays[i][0].size(); ++j)
+                {
+                    const auto intensity = static_cast<double>(arrays[i][1][j]);
+                    points.append_row({analysis, static_cast<std::int64_t>(headers.index[i]), headers.chromatogram_id[i],
+                        static_cast<std::int64_t>(headers.polarity[i]),
+                        optional_mz(headers.precursor_mz[i]),
+                        optional_real(headers.activation_ce[i]),
+                        optional_mz(headers.product_mz[i]),
+                        headers.signal_type[i], headers.chromatogram_type[i], headers.detector[i], headers.channel[i],
+                        optional_real(headers.wavelength_nm[i]), headers.units[i], static_cast<double>(arrays[i][0][j]),
+                        intensity, 0.0, intensity});
+                    if (points.row_count() >= 2048)
+                    {
+                        emitted += static_cast<std::size_t>(points.row_count());
+                        points.emit(access, "chromatogramsTable");
+                        points.clear();
+                    }
+                }
+            }
         }
-        return result;
+        if (points.row_count() != 0)
+        {
+            emitted += static_cast<std::size_t>(points.row_count());
+            points.emit(access, "chromatogramsTable");
+        }
+        return Json{{"status", "finished"}, {"rows", emitted}, {"chromatograms", selected_chromatograms}};
     }
 
 } // namespace streamfind::mass_spec::base

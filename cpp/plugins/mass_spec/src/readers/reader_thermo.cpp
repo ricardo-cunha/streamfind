@@ -828,13 +828,15 @@ namespace mass_spec::reader::thermo
         summary.file_path = path_;
         summary.file_dir = file.parent_path().string();
         summary.file_extension = file.extension().string();
-        if (!summary.file_extension.empty())
-          summary.file_extension.erase(summary.file_extension.begin());
         summary.number_spectra = get_number_spectra();
         summary.number_chromatograms = get_number_chromatograms();
         summary.number_spectra_binary_arrays = get_number_spectra_binary_arrays();
         summary.format = get_format();
         summary.time_stamp = timestamp_;
+        summary.polarity = get_polarity();
+        summary.mode = get_mode();
+        summary.level = get_level();
+        summary.configuration = get_configuration();
         summary.type = get_type();
         summary.min_mz = get_min_mz();
         summary.max_mz = get_max_mz();
@@ -872,7 +874,7 @@ namespace mass_spec::reader::thermo
       std::vector<float> get_spectra_tic(std::vector<int> indices = {}) override { return selected(indices, &ScanMetadata::tic); }
       std::vector<float> get_spectra_rt(std::vector<int> indices = {}) override { return selected(indices, &ScanMetadata::retention_time); }
       std::vector<float> get_spectra_mobility(std::vector<int> indices = {}) override { return std::vector<float>(normalize(std::move(indices)).size(), 0.0f); }
-      std::vector<int> get_spectra_precursor_scan(std::vector<int> indices = {}) override { return std::vector<int>(normalize(std::move(indices)).size(), 0); }
+      std::vector<int> get_spectra_precursor_scan(std::vector<int> indices = {}) override { return std::vector<int>(normalize(std::move(indices)).size(), MASS_SPEC_MISSING_SCAN_NUMBER); }
       std::vector<float> get_spectra_precursor_mz(std::vector<int> indices = {}) override { return selected_double(std::move(indices), &ScanMetadata::precursor_mz); }
       std::vector<float> get_spectra_precursor_window_mz(std::vector<int> indices = {}) override
       {

@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "description": "Shared field contract for mass-spec readers and independent mzML comparisons.",
+  "alignment": {
+    "analysis_index": "Zero-based index in the deterministic analysis catalogue.",
+    "selected_rows": "Every selected header and array result preserves the requested index order and cardinality.",
+    "missing_numeric": "Normalize NaN and unavailable numeric values to JSON null in reports; zero is a measured value, not a missing-value marker.",
+    "missing_scan_number": "Reader API uses -1 for an unavailable precursor link; persist it as null. A referenced scan identifier of zero is valid.",
+    "missing_precursor_charge": "Reader API uses INT_MIN for an unavailable precursor charge; persist it as null. Precursor charge zero is invalid; map source zero placeholders to the missing sentinel."
+  },
+  "observed_implementation": {
+    "scope": "Current read_mass_spec_files serialization behavior shared across readers; reader-specific availability, units, and public evidence remain recorded in the implementation plan.",
+    "null_mappings": {
+      "source_analysis_number": "null when the analysis descriptor has no vendor number",
+      "time_stamp": "null when the summary timestamp is empty",
+      "array_length": "null when a spectrum or chromatogram header length is negative",
+      "precursor_scan": "null when the reader returns MASS_SPEC_MISSING_SCAN_NUMBER (-1); zero is retained",
+      "precursor_charge": "null when the reader returns MASS_SPEC_MISSING_PRECURSOR_CHARGE (INT_MIN); BAF and TSF map SQL NULL and source charge zero placeholders to this sentinel",
+      "polarity": "null when the reader returns 0; valid ion polarity values are +1 and -1"
+    },
+    "strings": "Empty identity and chromatogram metadata strings remain empty strings. Empty chromatogram IDs are replaced with chromatogram_<index>.",
+    "summary_vectors": "Summary polarity, mode, level, and configuration vectors are not persisted in analysesTable; corresponding per-spectrum fields are published in spectraHeadersTable.",
+    "real_header_fields": "Non-finite summary, spectrum-header, and chromatogram-header real values become SQL null. Finite real zero remains zero. Integer header vectors default to zero; polarity zero serializes as SQL null because valid polarity is +1 or -1. Precursor charge defaults to its missing sentinel. Chromatogram optional float vectors default to NaN, except intensity_multiplier defaults to 1.",
+    "chromatogram_transition_mz": "precursor_mz and product_mz become null when non-finite and are rounded to two decimals when finite.",
+    "chromatogram_point_fields": "Non-finite activation energy, wavelength, and transition m/z become null in chromatogram point rows. Time and intensity are emitted directly. Baseline is zero and raw_intensity equals intensity.",
+    "reader_only_metadata": "Software and hardware are not persisted. Non-empty calibration provenance is returned by the read operation but is not persisted in analysesTable.",
+    "reader_specific": {
+      "BrukerBAF": {
+        "ms1_precursor_metadata": "precursor_mz, isolation target/bounds, collision energy, charge, and precursor intensity are unavailable and publish as null.",
+        "ms2_precursor_metadata": "Source-provided precursor m/z, isolation bounds, collision energy, and signed charge are retained; absent values publish as null.",
+        "zero_charge": "The BAF source uses charge zero for unknown; the reader maps it to MASS_SPEC_MISSING_PRECURSOR_CHARGE.",
+        "comparison": "All 4,194 headers in the positive centroid reference pair matched nullable precursor/isolation/energy/charge/intensity fields against mzML."
+      },
+      "BrukerTSF": {
+        "ms1_precursor_metadata": "Precursor m/z, isolation target/bounds, collision energy, charge, and precursor intensity are unavailable and publish as null.",
+        "ms2_precursor_metadata": "Source trigger mass, symmetric isolation bounds, and collision energy are retained. Precursor intensity is unavailable; SQL NULL or zero charge placeholders publish as null.",
+        "native_collision_energy": "TSF FrameMsMsInfo collision energy is preserved even when the paired mzML export omits it.",
+        "comparison": "All 2,955 headers matched nullable precursor/isolation/charge values against mzML; all 2,144 native MS/MS collision energies and related precursor fields matched raw FrameMsMsInfo."
+      },
+      "SciexWIFFTOF": {
+        "polarity_source": "ExperimentHeader byte offset 86 is a little-endian uint16: 0 maps to +1 and 1 maps to -1.",
+        "unknown_polarity": "Truncated, unsupported, or conflicting method-header values return 0 and publish as SQL NULL.",
+        "dda_chromatograms": "The checked positive and negative DDA files contain no chromatograms; the public reader returns zero headers and zero points.",
+        "comparison": "Positive and negative public spectrum headers and selected profile arrays passed matched MSConvert profile comparisons; see the dated plan evidence."
+      }
+    },
+    "time_units": "Readers are responsible for converting spectrum retention time and chromatogram time to seconds; read_mass_spec_files passes values through without unit conversion or a unit column."
+  },
+  "outputs": {
+    "summary": [
+      {"field": "file_name", "type": "string", "unit": null, "cardinality": "scalar", "missing": "null when unavailable"},
+      {"field": "file_path", "type": "string", "unit": null, "cardinality": "scalar", "missing": "null when unavailable"},
+      {"field": "file_dir", "type": "string", "unit": null, "cardinality": "scalar", "missing": "null when unavailable"},
+      {"field": "file_extension", "type": "string", "unit": null, "cardinality": "scalar", "missing": "null when unavailable"},
+      {"field": "number_spectra", "type": "integer", "unit": "count", "cardinality": "scalar", "missing": "required"},
+      {"field": "number_chromatograms", "type": "integer", "unit": "count", "cardinality": "scalar", "missing": "required"},
+      {"field": "number_spectra_binary_arrays", "type": "integer", "unit": "array count", "cardinality": "scalar", "missing": "required"},
+      {"field": "format", "type": "string", "unit": null, "cardinality": "scalar", "missing": "required"},
+      {"field": "time_stamp", "type": "string", "unit": "ISO 8601 when known", "cardinality": "scalar", "missing": "null when unavailable"},
+      {"field": "polarity", "type": "integer[]", "unit": null, "cardinality": "one value per spectrum", "missing": "null entry when unavailable"},
+      {"field": "mode", "type": "integer[]", "unit": null, "cardinality": "one value per spectrum", "missing": "null entry when unavailable; keep the profile/centroid representation mapping explicit"},
+      {"field": "level", "type": "integer[]", "unit": "MS level", "cardinality": "one value per spectrum", "missing": "null entry when unavailable"},
+      {"field": "configuration", "type": "integer[]", "unit": null, "cardinality": "one value per spectrum", "missing": "null entry when unavailable"},
+      {"field": "type", "type": "string", "unit": null, "cardinality": "scalar", "missing": "required"},
+      {"field": "min_mz", "type": "number", "unit": "m/z", "cardinality": "scalar", "missing": "null when unavailable"},
+      {"field": "max_mz", "type": "number", "unit": "m/z", "cardinality": "scalar", "missing": "null when unavailable"},
+      {"field": "start_rt", "type": "number", "unit": "seconds", "cardinality": "scalar", "missing": "null when unavailable"},
+      {"field": "end_rt", "type": "number", "unit": "seconds", "cardinality": "scalar", "missing": "null when unavailable"},
+      {"field": "has_ion_mobility", "type": "boolean", "unit": null, "cardinality": "scalar", "missing": "null when unavailable"}
+    ],
+    "analysis_catalogue": [
+      {"field": "analysis_index", "type": "integer", "unit": null, "cardinality": "one per analysis", "missing": "required; zero-based and deterministic"},
+      {"field": "source_analysis_number", "type": "integer", "unit": null, "cardinality": "one per analysis", "missing": "null when source does not expose it"},
+      {"field": "name", "type": "string", "unit": null, "cardinality": "one per analysis", "missing": "null when unavailable"}
+    ],
+    "spectrum_headers": [
+      {"field": "index", "type": "integer", "unit": null, "cardinality": "one per selected spectrum", "missing": "required"},
+      {"field": "scan", "type": "integer", "unit": null, "cardinality": "one per selected spectrum", "missing": "null when unavailable; preserve native scan id separately from index"},
+      {"field": "array_length", "type": "integer", "unit": "points", "cardinality": "one per selected spectrum", "missing": "null when the lazy header cannot know the point count; check exactly against arrays when decoded"},
+      {"field": "level", "type": "integer", "unit": "MS level", "cardinality": "one per selected spectrum", "missing": "null when unavailable"},
+      {"field": "mode", "type": "integer", "unit": null, "cardinality": "one per selected spectrum", "missing": "null when unavailable; record profile/centroid representation"},
+      {"field": "polarity", "type": "integer", "unit": null, "cardinality": "one per selected spectrum", "missing": "null when unavailable"},
+      {"field": "lowmz", "type": "number", "unit": "m/z", "cardinality": "one per selected spectrum", "missing": "null when unavailable"},
+      {"field": "highmz", "type": "number", "unit": "m/z", "cardinality": "one per selected spectrum", "missing": "null when unavailable"},
+      {"field": "bpmz", "type": "number", "unit": "m/z", "cardinality": "one per selected spectrum", "missing": "null when unavailable"},
+      {"field": "bpint", "type": "number", "unit": "source intensity unit", "cardinality": "one per selected spectrum", "missing": "null when unavailable"},
+      {"field": "tic", "type": "number", "unit": "source intensity unit", "cardinality": "one per selected spectrum", "missing": "null when unavailable"},
+      {"field": "configuration", "type": "integer", "unit": null, "cardinality": "one per selected spectrum", "missing": "null when unavailable"},
+      {"field": "rt", "type": "number", "unit": "seconds", "cardinality": "one per selected spectrum", "missing": "null when unavailable"},
+      {"field": "mobility", "type": "number", "unit": "native declared mobility unit", "cardinality": "one per selected spectrum", "missing": "null when unavailable; retain unit and mobility kind"},
+      {"field": "precursor_scan", "type": "integer", "unit": "native scan identifier", "cardinality": "one per selected spectrum", "missing": "null when unavailable; preserve a valid scan identifier of zero"},
+      {"field": "window_mz", "type": "number", "unit": "m/z", "cardinality": "one per selected spectrum", "missing": "null when no isolation target is recorded"},
+      {"field": "window_mzlow", "type": "number", "unit": "m/z", "cardinality": "one per selected spectrum", "missing": "null when lower bound is unavailable"},
+      {"field": "window_mzhigh", "type": "number", "unit": "m/z", "cardinality": "one per selected spectrum", "missing": "null when upper bound is unavailable"},
+      {"field": "precursor_mz", "type": "number", "unit": "m/z", "cardinality": "one per selected spectrum", "missing": "null when selected precursor is unavailable"},
+      {"field": "precursor_intensity", "type": "number", "unit": "source intensity unit", "cardinality": "one per selected spectrum", "missing": "null when unavailable"},
+      {"field": "precursor_charge", "type": "integer", "unit": "charge", "cardinality": "one per selected spectrum", "missing": "null when unavailable"},
+      {"field": "activation_ce", "type": "number", "unit": "eV unless source declares otherwise", "cardinality": "one per selected spectrum", "missing": "null when unavailable"}
+    ],
+    "spectrum_arrays": {
+      "cardinality": "one result per selected spectrum; preserve requested order",
+      "arrays": [
+        {"role": "m/z", "unit": "m/z", "points": "array_length"},
+        {"role": "intensity", "unit": "source-declared or instrument-defined", "points": "array_length"}
+      ],
+      "additional_axes": "Preserve measured mobility or other axes when the reader exposes them; document representation and unit."
+    },
+    "chromatogram_headers": [
+      {"field": "index", "type": "integer", "unit": null, "cardinality": "one per selected chromatogram", "missing": "required"},
+      {"field": "chromatogram_id", "type": "string", "unit": null, "cardinality": "one per selected chromatogram", "missing": "null when unavailable"},
+      {"field": "array_length", "type": "integer", "unit": "points", "cardinality": "one per selected chromatogram", "missing": "null when the lazy header cannot know the point count; check exactly against arrays when decoded"},
+      {"field": "polarity", "type": "integer", "unit": null, "cardinality": "one per selected chromatogram", "missing": "null when unavailable"},
+      {"field": "precursor_mz", "type": "number", "unit": "m/z", "cardinality": "one per selected chromatogram", "missing": "null when no transition/precursor is recorded"},
+      {"field": "activation_ce", "type": "number", "unit": "source-declared; usually eV", "cardinality": "one per selected chromatogram", "missing": "null when unavailable"},
+      {"field": "product_mz", "type": "number", "unit": "m/z", "cardinality": "one per selected chromatogram", "missing": "null when no product is recorded"},
+      {"field": "signal_type", "type": "string", "unit": null, "cardinality": "one per selected chromatogram", "missing": "null when unavailable; retain signal family such as MS, UV, Analog, or LC Status"},
+      {"field": "chromatogram_type", "type": "string", "unit": null, "cardinality": "one per selected chromatogram", "missing": "null when unavailable; retain native trace classification such as TIC, BPC, MIC, XIC, SIC, SIM, SRM/MRM, UV Trace, Analog Trace, or Status Trace"},
+      {"field": "detector", "type": "string", "unit": null, "cardinality": "one per selected chromatogram", "missing": "null when unavailable"},
+      {"field": "channel", "type": "string", "unit": null, "cardinality": "one per selected chromatogram", "missing": "null when unavailable"},
+      {"field": "units", "type": "string", "unit": null, "cardinality": "one per selected chromatogram", "missing": "null when unavailable; do not infer counts for analog data"},
+      {"field": "wavelength_nm", "type": "number", "unit": "nm", "cardinality": "one per selected chromatogram", "missing": "null when unavailable"},
+      {"field": "interval_ms", "type": "number", "unit": "milliseconds", "cardinality": "one per selected chromatogram", "missing": "null when unavailable"},
+      {"field": "start_time", "type": "number", "unit": "seconds", "cardinality": "one per selected chromatogram", "missing": "null when unavailable"},
+      {"field": "end_time", "type": "number", "unit": "seconds", "cardinality": "one per selected chromatogram", "missing": "null when unavailable"},
+      {"field": "intensity_multiplier", "type": "number", "unit": null, "cardinality": "one per selected chromatogram", "missing": "1 when no scaling is declared"}
+    ],
+    "chromatogram_arrays": {
+      "cardinality": "one result per selected chromatogram; preserve requested order",
+      "arrays": [
+        {"role": "time", "unit": "seconds", "points": "array_length"},
+        {"role": "intensity", "unit": "chromatogram_headers.units", "points": "array_length"}
+      ],
+      "additional_axes": "Preserve additional measured axes where available and record their units."
+    },
+    "reader_api_only": [
+      {"field": "software", "type": "string[][]", "unit": null, "cardinality": "zero or more software records per analysis", "missing": "empty when unavailable", "current_public_persistence": "Reader accessor exists; read_mass_spec_files does not persist it"},
+      {"field": "hardware", "type": "string[][]", "unit": null, "cardinality": "zero or more instrument records per analysis", "missing": "empty when unavailable", "current_public_persistence": "Reader accessor exists; read_mass_spec_files does not persist it"},
+      {"field": "calibration_provenance", "type": "string", "unit": null, "cardinality": "zero or one value per analysis", "missing": "omitted when unavailable", "current_public_persistence": "Included in the read operation result when non-empty; not persisted in analysesTable"}
+    ]
+  }
+}
