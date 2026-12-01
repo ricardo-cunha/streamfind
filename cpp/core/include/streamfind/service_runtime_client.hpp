@@ -6,9 +6,22 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 
 namespace streamfind::service {
+
+/** HTTP failure returned by the local service, including structured error details. */
+class STREAMFIND_CORE_API ServiceHttpError final : public std::runtime_error {
+public:
+    ServiceHttpError(int status_code, data_proxy::Json response_body);
+    int status_code() const noexcept { return status_code_; }
+    const data_proxy::Json &response_body() const noexcept { return response_body_; }
+
+private:
+    int status_code_;
+    data_proxy::Json response_body_;
+};
 
 struct STREAMFIND_CORE_API ServiceProjectAttachment {
     std::string service_instance_id;
@@ -19,6 +32,15 @@ struct STREAMFIND_CORE_API ServiceProjectAttachment {
 
 /** A sanitized view of one locally discovered service and its live health. */
 STREAMFIND_CORE_API data_proxy::Json list_services();
+/** Probe a configured service endpoint without selecting or starting a local service. */
+STREAMFIND_CORE_API data_proxy::Json probe_service_endpoint(const std::string &endpoint);
+/** Read package workflow demos from the running service. */
+STREAMFIND_CORE_API data_proxy::Json list_workflow_demos();
+/** Read dependencies declared by plugins loaded in the running service. */
+STREAMFIND_CORE_API data_proxy::Json get_dependencies();
+/** Install explicitly selected dependencies through the running service. */
+STREAMFIND_CORE_API data_proxy::Json install_dependencies(
+    const data_proxy::Json &request);
 
 /** Stop one service, or the unique healthy service when instance_id is empty. */
 STREAMFIND_CORE_API data_proxy::Json stop_service(const std::string &instance_id = {});

@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 #include <thread>
+#include <chrono>
 #include <sstream>
 #if defined(_WIN32)
 #include <windows.h>
@@ -29,6 +30,7 @@
 #include "streamfind/plugin_configuration.hpp"
 #include "streamfind/plugin_registry.hpp"
 #include "streamfind/service/service_discovery.hpp"
+#include "streamfind/service_runtime_client.hpp"
 #include "streamfind/sdk/dynamic_plugin_manager.hpp"
 #include "streamfind/sdk/plugin_data_service.hpp"
 #include "streamfind/vendor_runtime.hpp"
@@ -115,9 +117,29 @@ std::filesystem::path executable_path(int argc, char **argv) {
     return std::filesystem::current_path() / "streamfind-mcp";
 }
 
-void ensure_local_service(const std::filesystem::path &mcp_executable) {
+Json ensure_service_available(const std::filesystem::path &mcp_executable) {
     const auto *endpoint = std::getenv("STREAMFIND_SERVICE_ENDPOINT");
-    if (endpoint != nullptr && *endpoint != '\0') return;
+    if (endpoint != nullptr && *endpoint != '\0') {
+        const auto status = service::probe_service_endpoint(endpoint);
+        return Json{{"status", "connected"}, {"started", false},
+                    {"endpoint", endpoint}, {"health", status.value("health", "healthy")}};
+    }
+    const auto healthy_services = [] {
+        std::vector<Json> healthy;
+        for (const auto &entry : service::list_services())
+            if (entry.value("health", "") == "healthy") healthy.push_back(entry);
+        return healthy;
+    };
+    const auto existing = healthy_services();
+    if (existing.size() > 1)
+        throw std::runtime_error("multiple healthy streamfind services are available in this package scope");
+    if (existing.size() == 1) {
+        auto result = existing.front();
+        result.erase("token");
+        result["status"] = "connected";
+        result["started"] = false;
+        return result;
+    }
 #ifdef _WIN32
     const auto cli = mcp_executable.parent_path() / "streamfind.exe";
     SECURITY_ATTRIBUTES security{};
@@ -173,6 +195,21 @@ void ensure_local_service(const std::filesystem::path &mcp_executable) {
 #else
     (void)mcp_executable;
 #endif
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    while (std::chrono::steady_clock::now() < deadline) {
+        const auto started = healthy_services();
+        if (started.size() > 1)
+            throw std::runtime_error("multiple healthy streamfind services appeared in this package scope");
+        if (started.size() == 1) {
+            auto result = started.front();
+            result.erase("token");
+            result["status"] = "started";
+            result["started"] = true;
+            return result;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+    throw std::runtime_error("streamfind service startup completed but no healthy service became discoverable");
 }
 
 namespace host_callbacks {
@@ -306,46 +343,6 @@ public:
         }
     }
 
-    Json dependencies() const {
-        Json result = Json::array();
-        for (const auto &loaded : plugins_) {
-            if (loaded->plugin.plugin.describe_dependencies == nullptr) continue;
-            streamfind_plugin_buffer buffer{};
-            if (loaded->plugin.plugin.describe_dependencies(&buffer, loaded->plugin.plugin.user_data) != STREAMFIND_PLUGIN_OK)
-                throw std::runtime_error("plugin dependency discovery failed");
-            const auto values = Json::parse(std::string(buffer.data, buffer.size));
-            loaded->plugin.plugin.release_buffer(&buffer, loaded->plugin.plugin.user_data);
-            if (values.is_array()) for (const auto &value : values) result.push_back(value);
-        }
-        return result;
-    }
-
-    Json install_dependencies(const Json &request) const {
-        Json result = Json::array();
-        const auto text = request.dump();
-        for (const auto &loaded : plugins_) {
-            if (loaded->plugin.plugin.install_dependencies == nullptr) continue;
-            streamfind_plugin_buffer buffer{};
-            const auto status = loaded->plugin.plugin.install_dependencies(
-                text.data(), static_cast<uint32_t>(text.size()), &buffer, loaded->plugin.plugin.user_data);
-            if (status == STREAMFIND_PLUGIN_INVALID_ARGUMENT) continue;
-            if (status != STREAMFIND_PLUGIN_OK) throw std::runtime_error("plugin dependency installation failed");
-            const auto values = Json::parse(std::string(buffer.data, buffer.size));
-            loaded->plugin.plugin.release_buffer(&buffer, loaded->plugin.plugin.user_data);
-            if (values.contains("results") && values.at("results").is_array())
-                for (const auto &value : values.at("results")) result.push_back(value);
-        }
-        return Json{{"results", result}};
-    }
-
-    std::vector<std::filesystem::path> workflow_demo_directories() const {
-        std::vector<std::filesystem::path> directories;
-        directories.reserve(plugins_.size());
-        for (const auto &loaded : plugins_)
-            directories.push_back(loaded->package_root / "resources" / "workflows");
-        return directories;
-    }
-
 private:
     struct LoadedPlugin {
         std::filesystem::path package_root;
@@ -373,7 +370,6 @@ int main(int argc, char **argv) {
         configuration_path = executable.parent_path() / "streamfind.json";
         if (!std::filesystem::exists(configuration_path))
             throw std::runtime_error("streamfind.json is required for dynamic plugin loading");
-        streamfind::mcp::detail::ensure_local_service(executable);
         dynamic_plugins = std::make_unique<streamfind::mcp::detail::DynamicPluginRuntime>();
         dynamic_plugins->load_and_register(configuration_path, registry, operations);
     } catch (const std::exception &error) {
@@ -536,8 +532,6 @@ int main(int argc, char **argv) {
     };
     streamfind::mcp::Session session(
         operations,
-        [&dynamic_plugins] { return dynamic_plugins->dependencies(); },
-        [&dynamic_plugins](const streamfind::Json &request) { return dynamic_plugins->install_dependencies(request); },
         executable.parent_path() /
 #ifdef _WIN32
             "streamfind-worker.exe",
@@ -545,8 +539,10 @@ int main(int argc, char **argv) {
             "streamfind-worker",
 #endif
         configuration_path,
-        [&dynamic_plugins] { return dynamic_plugins->workflow_demo_directories(); },
-        task_aware_invoker);
+        task_aware_invoker,
+        [executable] {
+            return streamfind::mcp::detail::ensure_service_available(executable);
+        });
     while (std::getline(std::cin, line)) {
             try {
                 const auto request = streamfind::Json::parse(line);

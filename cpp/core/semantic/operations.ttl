@@ -10,9 +10,11 @@ sfcore:selectPaths
     a sf:Operation ;
     sf:operationId "streamfind.select_paths" ;
     sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Select files and folders" ;
     skos:definition "Publish a user-provided JSON array of files and vendor directories for connection to a workflow input." ;
     sf:category "workflow-input" ;
+    sf:guidance "Provide paths as a JSON array of strings, for example [\"/data/run1.mzML\", \"/data/vendor-directory\"]. Connect selectedPaths to the file-path input of an import operation. This operation only publishes the selected paths; it does not scan directories or read the files." ;
     sf:hasParameter sfcore:pathsParameter ;
     sf:hasOutputPort sfcore:selectedPathsResult, sfcore:operationSuccessSignal .
 

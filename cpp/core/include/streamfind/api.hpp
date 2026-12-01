@@ -1,6 +1,8 @@
 #pragma once
 
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "streamfind/project.hpp"
 
@@ -26,6 +28,8 @@ enum class ProjectCommand {
     get_project_configuration,
     set_project_configuration,
     get_scheduler_state,
+    get_scheduler_settings,
+    set_scheduler_settings,
     get_workflow_metadata,
     set_workflow_metadata,
 
@@ -37,10 +41,24 @@ enum class ProjectCommand {
     get_current_result_inventory,
     request_result,
     resolve_operation_inputs,
+    run_operation,
+    list_workflow_demos,
+    get_dependencies,
+    install_dependencies,
+    get_plugins,
+    get_modules,
+    get_operations,
+    get_operation,
 };
 
 /** @brief Convert a command name to a ProjectCommand. */
 STREAMFIND_CORE_API ProjectCommand command_from_string(std::string_view name);
+
+/** Resolve a CLI command route declared by the semantic catalogue. */
+STREAMFIND_CORE_API ProjectCommand command_from_cli_route(std::string_view route);
+
+/** Public command IDs bound by the shared CLI/MCP API registry. */
+STREAMFIND_CORE_API std::vector<std::string> registered_command_ids();
 
 /**
  * @brief Execute one JSON request against a Project.

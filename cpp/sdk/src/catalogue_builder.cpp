@@ -10,6 +10,7 @@
 #include <map>
 #include <nlohmann/json.hpp>
 #include <set>
+#include <regex>
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
@@ -217,19 +218,54 @@ Json literal_json(const std::string &raw) {
 Json extension_values(const Graph &graph, const std::string &resource, const std::string &predicate);
 Json extensions(const Graph &graph, const std::string &resource);
 Json result_schema(const Graph &graph, const std::string &resource);
+void apply_constraints(Json &schema, const std::string &constraint,
+                       const std::string &declared_type) {
+    if (constraint.empty()) return;
+    if (constraint.front() == '{') {
+        schema.update(literal_json(constraint));
+        return;
+    }
+    if (declared_type == "boolean" &&
+        (constraint == "true" || constraint == "false")) {
+        schema["const"] = constraint == "true";
+        return;
+    }
+    static const std::regex minimum_pattern(R"((?:integer\s*>=\s*|minimum\s*:\s*)(-?\d+))");
+    static const std::regex maximum_pattern(R"((?:integer\s*<=\s*|<=\s*)(-?\d+))");
+    std::smatch match;
+    bool numeric_constraint = false;
+    if (std::regex_search(constraint, match, minimum_pattern)) {
+        schema["minimum"] = std::stoll(match[1].str());
+        numeric_constraint = true;
+    }
+    if (std::regex_search(constraint, match, maximum_pattern)) {
+        schema["maximum"] = std::stoll(match[1].str());
+        numeric_constraint = true;
+    }
+    if (numeric_constraint) return;
+    if (constraint.find('|') != std::string::npos) {
+        schema["enum"] = Json::array();
+        std::stringstream stream(constraint);
+        std::string item;
+        while (std::getline(stream, item, '|')) schema["enum"].push_back(item);
+        return;
+    }
+    schema["x-streamfind-constraints"] = constraint;
+}
+
 Json parameter_schema(const Graph &graph, const std::string &resource) {
     Json result = {{"type", value(graph, resource, std::string(sf) + "type")}};
     const auto definition = value(graph, resource, std::string(skos) + "definition"); if (!definition.empty()) result["description"] = definition;
     const auto label = value(graph, resource, std::string(skos) + "prefLabel"); if (!label.empty()) result["title"] = label;
     const auto units = value(graph, resource, std::string(sf) + "units"); if (!units.empty()) result["x-streamfind-units"] = units;
     const auto nullable = value(graph, resource, std::string(sf) + "nullable"); if (!nullable.empty()) result["x-streamfind-nullable"] = nullable == "true";
+    const auto constant = value(graph, resource, std::string(sf) + "const");
+    if (!constant.empty()) result["const"] = literal_json(constant);
     const auto resource_extensions = extensions(graph, resource); if (!resource_extensions.empty()) result["extensions"] = resource_extensions;
     const auto path_kind = value(graph, resource, std::string(sf) + "pathKind"); if (!path_kind.empty()) result["path_kind"] = path_kind;
     const auto directory_extensions = extension_values(graph, resource, std::string(sf) + "directoryExtensions"); if (!directory_extensions.empty()) result["directory_extensions"] = directory_extensions;
-    const auto constraint = value(graph, resource, std::string(sf) + "constraints"); if (!constraint.empty()) {
-        if (constraint.front() == '{') result.update(literal_json(constraint));
-        else { result["enum"] = Json::array(); std::stringstream stream(constraint); std::string item; while (std::getline(stream, item, '|')) result["enum"].push_back(item); }
-    }
+    apply_constraints(result, value(graph, resource, std::string(sf) + "constraints"),
+                      result.value("type", std::string{}));
     const auto example = value(graph, resource, std::string(sf) + "example"); if (!example.empty()) result["examples"] = Json::array({literal_json(example)});
     const auto item = value(graph, resource, std::string(sf) + "items"); if (!item.empty()) result["items"] = parameter_schema(graph, item);
     const auto table_contract = value(graph, resource, std::string(sf) + "tableContract");
@@ -267,6 +303,8 @@ Json extensions(const Graph &graph, const std::string &resource) {
 }
 Json mcp_schema(Json schema_value) {
     if (schema_value.value("type", "") == "real") schema_value["type"] = "number";
+    if (schema_value.value("type", "") == "path") schema_value["type"] = "string";
+    if (schema_value.value("type", "") == "json") schema_value.erase("type");
     if (schema_value.value("type", "") == "table") {
         schema_value["type"] = "object";
         if (schema_value.contains("properties") && schema_value["properties"].is_object()) {
@@ -299,7 +337,8 @@ Json column_schema(const Graph &graph, const std::string &resource) {
         if (!name.empty()) properties[name] = column_schema(graph, property);
     }
     if (!properties.empty()) result["properties"] = properties;
-    const auto constraint = value(graph, resource, std::string(sf) + "constraints"); if (!constraint.empty()) { result["enum"] = Json::array(); std::stringstream stream(constraint); std::string item_value; while (std::getline(stream, item_value, '|')) result["enum"].push_back(item_value); }
+    apply_constraints(result, value(graph, resource, std::string(sf) + "constraints"),
+                      result.value("type", std::string{}));
     return result;
 }
 Json result_schema(const Graph &graph, const std::string &resource) {
@@ -364,10 +403,21 @@ Json project(const Graph &graph, const std::string &plugin) {
         const auto guidance = value(graph, subject, std::string(sf) + "guidance");
         Json next = Json::array(); for (const auto &item : values(graph, subject, std::string(sf) + "nextOperation")) next.push_back(value(graph, item, std::string(sf) + "operationId").empty() ? item : value(graph, item, std::string(sf) + "operationId"));
         entry["interface"] = {{"category", category.empty() ? (kind == std::string("method") ? "workflow-method" : "plugin-operation") : category}, {"guidance", guidance}, {"next_operations", next}};
+        const auto cli_syntax = value(graph, subject, std::string(sf) + "cliSyntax");
+        if (!cli_syntax.empty()) entry["interface"]["cli_syntax"] = cli_syntax;
         const auto plugin_resource = value(graph, subject, std::string(sf) + "availableInPlugin"); entry["interface_guidance"] = value(graph, plugin_resource, std::string(sf) + "guidance");
-        Json parameters = Json::array(); for (const auto &parameter : values(graph, subject, std::string(sf) + "hasParameter")) { const auto parameter_extensions = extensions(graph, parameter); const auto directory_extensions = extension_values(graph, parameter, std::string(sf) + "directoryExtensions"); Json item = {{"name", wire_name(resource_name(parameter))}, {"label", value(graph, parameter, std::string(skos) + "prefLabel")}, {"type", value(graph, parameter, std::string(sf) + "type")}, {"required", boolean(graph, parameter, std::string(sf) + "required")}, {"constraints", Json::object()}, {"items", nullptr}, {"extensions", parameter_extensions}, {"schema", parameter_schema(graph, parameter)}, {"example", nullptr}, {"description", value(graph, parameter, std::string(skos) + "definition")}, {"default", nullptr}}; const auto declared_default = value(graph, parameter, std::string(sf) + "default"); if (!declared_default.empty()) { item["default"] = literal_json(declared_default); item["schema"]["default"] = literal_json(declared_default); } const auto path_kind = value(graph, parameter, std::string(sf) + "pathKind"); if (!path_kind.empty()) item["path_kind"] = path_kind; if (!parameter_extensions.empty()) item["schema"]["x-streamfind-file-extensions"] = parameter_extensions; if (!path_kind.empty()) item["schema"]["x-streamfind-path-kind"] = path_kind; if (!directory_extensions.empty()) item["directory_extensions"] = directory_extensions; const auto constraint = value(graph, parameter, std::string(sf) + "constraints"); if (!constraint.empty()) item["constraints"] = constraint; const auto item_ref = value(graph, parameter, std::string(sf) + "items"); if (!item_ref.empty()) item["items"] = resource_name(item_ref); const auto example = value(graph, parameter, std::string(sf) + "example"); if (!example.empty()) item["example"] = literal_json(example); parameters.push_back(item); }
-        entry["parameters"] = parameters; Json input = {{"type", "object"}, {"title", entry["label"]}, {"description", entry["definition"]}, {"properties", Json::object()}, {"required", Json::array()}}; for (const auto &parameter : parameters) { input["properties"][parameter["name"]] = mcp_schema(parameter["schema"]); if (parameter["required"]) input["required"].push_back(parameter["name"]); } if (std::string(kind) == "operation" || std::string(kind) == "command") entry["mcp"] = {{"name", canonical}, {"input_schema", input}};
-        if (std::string(kind) == "method") entry.erase("mcp");
+        Json parameters = Json::array(); for (const auto &parameter : values(graph, subject, std::string(sf) + "hasParameter")) { const auto parameter_extensions = extensions(graph, parameter); const auto directory_extensions = extension_values(graph, parameter, std::string(sf) + "directoryExtensions"); const auto declared_name = value(graph, parameter, std::string(sf) + "parameterName"); Json item = {{"name", declared_name.empty() ? wire_name(resource_name(parameter)) : declared_name}, {"label", value(graph, parameter, std::string(skos) + "prefLabel")}, {"type", value(graph, parameter, std::string(sf) + "type")}, {"required", boolean(graph, parameter, std::string(sf) + "required")}, {"constraints", Json::object()}, {"items", nullptr}, {"extensions", parameter_extensions}, {"schema", parameter_schema(graph, parameter)}, {"example", nullptr}, {"description", value(graph, parameter, std::string(skos) + "definition")}, {"default", nullptr}}; const auto declared_default = value(graph, parameter, std::string(sf) + "default"); if (!declared_default.empty()) { item["default"] = literal_json(declared_default); item["schema"]["default"] = literal_json(declared_default); } const auto path_kind = value(graph, parameter, std::string(sf) + "pathKind"); if (!path_kind.empty()) item["path_kind"] = path_kind; if (!parameter_extensions.empty()) item["schema"]["x-streamfind-file-extensions"] = parameter_extensions; if (!path_kind.empty()) item["schema"]["x-streamfind-path-kind"] = path_kind; if (!directory_extensions.empty()) item["directory_extensions"] = directory_extensions; const auto constraint = value(graph, parameter, std::string(sf) + "constraints"); if (!constraint.empty()) item["constraints"] = constraint; const auto item_ref = value(graph, parameter, std::string(sf) + "items"); if (!item_ref.empty()) item["items"] = resource_name(item_ref); const auto example = value(graph, parameter, std::string(sf) + "example"); if (!example.empty()) item["example"] = literal_json(example); parameters.push_back(item); }
+        entry["parameters"] = parameters;
+        Json input = {{"type", "object"}, {"title", entry["label"]},
+                      {"description", entry["definition"]},
+                      {"properties", Json::object()}, {"required", Json::array()}};
+        for (const auto &parameter : parameters) {
+            const auto name = parameter.at("name").get<std::string>();
+            input["properties"][name] = mcp_schema(parameter.at("schema"));
+            if (parameter.at("required")) input["required"].push_back(name);
+        }
+        if (kind == "command")
+            entry["mcp"] = {{"name", canonical}, {"input_schema", input}};
         Json reads = Json::array();
         for (const auto &table : values(graph, subject, std::string(sf) + "reads"))
             reads.push_back(value(graph, table, std::string(sf) + "tableContractName"));
@@ -514,7 +564,7 @@ void write_catalogue(const Json &catalogue, const CatalogueBuildRequest &request
     duckdb_database database; duckdb_connection connection; duckdb_result result;
     if (duckdb_open(request.output_database.string().c_str(), &database) != DuckDBSuccess || duckdb_connect(database, &connection) != DuckDBSuccess) throw std::runtime_error("cannot open catalogue database");
     const auto exec = [&](const std::string &sql) { if (duckdb_query(connection, sql.c_str(), &result) != DuckDBSuccess) { const std::string error = duckdb_result_error(&result); duckdb_destroy_result(&result); throw std::runtime_error(error); } duckdb_destroy_result(&result); };
-    exec("CREATE TABLE catalogue_entries (canonical_id VARCHAR PRIMARY KEY, kind VARCHAR, plugin VARCHAR, label VARCHAR, definition VARCHAR, category VARCHAR, invocation_model VARCHAR, requires_connection BOOLEAN, guidance VARCHAR, next_operations JSON, interface_guidance VARCHAR, executable BOOLEAN, exposed BOOLEAN, mcp_name VARCHAR, input_schema JSON, parameters JSON, result_schema JSON, reads_tables JSON, writes_tables JSON, single_occurrence BOOLEAN, mutates_project BOOLEAN, module_id VARCHAR, conditional_reads JSON, result_id VARCHAR, project_entry BOOLEAN, input_ports JSON, output_ports JSON)");
+    exec("CREATE TABLE catalogue_entries (canonical_id VARCHAR PRIMARY KEY, kind VARCHAR, plugin VARCHAR, label VARCHAR, definition VARCHAR, category VARCHAR, invocation_model VARCHAR, requires_connection BOOLEAN, guidance VARCHAR, next_operations JSON, interface_guidance VARCHAR, executable BOOLEAN, exposed BOOLEAN, mcp_name VARCHAR, input_schema JSON, parameters JSON, result_schema JSON, reads_tables JSON, writes_tables JSON, single_occurrence BOOLEAN, mutates_project BOOLEAN, module_id VARCHAR, conditional_reads JSON, result_id VARCHAR, project_entry BOOLEAN, input_ports JSON, output_ports JSON, cli_syntax VARCHAR)");
     exec("CREATE TABLE catalogue_tables (table_contract_name VARCHAR PRIMARY KEY, plugin VARCHAR, module_id VARCHAR, resource_id VARCHAR, columns JSON, navigation_columns JSON)");
     exec("CREATE TABLE catalogue_metadata (key VARCHAR PRIMARY KEY, value VARCHAR NOT NULL)");
     for (const auto &entry : catalogue["entries"]) {
@@ -523,12 +573,16 @@ void write_catalogue(const Json &catalogue, const CatalogueBuildRequest &request
             ? effects["mutates_project"].get<bool>() : false;
         const bool project_entry = entry.contains("project_entry") && entry["project_entry"].is_boolean()
             ? entry["project_entry"].get<bool>() : false;
-        const auto mcp_name = entry["kind"] == "operation" ? (entry["mcp"]["name"] == "None" ? entry["canonical_id"].get<std::string>() : entry["mcp"]["name"].get<std::string>()) : "";
+        const auto mcp_name = entry["kind"] == "command"
+            ? (entry["mcp"]["name"] == "None"
+                ? entry["canonical_id"].get<std::string>()
+                : entry["mcp"]["name"].get<std::string>())
+            : "";
         const auto input_schema = entry.contains("mcp") ? sql_quote(entry["mcp"]["input_schema"].dump()) : "NULL";
         const auto result_id = entry["result"].contains("id") && entry["result"]["id"].is_string()
             ? sql_quote(entry["result"]["id"].get<std::string>())
             : "NULL";
-        const auto sql = "INSERT INTO catalogue_entries VALUES (" + sql_quote(entry["canonical_id"]) + "," + sql_quote(entry["kind"]) + "," + sql_quote(entry["plugin"]) + "," + sql_quote(entry["label"]) + "," + sql_quote(entry["definition"]) + "," + sql_quote(iface["category"]) + ",NULL,NULL," + sql_quote(iface["guidance"]) + "," + sql_quote(iface["next_operations"].dump()) + "," + sql_quote(entry["interface_guidance"]) + ",true,true," + (mcp_name.empty() ? "NULL" : sql_quote(mcp_name)) + "," + input_schema + "," + sql_quote(entry["parameters"].dump()) + "," + sql_quote(json_text(entry["result"]["schema"])) + "," + sql_quote(effects["reads"].dump()) + "," + sql_quote(effects["writes"].dump()) + "," + ((entry.contains("single_occurrence") && entry["single_occurrence"].is_boolean()) ? (entry["single_occurrence"] ? "true" : "false") : "NULL") + "," + (mutates_project ? "true" : "false") + "," + sql_quote(entry["module_id"]) + "," + sql_quote(entry.value("conditional_reads", Json::array()).dump()) + "," + result_id + "," + (project_entry ? "true" : "false") + "," + sql_quote(entry.value("input_ports", Json::array()).dump()) + "," + sql_quote(entry.value("output_ports", Json::array()).dump()) + ")";
+        const auto sql = "INSERT INTO catalogue_entries VALUES (" + sql_quote(entry["canonical_id"]) + "," + sql_quote(entry["kind"]) + "," + sql_quote(entry["plugin"]) + "," + sql_quote(entry["label"]) + "," + sql_quote(entry["definition"]) + "," + sql_quote(iface["category"]) + ",NULL,NULL," + sql_quote(iface["guidance"]) + "," + sql_quote(iface["next_operations"].dump()) + "," + sql_quote(entry["interface_guidance"]) + ",true,true," + (mcp_name.empty() ? "NULL" : sql_quote(mcp_name)) + "," + input_schema + "," + sql_quote(entry["parameters"].dump()) + "," + sql_quote(json_text(entry["result"]["schema"])) + "," + sql_quote(effects["reads"].dump()) + "," + sql_quote(effects["writes"].dump()) + "," + ((entry.contains("single_occurrence") && entry["single_occurrence"].is_boolean()) ? (entry["single_occurrence"] ? "true" : "false") : "NULL") + "," + (mutates_project ? "true" : "false") + "," + sql_quote(entry["module_id"]) + "," + sql_quote(entry.value("conditional_reads", Json::array()).dump()) + "," + result_id + "," + (project_entry ? "true" : "false") + "," + sql_quote(entry.value("input_ports", Json::array()).dump()) + "," + sql_quote(entry.value("output_ports", Json::array()).dump()) + "," + sql_quote(iface.value("cli_syntax", std::string{})) + ")";
         exec(sql);
     }
     for (const auto &table : catalogue["tables"]) {

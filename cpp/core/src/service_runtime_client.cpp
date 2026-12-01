@@ -4,10 +4,12 @@
 #include "streamfind/service/service_discovery.hpp"
 
 #include <array>
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -23,6 +25,13 @@
 #endif
 
 namespace streamfind::service {
+
+ServiceHttpError::ServiceHttpError(int status_code, data_proxy::Json response_body)
+    : std::runtime_error(response_body.is_object()
+          ? response_body.value("error", "service request failed")
+          : "service returned HTTP " + std::to_string(status_code)),
+      status_code_(status_code), response_body_(std::move(response_body)) {}
+
 namespace detail {
 
 struct Endpoint {
@@ -184,8 +193,9 @@ Json request(const Endpoint &endpoint, const std::string &method,
         const auto response_body = response.substr(separator + 4);
         if (status < 200 || status >= 300) {
             const auto error = Json::parse(response_body, nullptr, false);
-            throw std::runtime_error(error.is_object() ? error.value("error", "service request failed")
-                                                        : "service returned HTTP " + std::to_string(status));
+            throw ServiceHttpError(status, error.is_discarded()
+                ? Json{{"error", "service returned an invalid error response"}}
+                : error);
         }
         const auto parsed = response_body.empty() ? Json::object() : Json::parse(response_body);
         close();
@@ -200,7 +210,64 @@ std::string create_session_id() {
     return "client-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
 }
 
+struct PackageService {
+    Endpoint endpoint;
+    std::vector<std::string> headers;
+};
+
+PackageService package_service() {
+    if (const auto *configured = std::getenv("STREAMFIND_SERVICE_ENDPOINT");
+        configured != nullptr && *configured != '\0')
+        return {parse_endpoint(configured), {}};
+
+    std::vector<ServiceDiscoveryRecord> candidates;
+    for (const auto &path : ServiceDiscovery::record_paths()) {
+        try {
+            auto record = ServiceDiscovery::read(path);
+            if (record.state == "ready") candidates.push_back(std::move(record));
+        } catch (const std::exception &) {
+            // Ignore stale or unreadable records; the selected service is checked below.
+        }
+    }
+    if (candidates.empty())
+        throw std::runtime_error("no ready streamfind service is available in this package scope");
+    if (candidates.size() != 1)
+        throw std::runtime_error("multiple streamfind services are available; select one service scope");
+    return {parse_endpoint(candidates.front().endpoint),
+            {"X-StreamFind-Token: " + candidates.front().token}};
+}
+
 }  // namespace detail
+
+Json list_workflow_demos() {
+    const auto service = detail::package_service();
+    return detail::request(service.endpoint, "GET", "/workflow-demos",
+                           Json::object(), service.headers);
+}
+
+Json get_dependencies() {
+    const auto service = detail::package_service();
+    const auto response = detail::request(service.endpoint, "GET", "/dependencies",
+                                          Json::object(), service.headers);
+    if (!response.is_object() || !response.contains("dependencies") ||
+        !response.at("dependencies").is_array())
+        throw std::runtime_error("service returned an invalid dependency inventory");
+    return response.at("dependencies");
+}
+
+Json install_dependencies(const Json &request) {
+    if (!request.is_object() || !request.value("allow_network", false))
+        throw std::invalid_argument("install_dependencies requires allow_network=true");
+    if (!request.contains("dependency_ids") || !request.at("dependency_ids").is_array())
+        throw std::invalid_argument("install_dependencies requires dependency_ids as an array");
+    if (request.at("dependency_ids").empty() ||
+        !std::all_of(request.at("dependency_ids").begin(), request.at("dependency_ids").end(),
+            [](const auto &id) { return id.is_string() && !id.template get<std::string>().empty(); }))
+        throw std::invalid_argument("dependency_ids must contain at least one nonempty string ID");
+    const auto service = detail::package_service();
+    return detail::request(service.endpoint, "POST", "/dependencies/install",
+                           request, service.headers);
+}
 
 Json list_services() {
     Json services = Json::array();
@@ -227,6 +294,12 @@ Json list_services() {
         }
     }
     return services;
+}
+
+Json probe_service_endpoint(const std::string &endpoint_value) {
+    const auto endpoint = detail::parse_endpoint(endpoint_value);
+    const auto session = detail::request(endpoint, "GET", "/session");
+    return Json{{"endpoint", endpoint_value}, {"health", "healthy"}, {"session", session}};
 }
 
 Json stop_service(const std::string &instance_id) {

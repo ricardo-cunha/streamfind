@@ -6,14 +6,10 @@
 #include "streamfind/project_layout.hpp"
 #include <cstdlib>
 #include <algorithm>
-#include <array>
 #include <cctype>
 #include <filesystem>
-#include <fstream>
 #include <limits>
-#include <set>
 #include <utility>
-#include <vector>
 
 namespace streamfind::mcp {
 
@@ -23,11 +19,6 @@ const OperationRegistry &operations() {
 }
 
 namespace detail {
-Json tool(const char *name, const char *description, Json properties, Json required) {
-    return {{"name", name}, {"description", description},
-            {"inputSchema", {{"type", "object"}, {"properties", properties}, {"required", required}}}};
-}
-
 bool is_executable_operation(const Json &entry) {
     return entry.value("kind", "") == "operation" && entry.value("exposed", false) &&
            entry.value("executable", false);
@@ -37,12 +28,6 @@ std::string lower(std::string value) {
     std::transform(value.begin(), value.end(), value.begin(),
                    [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
     return value;
-}
-
-std::string operation_instance_id(const Json &value) {
-    if (value.is_string()) return value.get<std::string>();
-    if (value.is_number_integer()) return std::to_string(value.get<std::int64_t>());
-    throw Error(ErrorCode::InvalidArgument, "operation_id must be a string or integer");
 }
 
 std::int64_t next_workflow_operation_id(const Json &workflow) {
@@ -69,29 +54,6 @@ std::int64_t next_workflow_operation_id(const Json &workflow) {
     if (maximum == std::numeric_limits<std::int64_t>::max())
         throw Error(ErrorCode::InvalidArgument, "workflow has no available integer operation id");
     return maximum + 1;
-}
-
-std::string resolve_operation_instance(const Json &workflow, const std::string &operation_id,
-                                       const std::string &requested_instance) {
-    if (!requested_instance.empty()) return requested_instance;
-    if (!workflow.is_object() || !workflow.contains("operations") ||
-        !workflow.at("operations").is_array()) return operation_id;
-
-    std::vector<std::string> matching_instances;
-    for (const auto &node : workflow.at("operations")) {
-        if (!node.is_object() || node.value("operation", std::string{}) != operation_id ||
-            !node.contains("id")) continue;
-        try {
-            matching_instances.push_back(operation_instance_id(node.at("id")));
-        } catch (const Error &) {
-            continue;
-        }
-    }
-    if (matching_instances.size() == 1) return matching_instances.front();
-    if (matching_instances.size() > 1)
-        throw Error(ErrorCode::InvalidArgument,
-                    "operation_instance is required because the workflow contains multiple nodes for " + operation_id);
-    return operation_id;
 }
 
 std::string requested_execution_mode(const Json &arguments) {
@@ -135,367 +97,33 @@ Json operation_summary(const Json &entry) {
                 {"definition", entry.value("definition", "")}};
 }
 
-Json workflow_demos(const OperationRegistry &registry,
-                    const std::vector<std::filesystem::path> &directories) {
-    Json workflows = Json::array();
-    Json diagnostics = Json::array();
-    std::set<std::filesystem::path> files;
-    for (const auto &directory : directories) {
-        std::error_code error;
-        if (!std::filesystem::exists(directory, error)) {
-            diagnostics.push_back({{"path", directory.string()},
-                                   {"message", error ? error.message()
-                                                     : "workflow resources directory does not exist"}});
-            continue;
-        }
-        if (!std::filesystem::is_directory(directory, error)) {
-            diagnostics.push_back({{"path", directory.string()},
-                                  {"message", error ? error.message() : "workflow resources path is not a directory"}});
-            continue;
-        }
-        for (std::filesystem::directory_iterator iterator(directory, error), end;
-             !error && iterator != end; iterator.increment(error)) {
-            if (!iterator->is_regular_file(error) || iterator->path().extension() != ".json") continue;
-            files.insert(iterator->path());
-        }
-        if (error) diagnostics.push_back({{"path", directory.string()}, {"message", error.message()}});
-    }
-    for (const auto &file : files) {
-        try {
-            std::ifstream input(file);
-            if (!input) throw std::runtime_error("unable to open workflow demo file");
-            const auto document = Json::parse(std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()));
-            const auto workflow_json = document.contains("workflow") ? document.at("workflow") : document;
-            auto workflow = Workflow::from_json(workflow_json);
-            workflow.validate(registry);
-            const auto metadata = document.value("metadata", Json::object());
-            const auto id = metadata.value("id", file.stem().string());
-            workflows.push_back({{"id", id}, {"name", metadata.value("name", workflow.name.empty() ? id : workflow.name)},
-                                 {"description", metadata.value("description", "Workflow demonstration")},
-                                 {"use_case", metadata.value("use_case", "")}, {"plugin", metadata.value("plugin", "")},
-                                 {"workflow", workflow.to_json()}});
-        } catch (const std::exception &error) {
-            diagnostics.push_back({{"path", file.string()}, {"message", error.what()}});
-        }
-    }
-    return Json{{"workflows", workflows}, {"diagnostics", diagnostics}};
-}
-
 Json tools() {
-    // Keep the initial MCP surface stable and small. Plugin operations are
-    // discovered through the query tools below and invoked through
-    // run_operation rather than being registered as one tool per operation.
-    const auto catalogue = streamfind::catalogue::tools_json();
-    Json result = catalogue ? *catalogue : Json::array();
-    Json supported_catalogue_commands = Json::array();
-    for (const auto &entry : result) {
+    // Only API commands become MCP tools. Plugin operations are queried with
+    // get_operations/get_operation and invoked through run_operation. The
+    // filtered durable execution records remain service-internal until an
+    // explicit public contract is approved.
+    const auto catalogue_tools = streamfind::catalogue::tools_json();
+    Json result = catalogue_tools ? *catalogue_tools : Json::array();
+    result.erase(std::remove_if(result.begin(), result.end(), [](const Json &entry) {
         const auto name = entry.value("name", std::string{});
-        if (name != "create_workflow_execution" && name != "get_execution" &&
-            name != "list_executions")
-            supported_catalogue_commands.push_back(entry);
-    }
-    result = std::move(supported_catalogue_commands);
-    result.push_back(tool("get_plugins", "List plugins that provide exposed operations.", Json::object(), Json::array()));
-    result.push_back(tool("get_modules", "List operation modules available in a plugin.",
-                          Json{{"plugin", {{"type", "string"}}}}, Json::array({"plugin"})));
-    result.push_back(tool("get_operations", "List exposed executable operations for a plugin and optional module, with optional search.",
-                          Json{{"plugin", {{"type", "string"}}}, {"module", {{"type", "string"}}},
-                               {"search", {{"type", "string"}}}},
-                          Json::array({"plugin"})));
-    result.push_back(tool("get_operation", "Return the full catalogue definition for one operation.",
-                          Json{{"operation", {{"type", "string"}}}}, Json::array({"operation"})));
-    result.push_back(tool("list_workflow_demos", "List validated workflow demos from enabled package plugins. Demo resources are resolved relative to the MCP executable configuration; malformed or unreadable demo files are returned in diagnostics.", Json::object(), Json::array()));
-    result.push_back(tool("run_operation", "Run one canonical plugin operation against a project database. If exactly one matching workflow node exists, its parameters, inputs, and result-port identity are used automatically. Supply operation_instance when multiple matching nodes exist. Entry operations may run directly; operations with typed inputs require an existing graph binding or explicit inputs.",
-                          Json{{"operation", {{"type", "string"}}},
-                               {"project_path", {{"type", "string"}}},
-                               {"arguments", {{"type", "object"}}},
-                               {"operation_instance", {{"type", "integer"}, {"description", "Integer ID of an existing workflow node."}}},
-                               {"inputs", {{"type", "object"}}}},
-                          Json::array({"operation", "project_path"})));
-    result.push_back(tool("get_dependencies", "List plugin-provided external dependencies and their current availability.",
-                          Json{{"operation", {{"type", "string"}}}}, Json::array()));
-    result.push_back(tool("install_dependencies", "Explicitly install selected plugin dependencies after reviewing their network and license requirements.",
-                          Json{{"dependency_ids", {{"type", "array"}, {"items", {{"type", "string"}}}}},
-                               {"allow_network", {{"type", "boolean"}}}},
-                          Json::array({"dependency_ids"})));
-
-    result.push_back(tool("dev_doctor", "Inspect the packaged developer environment, registry compatibility, and retained source paths.",
-                          Json{{"managed_home", {{"type", "string"}}}, {"workspace", {{"type", "string"}}},
-                               {"sdk", {{"type", "string"}}}, {"package", {{"type", "string"}}}}, Json::array()));
-    Json dev_list_properties = Json::object();
-    dev_list_properties["target"] = Json{{"type", "string"}, {"enum", Json::array({"native", "viewer", "all"})}};
-    dev_list_properties["managed_home"] = Json{{"type", "string"}};
-    result.push_back(tool("dev_list", "List installed native plugins and viewers through streamfind-dev.",
-                          dev_list_properties, Json::array()));
-    Json dev_inspect_properties = Json::object();
-    dev_inspect_properties["package"] = Json{{"type", "string"}};
-    dev_inspect_properties["target"] = Json{{"type", "string"}, {"enum", Json::array({"native", "viewer"})}};
-    dev_inspect_properties["managed_home"] = Json{{"type", "string"}};
-    result.push_back(tool("dev_inspect", "Inspect a packaged native plugin or viewer without loading its code.",
-                          dev_inspect_properties, Json::array({"package"})));
-    result.push_back(tool("dev_task_status", "Read the status and bounded output of an asynchronous developer command.",
-                          Json{{"task_id", {{"type", "string"}}}}, Json::array({"task_id"})));
-    result.push_back(tool("dev_task_cancel", "Request cancellation of an asynchronous developer command.",
-                          Json{{"task_id", {{"type", "string"}}}}, Json::array({"task_id"})));
-    result.push_back(tool("dev_plugin_create", "Create a custom native plugin project through streamfind-dev.",
-                          Json{{"name", {{"type", "string"}}}, {"workspace", {{"type", "string"}}}},
-                          Json::array({"name"})));
-    result.push_back(tool("dev_plugin_add_operation", "Add an operation to a custom native plugin project through streamfind-dev.",
-                          Json{{"name", {{"type", "string"}}}, {"plugin", {{"type", "string"}}}},
-                          Json::array({"name", "plugin"})));
-    const auto dev_plugin_path = Json{{"plugin", {{"type", "string"}}},
-                                      {"sdk", {{"type", "string"}}},
-                                      {"build", {{"type", "string"}}},
-                                      {"async", {{"type", "boolean"}}}};
-    for (const auto *name : {"dev_plugin_build", "dev_plugin_test", "dev_plugin_validate", "dev_plugin_package"})
-        result.push_back(tool(name, "Run the corresponding native plugin development command through streamfind-dev.",
-                              dev_plugin_path, Json::array({"plugin", "sdk"})));
-    result.push_back(tool("dev_plugin_rebuild", "Rebuild a native plugin from retained source against the selected SDK.",
-                          dev_plugin_path, Json::array({"plugin", "sdk"})));
-    result.push_back(tool("dev_plugin_install", "Install a validated native plugin package through streamfind-dev.",
-                          Json{{"package", {{"type", "string"}}}, {"managed_home", {{"type", "string"}}}},
-                          Json::array({"package"})));
-    result.push_back(tool("dev_plugin_activate", "Activate an installed native plugin version through streamfind-dev.",
-                          Json{{"id", {{"type", "string"}}}, {"version", {{"type", "string"}}}},
-                          Json::array({"id"})));
-    result.push_back(tool("dev_viewer_install", "Install a validated viewer package through streamfind-dev.",
-                          Json{{"package", {{"type", "string"}}}, {"managed_home", {{"type", "string"}}}},
-                          Json::array({"package"})));
-    result.push_back(tool("dev_viewer_activate", "Activate an installed viewer version through streamfind-dev.",
-                          Json{{"id", {{"type", "string"}}}, {"version", {{"type", "string"}}}},
-                          Json::array({"id"})));
-    result.push_back(tool("dev_viewer_create", "Create an independently buildable viewer project through streamfind-dev.",
-                          Json{{"name", {{"type", "string"}}}, {"contract", {{"type", "string"}}}, {"workspace", {{"type", "string"}}}},
-                          Json::array({"name", "contract"})));
-    const auto dev_viewer_path = Json{{"viewer", {{"type", "string"}}},
-                                      {"async", {{"type", "boolean"}}}};
-    for (const auto *name : {"dev_viewer_build", "dev_viewer_test", "dev_viewer_validate", "dev_viewer_package"})
-        result.push_back(tool(name, "Run the corresponding viewer development command through streamfind-dev.",
-                              dev_viewer_path, Json::array({"viewer"})));
-
-    // Core project commands are catalogue entries, but their shared project
-    // scope is enforced by the MCP dispatcher rather than by an ontology
-    // operation schema. Keep tools/list truthful for clients that construct
-    // calls from the advertised JSON Schema.
-    const auto schema = [](Json properties, Json required) {
-        return Json{{"type", "object"}, {"properties", std::move(properties)}, {"required", std::move(required)}};
-    };
-    const Json project_path = {{"type", "string"}, {"description", "Path to the .sf project folder."}};
-    const Json operation_instance_reference = {
-        {"type", "integer"},
-        {"description", "Integer identifier of a workflow operation node."}};
-    const Json project_path_schema = schema(Json{{"project_path", project_path}}, Json::array({"project_path"}));
-    const Json workflow_execution_schema = schema(
-        Json{{"project_path", project_path},
-             {"operation_instance", {{"type", "integer"},
-                                     {"description", "When supplied, return the durable status for this integer workflow node ID; otherwise return workflow status."}}}},
-        Json::array({"project_path"}));
-    const Json execution_mode = {{"type", "string"}, {"enum", {"detailed", "pipeline"}},
-                                {"default", "detailed"},
-                                {"description", "Result publication mode. detailed publishes each node result immediately; pipeline retains node results during execution and publishes them together when the run ends. Both modes retain results for inspection."}};
-    const Json run_workflow_schema = schema(
-        Json{{"project_path", project_path}, {"execution_mode", execution_mode}},
-        Json::array({"project_path"}));
-    const Json transition_execution_schema = schema(
-        Json{{"project_path", project_path},
-             {"status", {{"type", "string"}, {"enum", {"running", "cancelling", "cancelled"}}}},
-             {"execution_mode", execution_mode}},
-        Json::array({"project_path", "status"}));
-    const Json workflow_metadata_schema = Json{{"type", "object"}, {"additionalProperties", true},
-        {"required", Json::array({"name", "description"})},
-        {"properties", Json{{"name", Json{{"type", "string"}, {"minLength", 1}}},
-                             {"description", Json{{"type", "string"}, {"minLength", 1}}}}},
-        {"description", "Metadata belonging to the saved workflow definition, including its name and description. Replacing this object changes workflow.metadata only, not operations or connections."}};
-    const Json retry_policy_schema = Json{{"type", "object"}, {"additionalProperties", false},
-        {"description", "Optional policy for failed scheduled workflow runs. max_retries counts additional attempts after the first failure; zero disables retries. Retries wait retry_delay_seconds between attempts. Cancelled or interrupted runs are not retried and suspend scheduling."},
-        {"required", Json::array({"max_retries", "retry_delay_seconds"})},
-        {"properties", Json{
-            {"max_retries", Json{{"type", "integer"}, {"minimum", 0},
-                {"description", "Number of additional attempts after the initial scheduled run fails. Use 0 to disable retries."}}},
-            {"retry_delay_seconds", Json{{"type", "integer"}, {"minimum", 1},
-                {"description", "Positive delay in seconds before each retry attempt."}}}}}};
-    const Json trigger_schema = Json{{"oneOf", Json::array({
-        Json{{"type", "object"}, {"additionalProperties", false},
-             {"description", "Run on a fixed interval. The first automatic run is due after this period. Missed interval deadlines coalesce while another run is active."},
-             {"required", Json::array({"type", "seconds"})},
-             {"properties", Json{{"type", Json{{"const", "interval"}, {"description", "Select fixed-interval scheduling."}}},
-                                  {"seconds", Json{{"type", "integer"}, {"minimum", 1},
-                                      {"description", "Interval period in seconds; must be a positive integer."}}}}}},
-        Json{{"type", "object"}, {"additionalProperties", false},
-             {"description", "Run immediately when scheduling is activated and again after each successful run plus this delay. If failures exhaust retry_policy, this trigger is suspended until settings are changed."},
-             {"required", Json::array({"type", "delay_seconds"})},
-             {"properties", Json{{"type", Json{{"const", "after_completion"}, {"description", "Select scheduling after successful workflow completion."}}},
-                                  {"delay_seconds", Json{{"type", "integer"}, {"minimum", 0},
-                                      {"description", "Delay in seconds after a successful scheduled run before the next run; zero means immediately."}}}}}}})},
-        {"description", "Choose exactly one trigger object: interval with seconds, or after_completion with delay_seconds."}};
-    const Json scheduler_settings_schema = Json{{"type", "object"}, {"additionalProperties", false},
-        {"description", "The complete scheduler settings object. This is the same object shown in the project settings UI and accepted by the CLI scheduler set command. Replace it as a whole; do not include configuration_schema_version, configuration_revision, schedules, workflow_id, or schedule IDs."},
-        {"required", Json::array({"enabled", "execution_mode", "trigger"})},
-        {"properties", Json{
-            {"enabled", Json{{"type", "boolean"}, {"default", false},
-                {"description", "Required boolean. Enables or disables automatic scheduling for this project's single saved workflow. Newly created projects default to false. A manual run remains available when disabled."}}},
-            {"execution_mode", Json{{"type", "string"}, {"enum", {"detailed", "pipeline"}}, {"default", "detailed"},
-                {"description", "Execution mode used by scheduled runs. detailed publishes node results during execution; pipeline publishes results when the workflow run ends."}}},
-            {"trigger", trigger_schema},
-            {"retry_policy", retry_policy_schema}}},
-        {"examples", Json::array({Json{{"enabled", true}, {"execution_mode", "detailed"},
-            {"trigger", Json{{"type", "interval"}, {"seconds", 300}}},
-            {"retry_policy", Json{{"max_retries", 3}, {"retry_delay_seconds", 30}}}}})}};
-    const Json create_schema = schema(Json{{"project_path", project_path},
-                                           {"workflow_metadata", workflow_metadata_schema}},
-                                      Json::array({"project_path"}));
-    const Json workflow_schema = schema(Json{{"project_path", project_path}, {"workflow", {{"type", "object"}}}},
-                                        Json::array({"project_path"}));
-    const Json set_workflow_schema = schema(Json{{"project_path", project_path},
-        {"workflow", Json{{"type", "object"},
-            {"required", Json::array({"schema_version", "definition_revision", "operations", "connections"})},
-            {"properties", Json{{"definition_revision", Json{{"type", "integer"},
-                {"minimum", 1}, {"description", "Concurrency revision returned by get_workflow. Saving fails if another client has changed the workflow since this revision."}}}}},
-            {"additionalProperties", true}}}},
-                                            Json::array({"project_path", "workflow"}));
-    const Json add_operation_schema = schema(
-        Json{{"project_path", project_path},
-             {"operation", {{"type", "string"}}}, {"parameters", {{"type", "object"}}},
-             {"inputs", {{"type", "object"}}}, {"position", {{"type", "object"}}}},
-        Json::array({"project_path", "operation"}));
-    const Json connect_operations_schema = schema(
-        Json{{"project_path", project_path}, {"source_operation", operation_instance_reference},
-             {"source_port", {{"type", "string"}}}, {"target_operation", operation_instance_reference},
-             {"target_port", {{"type", "string"}}}},
-        Json::array({"project_path", "source_operation", "source_port", "target_operation", "target_port"}));
-    const Json result_filter_schema = {
-        {"type", "object"},
-        {"properties", Json{
-            {"column", {{"type", "string"}}},
-            {"operator", {{"type", "string"},
-                          {"enum", {"eq", "neq", "gt", "gte", "lt", "lte", "between", "in", "is_null", "is_not_null"}}}},
-            {"value", Json::object()}, {"min", Json::object()}, {"max", Json::object()},
-            {"values", {{"type", "array"}}}}},
-        {"required", Json::array({"column"})}};
-    const Json request_result_schema = schema(
-        Json{{"project_path", project_path}, {"result_id", {{"type", "string"}, {"description", "Exact published result identifier."}}},
-             {"operation", {{"type", "string"}, {"description", "Canonical producer operation identifier."}}},
-             {"operation_instance", {{"type", "integer"}, {"description", "Integer workflow node ID that produced the result."}}},
-             {"output_port", {{"type", "string"}, {"description", "Output contract or semantic port identifier."}}},
-             {"workflow_revision", {{"type", "integer"}}},
-             {"include_data", {{"type", "boolean"}, {"description", "Return the JSON payload or bounded table rows for exactly one selected result."}}},
-             {"columns", {{"type", "array"}, {"items", {{"type", "string"}}},
-                          {"minItems", 1}, {"description", "Arrow table result columns to return. Required when include_data is true for a table result."}}},
-             {"filters", {{"type", "array"}, {"items", result_filter_schema}}},
-             {"limit", Json{{"type", "integer"}, {"minimum", 1}, {"maximum", 10000}}},
-             {"offset", Json{{"type", "integer"}, {"minimum", 0}}}},
-        Json::array({"project_path"}));
-    for (auto &entry : result) {
-        const auto name = entry.value("name", "");
-        if (name == "create") entry["inputSchema"] = create_schema;
-        else if (name == "describe" || name == "connect" || name == "validate" ||
-            name == "get_project_plugins" ||
-            name == "get_workflow_metadata" ||
-            name == "get_workflow" || name == "create_workflow_execution" ||
-            name == "get_execution" || name == "list_executions" ||
-            name == "cancel_execution" ||
-            name == "get_audit_trail" || name == "get_result_inventory" ||
-            name == "get_current_result_inventory" || name == "close")
-            entry["inputSchema"] = project_path_schema;
-        else if (name == "get_scheduler_settings") entry["inputSchema"] = schema(
-            Json{{"project_path", Json{{"type", "string"},
-                {"description", "Path to the .sf project whose scheduler settings should be read. The project must be open or accessible to the running service."}}}},
-            Json::array({"project_path"}));
-        else if (name == "get_scheduler_state") entry["inputSchema"] = schema(
-            Json{{"project_path", project_path},
-                 {"history_limit", Json{{"type", "integer"}, {"minimum", 1}, {"maximum", 1000},
-                     {"default", 100}, {"description", "Maximum number of newest run-history entries to return."}}},
-                 {"history_offset", Json{{"type", "integer"}, {"minimum", 0}, {"default", 0},
-                     {"description", "Zero-based offset into run history ordered newest first. Increase by history_limit to fetch older pages."}}}},
-            Json::array({"project_path"}));
-        else if (name == "set_scheduler_settings") entry["inputSchema"] = schema(
-            Json{{"project_path", project_path}, {"scheduler_settings", scheduler_settings_schema},
-                 {"configuration_revision", Json{{"type", "integer"}, {"minimum", 1},
-                    {"description", "Current configuration_revision returned by get_scheduler_settings. Stale revisions are rejected."}}}},
-            Json::array({"project_path", "scheduler_settings", "configuration_revision"}));
-        else if (name == "set_workflow_metadata") entry["inputSchema"] = schema(
-            Json{{"project_path", project_path}, {"workflow_metadata", workflow_metadata_schema},
-                 {"definition_revision", Json{{"type", "integer"}, {"minimum", 1},
-                    {"description", "Current definition_revision returned by get_workflow; stale revisions are rejected."}}}},
-            Json::array({"project_path", "workflow_metadata", "definition_revision"}));
-        else if (name == "resolve_operation_inputs") entry["inputSchema"] = schema(
-            Json{{"project_path", project_path},
-                 {"operation_id", operation_instance_reference}},
-            Json::array({"project_path", "operation_id"}));
-        else if (name == "copy") entry["inputSchema"] = schema(
-            Json{{"project_path", project_path},
-                 {"destination_project_path", {{"type", "string"}}}},
-            Json::array({"project_path", "destination_project_path"}));
-        else if (name == "set_workflow") entry["inputSchema"] = set_workflow_schema;
-        else if (name == "validate_workflow") entry["inputSchema"] = workflow_schema;
-        else if (name == "add_operation") entry["inputSchema"] = add_operation_schema;
-        else if (name == "connect_operations") entry["inputSchema"] = connect_operations_schema;
-        else if (name == "request_result") entry["inputSchema"] = request_result_schema;
-        else if (name == "run_workflow") entry["inputSchema"] = run_workflow_schema;
-        else if (name == "transition_execution") entry["inputSchema"] = transition_execution_schema;
-        else if (name == "get_workflow_execution") entry["inputSchema"] = workflow_execution_schema;
-
-        if (name == "create") {
-            entry["description"] = "Create a new .sf project workspace and its initial empty workflow. Optionally supply workflow_metadata for the workflow's name and description. Project configuration is initialized with scheduler settings disabled.";
-            entry["_meta"]["streamfind"]["guidance"] = "Call create once with project_path. Use workflow_metadata for the saved workflow's name and description. Use get_project_configuration or get_scheduler_settings to inspect project settings; scheduler settings are initialized Off.";
-        } else if (name == "add_operation") {
-            entry["description"] = "Add one configured operation node to the persisted workflow graph. The service assigns the next integer node ID automatically.";
-            entry["_meta"]["streamfind"]["guidance"] = "The node ID is assigned as one greater than the highest integer ID already in the workflow. Add every node with its final parameters before connecting typed ports. Use get_operation to inspect the operation schema.";
-        } else if (name == "connect_operations") {
-            entry["description"] = "Connect one operation output port to another operation input port in the persisted workflow graph.";
-            entry["_meta"]["streamfind"]["guidance"] = "Use exact operation instance ids and semantic port ids. Connect all required inputs before validation.";
-        } else if (name == "set_workflow") {
-            entry["description"] = "Replace the complete saved workflow definition, including workflow metadata, operations, and typed connections.";
-            entry["_meta"]["streamfind"]["guidance"] = "Read the latest workflow with get_workflow and preserve its definition_revision in the submitted workflow. A stale revision is rejected; reload and reconcile before retrying. For a metadata-only edit, use set_workflow_metadata so the operation graph is not resubmitted.";
-        } else if (name == "get_scheduler_settings") {
-            entry["description"] = "Read the complete scheduler settings for a project's single saved workflow. Returns scheduler_settings (enabled, execution_mode, one trigger, and optional retry_policy) plus configuration_revision. Use this tool before setting or changing automatic scheduling; the project starts with scheduling disabled. This does not read or modify workflow nodes.";
-            entry["_meta"]["streamfind"]["guidance"] = "Use the returned scheduler_settings object as the canonical payload for both the app and CLI. Pass its configuration_revision unchanged to set_scheduler_settings. interval runs first after the configured period; after_completion runs immediately when activated, then after each successful run plus delay_seconds. The scheduler never overlaps runs; missed interval deadlines coalesce to one pending run. Workflow watcher, condition, and loop behavior belongs in workflow nodes.";
-        } else if (name == "get_scheduler_state") {
-            entry["description"] = "Read the project's scheduler runtime status, recent trigger occurrences, and a page of run history. Use get_scheduler_settings to read configuration or set_scheduler_settings to change it.";
-            entry["_meta"]["streamfind"]["guidance"] = "Returns scheduler (null when no runtime record exists, otherwise one project's status), occurrences, run_history, history_limit, and history_offset. Run history is ordered newest first; increase history_offset by history_limit to fetch older pages. history_limit defaults to 100 and must be 1..1000. Inspect lifecycle, next_due, active launch, retries, diagnostics, and terminal outcomes here. This tool is read-only.";
-        } else if (name == "set_scheduler_settings") {
-            entry["description"] = "Replace the project's complete scheduler settings object in project.duckdb. Supply scheduler_settings and the current configuration_revision returned by get_scheduler_settings. The setter validates the full object and rejects stale revisions.";
-            entry["_meta"]["streamfind"]["guidance"] = "First call get_scheduler_settings. Preserve the complete scheduler_settings object and edit only the desired fields, then pass the returned configuration_revision unchanged. Required fields: enabled (boolean), execution_mode (detailed|pipeline), and trigger (exactly {type: interval, seconds: positive integer} or {type: after_completion, delay_seconds: nonnegative integer}). Optional retry_policy is {max_retries: nonnegative integer, retry_delay_seconds: positive integer}; max_retries counts attempts after the initial failed scheduled run, and zero disables retries. Retry policy applies to scheduled failures with either trigger. Cancelled or interrupted runs are not retried and suspend scheduling; resaving settings reactivates it. Settings may be saved during a scheduled occurrence: that occurrence and its bounded retries keep the definition they started with, and the replacement takes effect after its final outcome. Disabling stops future automatic admissions while the active run finishes. Do not include configuration_schema_version, configuration_revision, schedules, workflow_id, or schedule IDs inside scheduler_settings. IDs are managed internally. Saving replaces the whole scheduler settings object. Scheduling is disabled by default; enabled=false does not change the workflow. A project never runs two workflow executions concurrently. Use workflow tools to edit nodes; use this tool only for run timing and execution mode.";
-        } else if (name == "get_workflow_metadata") {
-            entry["description"] = "Read metadata attached to the saved workflow definition, including its name and description.";
-        } else if (name == "set_workflow_metadata") {
-            entry["description"] = "Replace only metadata on the saved workflow definition, such as its name and description. Operations and connections are preserved.";
-            entry["_meta"]["streamfind"]["guidance"] = "Call get_workflow immediately before this tool and pass its definition_revision. Supply the complete workflow_metadata object, including name and description. The update is revision-checked and preserves operations, connections, layout, and workflow result provenance.";
-        } else if (name == "get_workflow") {
-            entry["description"] = "Read the complete saved workflow definition, including metadata, operations, connections, and definition_revision.";
-        } else if (name == "validate_workflow") {
-            entry["description"] = "Validate the persisted operation graph and its parameters without executing it.";
-            entry["_meta"]["streamfind"]["guidance"] = "Call after adding and connecting nodes; fix every validation error before run_workflow.";
-        } else if (name == "run_workflow") {
-            entry["description"] = "Execute the persisted connected operation graph. Both execution modes retain every completed node result for inspection after the run.";
-            entry["_meta"]["streamfind"]["guidance"] = "Call only after validate_workflow succeeds. Use execution_mode=detailed to publish results as each node completes, or execution_mode=pipeline to publish retained results together when the run ends. Omit execution_mode to use detailed. Then inspect get_result_inventory and request_result.";
-        } else if (name == "run_operation") {
-            entry["description"] = "Submit one operation to the service runtime and return immediately with a run ID. The service owns execution and result publication after the MCP call returns.";
-            entry["_meta"]["streamfind"]["guidance"] = "Use the returned operation_instance with get_workflow_execution to poll queued, running, cancelling, completed, failed, or cancelled state. Then inspect get_result_inventory for published outputs.";
-        } else if (name == "get_workflow_execution") {
-            entry["description"] = "Get service runtime status. Supply operation_instance to inspect a direct operation run; omit it to inspect the workflow run.";
-            entry["_meta"]["streamfind"]["guidance"] = "The service retains the latest operation status for the project session and returns worker metadata when available. Poll until a terminal state, then inspect results.";
-        } else if (name == "request_result") {
-            entry["description"] = "Select one published operation output, optionally returning its JSON payload or bounded table rows.";
-            entry["_meta"]["streamfind"]["guidance"] = "First call without include_data to discover candidates and inspect the schema. Then select one result. For table results, specify the columns you need; optional filters use the shared service query operators and are independent of the table's plugin.";
-        }
-    }
+        return name == "create_workflow_execution" || name == "get_execution" ||
+               name == "list_executions";
+    }), result.end());
     return result;
 }
-
 const char *command(const std::string &name) {
-    static const std::array commands = {
-        "create", "describe", "validate", "get_project_plugins",
-        "get_workflow_metadata", "set_workflow_metadata",
-        "get_scheduler_settings", "set_scheduler_settings", "get_scheduler_state",
-        "get_workflow", "get_workflow_execution", "transition_execution", "cancel_execution", "set_workflow", "validate_workflow",
-        "run_workflow",
-        "get_audit_trail", "copy", "close",
-        "add_operation", "connect_operations", "get_result_inventory", "get_current_result_inventory",
-        "request_result", "resolve_operation_inputs",
-
-    };
-    return std::find(commands.begin(), commands.end(), name) == commands.end() ? nullptr : name.c_str();
+    const auto entries = streamfind::catalogue::entries_json();
+    if (!entries) return nullptr;
+    const auto available_tools = tools();
+    const auto advertised = std::find_if(available_tools.begin(), available_tools.end(),
+        [&name](const Json &tool) { return tool.value("name", std::string{}) == name; });
+    if (advertised == available_tools.end()) return nullptr;
+    const auto semantic_command = std::find_if(entries->begin(), entries->end(),
+        [&name](const Json &entry) {
+            return entry.value("kind", std::string{}) == "command" &&
+                   entry.value("mcp", Json::object()).value("name", std::string{}) == name;
+        });
+    return semantic_command == entries->end() ? nullptr : name.c_str();
 }
 
 std::string interface_guidance() {
@@ -514,9 +142,11 @@ std::string interface_guidance() {
         "the resulting parameter object. Do not infer dependencies from operation order "
         "or create next-operation edges.\n\n"
         "Workflow metadata is descriptive and is edited independently with get_workflow_metadata/set_workflow_metadata; the setter preserves operations and connections and requires the current definition_revision. Project identity and capabilities are derived by describe; project-specific runtime settings belong in project configuration. Scheduler settings are edited with get_scheduler_settings/set_scheduler_settings, persisted in project.duckdb, and protected by configuration_revision. Scheduling is opt-in and disabled by default. The canonical scheduler_settings object is shared by the app, CLI, and MCP; it contains enabled, execution_mode, trigger, and optional retry_policy, with no schedules array or caller-supplied IDs. The scheduler decides when a workflow run starts; conditional and loop behavior belongs to workflow nodes. Use set_workflow only when changing the complete workflow definition. "
+        "The MCP process does not start the service on launch. Call ensure_service when a service-dependent tool needs a running service; it reuses the healthy package-scoped service or starts one, unless STREAMFIND_SERVICE_ENDPOINT selects an endpoint, in which case it only checks that endpoint. Catalogue discovery tools can be used before the service is running. "
         "Recommended agent workflow: call tools/list to discover callable MCP tools and "
         "schemas; create or describe a project; discover canonical operations with get_operations "
-        "and inspect their full schemas with get_operation; use add_operation and "
+        "and inspect their full schemas with get_operation; call any standalone operation through "
+        "run_operation using its ID and an arguments object matching that schema; use add_operation and "
         "connect_operations (or set_workflow for an atomic graph replacement); call "
         "validate_workflow; call get_workflow to confirm the saved graph; call run_workflow; "
         "then inspect the returned operation results, get_result_inventory, "
@@ -530,15 +160,6 @@ std::string interface_guidance() {
         "project tool call carries project_path, and no connect or method session is needed.";
 }
 
-std::string tool_description(const Json &entry, const std::string &fallback) {
-    std::string description = entry.value("label", fallback) + ": " + entry.value("definition", fallback);
-    const auto guidance = entry.at("interface").value("guidance", "");
-    if (!guidance.empty()) description += " Guidance: " + guidance;
-    const auto model = entry.at("interface").value("invocation_model", "");
-    if (!model.empty()) description += " Invocation model: " + model + ".";
-    return description;
-}
-
 Json operation_result(const Json &value) {
     // MCP returns a bounded text/metadata fallback only. The persisted
     // visualization artifact remains the rich-rendering contract owned by the
@@ -550,17 +171,53 @@ Json operation_result(const Json &value) {
 Json workflow_result(const Json &value) {
     return {{"content", Json::array({{{"type", "text"}, {"text", value.dump()}}})}};
 }
+
+Json tool_error(const std::exception &error) {
+    Json result{{"isError", true},
+                {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}};
+    const auto *service_error = dynamic_cast<const service::ServiceHttpError *>(&error);
+    if (service_error != nullptr) {
+        const auto &body = service_error->response_body();
+        Json details{{"http_status", service_error->status_code()},
+                     {"message", error.what()}};
+        for (const auto *field : {"code", "expected_revision", "current_revision"})
+            if (body.is_object() && body.contains(field)) details[field] = body.at(field);
+        result["structuredContent"] = std::move(details);
+    }
+    return result;
 }
 
-Session::Session(const OperationRegistry &operations, DependencyList dependencies,
-                 DependencyInstaller installer, std::filesystem::path worker_executable,
+Json first_table_row(const Json &table) {
+    if (!table.is_object() || !table.contains("columns") ||
+        !table.at("columns").is_object())
+        throw Error(ErrorCode::SchemaMismatch,
+                    "shared command returned an invalid one-row table");
+    Json row = Json::object();
+    for (auto column = table.at("columns").begin();
+         column != table.at("columns").end(); ++column) {
+        if (!column.value().is_array() || column.value().empty()) continue;
+        row[column.key()] = column.value().front();
+    }
+    return row;
+}
+
+Json workflow_metadata_value(const Json &table) {
+    const auto row = first_table_row(table);
+    if (!row.contains("metadata") || !row.at("metadata").is_string())
+        throw Error(ErrorCode::SchemaMismatch,
+                    "shared workflow metadata command returned no serialized metadata");
+    return Json::parse(row.at("metadata").get<std::string>());
+}
+}
+
+Session::Session(const OperationRegistry &operations, std::filesystem::path worker_executable,
                  std::filesystem::path worker_configuration,
-                 WorkflowDemoDirectories workflow_demo_directories,
-                 DevelopmentInvoker development_invoker)
-    : operations_(operations), dependencies_(std::move(dependencies)), installer_(std::move(installer)),
-      worker_executable_(std::move(worker_executable)), worker_configuration_(std::move(worker_configuration)),
-      workflow_demo_directories_(std::move(workflow_demo_directories)),
-      development_invoker_(std::move(development_invoker)) {}
+                 DevelopmentInvoker development_invoker,
+                 ServiceEnsurer service_ensurer)
+    : operations_(operations), worker_executable_(std::move(worker_executable)),
+      worker_configuration_(std::move(worker_configuration)),
+      development_invoker_(std::move(development_invoker)),
+      service_ensurer_(std::move(service_ensurer)) {}
 
 Json Session::handle(const Json &request) {
     const auto id = request.value("id", Json(nullptr));
@@ -584,25 +241,37 @@ Json Session::handle(const Json &request) {
                     {"result", detail::operation_result(development_invoker_(name, arguments))}};
         } catch (const std::exception &error) {
             return {{"jsonrpc", "2.0"}, {"id", id},
-                    {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
+                    {"result", detail::tool_error(error)}};
+        }
+    }
+    if (name == "ensure_service") {
+        try {
+            if (!service_ensurer_)
+                throw std::runtime_error("service lifecycle is unavailable in this MCP session");
+            return {{"jsonrpc", "2.0"}, {"id", id},
+                    {"result", detail::operation_result(service_ensurer_())}};
+        } catch (const std::exception &error) {
+            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::tool_error(error)}};
         }
     }
     if (name == "list_workflow_demos") {
-        const auto directories = workflow_demo_directories_ ? workflow_demo_directories_()
-                                                             : std::vector<std::filesystem::path>{};
+        const auto result = api::run(api::ProjectCommand::list_workflow_demos,
+                                     Json::object(), operations_);
         return {{"jsonrpc", "2.0"}, {"id", id},
-                {"result", detail::operation_result(detail::workflow_demos(operations_, directories))}};
+                {"result", detail::operation_result(result)}};
     }
     if (name == "get_dependencies") {
-        if (!dependencies_) return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(Json{{"dependencies", Json::array()}})}};
-        return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(dependencies_())}};
+        const auto result = api::run(api::ProjectCommand::get_dependencies,
+                                     Json::object(), operations_);
+        return {{"jsonrpc", "2.0"}, {"id", id},
+                {"result", detail::operation_result(result)}};
     }
     if (name == "install_dependencies") {
-        if (!installer_) throw Error(ErrorCode::MethodExecution, "dependency installation is unavailable");
         const auto arguments = request.at("params").value("arguments", Json::object());
-        if (!arguments.value("allow_network", false))
-            throw Error(ErrorCode::InvalidArgument, "install_dependencies requires allow_network=true");
-        return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(installer_(arguments))}};
+        const auto result = api::run(api::ProjectCommand::install_dependencies,
+                                     arguments, operations_);
+        return {{"jsonrpc", "2.0"}, {"id", id},
+                {"result", detail::operation_result(result)}};
     }
     if (name == "connect") {
         try {
@@ -615,91 +284,26 @@ Json Session::handle(const Json &request) {
                             {"endpoint", attachment.endpoint}};
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"content", Json::array({{{"type", "text"}, {"text", Json{{{"status", "finished"}, {"info", "Project connected successfully."}}}.dump()}}})}}}};
         } catch (const std::exception &error) {
-            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
+            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::tool_error(error)}};
         }
     }
     if (name == "get_plugins" || name == "get_modules" || name == "get_operations" || name == "get_operation" || name == "run_operation") {
         const auto arguments = request.at("params").value("arguments", Json::object());
-        const auto entries = streamfind::catalogue::entries_json();
         try {
             if (name == "run_operation") {
-                const auto operation_id = arguments.at("operation").get<std::string>();
-                if (!operations_.find(operation_id)) throw Error(ErrorCode::InvalidArgument, "operation not found: " + operation_id);
-                const auto project_path = path_from_utf8(arguments.at("project_path").get<std::string>());
-                auto operation_arguments = arguments.value("arguments", Json::object());
-                const auto operation_instance = arguments.contains("operation_instance")
-                    ? detail::operation_instance_id(arguments.at("operation_instance")) : std::string{};
-                const auto inputs = arguments.value("inputs", Json(nullptr));
-                const auto attachment = service::attach_project(project_path);
-                const auto workflow = service::get_workflow(attachment);
-                const auto effective_instance = detail::resolve_operation_instance(
-                    workflow, operation_id, operation_instance);
-                if (operation_arguments.empty() && workflow.is_object()) {
-                    for (const auto &node : workflow.value("operations", Json::array())) {
-                        const auto node_id = node.value("id", Json(nullptr));
-                        const auto matches_instance = node_id.is_string()
-                            ? node_id.get<std::string>() == effective_instance
-                            : node_id.is_number_integer() &&
-                              std::to_string(node_id.get<int>()) == effective_instance;
-                        if (matches_instance) {
-                            operation_arguments = node.value("parameters", Json::object());
-                            break;
-                        }
-                    }
-                }
-                auto accepted = service::start_operation(attachment, operation_id,
-                                                         operation_arguments,
-                                                         effective_instance, inputs);
-                accepted["message"] = "Operation accepted by the service. Poll get_workflow_execution with this operation_instance for status, then inspect get_result_inventory.";
+                const auto accepted = api::run(api::ProjectCommand::run_operation,
+                                                arguments, operations_);
                 return {{"jsonrpc", "2.0"}, {"id", id},
-                        {"result", detail::operation_result(std::move(accepted))}};
+                        {"result", detail::operation_result(accepted)}};
             }
-            const auto result = streamfind::catalogue::query_operations(name, arguments);
+            const auto result = api::run(api::command_from_string(name),
+                                         arguments, operations_);
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"content", Json::array({{{"type", "text"}, {"text", result.dump()}}})}}}};
         } catch (const std::exception &error) {
-            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
+            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::tool_error(error)}};
         }
     }
     const auto command = detail::command(name);
-    const auto operation = operations_.find(name);
-    if (!command && operation) {
-        const auto arguments = request.at("params").value("arguments", Json::object());
-        try {
-            if (!arguments.contains("project_path")) {
-                throw Error(ErrorCode::InvalidArgument, "Plugin operations require project_path");
-            }
-            const auto project_path = path_from_utf8(arguments.at("project_path").get<std::string>());
-            const auto attachment = service::attach_project(project_path);
-            const auto workflow = service::get_workflow(attachment);
-            Json parameters = arguments;
-            parameters.erase("project_path");
-            parameters.erase("plugin");
-            const auto inputs = parameters.value("inputs", Json(nullptr));
-            const auto operation_instance = parameters.contains("operation_instance")
-                ? detail::operation_instance_id(parameters.at("operation_instance")) : std::string{};
-            parameters.erase("inputs");
-            parameters.erase("operation_instance");
-            const auto effective_instance = detail::resolve_operation_instance(
-                workflow, name, operation_instance);
-            if (parameters.empty() && workflow.is_object()) {
-                for (const auto &node : workflow.value("operations", Json::array())) {
-                    const auto node_id = node.value("id", Json(nullptr));
-                    const auto matches_instance = node_id.is_string()
-                        ? node_id.get<std::string>() == effective_instance
-                        : node_id.is_number_integer() &&
-                          std::to_string(node_id.get<int>()) == effective_instance;
-                    if (matches_instance) {
-                        parameters = node.value("parameters", Json::object());
-                        break;
-                    }
-                }
-            }
-            auto accepted = service::start_operation(attachment, name, parameters,
-                                                     effective_instance, inputs);
-            accepted["message"] = "Operation accepted by the service. Poll get_workflow_execution with this operation_instance for status, then inspect get_result_inventory.";
-            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(std::move(accepted))}};
-        } catch (const std::exception &error) { return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}}; }
-    }
 
     if (name == "validate_workflow" || name == "set_workflow") {
         try {
@@ -714,7 +318,7 @@ Json Session::handle(const Json &request) {
                 api::command_from_string(name), arguments, operations_);
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"content", Json::array({{{"type", "text"}, {"text", result.dump()}}})}}}};
         } catch (const std::exception &error) {
-            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
+            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::tool_error(error)}};
         }
     }
     if (name == "run_workflow") {
@@ -726,7 +330,7 @@ Json Session::handle(const Json &request) {
                 api::command_from_string(name), arguments, operations_);
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::workflow_result(response)}};
         } catch (const std::exception &error) {
-            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
+            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::tool_error(error)}};
         }
     }
     if (name == "create" || name == "describe" || name == "validate" ||
@@ -740,17 +344,19 @@ Json Session::handle(const Json &request) {
             const auto project_path = arguments.at("project_path").get<std::string>();
             if (name == "get_scheduler_settings" || name == "set_scheduler_settings" ||
                 name == "get_scheduler_state") {
-                const auto result = api::run_scheduler_command(name, arguments);
+                const auto result = api::run(
+                    api::command_from_string(name), arguments, operations_);
                 return {{"jsonrpc", "2.0"}, {"id", id},
                         {"result", detail::operation_result(result)}};
             }
             if (name == "create") {
-                const auto attachment = service::create_project(
-                    path_from_utf8(project_path), arguments.value("workflow_metadata", Json::object()));
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_project(attachment))}};
+                const auto result = api::run(
+                    api::command_from_string(name), arguments, operations_);
+                return {{"jsonrpc", "2.0"}, {"id", id},
+                        {"result", detail::operation_result(detail::first_table_row(result))}};
             }
             if (name == "describe" || name == "get_project_plugins" ||
-                name == "validate") {
+                name == "validate" || name == "get_audit_trail") {
                 const auto shared_result = api::run(
                     api::command_from_string(name), arguments, operations_);
                 Json result = shared_result;
@@ -766,23 +372,15 @@ Json Session::handle(const Json &request) {
                 return {{"jsonrpc", "2.0"}, {"id", id},
                         {"result", detail::operation_result(result)}};
             }
-            const auto attachment = service::attach_project(path_from_utf8(project_path));
-            if (name == "get_workflow_metadata")
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_workflow(attachment).value("metadata", Json::object()))}};
-            if (name == "set_workflow_metadata") {
-                if (!arguments.contains("workflow_metadata") || !arguments.contains("definition_revision"))
-                    throw Error(ErrorCode::InvalidArgument, "Workflow metadata update requires workflow_metadata and definition_revision");
-                auto workflow = service::get_workflow(attachment);
-                if (workflow.value("definition_revision", 0) != arguments.at("definition_revision").get<int>())
-                    throw Error(ErrorCode::InvalidArgument, "Workflow definition revision is stale; call get_workflow and retry with the current revision");
-                workflow["metadata"] = arguments.at("workflow_metadata");
-                const auto saved = service::save_workflow(attachment, workflow);
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(saved.value("workflow", Json::object()).value("metadata", Json::object()))}};
+            if (name == "get_workflow_metadata" || name == "set_workflow_metadata") {
+                const auto shared_result = api::run(
+                    api::command_from_string(name), arguments, operations_);
+                return {{"jsonrpc", "2.0"}, {"id", id},
+                        {"result", detail::operation_result(
+                                       detail::workflow_metadata_value(shared_result))}};
             }
-            if (name == "get_audit_trail")
-                return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::get_audit_trail(attachment))}};
         } catch (const std::exception &error) {
-            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
+            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::tool_error(error)}};
         }
     }
     if (name == "add_operation" || name == "connect_operations") {
@@ -792,18 +390,17 @@ Json Session::handle(const Json &request) {
                 api::command_from_string(name), arguments, operations_);
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(saved)}};
         } catch (const std::exception &error) {
-            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
+            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::tool_error(error)}};
         }
     }
     if (name == "copy") {
         try {
             const auto arguments = request.at("params").value("arguments", Json::object());
-            const auto attachment = service::attach_project(path_from_utf8(arguments.at("project_path").get<std::string>()));
-            const auto result = service::copy_project(
-                attachment, path_from_utf8(arguments.at("destination_project_path").get<std::string>()));
+            const auto result = api::run(
+                api::command_from_string(name), arguments, operations_);
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(result)}};
         } catch (const std::exception &error) {
-            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
+            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::tool_error(error)}};
         }
     }
     if (name == "get_workflow_execution" || name == "transition_execution" ||
@@ -815,16 +412,18 @@ Json Session::handle(const Json &request) {
             return {{"jsonrpc", "2.0"}, {"id", id},
                     {"result", detail::operation_result(snapshot)}};
         } catch (const std::exception &error) {
-            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
+            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::tool_error(error)}};
         }
     }
     if (name == "close") {
         try {
             const auto arguments = request.at("params").value("arguments", Json::object());
-            const auto attachment = service::attach_project(path_from_utf8(arguments.at("project_path").get<std::string>()));
-            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::operation_result(service::close_project(attachment))}};
+            const auto result = api::run(
+                api::command_from_string(name), arguments, operations_);
+            return {{"jsonrpc", "2.0"}, {"id", id},
+                    {"result", detail::operation_result(result)}};
         } catch (const std::exception &error) {
-            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
+            return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::tool_error(error)}};
         }
     }
     if (name == "get_workflow" || name == "get_result_inventory" ||
@@ -832,81 +431,13 @@ Json Session::handle(const Json &request) {
         name == "resolve_operation_inputs") {
         try {
             const auto arguments = request.at("params").value("arguments", Json::object());
-            if (name != "request_result") {
-                const auto result = api::run(
-                    api::command_from_string(name), arguments, operations_);
-                return {{"jsonrpc", "2.0"}, {"id", id},
-                        {"result", detail::operation_result(result)}};
-            }
-            const auto attachment = service::attach_project(path_from_utf8(arguments.at("project_path").get<std::string>()));
-
-            auto inventory = service::get_results(attachment);
-
-            const bool include_data = arguments.value("include_data", false);
-            Json selected = Json::array();
-            for (const auto &result : inventory) {
-                if (arguments.contains("result_id") &&
-                    result.value("result_id", "") != arguments.at("result_id").get<std::string>()) continue;
-                if (arguments.contains("operation") &&
-                    result.value("producer_operation", "") != arguments.at("operation").get<std::string>()) continue;
-                if (arguments.contains("operation_instance") &&
-                    result.value("producer_instance", "") != detail::operation_instance_id(arguments.at("operation_instance"))) continue;
-                if (arguments.contains("output_port") &&
-                    result.value("output_port_id", result.value("contract_id", "")) !=
-                        arguments.at("output_port").get<std::string>()) continue;
-                if (arguments.contains("workflow_revision") &&
-                    result.at("workflow_revision") != arguments.at("workflow_revision")) continue;
-                auto descriptor = result;
-                if (!include_data) descriptor.erase("payload");
-                selected.push_back(std::move(descriptor));
-            }
-            if (!include_data)
-                return {{"jsonrpc", "2.0"}, {"id", id},
-                        {"result", detail::operation_result(selected)}};
-            if (selected.size() != 1)
-                throw Error(ErrorCode::InvalidArgument,
-                            "include_data requires exactly one result selector; provide result_id, operation_instance, or output_port");
-            auto result = selected.front();
-            if (result.value("representation", "") == "table") {
-                if (!arguments.contains("columns") || !arguments.at("columns").is_array() ||
-                    arguments.at("columns").empty())
-                    throw Error(ErrorCode::InvalidArgument,
-                                "table include_data requires an explicit non-empty columns array");
-                for (const auto &column : arguments.at("columns"))
-                    if (!column.is_string() || column.get<std::string>().empty())
-                        throw Error(ErrorCode::InvalidArgument,
-                                    "table columns must contain non-empty strings");
-                Json query{{"result_id", result.value("result_id", "")},
-                           {"mode", "page"},
-                           {"columns", arguments.at("columns")},
-                           {"limit", std::clamp(arguments.value("limit", 1000), 1, 10000)},
-                           {"offset", std::max(arguments.value("offset", 0), 0)}};
-                if (arguments.contains("filters")) query["filters"] = arguments.at("filters");
-                const auto data = service::get_result_data(attachment, query);
-                result["data"] = data.value("rows", Json::array());
-                result["columns"] = data.value("columns", Json::array());
-                result["row_count"] = data.value("total_rows", 0);
-                result["limit"] = data.value("limit", arguments.value("limit", 1000));
-                result["offset"] = data.value("offset", arguments.value("offset", 0));
-                result["returned_rows"] = data.value("returned_rows", result["data"].size());
-                result["has_more"] = data.value("has_more", false);
-            } else if (result.value("representation", "") == "json") {
-                if (result.value("status", "") != "published")
-                    throw Error(ErrorCode::MethodExecution,
-                                result.value("availability_error", "Result is unavailable"));
-                const auto data = service::get_result_data(
-                    attachment, Json{{"result_id", result.value("result_id", std::string{})}});
-                if (!data.is_object() || !data.contains("payload"))
-                    throw Error(ErrorCode::MethodExecution,
-                                "The selected JSON result did not return a payload.");
-                result["data"] = data.at("payload");
-            }
-            result.erase("payload");
+            const auto result = api::run(
+                api::command_from_string(name), arguments, operations_);
             return {{"jsonrpc", "2.0"}, {"id", id},
-                    {"result", detail::operation_result(Json::array({std::move(result)}))}};
+                    {"result", detail::operation_result(result)}};
         } catch (const std::exception &error) {
             return {{"jsonrpc", "2.0"}, {"id", id},
-                    {"result", {{"isError", true}, {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}}}};
+                    {"result", detail::tool_error(error)}};
         }
     }
     if (!command) return {{"jsonrpc", "2.0"}, {"id", id}, {"error", {{"code", -32602}, {"message", "Unknown MCP tool"}}}};

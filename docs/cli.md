@@ -11,11 +11,29 @@ same package-relative configuration and service-discovery scope:
 | `streamfind-dev` | Development commands for external plugins and viewers | Terminal commands |
 
 The `streamfind` CLI, app launcher, and MCP adapter use the same package-local
-service. Starting one does not create a second project runtime. Keep the
+service. The MCP adapter does not start it at process launch; call its
+`ensure_service` tool to reuse or start the service explicitly. Starting another
+client does not create a second project runtime. Keep the
 package directory intact so executables can resolve `app/`, `core/`, `plugins/`,
 `viewers/`, and their native libraries.
 
 ## Public CLI
+
+Use `-h` or `--help` at the root, a command group, or a leaf command. Help
+flags are handled before command arguments, so they do not start the service or
+run the selected action:
+
+```text
+streamfind --help
+streamfind -h
+streamfind project --help
+streamfind project create -h
+streamfind workflow operation --help
+streamfind service start --help
+```
+
+Group help lists the available commands under that group. Leaf help shows its
+usage, description, and command guidance from the semantic command catalogue.
 
 Run the CLI from the extracted package directory:
 
@@ -107,13 +125,61 @@ intervals coalesce into one run after the active run finishes.
 A stale revision is rejected; run
 `scheduler get` again and reconcile the edit before retrying. The MCP adapter
 offers the same operation as `get_scheduler_settings` and
-`set_scheduler_settings`.
+`set_scheduler_settings`. Revision conflicts preserve the service `code`,
+`expected_revision`, and `current_revision` fields: MCP returns them in
+`structuredContent`, and the CLI writes the structured diagnostic JSON to
+stderr after its human-readable error line.
 
 Settings can be saved while a scheduled occurrence is running. That occurrence
 and any retries it earns keep the scheduler definition they started with; the
 saved replacement is applied when that occurrence reaches a final outcome.
 Disabling scheduling takes effect for future admissions, while the active run
 is allowed to finish. Cancelling or interrupting a run suspends recurrence.
+
+### Result inventory and data
+
+Use `result list` to inspect published artifacts and `result current` to see the
+newest artifact for each producer and output contract. `result get` applies
+optional selectors and returns artifact descriptors by default. To read data,
+select exactly one artifact and add `--include-data`. JSON artifacts return
+their payload. Arrow table artifacts require a JSON file containing a nonempty
+array of column names; optional filters are a JSON array using the service
+result-query filter schema. Table responses are bounded to 1–10,000 rows
+(default 1,000), and can be paged with `--offset`.
+
+```powershell
+.\bin\streamfind.exe result list --project-path C:\data\analysis.sf
+.\bin\streamfind.exe result get --project-path C:\data\analysis.sf `
+  --operation-instance 5 --output-port sfms:chromatogramsTable
+.\bin\streamfind.exe result get --project-path C:\data\analysis.sf `
+  --result-id result-0001 --include-data --columns-file C:\data\columns.json `
+  --filters-file C:\data\filters.json --limit 500 --offset 0
+```
+
+For example, `columns.json` may contain `["analysis", "retention_time"]`.
+Each filter object names a `column` and may use `eq`, `neq`, `gt`, `gte`, `lt`,
+`lte`, `between`, `in`, `is_null`, or `is_not_null`; value fields depend on the
+operator. Use the MCP `request_result` schema for the complete filter shape.
+
+### Package catalogue and dependency commands
+
+Use the semantic package catalogue to discover operations, and use the running
+service for workflow demos and dependency actions. Dependency installation
+requires an IDs JSON array and the explicit `--allow-network` flag:
+
+```text
+streamfind catalogue plugins
+streamfind catalogue modules --plugin mass_spec
+streamfind catalogue operations --plugin mass_spec --search chromatogram
+streamfind catalogue operation --operation mass_spec.load_chromatograms
+streamfind workflow demos
+streamfind dependency list
+streamfind dependency install --dependency-ids-file dependencies.json --allow-network
+```
+
+The dependency IDs file is a nonempty JSON array of IDs returned by
+`dependency list`. Review each dependency's source and license before granting
+network consent. These package-level actions do not modify project workflows.
 
 ## Browser app
 

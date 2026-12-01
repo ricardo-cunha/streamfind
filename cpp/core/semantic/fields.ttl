@@ -12,6 +12,64 @@ sfcore:statusField
     sf:type "string" ;
     sf:constraints "finished|failed" .
 
+sfcore:resultFilterColumnField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Filter column" ;
+    skos:definition "Exact table column name to evaluate in this result filter." ;
+    sf:propertyName "column" ;
+    sf:type "string" ;
+    sf:required true .
+
+sfcore:resultFilterOperatorField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Filter operator" ;
+    skos:definition "Comparison to apply: eq, neq, gt, gte, lt, lte, between, in, is_null, or is_not_null." ;
+    sf:propertyName "operator" ;
+    sf:type "string" ;
+    sf:required false ;
+    sf:constraints "eq|neq|gt|gte|lt|lte|between|in|is_null|is_not_null" .
+
+sfcore:resultFilterValueField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Filter comparison value" ;
+    skos:definition "Scalar comparison value for eq, neq, gt, gte, lt, and lte operators." ;
+    sf:propertyName "value" ;
+    sf:type "json" .
+
+sfcore:resultFilterMinField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Filter lower bound" ;
+    skos:definition "Inclusive lower bound used by the between operator." ;
+    sf:propertyName "min" ;
+    sf:type "json" .
+
+sfcore:resultFilterMaxField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Filter upper bound" ;
+    skos:definition "Inclusive upper bound used by the between operator." ;
+    sf:propertyName "max" ;
+    sf:type "json" .
+
+sfcore:resultFilterValuesField
+    a sf:Field ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Filter values" ;
+    skos:definition "List of comparison values used by the in operator." ;
+    sf:propertyName "values" ;
+    sf:type "array" ;
+    sf:items sfcore:resultFilterValueItemParameter .
+
 sfcore:infoField
     a sf:Field ;
     sf:availableInPlugin sfcore:streamfind ;

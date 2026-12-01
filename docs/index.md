@@ -92,10 +92,11 @@ provides its own data structures and analytical methods.
 The C++ MCP server exposes the catalogue-backed interface.
 
 1. Call `initialize` to receive the server capabilities and usage guidance.
-2. Call `tools/list` to discover callable Operations.
+2. Call `tools/list` to discover the stable API command set.
 3. Use `create` to create a project, then `describe` to inspect its deterministic project descriptor and `get_project_plugins` to list plugins represented in the project.
-4. Use `get_plugins` to discover plugins with available Operations, then call
-   plugin Operations with an explicit `project_path` to the `.sf` folder.
+4. Use `get_plugins`, `get_operations`, and `get_operation` to discover
+   available operations and inspect their schemas. Execute any operation with
+   the generic `run_operation` command and an explicit `project_path`.
 5. Add operation nodes with their parameters to the persisted workflow.
 6. Connect typed output ports to downstream input ports.
 7. Validate the graph, run it, and inspect the resulting published results.

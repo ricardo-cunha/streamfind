@@ -50,9 +50,9 @@ STREAMFIND_CORE_API Json import_plugin_catalogue(
     std::string_view expected_namespace);
 
 /**
- * @brief MCP tool definitions: exposed operations (kind='operation') shaped
- *        {name, description, inputSchema, outputSchema, effects} — the same
- *        shape the generated tools literal provided.
+ * @brief MCP tool definitions for exposed API commands (kind='command').
+ *        Plugin operations are discovered through catalogue queries and
+ *        invoked by the generic run_operation command.
  */
 STREAMFIND_CORE_API std::optional<Json> tools_json();
 

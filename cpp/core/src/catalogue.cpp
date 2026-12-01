@@ -118,7 +118,7 @@ public:
             "SELECT canonical_id, kind, plugin, label, definition, category, invocation_model, "
             "requires_connection, guidance, next_operations, interface_guidance, executable, "
             "exposed, mcp_name, input_schema, parameters, result_schema, reads_tables, "
-            "writes_tables, single_occurrence, mutates_project, module_id, conditional_reads, result_id, project_entry, input_ports, output_ports "
+            "writes_tables, single_occurrence, mutates_project, module_id, conditional_reads, result_id, project_entry, input_ports, output_ports, cli_syntax "
             "FROM catalogue_entries ORDER BY canonical_id";
         if (duckdb_query(connection_, sql, &result) == DuckDBError) {
             std::string message = duckdb_result_error(&result) ? duckdb_result_error(&result) : "query failed";
@@ -249,6 +249,8 @@ private:
         entry["project_entry"] = boolean(result, 24, row);
         entry["input_ports"] = value(result, 25, row);
         entry["output_ports"] = value(result, 26, row);
+        const auto cli_syntax = text(result, 27, row);
+        if (!cli_syntax.empty()) entry["interface"]["cli_syntax"] = cli_syntax;
         return entry;
     }
 
@@ -440,9 +442,25 @@ std::optional<Json> tools_json() {
     if (!entries) return std::nullopt;
     Json tools = Json::array();
     for (const auto &entry : *entries) {
-        if ((entry.value("kind", "") != "operation" && entry.value("kind", "") != "command") || entry.value("plugin", "") != "streamfind" ||
+        // Keep MCP discovery stable as plugins change. Operations are inspected
+        // through get_operations/get_operation and invoked via run_operation.
+        if (entry.value("kind", "") != "command" || entry.value("plugin", "") != "streamfind" ||
             !entry.value("exposed", false)) {
             continue;
+        }
+        if (!entry.contains("mcp") || !entry.at("mcp").is_object() ||
+            !entry.at("mcp").contains("name") ||
+            !entry.at("mcp").contains("input_schema") ||
+            !entry.at("mcp").at("input_schema").is_object()) {
+            throw Error(ErrorCode::DatabaseError,
+                        "semantic catalogue entry is missing its MCP name or input schema: " +
+                            entry.value("canonical_id", std::string{}));
+        }
+        if (entry.value("label", std::string{}).empty() ||
+            entry.value("definition", std::string{}).empty()) {
+            throw Error(ErrorCode::DatabaseError,
+                        "semantic catalogue entry is missing its public description: " +
+                            entry.value("canonical_id", std::string{}));
         }
         std::string description = entry.value("label", "") + ": " + entry.value("definition", "");
         const auto guidance = entry.at("interface").value("guidance", "");
@@ -450,12 +468,10 @@ std::optional<Json> tools_json() {
         const auto model = entry.at("interface").value("invocation_model", "");
         if (!model.empty()) description += " Invocation model: " + model + ".";
         const bool read_only = !entry.at("effects").value("mutates_project", false);
-        const auto mcp = entry.value("mcp", Json::object());
-        const auto input_schema = mcp.value(
-            "input_schema",
-            Json{{"type", "object"}, {"properties", Json::object()}, {"required", Json::array()}});
+        const auto &mcp = entry.at("mcp");
+        const auto &input_schema = mcp.at("input_schema");
         tools.push_back(Json{
-                            {"name", mcp.value("name", entry.value("canonical_id", ""))},
+                            {"name", mcp.at("name")},
                             {"description", description},
                             {"inputSchema", input_schema},
                             {"annotations", {{"title", entry.value("label", "")},

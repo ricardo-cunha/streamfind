@@ -7,6 +7,25 @@
 - Do not modify third-party or vendored source under `cpp/vendor/` unless explicitly requested.
 - Run the narrowest relevant validation after each change and report concrete results.
 
+### Shared CLI and MCP command contracts
+
+- Public MCP tools and their command-level argument schemas are projected from
+  the semantic catalogue. Do not add a tool name, description, input schema, or
+  user-facing guidance only in the MCP adapter; define the command, parameters,
+  constraints, examples, effects, and CLI syntax in the owning `semantic/`
+  Turtle resources, then bind its implementation in the shared command layer.
+- Before exposing a command through MCP or CLI, verify that its semantic
+  resource projects to a named tool with a nonempty description and an input
+  schema. Missing semantic fields are errors; do not replace them with an empty
+  schema or an adapter-local fallback.
+- CLI and MCP adapters must decode into the same canonical JSON argument names
+  and call the same command handler. Keep genuinely process-local actions
+  (service lifecycle and embedded developer task tracking) documented as scope
+  exceptions in the command registry plan.
+- Extend the semantic projection and the native MCP/CLI contract checks when a
+  public command is added or changed. Verify advertised argument names against
+  the request fields consumed by the handler.
+
 ## `sfdev` Development Framework
 
 Use `sfdev` as the standard interface for repository setup, native and

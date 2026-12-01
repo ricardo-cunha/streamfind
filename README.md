@@ -120,15 +120,18 @@ application.
 A typical client:
 
 1. calls `initialize`;
-2. discovers callable Operations with `tools/list`;
+2. discovers the stable API command set with `tools/list`;
 3. calls `create` to create a project, then `describe` to inspect its deterministic project descriptor;
-4. calls `get_project_plugins` to inspect the project's configured plugins and `get_domains` to discover available operation domains, then
-   `get_operations` / `get_operation` to inspect operations;
-5. invokes operations with `project_path` to a `.sf` folder, or builds a persisted operation
-   graph with nodes and typed connections;
+4. calls `get_project_plugins` to inspect plugins represented in the workflow,
+   then uses `get_plugins`, `get_operations`, and `get_operation` to discover
+   available operations and inspect their schemas;
+5. invokes any standalone operation through the generic `run_operation` tool
+   with its ID, `project_path`, and schema-matching `arguments`, or builds a
+   persisted operation graph with nodes and typed connections;
 6. validates and runs the graph, then inspects its published results.
 
-Operations are discovered through `tools/list` and operation metadata. A
+Operations are discovered through catalogue commands, not as individual tools
+in `tools/list`. A
 multi-step workflow is a persisted graph with typed connections, validation,
 execution, and inspectable results. See the [C++ MCP quickstart](docs/quickstart/cpp-mcp.md)
 for request examples.

@@ -47,11 +47,12 @@ format merely because a reader exists in the catalogue.
 The native C++ server uses JSON-RPC over standard input/output.
 
 - `initialize` provides usage instructions.
-- `tools/list` exposes callable Operations, including plugin Operations, without
-  requiring a connected project.
-- Plugin Operations require `project_path` naming a `.sf` folder in each request; additional
-  parameters are operation-specific.
-- `get_operations` and `get_operation` expose operation schemas and typed ports.
+- `tools/list` exposes the stable API command set without requiring a connected
+  project. Plugin operations are not advertised as individual tools.
+- `get_operations` and `get_operation` discover operation IDs and expose their
+  operation-specific schemas and typed ports.
+- Execute plugin operations through the generic `run_operation` command. It
+  requires `project_path`; operation-specific parameters go in `arguments`.
 - `add_operation` persists operation nodes and their JSON parameters.
 - `connect_operations` persists typed output-to-input connections.
 - `validate_workflow` checks the complete graph before execution.

@@ -283,7 +283,7 @@ sfms:getRawSpectraEic
     skos:prefLabel "Get extracted ion chromatograms" ;
     skos:definition "Read MS1 raw points grouped as extracted-ion chromatograms for independent mass/mz target ranges; optional analysis, polarity, level, and retention-time fields narrow the result." ;
     sf:category "mass-spec-query" ;
-    sf:guidance "Use mz for a measured ion such as 275.23457 or mass for a neutral mass. Set polarity to 1 or -1 when known, ppm for mass tolerance, and rt_min/rt_max for an explicit seconds window. Use the operation catalogue and tools/list to discover this operation; do not use method discovery." ;
+    sf:guidance "Use mz for a measured ion such as 275.23457 or mass for a neutral mass. Set polarity to 1 or -1 when known, ppm for mass tolerance, and rt_min/rt_max for an explicit seconds window. Discover this operation with get_operations and inspect its schema with get_operation; invoke it through run_operation or add it to a workflow. Do not use method discovery." ;
     sf:hasParameter
         sfcore:analysisNamesParameter,
         sfms:targetsParameter,

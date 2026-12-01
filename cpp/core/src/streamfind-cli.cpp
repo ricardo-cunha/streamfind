@@ -342,6 +342,171 @@ int forward_dev_command(int argc, char **argv) {
 #endif
 }
 
+void print_command_help(std::ostream &output) {
+    output << "Usage: streamfind --help | -h\n"
+              "       streamfind <command> --help | -h\n\n"
+              "Service lifecycle:\n";
+    output << "Usage: streamfind service start [--port <port>] [--json]\n"
+              "       streamfind service list|status [--json]\n"
+              "       streamfind service stop [--instance <id>]\n"
+              "       streamfind service restart [--instance <id>]\n"
+              "       streamfind service tray\n"
+              "\nCommands from the semantic command registry:\n";
+    const auto entries = streamfind::catalogue::entries_json();
+    if (!entries) {
+        output << "  Semantic catalogue unavailable.\n";
+        return;
+    }
+    for (const auto &entry : *entries) {
+        if (entry.value("kind", std::string{}) != "command") continue;
+        const auto syntax = entry.value("interface", Json::object())
+                                .value("cli_syntax", std::string{});
+        if (!syntax.empty()) output << "  " << syntax << '\n';
+    }
+    output << "\nUse -h or --help after any command or subcommand to show its help.\n";
+}
+
+std::vector<std::string> help_route(const std::string &syntax) {
+    std::istringstream words(syntax);
+    std::string word;
+    if (!(words >> word) || word != "streamfind") return {};
+    std::vector<std::string> route;
+    while (words >> word) {
+        if (word.starts_with("--") || word.starts_with('<') ||
+            word.starts_with('[') || word.starts_with('(')) break;
+        route.push_back(word);
+    }
+    return route;
+}
+
+bool help_route_prefix_matches(const std::vector<std::string> &prefix,
+                               const std::vector<std::string> &route) {
+    if (prefix.size() > route.size()) return false;
+    for (std::size_t index = 0; index < prefix.size(); ++index) {
+        const auto &expected = prefix[index];
+        const auto &actual = route[index];
+        if (expected == actual) continue;
+        std::size_t begin = 0;
+        bool alternative_matches = false;
+        while (begin <= expected.size()) {
+            const auto end = expected.find('|', begin);
+            const auto alternative = expected.substr(begin,
+                end == std::string::npos ? std::string::npos : end - begin);
+            if (alternative == actual) alternative_matches = true;
+            if (end == std::string::npos) break;
+            begin = end + 1;
+        }
+        if (!alternative_matches) return false;
+    }
+    return true;
+}
+
+void print_service_help(std::ostream &output, const std::vector<std::string> &route) {
+    output << "Usage: streamfind service <command> [options]\n\n";
+    if (route.size() < 2) {
+        output << "  start [--port <port>] [--json]  Start or reuse the tray-managed service\n"
+                  "  list [--json]                   List services in this package scope\n"
+                  "  status [--instance <id>] [--json] Show service health and details\n"
+                  "  stop [--instance <id>]          Stop a service in this package scope\n"
+                  "  restart [--instance <id>]       Restart a service\n"
+                  "  tray                            Start or show the tray manager\n";
+        return;
+    }
+    const auto &action = route[1];
+    if (action == "start")
+        output << "Usage: streamfind service start [--port <port>] [--json]\n"
+                  "Starts or reuses the service managed by this package's tray lifecycle.\n";
+    else if (action == "list|status")
+        output << "Usage: streamfind service list [--json]\n"
+                  "       streamfind service status [--instance <id>] [--json]\n";
+    else if (action == "list" || action == "status")
+        output << "Usage: streamfind service " << action
+               << (action == "status" ? " [--instance <id>]" : "") << " [--json]\n";
+    else if (action == "stop" || action == "restart")
+        output << "Usage: streamfind service " << action << " [--instance <id>]\n";
+    else if (action == "tray")
+        output << "Usage: streamfind service tray\n";
+    else
+        output << "Unknown service command: " << action << '\n';
+}
+
+bool print_help_for_arguments(std::ostream &output, int argc, char **argv) {
+    std::vector<std::string> requested;
+    int begin = 1;
+    if (argc > 1 && std::string(argv[1]) == "help") begin = 2;
+    for (int index = begin; index < argc; ++index) {
+        const std::string token(argv[index]);
+        if (token == "-h" || token == "--help" || token == "help") break;
+        if (token.starts_with('-')) break;
+        requested.push_back(token);
+    }
+    if (!requested.empty() && requested.front() == "service") {
+        print_service_help(output, requested);
+        return true;
+    }
+
+    const auto entries = streamfind::catalogue::entries_json();
+    if (!entries) {
+        print_command_help(output);
+        return true;
+    }
+    struct Candidate {
+        const Json *entry;
+        std::vector<std::string> route;
+    };
+    std::vector<Candidate> candidates;
+    for (const auto &entry : *entries) {
+        if (entry.value("kind", std::string{}) != "command") continue;
+        const auto syntax = entry.value("interface", Json::object())
+                                .value("cli_syntax", std::string{});
+        if (syntax.empty()) continue;
+        auto route = help_route(syntax);
+        if (!route.empty()) candidates.push_back({&entry, std::move(route)});
+    }
+    if (requested.empty()) {
+        print_command_help(output);
+        return true;
+    }
+    const Candidate *exact = nullptr;
+    for (const auto &candidate : candidates) {
+        if (!help_route_prefix_matches(candidate.route, requested)) continue;
+        if (exact == nullptr || candidate.route.size() > exact->route.size())
+            exact = &candidate;
+    }
+    if (exact != nullptr) {
+        const auto syntax = exact->entry->at("interface").value("cli_syntax", std::string{});
+        output << exact->entry->value("label", "streamfind command") << "\n\n"
+               << "Usage: " << syntax << "\n\n"
+               << exact->entry->value("definition", "") << '\n';
+        const auto guidance = exact->entry->at("interface").value("guidance", std::string{});
+        if (!guidance.empty()) output << '\n' << guidance << '\n';
+        return true;
+    }
+
+    std::vector<const Candidate *> matching;
+    for (const auto &candidate : candidates) {
+        if (help_route_prefix_matches(requested, candidate.route))
+            matching.push_back(&candidate);
+    }
+    if (matching.empty()) {
+        output << "No command help found for: streamfind";
+        for (const auto &token : requested) output << ' ' << token;
+        output << "\n\n";
+        print_command_help(output);
+        return true;
+    }
+    output << "Commands under: streamfind";
+    for (const auto &token : requested) output << ' ' << token;
+    output << "\n\n";
+    for (const auto *candidate : matching) {
+        output << "  " << candidate->entry->value("interface", Json::object())
+                                .value("cli_syntax", std::string{}) << '\n'
+               << "    " << candidate->entry->value("label", "") << ": "
+               << candidate->entry->value("definition", "") << '\n';
+    }
+    return true;
+}
+
 }  // namespace streamfind::service_cli::detail
 
 int main(int argc, char **argv) {
@@ -356,6 +521,19 @@ int main(int argc, char **argv) {
         return code;
     };
     try {
+        bool help_requested = argc >= 2 && std::string(argv[1]) == "help";
+        for (int index = 1; index < argc; ++index) {
+            const std::string token(argv[index]);
+            if (token == "-h" || token == "--help") {
+                help_requested = true;
+                break;
+            }
+        }
+        if (help_requested) {
+            streamfind::service::ServiceDiscovery::configure_runtime_scope();
+            streamfind::service_cli::detail::print_help_for_arguments(std::cout, argc, argv);
+            return finish(0);
+        }
         if (argc >= 2 && std::string(argv[1]) == "dev")
             return finish(streamfind::service_cli::detail::forward_dev_command(argc, argv));
         streamfind::service::ServiceDiscovery::configure_runtime_scope();
@@ -363,12 +541,7 @@ int main(int argc, char **argv) {
             if (argc < 3)
                 throw std::runtime_error("Usage: streamfind catalogue plugins|modules|operations|operation [options]");
             const std::string action(argv[2]);
-            const std::string command = action == "plugins" ? "get_plugins" :
-                action == "modules" ? "get_modules" :
-                action == "operations" ? "get_operations" :
-                action == "operation" ? "get_operation" : "";
-            if (command.empty())
-                throw std::runtime_error("unknown catalogue action: " + action);
+            const auto command = streamfind::api::command_from_cli_route("catalogue " + action);
             streamfind::Json arguments = streamfind::Json::object();
             for (int index = 3; index < argc; ++index) {
                 const std::string option(argv[index]);
@@ -381,49 +554,108 @@ int main(int argc, char **argv) {
                 else if (option == "--operation") arguments["operation"] = value;
                 else throw std::runtime_error("unknown catalogue option: " + option);
             }
-            if (command == "get_modules" && !arguments.contains("plugin"))
+            if (command == streamfind::api::ProjectCommand::get_modules && !arguments.contains("plugin"))
                 throw std::runtime_error("catalogue modules requires --plugin");
-            if (command == "get_operations" &&
+            if (command == streamfind::api::ProjectCommand::get_operations &&
                 (!arguments.contains("plugin") || arguments.at("plugin").get<std::string>().empty()))
                 throw std::runtime_error("catalogue operations requires --plugin");
-            if (command == "get_operation" && !arguments.contains("operation"))
+            if (command == streamfind::api::ProjectCommand::get_operation && !arguments.contains("operation"))
                 throw std::runtime_error("catalogue operation requires --operation");
-            if (command == "get_plugins" && !arguments.empty())
+            if (command == streamfind::api::ProjectCommand::get_plugins && !arguments.empty())
                 throw std::runtime_error("catalogue plugins does not accept filters");
-            if (command == "get_modules" &&
+            if (command == streamfind::api::ProjectCommand::get_modules &&
                 (arguments.size() != 1 || !arguments.contains("plugin")))
                 throw std::runtime_error("catalogue modules accepts only --plugin");
-            if (command == "get_operations" &&
+            if (command == streamfind::api::ProjectCommand::get_operations &&
                 (arguments.size() > 3 || arguments.contains("operation")))
                 throw std::runtime_error("catalogue operations accepts --plugin, --module, and --search");
-            if (command == "get_operation" &&
+            if (command == streamfind::api::ProjectCommand::get_operation &&
                 (arguments.size() != 1 || !arguments.contains("operation")))
                 throw std::runtime_error("catalogue operation accepts only --operation");
-            std::cout << streamfind::catalogue::query_operations(command, arguments).dump(2) << '\n';
+            streamfind::OperationRegistry operation_registry;
+            std::cout << streamfind::api::run(
+                command, arguments,
+                operation_registry).dump(2) << '\n';
             return finish(0);
         }
         if (argc >= 2 && std::string(argv[1]) == "project") {
             if (argc < 3)
-                throw std::runtime_error("Usage: streamfind project describe|validate|plugins --project-path <path>");
+                throw std::runtime_error("Usage: streamfind project create|open|describe|validate|plugins|copy|close|audit --project-path <path> [options]");
             const std::string action(argv[2]);
-            const std::string command = action == "describe" ? "describe" :
-                action == "validate" ? "validate" :
-                action == "plugins" ? "get_project_plugins" : "";
-            if (command.empty())
-                throw std::runtime_error("unknown project action: " + action);
+            const auto command = action == "open"
+                ? streamfind::api::command_from_string("describe")
+                : streamfind::api::command_from_cli_route("project " + action);
             std::filesystem::path project_path;
+            std::filesystem::path destination_path;
+            std::filesystem::path workflow_metadata_path;
             for (int index = 3; index < argc; ++index) {
                 const std::string option(argv[index]);
-                if (option != "--project-path" || index + 1 >= argc)
-                    throw std::runtime_error("project command accepts only --project-path <path>");
-                project_path = std::filesystem::path(argv[++index]);
+                if (index + 1 >= argc)
+                    throw std::runtime_error("missing value for project option: " + option);
+                const std::filesystem::path value(argv[++index]);
+                if (option == "--project-path") project_path = value;
+                else if (action == "copy" && option == "--destination-project-path") destination_path = value;
+                else if (action == "create" && option == "--workflow-metadata-file") workflow_metadata_path = value;
+                else throw std::runtime_error("unknown project option for " + action + ": " + option);
             }
             if (project_path.empty())
                 throw std::runtime_error("project command requires --project-path");
             streamfind::OperationRegistry operation_registry;
-            const auto request = streamfind::Json{{"project_path", project_path.string()}};
+            auto request = streamfind::Json{{"project_path", project_path.string()}};
+            if (command == streamfind::api::ProjectCommand::copy) {
+                if (destination_path.empty())
+                    throw std::runtime_error("project copy requires --destination-project-path");
+                request["destination_project_path"] = destination_path.string();
+            }
+            if (command == streamfind::api::ProjectCommand::create && !workflow_metadata_path.empty()) {
+                std::ifstream input(workflow_metadata_path, std::ios::binary);
+                if (!input) throw std::runtime_error("could not open workflow metadata file: " + workflow_metadata_path.string());
+                request["workflow_metadata"] = streamfind::Json::parse(input);
+                if (!request["workflow_metadata"].is_object())
+                    throw std::runtime_error("workflow metadata file must contain a JSON object");
+            }
             const auto result = streamfind::api::run(
-                streamfind::api::command_from_string(command), request, operation_registry);
+                command, request, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
+        if (argc >= 3 && std::string(argv[1]) == "operation" &&
+            std::string(argv[2]) == "run") {
+            streamfind::Json arguments = streamfind::Json::object();
+            std::filesystem::path arguments_path;
+            std::filesystem::path inputs_path;
+            for (int index = 3; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (index + 1 >= argc)
+                    throw std::runtime_error("missing value for operation option: " + option);
+                const std::string value(argv[++index]);
+                if (option == "--project-path") arguments["project_path"] = value;
+                else if (option == "--operation") arguments["operation"] = value;
+                else if (option == "--arguments-file") arguments_path = value;
+                else if (option == "--inputs-file") inputs_path = value;
+                else if (option == "--operation-instance") {
+                    std::size_t consumed = 0;
+                    const auto instance = std::stoll(value, &consumed);
+                    if (consumed != value.size())
+                        throw std::runtime_error("--operation-instance must be an integer");
+                    arguments["operation_instance"] = instance;
+                } else throw std::runtime_error("unknown operation option: " + option);
+            }
+            if (!arguments.contains("project_path") || !arguments.contains("operation"))
+                throw std::runtime_error("operation run requires --project-path and --operation");
+            const auto read_object = [](const std::filesystem::path &path, const char *name) {
+                std::ifstream input(path, std::ios::binary);
+                if (!input) throw std::runtime_error(std::string("could not open ") + name + " file: " + path.string());
+                auto value = streamfind::Json::parse(input);
+                if (!value.is_object()) throw std::runtime_error(std::string(name) + " file must contain a JSON object");
+                return value;
+            };
+            if (!arguments_path.empty()) arguments["arguments"] = read_object(arguments_path, "operation arguments");
+            else arguments["arguments"] = streamfind::Json::object();
+            if (!inputs_path.empty()) arguments["inputs"] = read_object(inputs_path, "operation inputs");
+            streamfind::OperationRegistry operation_registry;
+            const auto result = streamfind::api::run(
+                streamfind::api::command_from_cli_route("operation run"), arguments, operation_registry);
             std::cout << result.dump(2) << '\n';
             return finish(0);
         }
@@ -448,7 +680,7 @@ int main(int argc, char **argv) {
                 throw std::runtime_error("workflow operation inputs requires --project-path and --operation-id");
             streamfind::OperationRegistry operation_registry;
             const auto result = streamfind::api::run(
-                streamfind::api::ProjectCommand::resolve_operation_inputs,
+                streamfind::api::command_from_cli_route("workflow operation inputs"),
                 arguments, operation_registry);
             std::cout << result.dump(2) << '\n';
             return finish(0);
@@ -489,7 +721,8 @@ int main(int argc, char **argv) {
             arguments["position"] = read_object(position_path, "position");
             streamfind::OperationRegistry operation_registry;
             const auto result = streamfind::api::run(
-                streamfind::api::ProjectCommand::add_operation, arguments, operation_registry);
+                streamfind::api::command_from_cli_route("workflow operation add"),
+                arguments, operation_registry);
             std::cout << result.dump(2) << '\n';
             return finish(0);
         }
@@ -517,18 +750,16 @@ int main(int argc, char **argv) {
                     throw std::runtime_error(std::string("workflow connection add requires ") + field);
             streamfind::OperationRegistry operation_registry;
             const auto result = streamfind::api::run(
-                streamfind::api::ProjectCommand::connect_operations, arguments, operation_registry);
+                streamfind::api::command_from_cli_route("workflow connection add"),
+                arguments, operation_registry);
             std::cout << result.dump(2) << '\n';
             return finish(0);
         }
         if (argc >= 4 && std::string(argv[1]) == "workflow" &&
             std::string(argv[2]) == "execution") {
             const std::string action(argv[3]);
-            const std::string command = action == "get" ? "get_workflow_execution" :
-                action == "cancel" ? "cancel_execution" :
-                action == "transition" ? "transition_execution" : "";
-            if (command.empty())
-                throw std::runtime_error("unknown workflow execution action: " + action);
+            const auto command = streamfind::api::command_from_cli_route(
+                "workflow execution " + action);
             streamfind::Json arguments = streamfind::Json::object();
             for (int index = 4; index < argc; ++index) {
                 const std::string option(argv[index]);
@@ -556,30 +787,126 @@ int main(int argc, char **argv) {
                 throw std::runtime_error("--execution-mode is only valid for workflow execution transition");
             streamfind::OperationRegistry operation_registry;
             const auto result = streamfind::api::run(
-                streamfind::api::command_from_string(command), arguments, operation_registry);
+                command, arguments, operation_registry);
             std::cout << result.dump(2) << '\n';
             return finish(0);
         }
         if (argc >= 3 && std::string(argv[1]) == "result") {
             const std::string action(argv[2]);
-            const std::string command = action == "list" ? "get_result_inventory" :
-                action == "current" ? "get_current_result_inventory" : "";
-            if (command.empty())
-                throw std::runtime_error("unknown result action: " + action);
+            if (action == "help" || action == "--help") {
+                std::cout << "Usage: streamfind result list|current --project-path <path>\n"
+                             "       streamfind result get --project-path <path> [selectors] [--include-data options]\n"
+                             "Selectors: --result-id ID | --operation ID | --operation-instance ID |\n"
+                             "           --output-port ID | --workflow-revision N\n"
+                             "Data: --include-data [--columns-file JSON-array] [--filters-file JSON-array]\n"
+                             "      [--limit 1..10000] [--offset N]\n"
+                             "Table data requires a unique selector and a non-empty columns array.\n";
+                return finish(0);
+            }
+            const auto command = streamfind::api::command_from_cli_route("result " + action);
             streamfind::Json arguments = streamfind::Json::object();
+            std::filesystem::path columns_path;
+            std::filesystem::path filters_path;
+            const auto parse_integer = [](const std::string &value, const std::string &option) {
+                std::size_t consumed = 0;
+                const auto parsed = std::stoll(value, &consumed);
+                if (consumed != value.size())
+                    throw std::runtime_error(option + " must be an integer");
+                return parsed;
+            };
             for (int index = 3; index < argc; ++index) {
                 const std::string option(argv[index]);
+                if (action == "get" && option == "--include-data") {
+                    arguments["include_data"] = true;
+                    continue;
+                }
                 if (index + 1 >= argc)
                     throw std::runtime_error("missing value for result option: " + option);
                 const std::string value(argv[++index]);
                 if (option == "--project-path") arguments["project_path"] = value;
+                else if (action == "get" && option == "--result-id") arguments["result_id"] = value;
+                else if (action == "get" && option == "--operation") arguments["operation"] = value;
+                else if (action == "get" && option == "--operation-instance")
+                    arguments["operation_instance"] = parse_integer(value, option);
+                else if (action == "get" && option == "--output-port") arguments["output_port"] = value;
+                else if (action == "get" && option == "--workflow-revision")
+                    arguments["workflow_revision"] = parse_integer(value, option);
+                else if (action == "get" && option == "--columns-file") columns_path = value;
+                else if (action == "get" && option == "--filters-file") filters_path = value;
+                else if (action == "get" && option == "--limit")
+                    arguments["limit"] = parse_integer(value, option);
+                else if (action == "get" && option == "--offset")
+                    arguments["offset"] = parse_integer(value, option);
                 else throw std::runtime_error("unknown result option: " + option);
             }
             if (!arguments.contains("project_path"))
                 throw std::runtime_error("result command requires --project-path");
+            if (action != "get" && arguments.size() != 1)
+                throw std::runtime_error("result list/current accept only --project-path");
+            const auto read_json_array = [](const std::filesystem::path &path, const char *name) {
+                std::ifstream input(path, std::ios::binary);
+                if (!input) throw std::runtime_error(std::string("could not open ") + name + " file: " + path.string());
+                auto value = streamfind::Json::parse(input);
+                if (!value.is_array()) throw std::runtime_error(std::string(name) + " file must contain a JSON array");
+                return value;
+            };
+            if (!columns_path.empty()) arguments["columns"] = read_json_array(columns_path, "columns");
+            if (!filters_path.empty()) arguments["filters"] = read_json_array(filters_path, "filters");
             streamfind::OperationRegistry operation_registry;
             const auto result = streamfind::api::run(
-                streamfind::api::command_from_string(command), arguments, operation_registry);
+                command, arguments, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
+        if (argc >= 4 && std::string(argv[1]) == "workflow" &&
+            std::string(argv[2]) == "metadata") {
+            const std::string action(argv[3]);
+            if (action != "get" && action != "set")
+                throw std::runtime_error("workflow metadata action must be get or set");
+            streamfind::Json arguments = streamfind::Json::object();
+            std::filesystem::path metadata_path;
+            for (int index = 4; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (index + 1 >= argc)
+                    throw std::runtime_error("missing value for workflow metadata option: " + option);
+                const std::string value(argv[++index]);
+                if (option == "--project-path") arguments["project_path"] = value;
+                else if (action == "set" && option == "--metadata-file") metadata_path = value;
+                else if (action == "set" && option == "--revision") {
+                    std::size_t consumed = 0;
+                    const auto revision = std::stoll(value, &consumed);
+                    if (consumed != value.size()) throw std::runtime_error("--revision must be an integer");
+                    arguments["definition_revision"] = revision;
+                } else throw std::runtime_error("unknown workflow metadata option: " + option);
+            }
+            if (!arguments.contains("project_path"))
+                throw std::runtime_error("workflow metadata requires --project-path");
+            if (action == "get" && arguments.size() != 1)
+                throw std::runtime_error("workflow metadata get accepts only --project-path");
+            if (action == "set") {
+                if (metadata_path.empty() || !arguments.contains("definition_revision"))
+                    throw std::runtime_error("workflow metadata set requires --metadata-file and --revision from workflow get");
+                std::ifstream input(metadata_path, std::ios::binary);
+                if (!input) throw std::runtime_error("could not open workflow metadata file: " + metadata_path.string());
+                arguments["workflow_metadata"] = streamfind::Json::parse(input);
+                if (!arguments["workflow_metadata"].is_object())
+                    throw std::runtime_error("workflow metadata file must contain a JSON object");
+            }
+            streamfind::OperationRegistry operation_registry;
+            const auto result = streamfind::api::run(
+                streamfind::api::command_from_cli_route("workflow metadata " + action),
+                arguments, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
+        if (argc >= 3 && std::string(argv[1]) == "workflow" &&
+            std::string(argv[2]) == "demos") {
+            if (argc != 3)
+                throw std::runtime_error("workflow demos does not accept options");
+            streamfind::OperationRegistry operation_registry;
+            const auto result = streamfind::api::run(
+                streamfind::api::command_from_cli_route("workflow demos"),
+                streamfind::Json::object(), operation_registry);
             std::cout << result.dump(2) << '\n';
             return finish(0);
         }
@@ -587,12 +914,7 @@ int main(int argc, char **argv) {
             if (argc < 3)
                 throw std::runtime_error("Usage: streamfind workflow get|validate|set|run --project-path <path> [options]");
             const std::string action(argv[2]);
-            const std::string command = action == "get" ? "get_workflow" :
-                action == "validate" ? "validate_workflow" :
-                action == "set" ? "set_workflow" :
-                action == "run" ? "run_workflow" : "";
-            if (command.empty())
-                throw std::runtime_error("unknown workflow action: " + action);
+            const auto command = streamfind::api::command_from_cli_route("workflow " + action);
             std::filesystem::path project_path;
             std::filesystem::path workflow_path;
             std::string execution_mode = "detailed";
@@ -623,7 +945,55 @@ int main(int argc, char **argv) {
             }
             streamfind::OperationRegistry operation_registry;
             const auto result = streamfind::api::run(
-                streamfind::api::command_from_string(command), arguments, operation_registry);
+                command, arguments, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
+        if (argc >= 3 && std::string(argv[1]) == "dependency") {
+            const std::string action(argv[2]);
+            if (action == "list") {
+                if (argc != 3)
+                    throw std::runtime_error("dependency list does not accept options");
+                streamfind::OperationRegistry operation_registry;
+                const auto result = streamfind::api::run(
+                    streamfind::api::command_from_cli_route("dependency list"),
+                    streamfind::Json::object(), operation_registry);
+                std::cout << result.dump(2) << '\n';
+                return finish(0);
+            }
+            if (action != "install")
+                throw std::runtime_error("unknown dependency action: " + action);
+            std::filesystem::path dependency_ids_path;
+            bool allow_network = false;
+            for (int index = 3; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (option == "--allow-network") {
+                    allow_network = true;
+                    continue;
+                }
+                if (option == "--dependency-ids-file" && index + 1 < argc) {
+                    dependency_ids_path = argv[++index];
+                    continue;
+                }
+                throw std::runtime_error("unknown or incomplete dependency install option: " + option);
+            }
+            if (dependency_ids_path.empty())
+                throw std::runtime_error("dependency install requires --dependency-ids-file");
+            if (!allow_network)
+                throw std::runtime_error("dependency install requires explicit --allow-network consent");
+            std::ifstream input(dependency_ids_path, std::ios::binary);
+            if (!input)
+                throw std::runtime_error("could not open dependency IDs file: " + dependency_ids_path.string());
+            auto dependency_ids = streamfind::Json::parse(input);
+            if (!dependency_ids.is_array() || dependency_ids.empty() ||
+                !std::all_of(dependency_ids.begin(), dependency_ids.end(),
+                    [](const auto &value) { return value.is_string() && !value.template get<std::string>().empty(); }))
+                throw std::runtime_error("dependency IDs file must contain a nonempty array of strings");
+            streamfind::OperationRegistry operation_registry;
+            const auto result = streamfind::api::run(
+                streamfind::api::command_from_cli_route("dependency install"),
+                streamfind::Json{{"dependency_ids", dependency_ids}, {"allow_network", true}},
+                operation_registry);
             std::cout << result.dump(2) << '\n';
             return finish(0);
         }
@@ -707,37 +1077,36 @@ int main(int argc, char **argv) {
                     throw std::runtime_error("scheduler settings file must contain the complete scheduler_settings JSON object, not a CLI response envelope");
             }
             streamfind::Json arguments{{"project_path", project_path.string()}};
+            streamfind::OperationRegistry operation_registry;
             if (action == "status") {
                 arguments["history_limit"] = history_limit;
                 arguments["history_offset"] = history_offset;
-                std::cout << streamfind::api::run_scheduler_command(
-                    "get_scheduler_state", arguments).dump(2) << '\n';
+                std::cout << streamfind::api::run(
+                    streamfind::api::command_from_cli_route("scheduler status"),
+                    arguments, operation_registry).dump(2) << '\n';
                 return finish(0);
             }
             if (action == "get") {
-                std::cout << streamfind::api::run_scheduler_command(
-                    "get_scheduler_settings", arguments).dump(2) << '\n';
+                std::cout << streamfind::api::run(
+                    streamfind::api::command_from_cli_route("scheduler get"),
+                    arguments, operation_registry).dump(2) << '\n';
                 return finish(0);
             }
             if (action == "set") {
                 arguments["scheduler_settings"] = scheduler_settings;
                 arguments["configuration_revision"] = revision;
-                std::cout << streamfind::api::run_scheduler_command(
-                    "set_scheduler_settings", arguments).dump(2) << '\n';
+                std::cout << streamfind::api::run(
+                    streamfind::api::command_from_cli_route("scheduler set"),
+                    arguments, operation_registry).dump(2) << '\n';
                 return finish(0);
             }
             throw std::runtime_error("unsupported scheduler action: " + action);
         }
         if (argc < 3 || std::string(argv[1]) != "service") {
-            std::cout << "Usage: streamfind service start [--port <port>] [--json]\n"
-                         "       streamfind service list|status [--json]\n"
-                         "       streamfind service stop [--instance <id>]\n"
-                         "       streamfind service restart [--instance <id>]\n"
-                         "       streamfind service tray\n"
-                         "       streamfind scheduler get --project-path <path>\n"
-                         "       streamfind scheduler status --project-path <path> [--history-limit <n>] [--history-offset <n>]\n"
-                         "       streamfind scheduler set --project-path <path> --settings-file <json> --revision <n>\n";
-            return finish(argc < 2 ? 0 : 2);
+            streamfind::service_cli::detail::print_command_help(std::cout);
+            const bool help_requested = argc >= 2 &&
+                (std::string(argv[1]) == "--help" || std::string(argv[1]) == "help");
+            return finish(argc < 2 || help_requested ? 0 : 2);
         }
         const std::string command = argv[2];
         bool json = false;
@@ -749,13 +1118,19 @@ int main(int argc, char **argv) {
             if (std::string(argv[index]) == "--json") json = true;
             else if (std::string(argv[index]) == "--instance" && index + 1 < argc) instance = argv[++index];
             else if (std::string(argv[index]) == "--port" && index + 1 < argc) {
-                const auto parsed = std::stoul(argv[++index]);
+                const std::string value(argv[++index]);
+                std::size_t consumed = 0;
+                const auto parsed = std::stoul(value, &consumed);
+                if (consumed != value.size())
+                    throw std::runtime_error("service start has an invalid port");
                 if (parsed > 65535 || parsed == 0) throw std::runtime_error("service start has an invalid port");
                 port = static_cast<std::uint16_t>(parsed);
                 explicit_port = true;
             }
             else throw std::runtime_error("unknown service option");
         }
+        if (explicit_port && command != "start")
+            throw std::runtime_error("--port is only valid for service start");
         const auto values = streamfind::service_cli::detail::services();
         if (command == "start") {
             for (const auto &value : values) {
@@ -930,6 +1305,13 @@ int main(int argc, char **argv) {
         throw std::runtime_error("unknown service command: " + command);
     } catch (const std::exception &error) {
         std::cerr << "streamfind service: " << error.what() << '\n';
+        if (const auto *service_error =
+                dynamic_cast<const streamfind::service::ServiceHttpError *>(&error)) {
+            auto details = service_error->response_body();
+            if (!details.is_object()) details = streamfind::Json::object();
+            details["http_status"] = service_error->status_code();
+            std::cerr << details.dump() << '\n';
+        }
         return finish(1);
     }
 }

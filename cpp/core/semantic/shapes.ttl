@@ -19,12 +19,13 @@ sfcore:ApiCommandShape
     a sh:NodeShape ;
     sh:targetClass sf:ApiCommand ;
     sh:property [ sh:path sf:commandId ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path sf:cliSyntax ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
     sh:property [ sh:path sf:availableInPlugin ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:Plugin ] ;
     sh:property [ sh:path sf:hasParameter ; sh:class sf:Parameter ] ;
-    sh:property [ sh:path sf:returns ; sh:maxCount 1 ; sh:class sf:ApiCommandResult ] ;
+    sh:property [ sh:path sf:returns ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:ApiCommandResult ] ;
     sh:property [ sh:path sf:mutatesProject ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
-    sh:property [ sh:path sf:category ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
-    sh:property [ sh:path sf:guidance ; sh:maxCount 1 ; sh:datatype xsd:string ] .
+    sh:property [ sh:path sf:category ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path sf:guidance ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] .
 
 sfcore:OperationShape
     a sh:NodeShape ;
@@ -122,9 +123,9 @@ sfcore:ParameterShape
     a sh:NodeShape ;
     sh:targetClass sf:Parameter ;
     sh:property [ sh:path sf:availableInPlugin ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:Plugin ] ;
-    sh:property [ sh:path sf:type ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:in ( "string" "integer" "real" "boolean" "object" "array" "table" "binary" "timestamp" "path" ) ] ;
+    sh:property [ sh:path sf:type ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:in ( "string" "integer" "real" "boolean" "object" "array" "table" "binary" "timestamp" "path" "json" ) ] ;
     sh:property [ sh:path sf:required ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
-    sh:property [ sh:path sf:default ; sh:minCount 1 ; sh:maxCount 1 ] ;
+    sh:property [ sh:path sf:default ; sh:maxCount 1 ] ;
     sh:property [ sh:path sf:defaultRequired ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
     sh:property [ sh:path sf:example ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path sf:units ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
@@ -132,6 +133,7 @@ sfcore:ParameterShape
     sh:property [ sh:path sf:tableContract ; sh:maxCount 1 ; sh:class sf:Table ] ;
     sh:property [ sh:path sf:items ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
     sh:property [ sh:path sf:hasProperty ; sh:or ( [ sh:class sf:Field ] [ sh:class sf:Column ] ) ] ;
+    sh:or ( [ sh:property [ sh:path sf:default ; sh:minCount 1 ] ] [ sh:property [ sh:path sf:defaultRequired ; sh:hasValue false ] ] ) ;
     sh:sparql [ sh:message "Array parameters must declare exactly one sf:items schema." ; sh:select """ PREFIX sf: <https://streamfind.dev/vocabulary#> PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> SELECT $this WHERE { $this sf:type "array" .
                 { FILTER NOT EXISTS { $this sf:items ?items . } }
                 UNION
@@ -196,7 +198,7 @@ sfcore:ApiCommandResultShape
     a sh:NodeShape ;
     sh:targetClass sf:ApiCommandResult ;
     sh:property [ sh:path sf:availableInPlugin ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:Plugin ] ;
-    sh:property [ sh:path sf:type ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:in ( "string" "integer" "real" "boolean" "object" "array" "table" ) ] ;
+    sh:property [ sh:path sf:type ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:in ( "string" "integer" "real" "boolean" "object" "array" "table" "json" ) ] ;
     sh:property [ sh:path sf:hasProperty ; sh:or ( [ sh:class sf:Field ] [ sh:class sf:Column ] ) ] ;
     sh:property [ sh:path sf:items ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] .
 
@@ -276,7 +278,7 @@ sfcore:ColumnShape
     sh:targetClass sf:Column ;
     sh:property [ sh:path sf:availableInPlugin ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:Plugin ] ;
     sh:property [ sh:path sf:columnName ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "^[A-Za-z][A-Za-z0-9_]*$" ] ;
-    sh:property [ sh:path sf:type ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:in ( "string" "integer" "real" "boolean" "object" "array" "table" "binary" "timestamp" "path" ) ] ;
+    sh:property [ sh:path sf:type ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:in ( "string" "integer" "real" "boolean" "object" "array" "table" "binary" "timestamp" "path" "json" ) ] ;
     sh:property [ sh:path sf:propertyName ; sh:maxCount 0 ] ;
     sh:property [ sh:path sf:storageType ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
     sh:sparql [ sh:message "Every column must be referenced by a persisted table, table result, or array parameter." ; sh:select """ PREFIX sf: <https://streamfind.dev/vocabulary#> PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> SELECT $this WHERE { FILTER NOT EXISTS { ?table sf:hasColumn $this . } FILTER NOT EXISTS { ?result sf:type "table" ; sf:hasProperty $this . } FILTER NOT EXISTS { ?parameter sf:items $this . } } """ ] .
@@ -285,7 +287,7 @@ sfcore:FieldShape
     a sh:NodeShape ;
     sh:targetClass sf:Field ;
     sh:property [ sh:path sf:availableInPlugin ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:Plugin ] ;
-    sh:property [ sh:path sf:type ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:in ( "string" "integer" "real" "boolean" "object" "array" "table" "binary" "timestamp" "path" ) ] ;
+    sh:property [ sh:path sf:type ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:in ( "string" "integer" "real" "boolean" "object" "array" "table" "binary" "timestamp" "path" "json" ) ] ;
     sh:property [ sh:path sf:propertyName ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
     sh:property [ sh:path sf:required ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
     sh:property [ sh:path sf:example ; sh:maxCount 1 ] ;

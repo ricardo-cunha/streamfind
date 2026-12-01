@@ -165,6 +165,20 @@ sf:commandId
     skos:prefLabel "command identifier" ;
     skos:definition "Stable identifier of a callable API command." .
 
+sf:parameterName
+    a rdf:Property ;
+    rdfs:plugin sf:Parameter ;
+    rdfs:range rdfs:Literal ;
+    skos:prefLabel "parameter name" ;
+    skos:definition "Explicit wire name used for a parameter in command schemas and adapter argument objects. When absent, the name is derived from the parameter resource identifier." .
+
+sf:cliSyntax
+    a rdf:Property ;
+    rdfs:plugin sf:ApiCommand ;
+    rdfs:range rdfs:Literal ;
+    skos:prefLabel "CLI syntax" ;
+    skos:definition "Canonical public CLI command form for an API command, including its subcommand and option names. JSON file flags represent nested objects or arrays; service lifecycle and embedded developer commands may declare a documented scope exception instead." .
+
 sf:operationVersion
     a rdf:Property ;
     rdfs:plugin sf:Operation ;
@@ -350,6 +364,13 @@ sf:constraints
     a rdf:Property ;
     skos:prefLabel "constraints" ;
     skos:definition "Machine-readable restrictions on a parameter value." .
+
+sf:const
+    a rdf:Property ;
+    rdfs:plugin sf:Parameter ;
+    rdfs:range rdfs:Literal ;
+    skos:prefLabel "constant value" ;
+    skos:definition "The only accepted value for a parameter, projected as JSON Schema const." .
 
 sf:items
     a rdf:Property ;
