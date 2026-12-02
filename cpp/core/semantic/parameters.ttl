@@ -412,7 +412,7 @@ sfcore:includeDataParameter
     sf:availableInPlugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Include artifact data" ;
-    skos:definition "Return the selected JSON payload or bounded rows from a table artifact." ;
+    skos:definition "When true, fetch the selected artifact's data. In MCP, read the native JSON value from structuredContent.results[0].data; table data is an array of row objects, while JSON artifacts contain their published JSON payload. Use columns, filters, limit, and offset to keep table responses focused and bounded." ;
     sf:type "boolean" ;
     sf:required false ;
     sf:default "false" ;
@@ -424,7 +424,7 @@ sfcore:resultLimitParameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result row limit" ;
     sf:parameterName "limit" ;
-    skos:definition "Maximum number of table rows returned when result data is requested." ;
+    skos:definition "Maximum number of table rows returned when result data is requested. For MCP, choose a small limit when inspecting examples or matching rows; request further pages with offset only when needed." ;
     sf:type "integer" ;
     sf:required false ;
     sf:default "1000" ;
@@ -450,7 +450,7 @@ sfcore:resultColumnsParameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result table columns" ;
     sf:parameterName "columns" ;
-    skos:definition "Non-empty list of Arrow table column names to return when include_data is true for a table result. Choose names from that result's published schema; requesting only needed columns reduces transfer and parsing." ;
+    skos:definition "Non-empty list of Arrow table column names to return when include_data is true for a table result. Choose exact names from that result's published schema and request only columns needed for the task; the MCP response provides these values as structured JSON row objects." ;
     sf:type "array" ;
     sf:items sfcore:resultColumnParameter ;
     sf:required false ;

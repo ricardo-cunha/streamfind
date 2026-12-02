@@ -403,9 +403,9 @@ sfcore:getResultInventory
     skos:inScheme sfcore:scheme ;
     sf:commandId "get_result_inventory" ;
     skos:prefLabel "Read the artifact inventory" ;
-    skos:definition "Return immutable table and structured-result artifacts published by workflow operations." ;
+    skos:definition "Return immutable table and structured-result artifacts published by workflow operations. Through MCP, descriptors are also available as structured JSON in structuredContent.results." ;
     sf:category "workflow-observation" ;
-    sf:guidance "Use after run_workflow to verify that declared outputs are published. Match artifacts by contract_id, producer_instance, producer_operation, workflow_revision, and status; do not infer availability from the textual run response." ;
+    sf:guidance "Use after run_workflow to verify that declared outputs are published. Match artifacts by result_id, contract_id, producer_instance, producer_operation, workflow_revision, and status; do not infer availability from the textual run response. Through MCP, read descriptors from structuredContent.results; do not call service HTTP endpoints or inspect project databases and Arrow files directly." ;
     sf:cliSyntax "streamfind result list --project-path <path>" ;
     sf:availableInPlugin sfcore:streamfind ;
     sf:hasParameter sfcore:projectPathParameter ;
@@ -417,7 +417,7 @@ sfcore:getCurrentResultInventory
     skos:inScheme sfcore:scheme ;
     sf:commandId "get_current_result_inventory" ;
     skos:prefLabel "Read current workflow artifacts" ;
-    skos:definition "Return the newest published artifact for each workflow producer and output contract." ;
+    skos:definition "Return the newest published artifact for each workflow producer and output contract. Through MCP, descriptors are also available as structured JSON in structuredContent.results." ;
     sf:category "workflow-observation" ;
     sf:guidance "Use this for current connected outputs. Use get_result_inventory when historical result browsing is required." ;
     sf:cliSyntax "streamfind result current --project-path <path>" ;
@@ -431,9 +431,9 @@ sfcore:requestResult
     skos:inScheme sfcore:scheme ;
     sf:commandId "request_result" ;
     skos:prefLabel "Request an operation output artifact" ;
-    skos:definition "Filter published result descriptors by exact result identifier, producer operation or node, output port, and workflow revision. Optionally return one selected JSON payload or selected Arrow table columns as a bounded, pageable data response. Metadata-only discovery is the default." ;
+    skos:definition "Filter published result descriptors by exact result identifier, producer operation or node, output port, and workflow revision. Optionally return one selected JSON payload or selected Arrow table columns as a bounded, pageable data response. Metadata-only discovery is the default. MCP returns descriptors and fetched data as structured JSON; table data is an array of row objects, not a JSON-encoded string." ;
     sf:category "workflow-observation" ;
-    sf:guidance "Call without include_data to discover candidate artifacts and inspect their status, representation, output_port_id, contract_id, and schema metadata. For data, select exactly one artifact with a unique selector. JSON artifacts return the published payload. Arrow table artifacts require a non-empty columns array containing exact schema column names; use filters to reduce rows before pagination. The page limit is clamped to 1–10,000 (default 1,000), and offset is clamped to zero or greater. output_port matches output_port_id when present and otherwise contract_id. operation_instance is an integer node ID or its numeric string representation." ;
+    sf:guidance "Use get_current_result_inventory for the latest outputs or get_result_inventory for history. Copy the result_id and column names from the descriptor. For example, for a table with a compound column, call request_result with {\"project_path\":\"<project.sf>\",\"result_id\":\"<result_id>\",\"include_data\":true,\"columns\":[\"compound\"],\"filters\":[{\"column\":\"compound\",\"operator\":\"eq\",\"value\":\"metoprolol\"}],\"limit\":5}. Read structuredContent.results[0].data directly. Text-only clients can parse content[0].text once and read results[0].data. Table data contains row objects. JSON artifacts contain their published value and need no columns. For tables, row_count counts matching rows and returned_rows counts this page. While has_more is true, repeat the same request with offset set to the previous offset plus returned_rows. All discovery and retrieval are available through MCP." ;
     sf:cliSyntax "streamfind result get --project-path <path> [--result-id <id>] [--operation <id>] [--operation-instance <integer>] [--output-port <id>] [--workflow-revision <integer>] [--include-data --columns-file <json-array> [--filters-file <json-array>] [--limit <integer>] [--offset <integer>] ]" ;
     sf:availableInPlugin sfcore:streamfind ;
     sf:hasParameter
@@ -943,16 +943,26 @@ sfcore:resultInventoryResult
     sf:availableInPlugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Published result inventory" ;
-    skos:definition "Array of immutable published result descriptors, including producer, output contract, workflow revision, representation, status, and available schema metadata." ;
-    sf:type "json" .
+    skos:definition "Array of immutable published result descriptors, including producer, output contract, workflow revision, representation, status, and available schema metadata. MCP exposes the array as structuredContent.results." ;
+    sf:type "array" ;
+    sf:items sfcore:publishedArtifactResult .
 
 sfcore:requestedResultResult
     a sf:ApiCommandResult ;
     sf:availableInPlugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Requested result response" ;
-    skos:definition "Result descriptors for metadata-only discovery, or one selected JSON payload or bounded Arrow table page when include_data is true." ;
-    sf:type "json" .
+    skos:definition "Result descriptors for metadata-only discovery, or one selected JSON payload or bounded Arrow table page when include_data is true. In MCP structuredContent.results contains the descriptors, and a table page's data member is an array of JSON row objects." ;
+    sf:type "array" ;
+    sf:items sfcore:publishedArtifactResult .
+
+sfcore:publishedArtifactResult
+    a sf:ApiCommandResult ;
+    sf:availableInPlugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Published artifact descriptor" ;
+    skos:definition "Identifies a published output by result_id and representation. When requested, data holds the published JSON value or a table page of row objects with the selected column names as keys." ;
+    sf:type "object" .
 
 sfcore:resolvedInputsResult
     a sf:ApiCommandResult ;

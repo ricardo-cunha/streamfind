@@ -470,23 +470,20 @@ std::optional<Json> tools_json() {
         const bool read_only = !entry.at("effects").value("mutates_project", false);
         const auto &mcp = entry.at("mcp");
         const auto &input_schema = mcp.at("input_schema");
-        tools.push_back(Json{
-                            {"name", mcp.at("name")},
-                            {"description", description},
-                            {"inputSchema", input_schema},
-                            {"annotations", {{"title", entry.value("label", "")},
-                                              {"readOnlyHint", read_only},
-                                              {"destructiveHint", !read_only}}},
-                            {"_meta", {{"streamfind", entry.at("interface")}}},
-                            // No outputSchema: MCP requires it to be a JSON-Schema
-                            // object AND that every result carries matching
-                            // structuredContent. streamfind results are table-like
-                            // documents returned as text content, so omitting
-                            // outputSchema is the spec-correct shape (it is optional
-                            // in MCP). The semantic result schema remains available
-                            // via the catalogue query operations.
-                            {"effects", entry.at("effects")},
-                        });
+        Json tool{
+            {"name", mcp.at("name")}, {"description", description}, {"inputSchema", input_schema},
+            {"annotations", {{"title", entry.value("label", "")}, {"readOnlyHint", read_only},
+                             {"destructiveHint", !read_only}}},
+            {"_meta", {{"streamfind", entry.at("interface")}}}, {"effects", entry.at("effects")}
+        };
+        if (is_result_list_command(mcp.at("name").get<std::string>())) {
+            tool["outputSchema"] = {
+                {"type", "object"}, {"required", {"result_count", "results"}},
+                {"properties", {{"result_count", {{"type", "integer"}, {"minimum", 0}}},
+                                {"results", entry.at("result").at("schema")}}}
+            };
+        }
+        tools.push_back(std::move(tool));
     }
     return tools;
 }

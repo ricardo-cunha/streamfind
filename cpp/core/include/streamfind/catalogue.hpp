@@ -22,6 +22,11 @@
 
 namespace streamfind::catalogue {
 
+inline bool is_result_list_command(std::string_view name) {
+    return name == "get_current_result_inventory" || name == "get_result_inventory" ||
+           name == "request_result";
+}
+
 /** @brief Resolve the catalogue.duckdb path via the runtime search chain. */
 STREAMFIND_CORE_API std::optional<std::string> find_path();
 STREAMFIND_CORE_API std::optional<std::string> find_core_path();

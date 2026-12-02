@@ -113,7 +113,29 @@ Use a persisted operation graph for every multi-step workflow:
 7. call `run_workflow`, optionally setting `execution_mode` to `detailed` or
    `pipeline` (default `detailed`);
 8. poll `get_workflow_execution` until it reports a terminal state, then call
-   `get_result_inventory` and `request_result` to inspect results.
+   `get_current_result_inventory` for current outputs or `get_result_inventory`
+   for historical outputs.
+
+To read a table, copy its `result_id` and choose column names from its
+descriptor. For a table with a `compound` column, a filtered `request_result`
+call can use these arguments.
+
+```json
+{
+  "project_path": "<project.sf>",
+  "result_id": "<result_id>",
+  "include_data": true,
+  "columns": ["compound"],
+  "filters": [{"column": "compound", "operator": "eq", "value": "metoprolol"}],
+  "limit": 5
+}
+```
+
+Read `structuredContent.results[0].data` as an array of rows. If the client
+only exposes text, parse `content[0].text` once and use `results[0].data`.
+When `has_more` is true, keep the same filters and columns and set the next
+`offset` to `offset + returned_rows`. For a JSON artifact, omit `columns`
+and read its native JSON value from the same `data` field.
 
 The workflow is stored in the project database, so it can be reopened,
 validated, rerun, and inspected by another client. Published result payloads

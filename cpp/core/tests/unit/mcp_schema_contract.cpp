@@ -107,6 +107,16 @@ void run() {
     if (!semantic_entries)
         throw std::runtime_error("MCP schema contract: semantic catalogue is unavailable");
     const auto registered_ids = api::registered_command_ids();
+    for (const auto *name : {"get_result_inventory", "get_current_result_inventory", "request_result"}) {
+        const auto &output = tool_named(tools, name).at("outputSchema");
+        const auto &results = output.at("properties").at("results");
+        if (output.at("type") != "object" ||
+            output.at("required") != Json::array({"result_count", "results"}) ||
+            output.at("properties").at("result_count").at("type") != "integer" ||
+            results != semantic_command_named(*semantic_entries, name).at("result").at("schema") ||
+            results.at("type") != "array" || results.at("items").at("type") != "object")
+            throw std::runtime_error(std::string("Invalid MCP result list schema for ") + name);
+    }
     const std::set<std::string> registered(registered_ids.begin(), registered_ids.end());
     if (registered.size() != registered_ids.size())
         throw std::runtime_error("MCP schema contract: shared API registry contains duplicate command IDs");

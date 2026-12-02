@@ -92,6 +92,15 @@ function Invoke-McpTool {
         $message = ($response.result.content | ForEach-Object { $_.text }) -join '; '
         throw "MCP tool '$Name' returned an error: $message"
     }
+    if ($response.result.PSObject.Properties.Name -contains 'structuredContent' -and
+        $null -ne $response.result.structuredContent) {
+        $structured = $response.result.structuredContent
+        if (($structured.PSObject.Properties.Name -contains 'results') -and
+            ($structured.PSObject.Properties.Name -contains 'result_count')) {
+            return @($structured.results)
+        }
+        return $structured
+    }
     $text = @($response.result.content | Where-Object { $_.type -eq 'text' } | Select-Object -First 1).text
     if ([string]::IsNullOrWhiteSpace($text)) {
         return $response.result

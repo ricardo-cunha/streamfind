@@ -143,17 +143,19 @@ std::string interface_guidance() {
         "or create next-operation edges.\n\n"
         "Workflow metadata is descriptive and is edited independently with get_workflow_metadata/set_workflow_metadata; the setter preserves operations and connections and requires the current definition_revision. Project identity and capabilities are derived by describe; project-specific runtime settings belong in project configuration. Scheduler settings are edited with get_scheduler_settings/set_scheduler_settings, persisted in project.duckdb, and protected by configuration_revision. Scheduling is opt-in and disabled by default. The canonical scheduler_settings object is shared by the app, CLI, and MCP; it contains enabled, execution_mode, trigger, and optional retry_policy, with no schedules array or caller-supplied IDs. The scheduler decides when a workflow run starts; conditional and loop behavior belongs to workflow nodes. Use set_workflow only when changing the complete workflow definition. "
         "The MCP process does not start the service on launch. Call ensure_service when a service-dependent tool needs a running service; it reuses the healthy package-scoped service or starts one, unless STREAMFIND_SERVICE_ENDPOINT selects an endpoint, in which case it only checks that endpoint. Catalogue discovery tools can be used before the service is running. "
+        "Use the published MCP tools as the only agent interface to the service: do not call streamfind HTTP endpoints directly and do not read project DuckDB databases, Arrow result files, or internal storage paths. "
         "Recommended agent workflow: call tools/list to discover callable MCP tools and "
         "schemas; create or describe a project; discover canonical operations with get_operations "
         "and inspect their full schemas with get_operation; call any standalone operation through "
         "run_operation using its ID and an arguments object matching that schema; use add_operation and "
         "connect_operations (or set_workflow for an atomic graph replacement); call "
         "validate_workflow; call get_workflow to confirm the saved graph; call run_workflow; "
-        "then inspect the returned operation results, get_result_inventory, "
-                "request_result, and resolve_operation_inputs. "
-                "Visualization results are persisted results: use their result metadata and "
-                "bounded text fallback in MCP, then open the saved workflow in the streamfind web app "
-                "for rich interactive visualization. Table outputs are immutable published results "
+        "then use get_current_result_inventory to find the latest output and its published "
+        "columns, or get_result_inventory for historical outputs. Pass its result_id to "
+        "request_result with include_data=true and a small page of selected columns. "
+        "Read results[0].data in structuredContent, or parse content[0].text once for the "
+        "same object. See request_result for filters and pagination. Open saved visualizations "
+        "in the streamfind web app for interactive exploration. Table outputs are identified "
         "by workflow revision, producer operation instance, and output contract. Use the result "
         "inventory rather than execution text as proof that an output is available to downstream "
         "operations. This operation-graph workflow is stateless at the MCP boundary: every "
@@ -172,6 +174,12 @@ Json workflow_result(const Json &value) {
     return {{"content", Json::array({{{"type", "text"}, {"text", value.dump()}}})}};
 }
 
+Json result_data_response(Json results) {
+    Json page{{"result_count", results.size()}, {"results", std::move(results)}};
+    auto text = page.dump();
+    return {{"content", Json::array({{{"type", "text"}, {"text", std::move(text)}}})},
+            {"structuredContent", std::move(page)}};
+}
 Json tool_error(const std::exception &error) {
     Json result{{"isError", true},
                 {"content", Json::array({{{"type", "text"}, {"text", error.what()}}})}};
@@ -426,9 +434,18 @@ Json Session::handle(const Json &request) {
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::tool_error(error)}};
         }
     }
-    if (name == "get_workflow" || name == "get_result_inventory" ||
-        name == "get_current_result_inventory" || name == "request_result" ||
-        name == "resolve_operation_inputs") {
+    if (catalogue::is_result_list_command(name)) {
+        try {
+            const auto arguments = request.at("params").value("arguments", Json::object());
+            return {{"jsonrpc", "2.0"}, {"id", id},
+                    {"result", detail::result_data_response(api::run(
+                        api::command_from_string(name), arguments, operations_))}};
+        } catch (const std::exception &error) {
+            return {{"jsonrpc", "2.0"}, {"id", id},
+                    {"result", detail::tool_error(error)}};
+        }
+    }
+    if (name == "get_workflow" || name == "resolve_operation_inputs") {
         try {
             const auto arguments = request.at("params").value("arguments", Json::object());
             const auto result = api::run(
