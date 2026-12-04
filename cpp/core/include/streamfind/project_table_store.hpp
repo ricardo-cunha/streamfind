@@ -34,19 +34,20 @@ public:
     static void transaction(Project &project,
                             const std::vector<std::string> &owned_tables,
                             const std::function<void(ProjectTableStore &)> &callback);
-    /** @brief Install tables and schema state from the selected catalogue manifest. */
-    static void install_manifest_schema(Project &project,
-                                        const std::string &plugin,
-                                        const std::string &module_id);
+    /** @brief Install only explicitly declared project database tables from the catalogue. */
+    static void install_database_manifest_schema(Project &project,
+                                                 const std::string &plugin,
+                                                 const std::string &module_id);
 
     /** @brief Return whether a physical table exists in the open project file. */
     bool has_table(const std::string &table_name) const;
     /** @brief Require tables and columns declared by a plugin module. */
     void require(const std::vector<TableRequirement> &requirements) const;
-    void require_manifest(const std::string &plugin, const std::string &module_id) const;
-    /** @brief Require a module schema record and its generated table manifest. */
-    void require_installed_manifest(const std::string &plugin, const std::string &module_id,
-                                    int minimum_version = 1) const;
+    /** @brief Validate explicitly declared project database tables for a module. */
+    void require_database_manifest(const std::string &plugin, const std::string &module_id) const;
+    /** @brief Require a module schema record and its declared project database tables. */
+    void require_installed_database_manifest(const std::string &plugin, const std::string &module_id,
+                                             int minimum_version = 1) const;
     /** @brief Install module-owned DDL in the open project file. */
     void ensure_table(const std::string &table_name, const std::string &ddl) const;
     /** @brief Execute a module-owned query. */

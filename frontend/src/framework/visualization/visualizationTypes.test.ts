@@ -12,7 +12,7 @@ const spec = {
   payload: { data: [{ type: 'scatter', x: [1, 2], y: [3, 4] }] },
   provenance: {
     source_result_ids: ['spectra-1'],
-    producer_operation_id: 'mass_spec.get_spectra_tic',
+    producer_operation_id: 'mass_spec.base.get_spectra_tic',
     producer_node_id: 'tic-1',
   },
   fallback: { description: 'TIC visualization unavailable.' },

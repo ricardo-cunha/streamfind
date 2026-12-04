@@ -1,58 +1,17 @@
 {
-  "connections": [
-    {
-      "source_operation": 1,
-      "source_port": "analysesTable",
-      "target_operation": 2,
-      "target_port": "analysesTable"
-    },
-    {
-      "source_operation": 1,
-      "source_port": "analysesTable",
-      "target_operation": 4,
-      "target_port": "analysesTable"
-    },
-    {
-      "source_operation": 2,
-      "source_port": "chromatogramsTable",
-      "target_operation": 3,
-      "target_port": "chromatogramsTable"
-    },
-    {
-      "source_operation": 4,
-      "source_port": "quantificationMethodTable",
-      "target_operation": 5,
-      "target_port": "quantificationMethodTable"
-    },
-    {
-      "source_operation": 4,
-      "source_port": "quantificationAnalysesTable",
-      "target_operation": 5,
-      "target_port": "quantificationAnalysesTable"
-    },
-    {
-      "source_operation": 3,
-      "source_port": "chromatogramPeaksTable",
-      "target_operation": 5,
-      "target_port": "chromatogramPeaksTable"
-    },
-    {
-      "source_operation": 1,
-      "source_port": "chromatogramsHeadersTable",
-      "target_operation": 2,
-      "target_port": "chromatogramsHeadersTable"
-    }
-  ],
   "metadata": {
+    "name": "SCIEX 250124 Mix1 Diclofenac and Sulfamethoxazol quantification",
     "description": "Mix1 quantification focused on Diclofenac/Diclofenac-D4 and Sulfamethoxazol/Sulfamethoxazol-D4 with compound-specific RT windows.",
-    "name": "SCIEX 250124 Mix1 Diclofenac and Sulfamethoxazol quantification"
+    "schema_version": 3,
+    "workflow_id": "workflow",
+    "version": 39,
+    "definition_revision": 1
   },
-  "name": "Workflow",
   "operations": [
     {
       "id": 1,
       "inputs": {},
-      "operation": "mass_spec.read_mass_spec_files",
+      "operation": "mass_spec.base.read_mass_spec_files",
       "parameters": {
         "source_paths": [
           "E:\\example_files\\raw_vendor_files\\sciex\\250124_Mix1.wiff"
@@ -66,7 +25,7 @@
     {
       "id": 2,
       "inputs": {},
-      "operation": "mass_spec.load_chromatograms",
+      "operation": "mass_spec.chromatograms.load_chromatograms",
       "parameters": {
         "analysis_names": [
           "250124_Mix1_0.009",
@@ -165,7 +124,7 @@
     {
       "id": 3,
       "inputs": {},
-      "operation": "mass_spec.find_chromatogram_peaks",
+      "operation": "mass_spec.chromatograms.find_chromatogram_peaks",
       "parameters": {
         "analysis_names": [
           "250124_Mix1_0.009",
@@ -265,8 +224,99 @@
     {
       "id": 4,
       "inputs": {},
-      "operation": "mass_spec.set_quantification_plan",
+      "operation": "mass_spec.chromatograms.set_mrm_quantification_method",
       "parameters": {
+        "mrm_quantification_method": [
+          {
+            "enabled": true,
+            "intercept_mode": "free",
+            "internal_standard_id": "diclofenac_d4",
+            "normalization": "internal_standard",
+            "qualifier_mz_tolerance_ppm": 30,
+            "qualifier_polarity": 1,
+            "qualifier_precursor_mz": 296,
+            "qualifier_product_mz": 250,
+            "quantifier_mz_tolerance_ppm": 30,
+            "quantifier_polarity": 1,
+            "quantifier_precursor_mz": 296,
+            "quantifier_product_mz": 214.1,
+            "regression_model": "wagner",
+            "response_metric": "area",
+            "role": "analyte",
+            "rt": 378.4,
+            "rt_tolerance": 10,
+            "target_id": "diclofenac",
+            "weighting": "none"
+          },
+          {
+            "enabled": true,
+            "intercept_mode": null,
+            "normalization": "none",
+            "quantifier_mz_tolerance_ppm": 30,
+            "quantifier_polarity": 1,
+            "quantifier_precursor_mz": 300,
+            "quantifier_product_mz": 218,
+            "regression_model": null,
+            "response_metric": "area",
+            "role": "internal_standard",
+            "rt": 377.1,
+            "rt_tolerance": 10,
+            "target_id": "diclofenac_d4",
+            "weighting": null
+          },
+          {
+            "enabled": true,
+            "intercept_mode": "free",
+            "internal_standard_id": "sulfamethoxazol_d4",
+            "normalization": "internal_standard",
+            "qualifier_mz_tolerance_ppm": 30,
+            "qualifier_polarity": 1,
+            "qualifier_precursor_mz": 254.1,
+            "qualifier_product_mz": 92.1,
+            "quantifier_mz_tolerance_ppm": 30,
+            "quantifier_polarity": 1,
+            "quantifier_precursor_mz": 254.1,
+            "quantifier_product_mz": 156.1,
+            "regression_model": "linear",
+            "response_metric": "area",
+            "role": "analyte",
+            "rt": 175.55,
+            "rt_tolerance": 10,
+            "target_id": "sulfamethoxazol",
+            "weighting": "none"
+          },
+          {
+            "enabled": true,
+            "intercept_mode": null,
+            "normalization": "none",
+            "quantifier_mz_tolerance_ppm": 30,
+            "quantifier_polarity": 1,
+            "quantifier_precursor_mz": 258.108,
+            "quantifier_product_mz": 96.1,
+            "regression_model": null,
+            "response_metric": "area",
+            "role": "internal_standard",
+            "rt": 174.25,
+            "rt_tolerance": 10,
+            "target_id": "sulfamethoxazol_d4",
+            "weighting": null
+          }
+        ]
+      },
+      "position": {
+        "x": 1316.6666666666665,
+        "y": 638.3333333333335
+      }
+    },
+    {
+      "id": 5,
+      "inputs": {},
+      "operation": "mass_spec.chromatograms.mrm_calibration_and_quantification",
+      "parameters": {
+        "debug_analysis": "",
+        "minimum_calibration_points": 3,
+        "qc_max_relative_error": 20,
+        "require_qualifier": false,
         "quant_sample_assignments": [
           {
             "analysis": "250124_Mix1_0.009",
@@ -2852,120 +2902,7 @@
             "sample_type": "unknown",
             "target_id": "sulfamethoxazol_d4"
           }
-        ],
-        "quantification_method": [
-          {
-            "enabled": true,
-            "intercept_mode": "free",
-            "internal_standard_id": "diclofenac_d4",
-            "name": "Diclofenac",
-            "normalization": "internal_standard",
-            "qualifier_chromatogram_type": "SRM",
-            "qualifier_detector": "SCIEX",
-            "qualifier_mz_tolerance_ppm": 30,
-            "qualifier_polarity": 1,
-            "qualifier_precursor_mz": 296,
-            "qualifier_product_mz": 250,
-            "qualifier_signal_type": "MS",
-            "quantifier_chromatogram_type": "SRM",
-            "quantifier_detector": "SCIEX",
-            "quantifier_mz_tolerance_ppm": 30,
-            "quantifier_polarity": 1,
-            "quantifier_precursor_mz": 296,
-            "quantifier_product_mz": 214.1,
-            "quantifier_signal_type": "MS",
-            "regression_model": "wagner",
-            "response_metric": "area",
-            "role": "analyte",
-            "rt": 378.4,
-            "rt_tolerance": 10,
-            "target_id": "diclofenac",
-            "weighting": "none"
-          },
-          {
-            "enabled": true,
-            "intercept_mode": null,
-            "name": "Diclofenac-D4",
-            "normalization": "none",
-            "quantifier_chromatogram_type": "SRM",
-            "quantifier_detector": "SCIEX",
-            "quantifier_mz_tolerance_ppm": 30,
-            "quantifier_polarity": 1,
-            "quantifier_precursor_mz": 300,
-            "quantifier_product_mz": 218,
-            "quantifier_signal_type": "MS",
-            "regression_model": null,
-            "response_metric": "area",
-            "role": "internal_standard",
-            "rt": 377.1,
-            "rt_tolerance": 10,
-            "target_id": "diclofenac_d4",
-            "weighting": null
-          },
-          {
-            "enabled": true,
-            "intercept_mode": "free",
-            "internal_standard_id": "sulfamethoxazol_d4",
-            "name": "Sulfamethoxazol",
-            "normalization": "internal_standard",
-            "qualifier_chromatogram_type": "SRM",
-            "qualifier_detector": "SCIEX",
-            "qualifier_mz_tolerance_ppm": 30,
-            "qualifier_polarity": 1,
-            "qualifier_precursor_mz": 254.1,
-            "qualifier_product_mz": 92.1,
-            "qualifier_signal_type": "MS",
-            "quantifier_chromatogram_type": "SRM",
-            "quantifier_detector": "SCIEX",
-            "quantifier_mz_tolerance_ppm": 30,
-            "quantifier_polarity": 1,
-            "quantifier_precursor_mz": 254.1,
-            "quantifier_product_mz": 156.1,
-            "quantifier_signal_type": "MS",
-            "regression_model": "linear",
-            "response_metric": "area",
-            "role": "analyte",
-            "rt": 175.55,
-            "rt_tolerance": 10,
-            "target_id": "sulfamethoxazol",
-            "weighting": "none"
-          },
-          {
-            "enabled": true,
-            "intercept_mode": null,
-            "name": "Sulfamethoxazol-D4",
-            "normalization": "none",
-            "quantifier_chromatogram_type": "SRM",
-            "quantifier_detector": "SCIEX",
-            "quantifier_mz_tolerance_ppm": 30,
-            "quantifier_polarity": 1,
-            "quantifier_precursor_mz": 258.108,
-            "quantifier_product_mz": 96.1,
-            "quantifier_signal_type": "MS",
-            "regression_model": null,
-            "response_metric": "area",
-            "role": "internal_standard",
-            "rt": 174.25,
-            "rt_tolerance": 10,
-            "target_id": "sulfamethoxazol_d4",
-            "weighting": null
-          }
         ]
-      },
-      "position": {
-        "x": 1316.6666666666665,
-        "y": 638.3333333333335
-      }
-    },
-    {
-      "id": 5,
-      "inputs": {},
-      "operation": "mass_spec.quantify",
-      "parameters": {
-        "debug_analysis": "",
-        "minimum_calibration_points": 3,
-        "qc_max_relative_error": 20,
-        "require_qualifier": false
       },
       "position": {
         "x": 1915.1692373607534,
@@ -2973,7 +2910,42 @@
       }
     }
   ],
-  "schema_version": 2,
-  "version": 39,
-  "workflow_id": "workflow"
+  "connections": [
+    {
+      "source_operation": 1,
+      "source_port": "analyses_result",
+      "target_operation": 2,
+      "target_port": "analyses_result"
+    },
+    {
+      "source_operation": 2,
+      "source_port": "chromatograms_result",
+      "target_operation": 3,
+      "target_port": "chromatograms_result"
+    },
+    {
+      "source_operation": 4,
+      "source_port": "mrm_quantification_method_result",
+      "target_operation": 5,
+      "target_port": "mrm_quantification_method_result"
+    },
+    {
+      "source_operation": 3,
+      "source_port": "chromatogram_peaks_result",
+      "target_operation": 5,
+      "target_port": "chromatogram_peaks_result"
+    },
+    {
+      "source_operation": 1,
+      "source_port": "analyses_result",
+      "target_operation": 5,
+      "target_port": "analyses_result"
+    },
+    {
+      "source_operation": 1,
+      "source_port": "chromatograms_headers_result",
+      "target_operation": 2,
+      "target_port": "chromatograms_headers_result"
+    }
+  ]
 }

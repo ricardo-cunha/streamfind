@@ -526,12 +526,14 @@ data_proxy::Json validate_workflow(const ServiceProjectAttachment &attachment,
 }
 
 data_proxy::Json save_workflow(const ServiceProjectAttachment &attachment,
-                               const data_proxy::Json &workflow) {
+                               const data_proxy::Json &workflow,
+                               bool require_connected_inputs) {
     if (attachment.port == 0 || attachment.session_id.empty())
         throw std::invalid_argument("service project attachment is incomplete");
     const auto endpoint = detail::parse_endpoint(attachment.endpoint);
     return detail::request(endpoint, "POST",
-                           "/projects/" + attachment.session_id + "/workflow", workflow);
+                           "/projects/" + attachment.session_id + "/workflow" +
+                               (require_connected_inputs ? "" : "?require_connected_inputs=false"), workflow);
 }
 
 data_proxy::Json get_project(const ServiceProjectAttachment &attachment) {

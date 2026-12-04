@@ -17,8 +17,33 @@ int main() {
     streamfind::catalogue::set_runtime_document({
         {"version", 2},
         {"entries", streamfind::Json::array()},
+        {"project_database_tables", streamfind::Json::array({streamfind::Json{
+            {"resource_id", "https://streamfind.dev/catalogue/plugins/test#dynamicSchemaTable"},
+            {"plugin", "test"},
+            {"module_id", "test.module"},
+            {"engine", "duckdb"},
+            {"name", "DYNAMIC_SCHEMA_TABLE"},
+            {"columns", streamfind::Json::array({
+                streamfind::Json{{"name", "name"}, {"type", "string"}, {"database_type", "VARCHAR"}},
+                streamfind::Json{{"name", "count"}, {"type", "integer"}, {"database_type", "INTEGER"}},
+                streamfind::Json{{"name", "ratio"}, {"type", "real"}, {"database_type", "DOUBLE"}},
+                streamfind::Json{{"name", "created"}, {"type", "timestamp"}, {"database_type", "TIMESTAMP"}},
+                streamfind::Json{{"name", "amount"}, {"type", "decimal"}, {"database_type", "DECIMAL(18,3)"}},
+                streamfind::Json{{"name", "payload"}, {"type", "binary"}, {"database_type", "BLOB"}},
+                streamfind::Json{{"name", "tags"}, {"type", "array"}, {"database_type", "JSON"}},
+                streamfind::Json{{"name", "metadata"}, {"type", "json"}, {"database_type", "JSON"}},
+            })}}, streamfind::Json{
+            {"resource_id", "https://streamfind.dev/catalogue/plugins/test#otherModuleTable"},
+            {"plugin", "test"},
+            {"module_id", "test.other"},
+            {"engine", "duckdb"},
+            {"name", "OTHER_MODULE_TABLE"},
+            {"columns", streamfind::Json::array({
+                streamfind::Json{{"name", "value"}, {"type", "string"}, {"database_type", "VARCHAR"}},
+            })}}
+        })},
         {"tables", streamfind::Json::array({streamfind::Json{
-            {"table_contract_name", "DYNAMIC_SCHEMA_TABLE"},
+            {"table_contract_name", "TEST_RESULT_TABLE"},
             {"plugin", "test"},
             {"module_id", "test.module"},
             {"columns", streamfind::Json::array({
@@ -29,9 +54,9 @@ int main() {
                 streamfind::Json{{"name", "amount"}, {"type", "decimal"}},
                 streamfind::Json{{"name", "payload"}, {"type", "binary"}},
                 streamfind::Json{{"name", "tags"}, {"type", "array"}},
-                streamfind::Json{{"name", "metadata"}, {"type", "object"}},
+                streamfind::Json{{"name", "metadata"}, {"type", "json"}},
             })}}, streamfind::Json{
-            {"table_contract_name", "DYNAMIC_INPUT_PORT"},
+            {"table_contract_name", "TEST_SCHEMALESS_RESULT_TABLE"},
             {"plugin", "test"},
             {"module_id", "test.module"},
             {"columns", streamfind::Json::array()}
@@ -42,13 +67,15 @@ int main() {
     options.database_path = path;
 
     auto project = streamfind::Project::create(options);
-    streamfind::ProjectTableStore::install_manifest_schema(project, "test", "test.module");
+    streamfind::ProjectTableStore::install_database_manifest_schema(project, "test", "test.module");
 
     streamfind::ProjectTableStore tables(project);
     if (!tables.has_table("DYNAMIC_SCHEMA_TABLE"))
-        throw std::runtime_error("manifest table was not installed");
-    if (tables.has_table("DYNAMIC_INPUT_PORT"))
-        throw std::runtime_error("schema-less dynamic input was materialized");
+        throw std::runtime_error("declared project database table was not installed");
+    if (tables.has_table("OTHER_MODULE_TABLE"))
+        throw std::runtime_error("database table from another module was installed");
+    if (tables.has_table("TEST_RESULT_TABLE") || tables.has_table("TEST_SCHEMALESS_RESULT_TABLE"))
+        throw std::runtime_error("workflow result table was materialized in project DuckDB");
     const auto state = project.query_json(
         "SELECT schema_version FROM MODULE_SCHEMA WHERE plugin_id = 'test' AND module_id = 'test.module'");
     if (state.size() != 1 || state.at(0).value("schema_version", std::string{}) != "1")

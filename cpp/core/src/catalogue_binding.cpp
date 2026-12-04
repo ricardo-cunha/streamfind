@@ -13,16 +13,20 @@ ParameterDefinition parameter_definition(const Json &item) {
     parameter.description = item.value("description", item.value("definition", ""));
     auto schema = item.at("schema");
     const auto semantic_contract = schema.value("x-streamfind-semantic-contract", "");
-    if (schema.value("type", "") == "table" && schema.value("properties", Json::object()).is_object())
+    if (schema.value("type", "") == "table")
     {
-        Json columns = Json::array();
-        for (const auto &[name, property] : schema.at("properties").items())
-        {
-            auto type = property.value("type", "string");
-            if (type == "number") type = "real";
-            columns.push_back({{"name", name}, {"type", type}, {"required", false}});
+        parameter.table_input_schema = schema;
+        const auto properties = schema.value("properties", Json::object());
+        if (!properties.empty()) {
+            Json columns = Json::array();
+            for (const auto &[name, property] : properties.items()) {
+                const auto &column = property.at("items");
+                auto type = column.value("type", "string");
+                if (type == "number") type = "real";
+                columns.push_back({{"name", name}, {"type", type}, {"required", false}});
+            }
+            schema["columns"] = std::move(columns);
         }
-        schema["columns"] = std::move(columns);
     }
     parameter.type = TypeDescriptor::from_json(schema);
     parameter.required = item.value("required", false);
@@ -77,6 +81,7 @@ OperationDefinition operation_definition(const Json &entry) {
     definition.description = entry.value("definition", entry.value("label", ""));
     definition.plugin = entry.value("plugin", "");
     definition.version = entry.value("operation_version", "1");
+    definition.cacheable = entry.value("cacheable", true);
     definition.project_entry = entry.value("project_entry", false);
     definition.parameters = parameter_schema(entry);
     for (const auto &port : entry.value("input_ports", Json::array()))
@@ -85,9 +90,9 @@ OperationDefinition operation_definition(const Json &entry) {
         definition.output_ports.push_back(OperationDefinition::Port::from_json(port));
     bool has_success_signal = false;
     for (const auto &port : definition.output_ports)
-        has_success_signal = has_success_signal || port.id == "operationSuccessSignal";
+        has_success_signal = has_success_signal || port.id == "operation_success_signal";
     if (!has_success_signal)
-        throw std::invalid_argument("catalogue: operation is missing operationSuccessSignal: " + definition.id);
+        throw std::invalid_argument("catalogue: operation is missing operation_success_signal: " + definition.id);
     if (definition.project_entry && !definition.input_ports.empty())
         throw std::invalid_argument("catalogue: project-entry operation has input ports: " + definition.id);
     return definition;
@@ -106,14 +111,14 @@ void register_module(const PluginModuleBinding &module,
             throw std::invalid_argument("catalogue: missing module dependency " + dependency +
                                         " for module " + module.module_id);
     }
-    if (!module.tables.empty()) {
-        const auto manifest = table_manifest_json(module.plugin_id, module.module_id);
+    if (!module.database_tables.empty()) {
+        const auto manifest = project_database_table_manifest_json(module.plugin_id, module.module_id);
         if (!manifest)
             throw std::invalid_argument("catalogue: table manifest unavailable for module " +
                                         module.module_id);
-        for (const auto &table : module.tables) {
+        for (const auto &table : module.database_tables) {
             const auto found = std::find_if(manifest->begin(), manifest->end(), [&](const auto &entry) {
-                return entry.value("table_contract_name", "") == table;
+                return entry.value("name", "") == table;
             });
             if (found == manifest->end())
                 throw std::invalid_argument("catalogue: missing owned table " + table +
@@ -179,13 +184,13 @@ void register_module(const PluginModuleBinding &module,
 void install_module_schema(const PluginModuleBinding &module, Project &project) {
     if (module.schema_version < 1)
         throw std::invalid_argument("catalogue: invalid schema version for module " + module.module_id);
-    if (!module.tables.empty()) {
-        const auto manifest = table_manifest_json(module.plugin_id, module.module_id);
+    if (!module.database_tables.empty()) {
+        const auto manifest = project_database_table_manifest_json(module.plugin_id, module.module_id);
         if (!manifest)
             throw std::invalid_argument("catalogue: table manifest unavailable for module " + module.module_id);
-        for (const auto &table : module.tables) {
+        for (const auto &table : module.database_tables) {
             const auto found = std::find_if(manifest->begin(), manifest->end(), [&](const auto &entry) {
-                return entry.value("table_contract_name", "") == table;
+                return entry.value("name", "") == table;
             });
             if (found == manifest->end())
                 throw std::invalid_argument("catalogue: missing owned table " + table +
@@ -193,7 +198,7 @@ void install_module_schema(const PluginModuleBinding &module, Project &project) 
         }
     }
 
-    ProjectTableStore::transaction(project, module.tables, [&](ProjectTableStore &tables) {
+    ProjectTableStore::transaction(project, module.database_tables, [&](ProjectTableStore &tables) {
         tables.execute(
             "CREATE TABLE IF NOT EXISTS MODULE_SCHEMA (plugin_id VARCHAR NOT NULL, module_id VARCHAR NOT NULL, "
             "schema_version INTEGER NOT NULL, installed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
@@ -210,7 +215,7 @@ void install_module_schema(const PluginModuleBinding &module, Project &project) 
                 throw std::invalid_argument("catalogue: migration unavailable for module " + module.module_id);
             module.schema_migration(tables, installed_version);
         }
-        for (const auto &table : module.tables)
+        for (const auto &table : module.database_tables)
             if (!tables.has_table(table))
                 throw Error(ErrorCode::SchemaMismatch, "schema installer did not create module table: " + table);
 

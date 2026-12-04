@@ -23,7 +23,7 @@ std::shared_ptr<arrow::Schema> result_table_arrow_schema(const data_proxy::Json 
             throw std::invalid_argument("Arrow table schema contains an empty or duplicate column name: " + name);
         const auto type = column.value("type", std::string{});
         std::shared_ptr<arrow::DataType> arrow_type;
-        if (type == "string" || type == "object") arrow_type = arrow::utf8();
+        if (type == "string" || type == "json" || type == "object") arrow_type = arrow::utf8();
         else if (type == "integer") arrow_type = arrow::int64();
         else if (type == "real" || type == "number") arrow_type = arrow::float64();
         else if (type == "boolean") arrow_type = arrow::boolean();

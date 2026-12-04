@@ -4,87 +4,87 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 sfstat:pca
-    a sf:Operation ;
-    sf:operationId "statistics.pca" ;
-    sf:availableInPlugin sfstat:statistics ;
-    sf:providedByModule sfstat:analysisModule ;
+    a sf:operation ;
+    sf:asset_id "statistics.analysis.pca" ;
+    sf:from_plugin sfstat:statistics ;
+    sf:from_module sfstat:analysis ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Principal component analysis" ;
-    skos:definition "Validate a selected long- or wide-layout AnyTable as a complete numeric matrix, preprocess its variables, and compute PCA scores, loadings, explained variance, and diagnostics." ;
+    skos:definition "Validate a selected long- or wide-layout generic table as a complete numeric matrix, preprocess its variables, and compute PCA scores, loadings, explained variance, and diagnostics." ;
     sf:category "statistics" ;
-    sf:hasParameter
-        sfstat:layoutParameter,
-        sfstat:sampleIdColumnParameter,
-        sfstat:variableIdColumnParameter,
-        sfstat:valueColumnParameter,
-        sfstat:variableColumnsParameter,
-        sfstat:groupColumnParameter,
-        sfstat:preprocessingParameter,
-        sfstat:nComponentsParameter,
-        sfstat:duplicateAggregationParameter,
-        sfstat:missingValueImputationParameter ;
-    sf:hasInputPort sfstat:tableInputPort ;
-    sf:hasOutputPort
-        sfstat:pcaScoresTable,
-        sfstat:pcaLoadingsTable,
-        sfstat:pcaVarianceTable,
-        sfstat:pcaDiagnostics,
-        sfcore:operationSuccessSignal .
+    sf:has_parameter
+        sfstat:layout_parameter,
+        sfstat:sample_id_column_parameter,
+        sfstat:variable_id_column_parameter,
+        sfstat:value_column_parameter,
+        sfstat:variable_columns_parameter,
+        sfstat:group_column_parameter,
+        sfstat:preprocessing_parameter,
+        sfstat:n_components_parameter,
+        sfstat:duplicate_aggregation_parameter,
+        sfstat:missing_value_imputation_parameter ;
+    sf:has_input_port sfstat:table_input_result ;
+    sf:has_output_port
+        sfstat:pca_scores_result,
+        sfstat:pca_loadings_result,
+        sfstat:pca_variance_result,
+        sfstat:pca_diagnostics_result,
+        sfcore:operation_success_signal_result .
 
 sfstat:pls
-    a sf:Operation ;
-    sf:operationId "statistics.pls" ;
-    sf:availableInPlugin sfstat:statistics ;
-    sf:providedByModule sfstat:analysisModule ;
+    a sf:operation ;
+    sf:asset_id "statistics.analysis.pls" ;
+    sf:from_plugin sfstat:statistics ;
+    sf:from_module sfstat:analysis ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Partial least squares" ;
-    skos:definition "Fit a native NIPALS PLS2 regression or one-hot PLS-DA model from a validated AnyTable matrix and emit scores, loadings, coefficients, in-sample predictions, and diagnostics." ;
+    skos:definition "Fit a native NIPALS PLS2 regression or one-hot PLS-DA model from a validated generic table matrix and emit scores, loadings, coefficients, in-sample predictions, and diagnostics." ;
     sf:category "statistics" ;
-    sf:hasParameter
-        sfstat:layoutParameter,
-        sfstat:sampleIdColumnParameter,
-        sfstat:variableIdColumnParameter,
-        sfstat:valueColumnParameter,
-        sfstat:variableColumnsParameter,
-        sfstat:groupColumnParameter,
-        sfstat:preprocessingParameter,
-        sfstat:nComponentsParameter,
-        sfstat:responseModeParameter,
-        sfstat:responseColumnsParameter,
-        sfstat:duplicateAggregationParameter,
-        sfstat:missingValueImputationParameter ;
-    sf:hasInputPort sfstat:tableInputPort ;
-    sf:hasOutputPort
-        sfstat:plsScoresTable,
-        sfstat:plsLoadingsTable,
-        sfstat:plsCoefficientsTable,
-        sfstat:plsPredictionsTable,
-        sfstat:plsDiagnostics,
-        sfcore:operationSuccessSignal .
+    sf:has_parameter
+        sfstat:layout_parameter,
+        sfstat:sample_id_column_parameter,
+        sfstat:variable_id_column_parameter,
+        sfstat:value_column_parameter,
+        sfstat:variable_columns_parameter,
+        sfstat:group_column_parameter,
+        sfstat:preprocessing_parameter,
+        sfstat:n_components_parameter,
+        sfstat:response_mode_parameter,
+        sfstat:response_columns_parameter,
+        sfstat:duplicate_aggregation_parameter,
+        sfstat:missing_value_imputation_parameter ;
+    sf:has_input_port sfstat:table_input_result ;
+    sf:has_output_port
+        sfstat:pls_scores_result,
+        sfstat:pls_loadings_result,
+        sfstat:pls_coefficients_result,
+        sfstat:pls_predictions_result,
+        sfstat:pls_diagnostics_result,
+        sfcore:operation_success_signal_result .
 
-sfstat:foldChange
-    a sf:Operation ;
-    sf:operationId "statistics.fold_change" ;
-    sf:availableInPlugin sfstat:statistics ;
-    sf:providedByModule sfstat:analysisModule ;
+sfstat:fold_change
+    a sf:operation ;
+    sf:asset_id "statistics.analysis.fold_change" ;
+    sf:from_plugin sfstat:statistics ;
+    sf:from_module sfstat:analysis ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Two-group fold-change analysis" ;
     skos:definition "Compare non-negative values between two explicitly selected independent groups using Welch tests, Benjamini-Hochberg adjustment, Hedges g, and pseudocount-adjusted log2 fold change." ;
     sf:category "statistics" ;
-    sf:hasParameter
-        sfstat:layoutParameter,
-        sfstat:sampleIdColumnParameter,
-        sfstat:variableIdColumnParameter,
-        sfstat:valueColumnParameter,
-        sfstat:variableColumnsParameter,
-        sfstat:groupColumnParameter,
-        sfstat:groupAParameter,
-        sfstat:groupBParameter,
-        sfstat:pseudocountParameter,
-        sfstat:duplicateAggregationParameter,
-        sfstat:missingValueImputationParameter ;
-    sf:hasInputPort sfstat:tableInputPort ;
-    sf:hasOutputPort
-        sfstat:foldChangeTable,
-        sfstat:foldChangeDiagnostics,
-        sfcore:operationSuccessSignal .
+    sf:has_parameter
+        sfstat:layout_parameter,
+        sfstat:sample_id_column_parameter,
+        sfstat:variable_id_column_parameter,
+        sfstat:value_column_parameter,
+        sfstat:variable_columns_parameter,
+        sfstat:group_column_parameter,
+        sfstat:group_a_parameter,
+        sfstat:group_b_parameter,
+        sfstat:pseudocount_parameter,
+        sfstat:duplicate_aggregation_parameter,
+        sfstat:missing_value_imputation_parameter ;
+    sf:has_input_port sfstat:table_input_result ;
+    sf:has_output_port
+        sfstat:fold_change_result,
+        sfstat:fold_change_diagnostics_result,
+        sfcore:operation_success_signal_result .

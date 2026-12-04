@@ -234,7 +234,7 @@ try {
     $connections = [System.Collections.Generic.List[object]]::new()
     $operations.Add(@{
             id = 1
-            operation = 'mass_spec.read_mass_spec_files'
+            operation = 'mass_spec.base.read_mass_spec_files'
             parameters = @{ source_paths = @($SourcePath) }
             inputs = @{}
             position = @{}
@@ -246,14 +246,14 @@ try {
         $nextId += 2
         $operations.Add(@{
                 id = $headerId
-                operation = 'mass_spec.get_spectra_headers'
+                operation = 'mass_spec.base.get_spectra_headers'
                 parameters = @{ analysis_names = @(); indices = @($spectrumIndex) }
                 inputs = @{}
                 position = @{}
             })
         $operations.Add(@{
                 id = $pointsId
-                operation = 'mass_spec.get_raw_spectra'
+                operation = 'mass_spec.base.get_raw_spectra'
             parameters = @{
                 analysis_names = @()
                 indices = @($spectrumIndex)
@@ -263,10 +263,10 @@ try {
                 inputs = @{}
                 position = @{}
             })
-        $connections.Add(@{ source_operation = 1; source_port = 'analysesTable'; target_operation = $headerId; target_port = 'analysesTable' })
-        $connections.Add(@{ source_operation = 1; source_port = 'spectraHeadersTable'; target_operation = $headerId; target_port = 'spectraHeadersTable' })
-        $connections.Add(@{ source_operation = 1; source_port = 'analysesTable'; target_operation = $pointsId; target_port = 'analysesTable' })
-        $connections.Add(@{ source_operation = $headerId; source_port = 'spectraHeadersTable'; target_operation = $pointsId; target_port = 'spectraHeadersTable' })
+        $connections.Add(@{ source_operation = 1; source_port = 'analyses_result'; target_operation = $headerId; target_port = 'analyses_result' })
+        $connections.Add(@{ source_operation = 1; source_port = 'spectra_headers_result'; target_operation = $headerId; target_port = 'spectra_headers_result' })
+        $connections.Add(@{ source_operation = 1; source_port = 'analyses_result'; target_operation = $pointsId; target_port = 'analyses_result' })
+        $connections.Add(@{ source_operation = $headerId; source_port = 'spectra_headers_result'; target_operation = $pointsId; target_port = 'spectra_headers_result' })
         $spectrumPointOperations.Add(@{ index = $spectrumIndex; producer = [string]$pointsId })
     }
 
@@ -274,31 +274,38 @@ try {
     $chromPointsId = $nextId + 1
     $operations.Add(@{
             id = $chromHeadersId
-            operation = 'mass_spec.get_chromatograms_headers'
+            operation = 'mass_spec.chromatograms.get_chromatograms_headers'
             parameters = @{ analysis_names = @(); indices = @() }
             inputs = @{}
             position = @{}
         })
     $operations.Add(@{
             id = $chromPointsId
-            operation = 'mass_spec.get_raw_chromatograms'
+            operation = 'mass_spec.base.get_raw_chromatograms'
             parameters = @{ analysis_names = @(); indices = @() }
             inputs = @{}
             position = @{}
         })
-    $connections.Add(@{ source_operation = 1; source_port = 'analysesTable'; target_operation = $chromHeadersId; target_port = 'analysesTable' })
-    $connections.Add(@{ source_operation = 1; source_port = 'chromatogramsHeadersTable'; target_operation = $chromHeadersId; target_port = 'chromatogramsHeadersTable' })
-    $connections.Add(@{ source_operation = 1; source_port = 'analysesTable'; target_operation = $chromPointsId; target_port = 'analysesTable' })
-    $connections.Add(@{ source_operation = $chromHeadersId; source_port = 'chromatogramsHeadersTable'; target_operation = $chromPointsId; target_port = 'chromatogramsHeadersTable' })
+    $connections.Add(@{ source_operation = 1; source_port = 'analyses_result'; target_operation = $chromHeadersId; target_port = 'analyses_result' })
+    $connections.Add(@{ source_operation = 1; source_port = 'chromatograms_headers_result'; target_operation = $chromHeadersId; target_port = 'chromatograms_headers_result' })
+    $connections.Add(@{ source_operation = 1; source_port = 'analyses_result'; target_operation = $chromPointsId; target_port = 'analyses_result' })
+    $connections.Add(@{ source_operation = $chromHeadersId; source_port = 'chromatograms_headers_result'; target_operation = $chromPointsId; target_port = 'chromatograms_headers_result' })
 
     $workflow = @{
-        schema_version = 2
+        metadata = @{
+            name = 'Verify bruker reader parity'
+            description = 'Run the StreamFind development workflow for verify bruker reader parity.'
+            schema_version = 3
+            workflow_id = 'verify-bruker-reader-parity'
+            version = 1
+            definition_revision = 1
+        }
         operations = @($operations.ToArray())
         connections = @($connections.ToArray())
     }
     $workflowInfo = Invoke-McpTool $process $script:requestId 'get_workflow' @{ project_path = $database }
     $script:requestId++
-    $workflow.definition_revision = [int]$workflowInfo.definition_revision
+    $workflow.metadata.definition_revision = [int]$workflowInfo.metadata.definition_revision
     Invoke-McpTool $process $script:requestId 'set_workflow' @{ project_path = $database; workflow = $workflow } | Out-Null
     $script:requestId++
     $validation = Invoke-McpTool $process $script:requestId 'validate_workflow' @{ project_path = $database; workflow = $workflow }
@@ -313,14 +320,14 @@ try {
     $inventory = @(Invoke-McpTool $process $script:requestId 'get_result_inventory' @{ project_path = $database })
     $script:requestId++
     $required = @(
-        @{ producer = '1'; port = 'analysesTable' },
-        @{ producer = '1'; port = 'spectraHeadersTable' },
-        @{ producer = '1'; port = 'chromatogramsHeadersTable' },
-        @{ producer = [string]$chromHeadersId; port = 'chromatogramsHeadersTable' },
-        @{ producer = [string]$chromPointsId; port = 'chromatogramsTable' }
+        @{ producer = '1'; port = 'analyses_result' },
+        @{ producer = '1'; port = 'spectra_headers_result' },
+        @{ producer = '1'; port = 'chromatograms_headers_result' },
+        @{ producer = [string]$chromHeadersId; port = 'chromatograms_headers_result' },
+        @{ producer = [string]$chromPointsId; port = 'chromatograms_result' }
     )
     foreach ($operation in $spectrumPointOperations) {
-        $required += @{ producer = [string]$operation.producer; port = 'spectraTable' }
+        $required += @{ producer = [string]$operation.producer; port = 'spectra_result' }
     }
     foreach ($result in $required) {
         $found = @($inventory | Where-Object {
@@ -336,15 +343,15 @@ try {
     $inventory = @(Invoke-McpTool $process $script:requestId 'get_result_inventory' @{ project_path = $database })
     $script:requestId++
 
-    $summary = Get-PublishedRows $inventory '1' 'analysesTable' @(
+    $summary = Get-PublishedRows $inventory '1' 'analyses_result' @(
         'analysis', 'file_path', 'format', 'number_spectra', 'number_chromatograms', 'start_rt', 'end_rt'
     ) 10
-    $spectrumHeaders = Get-PublishedRows $inventory '1' 'spectraHeadersTable' @(
+    $spectrumHeaders = Get-PublishedRows $inventory '1' 'spectra_headers_result' @(
         'analysis', 'index', 'scan', 'array_length', 'level', 'mode', 'polarity', 'lowmz', 'highmz',
         'bpmz', 'bpint', 'tic', 'rt', 'mobility', 'window_mz', 'window_mzlow', 'window_mzhigh',
         'precursor_mz', 'precursor_intensity', 'precursor_charge', 'activation_ce'
     )
-    $chromatogramHeaders = Get-PublishedRows $inventory '1' 'chromatogramsHeadersTable' @(
+    $chromatogramHeaders = Get-PublishedRows $inventory '1' 'chromatograms_headers_result' @(
         'analysis', 'index', 'chromatogram_id', 'array_length', 'polarity', 'precursor_mz', 'activation_ce',
         'product_mz', 'signal_type', 'chromatogram_type', 'detector', 'channel', 'units', 'wavelength_nm',
         'interval_ms', 'start_time', 'end_time', 'intensity_multiplier'
@@ -368,7 +375,7 @@ try {
     foreach ($header in $chromatogramHeaders) {
         $index = [int]$header.index
         $pointPath = Join-Path $runRoot "chromatogram-points-$index.jsonl"
-        $chromatogramPointRowCounts[[string]$index] = [long](Write-PublishedRowsPages $inventory ([string]$chromPointsId) 'chromatogramsTable' @(
+        $chromatogramPointRowCounts[[string]$index] = [long](Write-PublishedRowsPages $inventory ([string]$chromPointsId) 'chromatograms_result' @(
         'analysis', 'index', 'chromatogram_id', 'signal_type', 'chromatogram_type', 'detector', 'channel',
         'wavelength_nm', 'units', 'rt', 'raw_intensity', 'intensity'
         ) $pointPath $index)
@@ -377,7 +384,7 @@ try {
     }
     $spectrumPoints = [ordered]@{}
     foreach ($operation in $spectrumPointOperations) {
-        $spectrumPoints[[string]$operation.index] = Get-PublishedRows $inventory ([string]$operation.producer) 'spectraTable' @(
+        $spectrumPoints[[string]$operation.index] = Get-PublishedRows $inventory ([string]$operation.producer) 'spectra_result' @(
                 'analysis', 'replicate', 'name', 'polarity', 'level', 'pre_mz', 'pre_mzlow', 'pre_mzhigh',
                 'pre_ce', 'rt', 'mobility', 'mz', 'intensity'
             )

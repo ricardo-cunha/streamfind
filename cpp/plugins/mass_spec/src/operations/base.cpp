@@ -388,9 +388,9 @@ namespace streamfind::mass_spec::base
             }
         }
 
-        emit_typed_rows(access, "analysesTable", analysis_rows, analysis_columns, analysis_types);
-        emit_typed_rows(access, "spectraHeadersTable", spectra_rows, spectra_columns, spectra_types);
-        emit_typed_rows(access, "chromatogramsHeadersTable", chromatogram_rows, chromatogram_columns, chromatogram_types);
+        emit_typed_rows(access, "analyses_result", analysis_rows, analysis_columns, analysis_types);
+        emit_typed_rows(access, "spectra_headers_result", spectra_rows, spectra_columns, spectra_types);
+        emit_typed_rows(access, "chromatograms_headers_result", chromatogram_rows, chromatogram_columns, chromatogram_types);
         return added;
     }
 
@@ -437,7 +437,7 @@ namespace streamfind::mass_spec::base
                 number_value("rt", nullptr, false), number_value("rtmin", "rt_min", false),
                 number_value("rtmax", "rt_max", false)});
         }
-        output.emit(access, "targetsTable");
+        output.emit(access, "targets_result");
         return {{"rows", parsed.size()}, {"path", path}};
     }
 
@@ -476,7 +476,7 @@ namespace streamfind::mass_spec::base
             structure.has_xlogp ? streamfind::sdk::TableBatchBuilder::Cell{structure.xlogp}
                                 : streamfind::sdk::TableBatchBuilder::Cell{std::monostate{}},
             std::monostate{}, std::monostate{}, std::monostate{}, std::monostate{}});
-        output.emit(access, "suspectTargetsTable");
+        output.emit(access, "suspect_targets_result");
         return {{"rows", 1}, {"path", path}};
     }
 
@@ -484,7 +484,7 @@ namespace streamfind::mass_spec::base
     Json remove_analyses(sdk::PluginProjectAccess &access, const Json &parameters)
     {
         const auto &inputs = parameters.at("_inputs");
-        const auto &analyses_input = inputs.at("analysesTable");
+        const auto &analyses_input = inputs.at("analyses_result");
         const auto result_ref = analyses_input.at("result_ref").get<std::string>();
         const std::vector<std::string> columns = {
             "analysis", "analysis_index", "source_analysis_number", "replicate", "blank",
@@ -545,7 +545,7 @@ namespace streamfind::mass_spec::base
                     else output.append_row(batch, row);
                 }
             });
-        output.emit(access, "analysesTable");
+        output.emit(access, "analyses_result");
         return removed;
     }
 
@@ -584,7 +584,7 @@ namespace streamfind::mass_spec::base
         Json selected_analysis_rows(sdk::PluginProjectAccess &access, const Json &parameters,
                                     const std::vector<std::string> &columns, bool filter_indices)
         {
-            const auto rows = base::utils::read_control_rows(access, parameters, "analysesTable", columns, "analysis");
+            const auto rows = base::utils::read_control_rows(access, parameters, "analyses_result", columns, "analysis");
             const auto wanted_names = parameters.value("analysis_names", Json::array());
             const auto wanted_indices = filter_indices ? parameters.value("indices", Json::array()) : Json::array();
 
@@ -667,7 +667,7 @@ namespace streamfind::mass_spec::base
             auto output = make_builder();
             std::size_t selected_count = 0;
             std::size_t source_index = 0;
-            access.read_typed_batches(base::utils::input_table(parameters, "analysesTable"),
+            access.read_typed_batches(base::utils::input_table(parameters, "analyses_result"),
                 analysis_columns, [&](const sdk::PluginProjectAccess::BatchView &batch) {
                     const auto analysis_column = batch.column_index("analysis");
                     for (std::uint64_t row = 0; row < batch.row_count(); ++row, ++source_index) {
@@ -687,7 +687,7 @@ namespace streamfind::mass_spec::base
                 });
             if (selected_count != replacement_values.size())
                 throw std::invalid_argument(std::string(column_name) + " length must match selected analyses");
-            output.emit(access, "analysesTable");
+            output.emit(access, "analyses_result");
             return Json{{"updated", selected_count}};
         }
 
@@ -698,7 +698,7 @@ namespace streamfind::mass_spec::base
 
         std::map<std::string, int> analysis_row_indices(sdk::PluginProjectAccess &access, const Json &parameters)
         {
-            const auto rows = base::utils::read_control_rows(access, parameters, "analysesTable", {"analysis"}, "analysis");
+            const auto rows = base::utils::read_control_rows(access, parameters, "analyses_result", {"analysis"}, "analysis");
             std::map<std::string, int> result;
             for (std::size_t index = 0; index < rows.size(); ++index)
                 result[rows[index].value("analysis", std::string{})] = static_cast<int>(index);
@@ -772,7 +772,7 @@ namespace streamfind::mass_spec::base
         const auto wanted = analysis_names(parameters);
         const auto analysis_indices = analysis_row_indices(access, parameters);
         const auto indices = parameters.value("indices", Json::array());
-        const auto table = base::utils::input_table(parameters, "spectraHeadersTable");
+        const auto table = base::utils::input_table(parameters, "spectra_headers_result");
         std::size_t emitted = 0;
         access.read_typed_batches(table, columns, [&](const auto &batch) {
             std::vector<sdk::TableBatchBuilder::Column> schema;
@@ -793,13 +793,13 @@ namespace streamfind::mass_spec::base
                 output.append_row(batch, row);
                 if (output.row_count() >= 1024) {
                     emitted += static_cast<std::size_t>(output.row_count());
-                    output.emit(access, "spectraHeadersTable");
+                    output.emit(access, "spectra_headers_result");
                     output.clear();
                 }
             }
             if (output.row_count() != 0) {
                 emitted += static_cast<std::size_t>(output.row_count());
-                output.emit(access, "spectraHeadersTable");
+                output.emit(access, "spectra_headers_result");
             }
         });
         return {{"status", "finished"}, {"rows", emitted}};
@@ -813,7 +813,7 @@ namespace streamfind::mass_spec::base
         const auto wanted = analysis_names(parameters);
         const auto analysis_indices = analysis_row_indices(access, parameters);
         const auto indices = parameters.value("indices", Json::array());
-        const auto table = base::utils::input_table(parameters, "chromatogramsHeadersTable");
+        const auto table = base::utils::input_table(parameters, "chromatograms_headers_result");
         std::size_t emitted = 0;
         access.read_typed_batches(table, columns, [&](const auto &batch) {
             std::vector<sdk::TableBatchBuilder::Column> schema;
@@ -834,13 +834,13 @@ namespace streamfind::mass_spec::base
                 output.append_row(batch, row);
                 if (output.row_count() >= 1024) {
                     emitted += static_cast<std::size_t>(output.row_count());
-                    output.emit(access, "chromatogramsHeadersTable");
+                    output.emit(access, "chromatograms_headers_result");
                     output.clear();
                 }
             }
             if (output.row_count() != 0) {
                 emitted += static_cast<std::size_t>(output.row_count());
-                output.emit(access, "chromatogramsHeadersTable");
+                output.emit(access, "chromatograms_headers_result");
             }
         });
         return {{"status", "finished"}, {"rows", emitted}};
@@ -875,7 +875,7 @@ namespace streamfind::mass_spec::base
         const auto indices = parameters.value("indices", Json::array());
         const std::vector<std::string> columns = {
             "analysis", "index", "level", "polarity", "rt", "mobility", "tic", "bpmz", "bpint"};
-        const auto table = base::utils::input_table(parameters, "spectraHeadersTable");
+        const auto table = base::utils::input_table(parameters, "spectra_headers_result");
         access.read_typed_batches(table, columns, [&](const auto &batch) {
             const auto analysis_col = batch.column_index("analysis");
             const auto index_col = batch.column_index("index");
@@ -939,13 +939,13 @@ namespace streamfind::mass_spec::base
                 real_cell(row.bpint)});
             if (output.row_count() >= 1024) {
                 emitted += static_cast<std::size_t>(output.row_count());
-                output.emit(access, "ticTable");
+                output.emit(access, "tic_result");
                 output.clear();
             }
         });
         if (output.row_count() != 0) {
             emitted += static_cast<std::size_t>(output.row_count());
-            output.emit(access, "ticTable");
+            output.emit(access, "tic_result");
         }
         return {{"status", "finished"}, {"rows", emitted}};
     }
@@ -995,7 +995,7 @@ namespace streamfind::mass_spec::base
             {
                 // The source file is authoritative for spectrum headers and
                 // is already open for decoding.  Do not rescan the published
-                // spectraHeadersTable through the data proxy for every
+                // spectra_headers_table through the data proxy for every
                 // analysis; that turns a targeted EIC request into a full
                 // result-store scan before any spectra are decoded.
                 const auto source_headers = file.get_spectra_headers();
@@ -1120,7 +1120,7 @@ namespace streamfind::mass_spec::base
             }
         }
         if (!parameters.value("_suppress_raw_table", false))
-            emit_spectrum_points(access, "spectraTable", result);
+            emit_spectrum_points(access, "spectra_result", result);
         return result;
     }
 
@@ -1151,7 +1151,7 @@ namespace streamfind::mass_spec::base
         std::vector<SpectrumPoint> result;
         result.reserve(summarized.size());
         for (auto &[_, point] : summarized) result.push_back(std::move(point));
-        emit_spectrum_points(access, "eicTable", result);
+        emit_spectrum_points(access, "eic_result", result);
         access.report_progress(1.0, "EIC extraction complete: " + std::to_string(result.size()) + " summarized rows.");
         return Json{{"status", "finished"}, {"spectra_points", extracted.size()}, {"eic_points", result.size()}};
     }
@@ -1163,7 +1163,7 @@ namespace streamfind::mass_spec::base
         copy["_suppress_raw_table"] = true;
         const auto points = extract_raw_spectra(access, copy);
         auto result = merge_spectrum_points(points, copy.value("mz_clust", 0.003), copy.value("presence", 0.8));
-        emit_spectrum_points(access, "ms1Table", result);
+        emit_spectrum_points(access, "ms1_result", result);
         return Json{{"status", "finished"}, {"spectra_points", points.size()}, {"merged_peaks", result.size()}};
     }
 
@@ -1174,7 +1174,7 @@ namespace streamfind::mass_spec::base
         copy["_suppress_raw_table"] = true;
         const auto points = extract_raw_spectra(access, copy);
         auto result = merge_spectrum_points(points, copy.value("mz_clust", 0.005), copy.value("presence", 0.0));
-        emit_spectrum_points(access, "ms2Table", result);
+        emit_spectrum_points(access, "ms2_result", result);
         return Json{{"status", "finished"}, {"spectra_points", points.size()}, {"merged_peaks", result.size()}};
     }
 
@@ -1244,7 +1244,7 @@ namespace streamfind::mass_spec::base
                     if (points.row_count() >= 2048)
                     {
                         emitted += static_cast<std::size_t>(points.row_count());
-                        points.emit(access, "chromatogramsTable");
+                        points.emit(access, "chromatograms_result");
                         points.clear();
                     }
                 }
@@ -1253,7 +1253,7 @@ namespace streamfind::mass_spec::base
         if (points.row_count() != 0)
         {
             emitted += static_cast<std::size_t>(points.row_count());
-            points.emit(access, "chromatogramsTable");
+            points.emit(access, "chromatograms_result");
         }
         return Json{{"status", "finished"}, {"rows", emitted}, {"chromatograms", selected_chromatograms}};
     }

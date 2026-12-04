@@ -14,9 +14,9 @@ vi.mock('../../framework/visualization/VisualizationRenderer', () => ({
 
 const artifact: ResultRecord = {
   result_id: 'eic-1',
-  contract_id: 'eicTable',
+  contract_id: 'eic_table',
   representation: 'table',
-  producer_operation: 'mass_spec.get_raw_spectra_eic',
+  producer_operation: 'mass_spec.base.get_raw_spectra_eic',
   producer_instance: 'node-21',
   workflow_revision: 1,
   status: 'published',
@@ -78,7 +78,7 @@ describe('EicTableViewer', () => {
     const context: ViewerContext = {
       sessionId: 'session-1',
       resultId: 'eic-1',
-      semanticType: 'eicTable',
+      semanticType: 'eic_table',
       artifact,
       pluginApi: { client } as FrontendPluginApi,
     };

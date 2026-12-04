@@ -10,7 +10,7 @@ static void require(bool condition, const char *message) {
 int main() {
     try {
         const auto original = streamfind::data_proxy::request(
-            "request-1", "session-1", "run-1", "mass_spec.find_features",
+            "request-1", "session-1", "run-1", "mass_spec.nta.find_features",
             "operation-6", "lease-1", {{"method", "lease_result_input"}, {"result_id", "result-features"}});
         const auto decoded = streamfind::data_proxy::Envelope::from_json(original.to_json());
         require(decoded.type == "request", "request type was not preserved");

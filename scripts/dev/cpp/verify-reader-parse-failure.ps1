@@ -66,7 +66,7 @@ try {
     $operations = [System.Collections.Generic.List[object]]::new()
     $operations.Add(@{
             id = 1
-            operation = 'mass_spec.read_mass_spec_files'
+            operation = 'mass_spec.base.read_mass_spec_files'
             parameters = @{ source_paths = @($inputPath) }
             inputs = @{}
             position = @{}
@@ -76,7 +76,7 @@ try {
     if ($ReadRawSpectrum) {
         $operations.Add(@{
             id = 2
-            operation = 'mass_spec.get_raw_spectra'
+            operation = 'mass_spec.base.get_raw_spectra'
             parameters = @{
                 analysis_names = @()
                 indices = @(0)
@@ -87,18 +87,25 @@ try {
             inputs = @{}
             position = @{}
         })
-        $connections.Add(@{ source_operation = 1; source_port = 'analysesTable'; target_operation = 2; target_port = 'analysesTable' })
-        $connections.Add(@{ source_operation = 1; source_port = 'spectraHeadersTable'; target_operation = 2; target_port = 'spectraHeadersTable' })
+        $connections.Add(@{ source_operation = 1; source_port = 'analyses_result'; target_operation = 2; target_port = 'analyses_result' })
+        $connections.Add(@{ source_operation = 1; source_port = 'spectra_headers_result'; target_operation = 2; target_port = 'spectra_headers_result' })
         $failureOperationId = 2
     }
     $workflow = @{
-        schema_version = 2
+        metadata = @{
+            name = 'Verify reader parse failure'
+            description = 'Run the StreamFind development workflow for verify reader parse failure.'
+            schema_version = 3
+            workflow_id = 'verify-reader-parse-failure'
+            version = 1
+            definition_revision = 1
+        }
         operations = @($operations.ToArray())
         connections = @($connections.ToArray())
     }
     $workflowInfo = Invoke-McpTool $process $script:requestId 'get_workflow' @{ project_path = $database }
     $script:requestId++
-    $workflow.definition_revision = [int]$workflowInfo.definition_revision
+    $workflow.metadata.definition_revision = [int]$workflowInfo.metadata.definition_revision
     Invoke-McpTool $process $script:requestId 'set_workflow' @{ project_path = $database; workflow = $workflow } | Out-Null
     $script:requestId++
     $validation = Invoke-McpTool $process $script:requestId 'validate_workflow' @{ project_path = $database; workflow = $workflow }

@@ -18,15 +18,15 @@ using Json = nlohmann::json;
 const Json &required_timeseries_input(const Json &parameters) {
     const auto inputs = parameters.find("_inputs");
     if (inputs == parameters.end() || !inputs->is_object() ||
-        !inputs->contains("sensorTimeseriesTable"))
+        !inputs->contains("sensor_timeseries_result"))
         throw std::invalid_argument(
-            "validate_timeseries requires a sensorTimeseriesTable connection");
-    const auto &input = inputs->at("sensorTimeseriesTable");
+            "validate_timeseries requires a sensor_timeseries_result connection");
+    const auto &input = inputs->at("sensor_timeseries_result");
     if (!input.is_object() || !input.contains("result_ref") ||
         !input.at("result_ref").is_string() ||
         input.at("result_ref").get<std::string>().empty())
         throw std::invalid_argument(
-            "sensorTimeseriesTable must identify a persisted table");
+            "sensor_timeseries_result must identify a persisted table");
     return input;
 }
 
@@ -224,7 +224,7 @@ nlohmann::json validate_timeseries(sdk::PluginProjectAccess &access,
           {"invalid_time_origin_rows", invalid_time_origin_rows},
           {"invalid_quality_rows", invalid_quality_rows},
           {"invalid_typed_value_rows", invalid_typed_value_rows}}}};
-    access.emit_result("sensorValidationReport", report.dump());
+    access.emit_result("sensor_validation_report", report.dump());
     access.report_progress(1.0, "Sensor time-series validation completed");
     return report;
 }

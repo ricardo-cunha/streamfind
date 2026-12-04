@@ -1,0 +1,114 @@
+@prefix sfcore: <https://streamfind.dev/catalogue/core#> .
+@prefix sfsensors: <https://streamfind.dev/catalogue/plugins/sensors#> .
+@prefix sf: <https://streamfind.dev/vocabulary#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+sfsensors:table_input_result
+    a sf:result ;
+    sf:asset_id "sensors.table_input_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfsensors:sensors ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Table input" ;
+    skos:definition "Any persisted table whose explicitly mapped columns are normalized into SENSOR_TIMESERIES." ;
+    sf:dynamic_schema true ;
+    sf:port_id "table_input" ;
+    sf:semantic_contract "table" .
+
+sfsensors:sensor_timeseries_result
+    a sf:result ;
+    sf:asset_id "sensors.sensor_timeseries_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfsensors:sensors ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Time series" ;
+    skos:definition "Version 1 long-format observation table shared by sensor acquisition adapters and time-series processing operations." ;
+    sf:has_column
+        sfsensors:source_id_column,
+        sfsensors:signal_id_column,
+        sfsensors:event_time_column,
+        sfsensors:received_at_column,
+        sfsensors:time_origin_column,
+        sfsensors:value_type_column,
+        sfsensors:value_double_column,
+        sfsensors:value_int_column,
+        sfsensors:value_bool_column,
+        sfsensors:value_text_column,
+        sfsensors:sensor_value_json_column,
+        sfsensors:unit_column,
+        sfsensors:quality_column,
+        sfsensors:sensor_status_code_column,
+        sfsensors:capture_id_column,
+        sfsensors:event_id_column .
+
+sfsensors:sensor_aligned_result
+    a sf:result ;
+    sf:asset_id "sensors.sensor_aligned_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfsensors:sensors ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Aligned sensor measurements" ;
+    skos:definition "Long-format nearest-time alignment result with one row for each reference observation and signal, including match status and signed time delta." ;
+    sf:has_column
+        sfsensors:source_id_column,
+        sfsensors:reference_signal_column,
+        sfsensors:reference_event_time_column,
+        sfsensors:signal_id_column,
+        sfsensors:event_time_column,
+        sfsensors:received_at_column,
+        sfsensors:time_origin_column,
+        sfsensors:value_type_column,
+        sfsensors:value_double_column,
+        sfsensors:value_int_column,
+        sfsensors:value_bool_column,
+        sfsensors:value_text_column,
+        sfsensors:sensor_value_json_column,
+        sfsensors:unit_column,
+        sfsensors:quality_column,
+        sfsensors:sensor_status_code_column,
+        sfsensors:capture_id_column,
+        sfsensors:event_id_column,
+        sfsensors:alignment_status_column,
+        sfsensors:time_delta_microseconds_column .
+
+sfsensors:opcua_data_result
+    a sf:result ;
+    sf:asset_id "sensors.opcua_data_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfsensors:sensors ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "OPC UA data table" ;
+    skos:definition "One row per requested OPC UA node containing its NodeClass category, an indicator of whether a value was read, decoded value data for Variables, and read status." ;
+    sf:has_column
+        sfsensors:endpoint_column,
+        sfsensors:node_name_column,
+        sfsensors:node_id_column,
+        sfsensors:node_class_column,
+        sfsensors:node_class_name_column,
+        sfsensors:value_available_column,
+        sfsensors:value_column,
+        sfsensors:value_json_column,
+        sfsensors:status_code_column,
+        sfsensors:status_name_column .
+
+sfsensors:opcua_exploration_result
+    a sf:result ;
+    sf:asset_id "sensors.opcua_exploration_result" ;
+    sf:from_plugin sfsensors:sensors ;
+    sf:type sf:json ;
+    sf:port_id "opcua_exploration" ;
+    sf:semantic_contract "opcua_exploration" ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "OPC UA exploration" ;
+    skos:definition "Endpoint metadata, namespace information, the bounded hierarchical node tree discovered from an OPC UA Objects folder, and the operation identifier used to request selected-node metadata and a value snapshot on demand." .
+
+sfsensors:sensor_validation_report_result
+    a sf:result ;
+    sf:asset_id "sensors.sensor_validation_report_result" ;
+    sf:from_plugin sfsensors:sensors ;
+    sf:type sf:json ;
+    sf:port_id "sensor_validation_report" ;
+    sf:semantic_contract "sensor_validation_report" ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Time-series validation report" ;
+    skos:definition "Validation diagnostics for a SENSOR_TIMESERIES_V1 result, including quality, typed-value, timestamp-order, and identity checks." .

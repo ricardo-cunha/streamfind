@@ -1075,7 +1075,7 @@ using Json = nlohmann::json;
         load_parameters.erase("analysis_names");
         auto data = utils::detail::load_analysis_features(access, load_parameters);
         auto debug = sdk::DebugSession::open(
-            "", "mass_spec.fill_features", access.operation_instance(),
+            "", "mass_spec.nta.fill_features", access.operation_instance(),
             sdk::DebugOptions{"", 0.0, -1, !debug_feature_group.empty(), false});
         utils::set_debug_session(&debug);
         try {
@@ -1090,10 +1090,10 @@ using Json = nlohmann::json;
         utils::set_debug_session(nullptr);
         utils::detail::emit_features(access, data);
         if (debug.enabled())
-          access.emit_result("fillFeaturesDebugResult", Json{
-              {"schema", "streamfind.mass_spec.fill_features_debug/v1"},
+          access.emit_result("fill_features_debug_result", Json{
+              {"schema", "streamfind.mass_spec.nta.fill_features_debug/v1"},
               {"enabled", true},
-              {"operation", "mass_spec.fill_features"},
+              {"operation", "mass_spec.nta.fill_features"},
               {"feature_group", debug_feature_group},
               {"log_text", debug.text()}}.dump());
         return Json{{"status", "finished"}, {"info", "Feature gaps filled."}};

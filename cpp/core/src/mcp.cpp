@@ -132,7 +132,7 @@ std::string interface_guidance() {
         "DuckDB-backed workspace with derived plugins, ontology-defined operations, immutable "
         "results, workflow revisions, and execution history. Build processing workflows "
         "as an acyclic graph of operation instances: each operation has a unique instance "
-        "id, parameters, typed input/output ports, and an operationSuccessSignal. Connect "
+        "id, parameters, typed input/output ports, and an operation_success_signal. Connect "
         "output ports to input ports or compatible parameters explicitly with "
         "source_operation, source_port, target_operation, and target_port. Use the "
         "target_port form parameter:<parameter_name> when a preceding result should "
@@ -147,8 +147,12 @@ std::string interface_guidance() {
         "Recommended agent workflow: call tools/list to discover callable MCP tools and "
         "schemas; create or describe a project; discover canonical operations with get_operations "
         "and inspect their full schemas with get_operation; call any standalone operation through "
-        "run_operation using its ID and an arguments object matching that schema; use add_operation and "
-        "connect_operations (or set_workflow for an atomic graph replacement); call "
+        "run_operation using its ID and an arguments object matching that schema; use add_operation, "
+        "update_operation, remove_operation, connect_operations, update_connection, and remove_connection "
+        "to edit workflows incrementally. Incremental edits may leave required inputs temporarily "
+        "unconnected; call validate_workflow when the graph is complete. Use set_workflow only for an "
+        "intentional atomic replacement; its canonical shape is metadata, operations, connections, "
+        "then schema/version fields, with the workflow name only in metadata.name. Call "
         "validate_workflow; call get_workflow to confirm the saved graph; call run_workflow; "
         "then use get_current_result_inventory to find the latest output and its published "
         "columns, or get_result_inventory for historical outputs. Pass its result_id to "
@@ -391,7 +395,9 @@ Json Session::handle(const Json &request) {
             return {{"jsonrpc", "2.0"}, {"id", id}, {"result", detail::tool_error(error)}};
         }
     }
-    if (name == "add_operation" || name == "connect_operations") {
+    if (name == "add_operation" || name == "update_operation" ||
+        name == "remove_operation" || name == "connect_operations" ||
+        name == "update_connection" || name == "remove_connection") {
         try {
             const auto arguments = request.at("params").value("arguments", Json::object());
             auto saved = api::run(

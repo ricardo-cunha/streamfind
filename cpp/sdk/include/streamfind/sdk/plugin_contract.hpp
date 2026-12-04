@@ -42,7 +42,7 @@ struct STREAMFIND_SDK_API PluginModuleBinding {
     std::vector<std::string> required_modules;
     std::vector<MethodBinding> methods;
     std::vector<OperationBinding> operations;
-    std::vector<std::string> tables;
+    std::vector<std::string> database_tables;
     std::function<void(ProjectTableStore &)> schema_binding;
     int schema_version{1};
     std::function<void(ProjectTableStore &, int)> schema_migration;

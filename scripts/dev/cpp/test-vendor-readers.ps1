@@ -329,39 +329,46 @@ try {
         plugin = 'mass_spec'
     } | Out-Null
     $workflow = @{
-        schema_version = 2
+        metadata = @{
+            name = 'Test vendor readers'
+            description = 'Run the StreamFind development workflow for test vendor readers.'
+            schema_version = 3
+            workflow_id = 'test-vendor-readers'
+            version = 1
+            definition_revision = 1
+        }
         operations = @(
             @{
                 id = 1
-                operation = 'mass_spec.read_mass_spec_files'
+                operation = 'mass_spec.base.read_mass_spec_files'
                 parameters = @{ source_paths = @($InputPath) }
                 inputs = @{}
                 position = @{}
             },
             @{
                 id = 2
-                operation = 'mass_spec.get_spectra_headers'
+                operation = 'mass_spec.base.get_spectra_headers'
                 parameters = $spectrumHeaderParameters
                 inputs = @{}
                 position = @{}
             },
             @{
                 id = 3
-                operation = 'mass_spec.get_raw_spectra'
+                operation = 'mass_spec.base.get_raw_spectra'
                 parameters = $rawSpectrumParameters
                 inputs = @{}
                 position = @{}
             },
             @{
                 id = 4
-                operation = 'mass_spec.get_chromatograms_headers'
+                operation = 'mass_spec.chromatograms.get_chromatograms_headers'
                 parameters = @{ analysis_names = $selectedAnalysisNames; indices = @() }
                 inputs = @{}
                 position = @{}
             },
             @{
                 id = 5
-                operation = 'mass_spec.get_raw_chromatograms'
+                operation = 'mass_spec.base.get_raw_chromatograms'
                 parameters = @{ analysis_names = $selectedAnalysisNames; indices = @() }
                 inputs = @{}
                 position = @{}
@@ -370,56 +377,56 @@ try {
         connections = @(
             @{
                 source_operation = 1
-                source_port = 'analysesTable'
+                source_port = 'analyses_result'
                 target_operation = 2
-                target_port = 'analysesTable'
+                target_port = 'analyses_result'
             },
             @{
                 source_operation = 1
-                source_port = 'spectraHeadersTable'
+                source_port = 'spectra_headers_result'
                 target_operation = 2
-                target_port = 'spectraHeadersTable'
+                target_port = 'spectra_headers_result'
             },
             @{
                 source_operation = 1
-                source_port = 'analysesTable'
+                source_port = 'analyses_result'
                 target_operation = 3
-                target_port = 'analysesTable'
+                target_port = 'analyses_result'
             },
             @{
                 source_operation = 2
-                source_port = 'spectraHeadersTable'
+                source_port = 'spectra_headers_result'
                 target_operation = 3
-                target_port = 'spectraHeadersTable'
+                target_port = 'spectra_headers_result'
             },
             @{
                 source_operation = 1
-                source_port = 'analysesTable'
+                source_port = 'analyses_result'
                 target_operation = 4
-                target_port = 'analysesTable'
+                target_port = 'analyses_result'
             },
             @{
                 source_operation = 1
-                source_port = 'chromatogramsHeadersTable'
+                source_port = 'chromatograms_headers_result'
                 target_operation = 4
-                target_port = 'chromatogramsHeadersTable'
+                target_port = 'chromatograms_headers_result'
             },
             @{
                 source_operation = 1
-                source_port = 'analysesTable'
+                source_port = 'analyses_result'
                 target_operation = 5
-                target_port = 'analysesTable'
+                target_port = 'analyses_result'
             },
             @{
                 source_operation = 4
-                source_port = 'chromatogramsHeadersTable'
+                source_port = 'chromatograms_headers_result'
                 target_operation = 5
-                target_port = 'chromatogramsHeadersTable'
+                target_port = 'chromatograms_headers_result'
             }
         )
     }
-    $workflowRevision = (Invoke-McpTool $process 3 'get_workflow' @{ project_path = $database }).definition_revision
-    $workflow.definition_revision = [int]$workflowRevision
+    $workflowRevision = (Invoke-McpTool $process 3 'get_workflow' @{ project_path = $database }).metadata.definition_revision
+    $workflow.metadata.definition_revision = [int]$workflowRevision
     Invoke-McpTool $process 4 'set_workflow' @{
         project_path = $database
         workflow = $workflow
@@ -438,13 +445,13 @@ try {
     Wait-ReaderWorkflow $process $database
     $inventory = @(Invoke-McpTool $process 7 'get_result_inventory' @{ project_path = $database })
     $requiredOutputs = @(
-        @{ producer = '1'; port = 'analysesTable'; label = 'summary' },
-        @{ producer = '1'; port = 'spectraHeadersTable'; label = 'reader spectrum headers' },
-        @{ producer = '1'; port = 'chromatogramsHeadersTable'; label = 'reader chromatogram headers' },
-        @{ producer = '2'; port = 'spectraHeadersTable'; label = 'selected spectrum headers' },
-        @{ producer = '3'; port = 'spectraTable'; label = 'spectrum points' },
-        @{ producer = '4'; port = 'chromatogramsHeadersTable'; label = 'selected chromatogram headers' },
-        @{ producer = '5'; port = 'chromatogramsTable'; label = 'chromatogram points' }
+        @{ producer = '1'; port = 'analyses_result'; label = 'summary' },
+        @{ producer = '1'; port = 'spectra_headers_result'; label = 'reader spectrum headers' },
+        @{ producer = '1'; port = 'chromatograms_headers_result'; label = 'reader chromatogram headers' },
+        @{ producer = '2'; port = 'spectra_headers_result'; label = 'selected spectrum headers' },
+        @{ producer = '3'; port = 'spectra_result'; label = 'spectrum points' },
+        @{ producer = '4'; port = 'chromatograms_headers_result'; label = 'selected chromatogram headers' },
+        @{ producer = '5'; port = 'chromatograms_result'; label = 'chromatogram points' }
     )
     foreach ($required in $requiredOutputs) {
         $published = @($inventory | Where-Object {
@@ -474,7 +481,7 @@ try {
     $inventory = $reopenedInventory
     Write-Host '  Project closed and reopened; all published reader outputs are available.'
 
-    $summary = Get-PublishedResultData $process $database $inventory '1' 'analysesTable' @(
+    $summary = Get-PublishedResultData $process $database $inventory '1' 'analyses_result' @(
         'analysis', 'file_name', 'file_path', 'file_dir', 'file_extension', 'format',
         'number_spectra', 'number_chromatograms', 'start_rt', 'end_rt', 'min_mz', 'max_mz',
         'has_ion_mobility', 'time_stamp', 'type'
@@ -556,7 +563,7 @@ try {
     $selectedSpectrumHeaderRows = [System.Collections.Generic.List[object]]::new()
     $spectrumHeaderOffset = 0
     do {
-        $spectrumHeaderPage = Get-PublishedResultData $process $database $inventory '2' 'spectraHeadersTable' @(
+        $spectrumHeaderPage = Get-PublishedResultData $process $database $inventory '2' 'spectra_headers_result' @(
             'analysis', 'index', 'scan', 'array_length', 'polarity', 'level', 'mode', 'lowmz', 'highmz', 'rt', 'mobility', 'tic', 'bpmz', 'bpint',
             'precursor_mz', 'precursor_intensity', 'window_mz', 'window_mzlow', 'window_mzhigh', 'activation_ce'
         ) 10000 @() $spectrumHeaderOffset
@@ -566,7 +573,7 @@ try {
             throw 'Selected spectrum header export returned an empty intermediate page.'
         }
     } while ($spectrumHeaderPage.has_more)
-    $spectrumPoints = Get-PublishedResultData $process $database $inventory '3' 'spectraTable' @(
+    $spectrumPoints = Get-PublishedResultData $process $database $inventory '3' 'spectra_result' @(
         'rt', 'mz', 'intensity'
     ) 1
     $selectedSpectrumHeaders = @($selectedSpectrumHeaderRows)
@@ -628,12 +635,12 @@ try {
         }
     }
 
-    $chromatogramHeaders = Get-PublishedResultData $process $database $inventory '4' 'chromatogramsHeadersTable' @(
+    $chromatogramHeaders = Get-PublishedResultData $process $database $inventory '4' 'chromatograms_headers_result' @(
         'analysis', 'index', 'chromatogram_id', 'array_length', 'polarity', 'precursor_mz', 'activation_ce',
         'product_mz', 'signal_type', 'chromatogram_type', 'detector', 'channel', 'units', 'wavelength_nm',
         'interval_ms', 'intensity_multiplier', 'start_time', 'end_time'
     )
-    $chromatogramPoints = Get-PublishedResultData $process $database $inventory '5' 'chromatogramsTable' @(
+    $chromatogramPoints = Get-PublishedResultData $process $database $inventory '5' 'chromatograms_result' @(
         'index', 'rt', 'raw_intensity'
     ) 1
     $headers = @($chromatogramHeaders.data)
@@ -660,7 +667,7 @@ try {
     if ($VerifyTxtSourcePoints -or -not [string]::IsNullOrWhiteSpace($ExportChromatogramsPath)) {
         $pointOffset = 0
         do {
-            $pointPage = Get-PublishedResultData $process $database $inventory '5' 'chromatogramsTable' @(
+            $pointPage = Get-PublishedResultData $process $database $inventory '5' 'chromatograms_result' @(
                 'index', 'rt', 'raw_intensity'
             ) 10000 @() $pointOffset
             foreach ($point in @($pointPage.data)) {
@@ -777,7 +784,7 @@ try {
         } else {
             $headerOffset = 0
             do {
-                $headerPage = Get-PublishedResultData $process $database $inventory '1' 'spectraHeadersTable' @(
+                $headerPage = Get-PublishedResultData $process $database $inventory '1' 'spectra_headers_result' @(
                     'analysis', 'index', 'scan', 'array_length', 'polarity', 'level', 'mode', 'lowmz', 'highmz', 'rt', 'mobility', 'tic', 'bpmz', 'bpint',
                     'precursor_mz', 'precursor_intensity', 'window_mz', 'window_mzlow', 'window_mzhigh', 'activation_ce'
                 ) 10000 @() $headerOffset
@@ -792,7 +799,7 @@ try {
         $allSpectrumPoints = [System.Collections.Generic.List[object]]::new()
         $pointOffset = 0
         do {
-            $pointPage = Get-PublishedResultData $process $database $inventory '3' 'spectraTable' @(
+            $pointPage = Get-PublishedResultData $process $database $inventory '3' 'spectra_result' @(
                 'analysis', 'level', 'pre_mz', 'pre_mzlow', 'pre_mzhigh', 'pre_ce', 'rt', 'mz', 'intensity'
             ) 10000 @() $pointOffset
             foreach ($point in @($pointPage.data)) { $allSpectrumPoints.Add($point) }
@@ -874,7 +881,7 @@ try {
                 $pointRows = [System.Collections.Generic.List[object]]::new()
                 $offset = 0
                 do {
-                    $page = Get-PublishedResultData $process $database $inventory '5' 'chromatogramsTable' @(
+                    $page = Get-PublishedResultData $process $database $inventory '5' 'chromatograms_result' @(
                         'index', 'precursor_mz', 'product_mz', 'rt', 'raw_intensity'
                     ) 10000 $srmFilter $offset
                     foreach ($point in @($page.data)) { $pointRows.Add($point) }

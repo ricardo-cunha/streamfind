@@ -574,8 +574,8 @@ void verify_interrupted_scheduled_run_is_suspended_on_reopen(const std::filesyst
     const auto launch_id = std::string("simulated-service-crash-launch");
     streamfind::WorkflowExecutionManager execution(project);
     execution.create({
-        {"workflow_revision", workflow.value("version", 1)},
-        {"definition_revision", workflow.value("definition_revision", 1)},
+        {"workflow_revision", workflow.at("metadata").value("version", 1)},
+        {"definition_revision", workflow.at("metadata").value("definition_revision", 1)},
         {"workflow_id", due.front().at("workflow_id")},
         {"execution_mode", due.front().at("execution_mode")},
         {"trigger_kind", due.front().at("trigger_kind")},

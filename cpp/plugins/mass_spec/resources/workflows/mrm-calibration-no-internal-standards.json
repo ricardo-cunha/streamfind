@@ -1,0 +1,779 @@
+{
+  "metadata": {
+    "name": "MRM calibration without internal standards",
+    "description": "Build reusable MRM calibration observations and fitted models from a single MRM data file, then quantify assigned samples using direct analyte response without internal-standard normalization.",
+    "schema_version": 3,
+    "workflow_id": "mrm-calibration-no-internal-standards",
+    "version": 1,
+    "definition_revision": 1,
+    "plugin": "mass_spec",
+    "methods": [
+      "MRM quantifier and qualifier transitions",
+      "Direct analyte-response calibration",
+      "Separate calibration and sample assignments",
+      "Reusable calibration observations and fitted models"
+    ],
+    "owner": "StreamFind mass spectrometry demos",
+    "purpose": "Demonstrate reusable MRM calibration and sample quantification without internal-standard normalization.",
+    "sample_type": "MRM sample",
+    "use_case": "MRM calibration and quantification without internal standards"
+  },
+  "operations": [
+    {
+      "id": 1,
+      "inputs": {},
+      "operation": "mass_spec.base.read_mass_spec_files",
+      "parameters": {
+        "source_paths": [
+          "example-data:mass_spec/mrm/quantification/without_internal_standards/201209_MM_2.wiff"
+        ]
+      },
+      "position": {
+        "x": 80,
+        "y": 220
+      }
+    },
+    {
+      "id": 2,
+      "inputs": {},
+      "operation": "mass_spec.chromatograms.load_chromatograms",
+      "parameters": {
+        "analysis_names": [
+          "201209_MM_2_0.1",
+          "201209_MM_2_0.25",
+          "201209_MM_2_0.5",
+          "201209_MM_2_2.5",
+          "201209_MM_2_100",
+          "201209_MM_2_Matrix",
+          "201209_MM_2_BLW",
+          "201209_MM_2_201207/90"
+        ],
+        "chromatogram_id_regex": [
+          "^SRM.*name=(IF 154|IF 92|CP 140|CP 106|MTX 308|MTX 175|Eto 229|Eto 185|Gem 112|Gem 95|Doc 527|Doc 226|Pacl 569|Pacl 286)$"
+        ],
+        "ignore_case": false,
+        "invert": false
+      },
+      "position": {
+        "x": 430,
+        "y": 220
+      }
+    },
+    {
+      "id": 3,
+      "inputs": {},
+      "operation": "mass_spec.chromatograms.find_chromatogram_peaks",
+      "parameters": {
+        "analysis_names": [],
+        "indices": [],
+        "max_peak_width": 30,
+        "merge": true,
+        "merge_distance": 5,
+        "min_peak_distance": 0,
+        "min_peak_height": 0,
+        "min_peak_width": 0,
+        "min_snr": 3,
+        "peak_trace_padding_seconds": 10
+      },
+      "position": {
+        "x": 780,
+        "y": 220
+      }
+    },
+    {
+      "parameters": {
+        "mrm_quantification_method": [
+          {
+            "enabled": true,
+            "target_id": "if_154",
+            "role": "analyte",
+            "rt": null,
+            "rt_tolerance": 30,
+            "response_metric": "area",
+            "normalization": "none",
+            "regression_model": "linear",
+            "weighting": "none",
+            "intercept_mode": "free",
+            "quantifier_precursor_mz": 260.958,
+            "quantifier_product_mz": 153.8,
+            "quantifier_mz_tolerance_ppm": 30,
+            "qualifier_precursor_mz": 260.958,
+            "qualifier_product_mz": 92,
+            "qualifier_mz_tolerance_ppm": 30
+          },
+          {
+            "enabled": true,
+            "target_id": "cp",
+            "role": "analyte",
+            "rt": null,
+            "rt_tolerance": 30,
+            "response_metric": "area",
+            "normalization": "none",
+            "regression_model": "linear",
+            "weighting": "none",
+            "intercept_mode": "free",
+            "quantifier_precursor_mz": 260.967,
+            "quantifier_product_mz": 139.9,
+            "quantifier_mz_tolerance_ppm": 30,
+            "qualifier_precursor_mz": 260.967,
+            "qualifier_product_mz": 105.9,
+            "qualifier_mz_tolerance_ppm": 30
+          },
+          {
+            "enabled": true,
+            "target_id": "mtx",
+            "role": "analyte",
+            "rt": null,
+            "rt_tolerance": 30,
+            "response_metric": "area",
+            "normalization": "none",
+            "regression_model": "linear",
+            "weighting": "none",
+            "intercept_mode": "free",
+            "quantifier_precursor_mz": 455.059,
+            "quantifier_product_mz": 308,
+            "quantifier_mz_tolerance_ppm": 30,
+            "qualifier_precursor_mz": 455.059,
+            "qualifier_product_mz": 175,
+            "qualifier_mz_tolerance_ppm": 30
+          },
+          {
+            "enabled": true,
+            "target_id": "eto",
+            "role": "analyte",
+            "rt": null,
+            "rt_tolerance": 30,
+            "response_metric": "area",
+            "normalization": "none",
+            "regression_model": "linear",
+            "weighting": "none",
+            "intercept_mode": "free",
+            "quantifier_precursor_mz": 589.11,
+            "quantifier_product_mz": 229,
+            "quantifier_mz_tolerance_ppm": 30,
+            "qualifier_precursor_mz": 589.11,
+            "qualifier_product_mz": 185,
+            "qualifier_mz_tolerance_ppm": 30
+          },
+          {
+            "enabled": true,
+            "target_id": "gem",
+            "role": "analyte",
+            "rt": null,
+            "rt_tolerance": 30,
+            "response_metric": "area",
+            "normalization": "none",
+            "regression_model": "linear",
+            "weighting": "none",
+            "intercept_mode": "free",
+            "quantifier_precursor_mz": 264.004,
+            "quantifier_product_mz": 112,
+            "quantifier_mz_tolerance_ppm": 30,
+            "qualifier_precursor_mz": 264.004,
+            "qualifier_product_mz": 95,
+            "qualifier_mz_tolerance_ppm": 30
+          },
+          {
+            "enabled": true,
+            "target_id": "doc",
+            "role": "analyte",
+            "rt": null,
+            "rt_tolerance": 30,
+            "response_metric": "area",
+            "normalization": "none",
+            "regression_model": "linear",
+            "weighting": "none",
+            "intercept_mode": "free",
+            "quantifier_precursor_mz": 808.189,
+            "quantifier_product_mz": 527.2,
+            "quantifier_mz_tolerance_ppm": 30,
+            "qualifier_precursor_mz": 808.189,
+            "qualifier_product_mz": 225.9,
+            "qualifier_mz_tolerance_ppm": 30
+          },
+          {
+            "enabled": true,
+            "target_id": "paclitaxel",
+            "role": "analyte",
+            "rt": null,
+            "rt_tolerance": 30,
+            "response_metric": "area",
+            "normalization": "none",
+            "regression_model": "linear",
+            "weighting": "none",
+            "intercept_mode": "free",
+            "quantifier_precursor_mz": 854.233,
+            "quantifier_product_mz": 569.1,
+            "quantifier_mz_tolerance_ppm": 30,
+            "qualifier_precursor_mz": 854.233,
+            "qualifier_product_mz": 285.9,
+            "qualifier_mz_tolerance_ppm": 30
+          }
+        ]
+      },
+      "inputs": {},
+      "position": {
+        "x": 1130,
+        "y": 220
+      },
+      "id": 4,
+      "operation": "mass_spec.chromatograms.set_mrm_quantification_method"
+    },
+    {
+      "parameters": {
+        "quant_sample_assignments": [
+          {
+            "analysis": "201209_MM_2_0.1",
+            "target_id": "if_154",
+            "sample_type": "calibrator",
+            "calibration_level": 1,
+            "nominal_concentration": 0.1,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.1",
+            "target_id": "cp",
+            "sample_type": "calibrator",
+            "calibration_level": 1,
+            "nominal_concentration": 0.1,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.1",
+            "target_id": "mtx",
+            "sample_type": "calibrator",
+            "calibration_level": 1,
+            "nominal_concentration": 0.1,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.1",
+            "target_id": "eto",
+            "sample_type": "calibrator",
+            "calibration_level": 1,
+            "nominal_concentration": 0.1,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.1",
+            "target_id": "gem",
+            "sample_type": "calibrator",
+            "calibration_level": 1,
+            "nominal_concentration": 0.1,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.1",
+            "target_id": "doc",
+            "sample_type": "calibrator",
+            "calibration_level": 1,
+            "nominal_concentration": 0.1,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.1",
+            "target_id": "paclitaxel",
+            "sample_type": "calibrator",
+            "calibration_level": 1,
+            "nominal_concentration": 0.1,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.25",
+            "target_id": "if_154",
+            "sample_type": "calibrator",
+            "calibration_level": 2,
+            "nominal_concentration": 0.25,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.25",
+            "target_id": "cp",
+            "sample_type": "calibrator",
+            "calibration_level": 2,
+            "nominal_concentration": 0.25,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.25",
+            "target_id": "mtx",
+            "sample_type": "calibrator",
+            "calibration_level": 2,
+            "nominal_concentration": 0.25,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.25",
+            "target_id": "eto",
+            "sample_type": "calibrator",
+            "calibration_level": 2,
+            "nominal_concentration": 0.25,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.25",
+            "target_id": "gem",
+            "sample_type": "calibrator",
+            "calibration_level": 2,
+            "nominal_concentration": 0.25,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.25",
+            "target_id": "doc",
+            "sample_type": "calibrator",
+            "calibration_level": 2,
+            "nominal_concentration": 0.25,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.25",
+            "target_id": "paclitaxel",
+            "sample_type": "calibrator",
+            "calibration_level": 2,
+            "nominal_concentration": 0.25,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.5",
+            "target_id": "if_154",
+            "sample_type": "calibrator",
+            "calibration_level": 3,
+            "nominal_concentration": 0.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.5",
+            "target_id": "cp",
+            "sample_type": "calibrator",
+            "calibration_level": 3,
+            "nominal_concentration": 0.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.5",
+            "target_id": "mtx",
+            "sample_type": "calibrator",
+            "calibration_level": 3,
+            "nominal_concentration": 0.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.5",
+            "target_id": "eto",
+            "sample_type": "calibrator",
+            "calibration_level": 3,
+            "nominal_concentration": 0.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.5",
+            "target_id": "gem",
+            "sample_type": "calibrator",
+            "calibration_level": 3,
+            "nominal_concentration": 0.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.5",
+            "target_id": "doc",
+            "sample_type": "calibrator",
+            "calibration_level": 3,
+            "nominal_concentration": 0.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_0.5",
+            "target_id": "paclitaxel",
+            "sample_type": "calibrator",
+            "calibration_level": 3,
+            "nominal_concentration": 0.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_2.5",
+            "target_id": "if_154",
+            "sample_type": "calibrator",
+            "calibration_level": 4,
+            "nominal_concentration": 2.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_2.5",
+            "target_id": "cp",
+            "sample_type": "calibrator",
+            "calibration_level": 4,
+            "nominal_concentration": 2.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_2.5",
+            "target_id": "mtx",
+            "sample_type": "calibrator",
+            "calibration_level": 4,
+            "nominal_concentration": 2.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_2.5",
+            "target_id": "eto",
+            "sample_type": "calibrator",
+            "calibration_level": 4,
+            "nominal_concentration": 2.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_2.5",
+            "target_id": "gem",
+            "sample_type": "calibrator",
+            "calibration_level": 4,
+            "nominal_concentration": 2.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_2.5",
+            "target_id": "doc",
+            "sample_type": "calibrator",
+            "calibration_level": 4,
+            "nominal_concentration": 2.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_2.5",
+            "target_id": "paclitaxel",
+            "sample_type": "calibrator",
+            "calibration_level": 4,
+            "nominal_concentration": 2.5,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_100",
+            "target_id": "if_154",
+            "sample_type": "calibrator",
+            "calibration_level": 5,
+            "nominal_concentration": 100,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_100",
+            "target_id": "cp",
+            "sample_type": "calibrator",
+            "calibration_level": 5,
+            "nominal_concentration": 100,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_100",
+            "target_id": "mtx",
+            "sample_type": "calibrator",
+            "calibration_level": 5,
+            "nominal_concentration": 100,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_100",
+            "target_id": "eto",
+            "sample_type": "calibrator",
+            "calibration_level": 5,
+            "nominal_concentration": 100,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_100",
+            "target_id": "gem",
+            "sample_type": "calibrator",
+            "calibration_level": 5,
+            "nominal_concentration": 100,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_100",
+            "target_id": "doc",
+            "sample_type": "calibrator",
+            "calibration_level": 5,
+            "nominal_concentration": 100,
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_100",
+            "target_id": "paclitaxel",
+            "sample_type": "calibrator",
+            "calibration_level": 5,
+            "nominal_concentration": 100,
+            "dilution_factor": 1,
+            "exclude": false
+          }
+        ]
+      },
+      "inputs": {},
+      "position": {
+        "x": 1130,
+        "y": 550
+      },
+      "id": 5,
+      "operation": "mass_spec.chromatograms.mrm_calibration"
+    },
+    {
+      "parameters": {
+        "quant_sample_assignments": [
+          {
+            "analysis": "201209_MM_2_Matrix",
+            "target_id": "if_154",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_Matrix",
+            "target_id": "cp",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_Matrix",
+            "target_id": "mtx",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_Matrix",
+            "target_id": "eto",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_Matrix",
+            "target_id": "gem",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_Matrix",
+            "target_id": "doc",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_Matrix",
+            "target_id": "paclitaxel",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_BLW",
+            "target_id": "if_154",
+            "sample_type": "blank",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_BLW",
+            "target_id": "cp",
+            "sample_type": "blank",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_BLW",
+            "target_id": "mtx",
+            "sample_type": "blank",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_BLW",
+            "target_id": "eto",
+            "sample_type": "blank",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_BLW",
+            "target_id": "gem",
+            "sample_type": "blank",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_BLW",
+            "target_id": "doc",
+            "sample_type": "blank",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_BLW",
+            "target_id": "paclitaxel",
+            "sample_type": "blank",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_201207/90",
+            "target_id": "if_154",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_201207/90",
+            "target_id": "cp",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_201207/90",
+            "target_id": "mtx",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_201207/90",
+            "target_id": "eto",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_201207/90",
+            "target_id": "gem",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_201207/90",
+            "target_id": "doc",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          },
+          {
+            "analysis": "201209_MM_2_201207/90",
+            "target_id": "paclitaxel",
+            "sample_type": "unknown",
+            "dilution_factor": 1,
+            "exclude": false
+          }
+        ]
+      },
+      "inputs": {},
+      "position": {
+        "x": 1490,
+        "y": 220
+      },
+      "id": 6,
+      "operation": "mass_spec.chromatograms.mrm_quantification"
+    }
+  ],
+  "connections": [
+    {
+      "source_operation": 1,
+      "source_port": "analyses_result",
+      "target_operation": 2,
+      "target_port": "analyses_result"
+    },
+    {
+      "source_operation": 1,
+      "source_port": "chromatograms_headers_result",
+      "target_operation": 2,
+      "target_port": "chromatograms_headers_result"
+    },
+    {
+      "source_operation": 2,
+      "source_port": "chromatograms_result",
+      "target_operation": 3,
+      "target_port": "chromatograms_result"
+    },
+    {
+      "target_port": "chromatogram_peaks_result",
+      "target_operation": 5,
+      "source_operation": 3,
+      "source_port": "chromatogram_peaks_result"
+    },
+    {
+      "target_port": "analyses_result",
+      "target_operation": 5,
+      "source_operation": 1,
+      "source_port": "analyses_result"
+    },
+    {
+      "target_port": "chromatogram_peaks_result",
+      "target_operation": 6,
+      "source_operation": 3,
+      "source_port": "chromatogram_peaks_result"
+    },
+    {
+      "target_port": "analyses_result",
+      "target_operation": 6,
+      "source_operation": 1,
+      "source_port": "analyses_result"
+    },
+    {
+      "target_port": "mrm_quantification_method_result",
+      "target_operation": 5,
+      "source_operation": 4,
+      "source_port": "mrm_quantification_method_result"
+    },
+    {
+      "target_port": "mrm_quantification_method_result",
+      "target_operation": 6,
+      "source_operation": 4,
+      "source_port": "mrm_quantification_method_result"
+    },
+    {
+      "target_port": "calibration_result",
+      "target_operation": 6,
+      "source_operation": 5,
+      "source_port": "calibration_result"
+    },
+    {
+      "target_port": "calibration_models_result",
+      "target_operation": 6,
+      "source_operation": 5,
+      "source_port": "calibration_models_result"
+    }
+  ]
+}

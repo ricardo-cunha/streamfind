@@ -1,0 +1,115 @@
+{
+  "metadata": {
+    "name": "Read and process Raman data",
+    "description": "Import a Raman spectrum, correct its baseline, smooth and normalize its signal, and summarize the processed spectrum.",
+    "schema_version": 3,
+    "workflow_id": "raman-read-and-process-data",
+    "version": 1,
+    "definition_revision": 1,
+    "plugin": "raman",
+    "methods": [
+      "Raman ASC file import",
+      "airPLS baseline correction",
+      "Moving-average smoothing",
+      "Min-max spectrum normalization",
+      "Per-spectrum summary"
+    ],
+    "owner": "StreamFind Raman demos",
+    "purpose": "Demonstrate a reproducible Raman spectral preprocessing chain from source file to normalized spectrum.",
+    "sample_type": "Raman spectrum",
+    "use_case": "Raman spectral preprocessing"
+  },
+  "operations": [
+    {
+      "id": 1,
+      "operation": "raman.base.read_raman_files",
+      "parameters": {
+        "source_paths": [
+          "example-data:raman/raman_Bevacizumab_11731.asc"
+        ]
+      },
+      "inputs": {},
+      "position": {
+        "x": 120,
+        "y": 180
+      }
+    },
+    {
+      "id": 2,
+      "operation": "raman.base.correct_spectra_baseline",
+      "parameters": {
+        "baseline_algorithm": "airpls",
+        "baseline_lambda": 10,
+        "baseline_differences": 1,
+        "baseline_itermax": 20
+      },
+      "inputs": {},
+      "position": {
+        "x": 470,
+        "y": 180
+      }
+    },
+    {
+      "id": 3,
+      "operation": "raman.base.smooth_spectra",
+      "parameters": {
+        "smoothing_algorithm": "moving_average",
+        "smoothing_window_size": 5
+      },
+      "inputs": {},
+      "position": {
+        "x": 820,
+        "y": 180
+      }
+    },
+    {
+      "id": 4,
+      "operation": "raman.base.normalize_spectra",
+      "parameters": {
+        "normalization_algorithm": "minmax",
+        "lift_to_zero": false
+      },
+      "inputs": {},
+      "position": {
+        "x": 1170,
+        "y": 180
+      }
+    },
+    {
+      "id": 5,
+      "operation": "raman.base.summarize_spectra",
+      "parameters": {},
+      "inputs": {},
+      "position": {
+        "x": 1520,
+        "y": 180
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source_operation": 1,
+      "source_port": "spectra_result",
+      "target_operation": 2,
+      "target_port": "spectra_result"
+    },
+    {
+      "source_operation": 2,
+      "source_port": "spectra_result",
+      "target_operation": 3,
+      "target_port": "spectra_result"
+    },
+    {
+      "source_operation": 3,
+      "source_port": "spectra_result",
+      "target_operation": 4,
+      "target_port": "spectra_result"
+    },
+    {
+      "source_operation": 4,
+      "source_port": "spectra_result",
+      "target_operation": 5,
+      "target_port": "spectra_result"
+    }
+  ]
+}

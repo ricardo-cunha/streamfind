@@ -87,6 +87,7 @@ import { ontologyPortTerm, parameterOntologyDetails, portOntologyDetails } from 
 import {
   artifactContractMatches,
   artifactSummary,
+  displayResultId,
   isJsonArtifact,
   prettyArtifactPayload,
 } from './results/artifactDisplay';
@@ -179,7 +180,7 @@ export default function CanvasShell({
   const [csvPreview, setCsvPreview] = useState<{ rows: Record<string, unknown>[]; error?: string } | null>(null);
   const [jsonEditorText, setJsonEditorText] = useState('');
   const [jsonEditorError, setJsonEditorError] = useState<string | null>(null);
-  const [workflowMetadata, setWorkflowMetadata] = useState<WorkflowMetadata>({});
+  const [workflowMetadata, set_workflow_metadata] = useState<Partial<WorkflowMetadata>>({});
   const [metadataEditorOpen, setMetadataEditorOpen] = useState(false);
   const [metadataEditorText, setMetadataEditorText] = useState('');
   const [metadataEditorError, setMetadataEditorError] = useState<string | null>(null);
@@ -263,7 +264,8 @@ export default function CanvasShell({
     });
   };
   const openDefaultArtifactViewer = (artifact: ResultRecord) => {
-    const defaultViewer = artifactViewers(artifact)[0];
+    const compatibleViewers = artifactViewers(artifact);
+    const defaultViewer = compatibleViewers.find((viewer) => viewer.accepts.length > 0) ?? compatibleViewers[0];
     openArtifactViewer(artifact, 'default', defaultViewer?.id ?? null);
   };
 
@@ -632,13 +634,13 @@ export default function CanvasShell({
         if (changedWorkflow) {
           const changedFingerprint = workflowFingerprint(changedWorkflow);
           const changedMetadata = changedWorkflow.metadata || {};
-          const revision = Number(changedWorkflow.version);
+          const revision = Number(changedWorkflow.metadata.version);
           const localDefinitionMatches =
             changedFingerprint === currentWorkflowFingerprintRef.current &&
             JSON.stringify(changedMetadata) === JSON.stringify(workflowMetadata);
           if (localDefinitionMatches) {
             setWorkflowRevision(revision);
-            setWorkflowDefinitionRevision(changedWorkflow.definition_revision);
+            setWorkflowDefinitionRevision(changedWorkflow.metadata.definition_revision);
             setSavedWorkflowFingerprint(changedFingerprint);
           } else if (workflowDirtyRef.current || savingWorkflowRef.current) {
             setStatus(
@@ -799,9 +801,9 @@ export default function CanvasShell({
       .then(async (result) => {
         if (!active) return;
         initialViewportFittedRef.current = false;
-        setWorkflowRevision(result.workflow.version);
-        setWorkflowDefinitionRevision(result.workflow.definition_revision);
-        if (result.workflow.metadata) setWorkflowMetadata(result.workflow.metadata);
+        setWorkflowRevision(result.workflow.metadata.version);
+        setWorkflowDefinitionRevision(result.workflow.metadata.definition_revision);
+        if (result.workflow.metadata) set_workflow_metadata(result.workflow.metadata);
         setSavedWorkflowFingerprint(workflowFingerprint(result.workflow));
         if (!result.valid) {
           setStatus(`Saved workflow is invalid: ${result.diagnostics.map((item) => item.message).join('; ')}`);
@@ -904,7 +906,7 @@ export default function CanvasShell({
     try {
       const result =
         action === 'run'
-          ? await client.runWorkflow(project.session_id)
+          ? await client.run_workflow(project.session_id)
           : await client.cancelWorkflow(project.session_id);
       if (action === 'run') {
         workflowExecutionIdRef.current = result.execution_id ?? workflowExecutionIdRef.current;
@@ -924,7 +926,7 @@ export default function CanvasShell({
     if (!client) return false;
     setWorkflowBusy(true);
     try {
-      const result = await client.validateWorkflow(project.session_id, currentWorkflow);
+      const result = await client.validate_workflow(project.session_id, currentWorkflow);
       if (!result.valid) {
         setStatus(`Workflow is invalid: ${result.diagnostics.map((item) => item.message).join('; ')}`);
         setWorkflowState('failed');
@@ -952,17 +954,17 @@ export default function CanvasShell({
     setWorkflowBusy(true);
     setSavingWorkflow(true);
     try {
-      const validation = await client.validateWorkflow(project.session_id, workflowToSave);
+      const validation = await client.validate_workflow(project.session_id, workflowToSave);
       if (!validation.valid) {
         setStatus(`Workflow was not saved: ${validation.diagnostics.map((item) => item.message).join('; ')}`);
         return false;
       }
       const result = await client.saveWorkflow(project.session_id, workflowToSave);
-      setWorkflowRevision(result.workflow.version);
-      setWorkflowDefinitionRevision(result.workflow.definition_revision);
+      setWorkflowRevision(result.workflow.metadata.version);
+      setWorkflowDefinitionRevision(result.workflow.metadata.definition_revision);
       setSavedWorkflowFingerprint(workflowFingerprint(result.workflow));
 
-      setStatus(`Workflow saved (revision ${result.workflow.version}).`);
+      setStatus(`Workflow saved (revision ${result.workflow.metadata.version}).`);
       return true;
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Workflow could not be saved.');
@@ -985,12 +987,12 @@ export default function CanvasShell({
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
         throw new Error('Workflow metadata must be a JSON object.');
       if (client) {
-        const validation = await client.validateWorkflow(project.session_id, { ...currentWorkflow, metadata: parsed });
+        const validation = await client.validate_workflow(project.session_id, { ...currentWorkflow, metadata: parsed });
         if (!validation.valid) throw new Error(validation.diagnostics.map((item) => item.message).join('; '));
       }
       const saved = await saveCurrentWorkflow({ ...currentWorkflow, metadata: parsed });
       if (!saved) return;
-      setWorkflowMetadata(parsed);
+      set_workflow_metadata(parsed);
       setMetadataEditorOpen(false);
       setStatus('Workflow metadata updated and saved.');
     } catch (error) {
@@ -1041,7 +1043,9 @@ export default function CanvasShell({
   };
 
   const exportWorkflow = () => {
-    const blob = new Blob([JSON.stringify(currentWorkflow, null, 2)], { type: 'application/json' });
+    const { metadata, operations, connections } = currentWorkflow;
+    const blob = new Blob([JSON.stringify({ metadata, operations, connections }, null, 2)],
+      { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -1058,20 +1062,19 @@ export default function CanvasShell({
     setWorkflowBusy(true);
     try {
       const parsed = JSON.parse(await file.text()) as Partial<WorkflowDefinition>;
-      if (parsed.schema_version !== 2 || !Array.isArray(parsed.operations) || !Array.isArray(parsed.connections)) {
+      if (parsed.metadata?.schema_version !== 3 || !Array.isArray(parsed.operations) || !Array.isArray(parsed.connections)) {
         throw new Error('The selected file is not a compatible StreamFind workflow schema.');
       }
       const imported: WorkflowDefinition = {
-        schema_version: 2,
-        workflow_id: parsed.workflow_id,
-        name: parsed.name,
-        version: workflowRevision,
-        definition_revision: workflowDefinitionRevision,
-        metadata: parsed.metadata || workflowMetadata,
+        metadata: {
+          ...(parsed.metadata || workflowMetadata),
+          version: workflowRevision,
+          definition_revision: workflowDefinitionRevision,
+        } as WorkflowMetadata,
         operations: parsed.operations,
         connections: parsed.connections,
       };
-      const validation = await client.validateWorkflow(project.session_id, imported);
+      const validation = await client.validate_workflow(project.session_id, imported);
       if (!validation.valid) {
         setStatus(`Workflow was not loaded: ${validation.diagnostics.map((item) => item.message).join('; ')}`);
         return;
@@ -1669,6 +1672,10 @@ export default function CanvasShell({
       ].sort(),
     [availableTemplates],
   );
+  const paletteModuleLabels = useMemo(
+    () => new Map(availableTemplates.map((template) => [template.module, template.moduleLabel || template.module || ''])),
+    [availableTemplates],
+  );
   const paletteSearchQuery = paletteSearch.trim().toLocaleLowerCase();
   const filteredTemplates = useMemo(() => {
     const categorized = availableTemplates.filter((template) => !paletteModule || template.module === paletteModule);
@@ -1680,7 +1687,9 @@ export default function CanvasShell({
         capability?.label,
         capability?.definition,
         capability?.plugin,
+        capability?.plugin_label,
         capability?.module_id,
+        capability?.module_label,
       ]
         .filter((value): value is string => typeof value === 'string')
         .join(' ')
@@ -1970,7 +1979,7 @@ export default function CanvasShell({
       const names = missing.map((dependency) => `${dependency.label} ${dependency.version}`).join(', ');
       if (!window.confirm(`Install required dependencies: ${names}? This may download files from the network.`))
         return false;
-      await client.installDependencies(
+      await client.install_dependencies(
         missing.map((dependency) => dependency.id),
         true,
       );
@@ -1978,7 +1987,7 @@ export default function CanvasShell({
     setCancellingNodeId(null);
     setNodes((current) => current.map((item) => (item.id === node.id ? { ...item, executionState: 'running' } : item)));
     try {
-      const result = await client.runOperation(
+      const result = await client.run_operation(
         project.session_id,
         node.capabilityId,
         wireParameters(capability, node.parameters || {}),
@@ -2755,13 +2764,8 @@ export default function CanvasShell({
                           onMouseLeave={hideOutputRendererMenu}
                         >
                           <strong>{port.label}</strong>
-                          {(outputArtifact(port) as ResultRecord).result_name ? (
-                            <span className="sf-output-artifact-id">
-                              <b>Result:</b> {(outputArtifact(port) as ResultRecord).result_name}
-                            </span>
-                          ) : null}
                           <span className="sf-output-artifact-id">
-                            <b>Result ID:</b> <code>{(outputArtifact(port) as ResultRecord).result_id}</code>
+                            <code>{displayResultId((outputArtifact(port) as ResultRecord).result_id)}</code>
                           </span>
                           <span>{artifactSummary(outputArtifact(port) as ResultRecord)}</span>
                           {(() => {
@@ -2939,7 +2943,7 @@ export default function CanvasShell({
                                     <input
                                       aria-label={`Path ${index + 1}`}
                                       value={pathValue}
-                                      placeholder="Path"
+                                      placeholder="path"
                                       onChange={(event) => {
                                         const next = entries.map((item, itemIndex) =>
                                           itemIndex === index
@@ -3259,7 +3263,8 @@ export default function CanvasShell({
                 <thead>
                   <tr>
                     {schemaPropertyOrder(tableEditor.parameter.schema).map((columnName) => {
-                      const schema = tableEditor.parameter.schema.properties?.[columnName] || {};
+                      const columnSchema = tableEditor.parameter.schema.properties?.[columnName] || {};
+                      const schema = columnSchema.items || columnSchema;
                       return (
                         <th key={columnName}>
                           <span>
@@ -3295,14 +3300,32 @@ export default function CanvasShell({
                   {tableEditor.rows.map((row, rowIndex) => (
                     <tr key={rowIndex}>
                       {schemaPropertyOrder(tableEditor.parameter.schema).map((columnName) => {
-                        const schema = tableEditor.parameter.schema.properties?.[columnName] || {};
+                        const columnSchema = tableEditor.parameter.schema.properties?.[columnName] || {};
+                        const schema = columnSchema.items || columnSchema;
+                        const constrainedValues = Array.isArray(schema.enum)
+                          ? schema.enum.filter(
+                              (candidate): candidate is string | number | boolean =>
+                                ['string', 'number', 'boolean'].includes(typeof candidate),
+                            )
+                          : [];
+                        const listId = constrainedValues.length
+                          ? `sf-table-editor-${tableEditor.parameter.name}-${rowIndex}-${columnName}`
+                          : undefined;
                         return (
                           <td key={columnName}>
                             <input
                               aria-label={`${schema.title || columnName} row ${rowIndex + 1}`}
+                              list={listId}
                               value={String(row[columnName] ?? '')}
                               onChange={(event) => updateTableCell(rowIndex, columnName, event.target.value)}
                             />
+                            {listId ? (
+                              <datalist id={listId}>
+                                {constrainedValues.map((value) => (
+                                  <option key={String(value)} value={String(value)} />
+                                ))}
+                              </datalist>
+                            ) : null}
                           </td>
                         );
                       })}
@@ -3534,7 +3557,7 @@ export default function CanvasShell({
               <option value="">All modules</option>
               {paletteModules.map((module) => (
                 <option value={module} key={module}>
-                  {module}
+                  {paletteModuleLabels.get(module) || module}
                 </option>
               ))}
             </select>
@@ -3543,7 +3566,7 @@ export default function CanvasShell({
             {filteredTemplates.map((template) => {
               const capability = capabilities.operations.find((item) => item.canonical_id === template.capabilityId);
               const ports = nodePorts(capability);
-              const metadata = `${template.module || 'core'} · ${ports.inputs.length} input${ports.inputs.length === 1 ? '' : 's'} · ${ports.outputs.length} output${ports.outputs.length === 1 ? '' : 's'}`;
+              const metadata = `${template.pluginLabel || template.plugin || 'core'} · ${template.moduleLabel || template.module || 'base'} · ${ports.inputs.length} input${ports.inputs.length === 1 ? '' : 's'} · ${ports.outputs.length} output${ports.outputs.length === 1 ? '' : 's'}`;
               return (
                 <article
                   className={`sf-operation-deck-card sf-operation-deck-card-${operationDeckDensity(template.title, metadata)} sf-plugin-${pluginClassName(

@@ -1,97 +1,57 @@
+#include <algorithm>
 #include <filesystem>
-#include <fstream>
 #include <iostream>
-#include <iterator>
 #include <stdexcept>
+#include <string>
 
 #include "streamfind/catalogue.hpp"
 #include "streamfind/project.hpp"
-#include "streamfind/project_table_store.hpp"
 #include "../../../../core/tests/support/tmp_projects.hpp"
-
-#ifndef STREAMFIND_MULTIPROJECT_FIXTURE
-#error STREAMFIND_MULTIPROJECT_FIXTURE is required
-#endif
-#ifndef STREAMFIND_DOMAIN_SCHEMA_FIXTURE
-#error STREAMFIND_DOMAIN_SCHEMA_FIXTURE is required
-#endif
 
 namespace streamfind::multiproject {
 
-Json fixture() {
-    std::ifstream input(STREAMFIND_MULTIPROJECT_FIXTURE);
-    return Json::parse(std::string(std::istreambuf_iterator<char>(input), {}));
+const Json *find_resource(const Json &manifest, const std::string &local_name) {
+    const auto found = std::find_if(manifest.begin(), manifest.end(), [&](const Json &table) {
+        return table.value("resource_id", std::string{}).ends_with("#" + local_name);
+    });
+    return found == manifest.end() ? nullptr : &*found;
 }
 
-Json plugin_schema_fixture() {
-    std::ifstream input(STREAMFIND_DOMAIN_SCHEMA_FIXTURE);
-    return Json::parse(std::string(std::istreambuf_iterator<char>(input), {}));
-}
-
-std::string duckdb_type(const std::string &semantic_type) {
-    if (semantic_type == "integer") return "INTEGER";
-    if (semantic_type == "real") return "DOUBLE";
-    if (semantic_type == "boolean") return "BOOLEAN";
-    if (semantic_type == "timestamp") return "TIMESTAMP";
-    if (semantic_type == "binary") return "BLOB";
-    if (semantic_type == "object" || semantic_type == "array") return "JSON";
-    return "VARCHAR";
-}
-
-std::string quote_identifier(const std::string &value) {
-    std::string quoted = "\"";
-    for (const char character : value) quoted += character == '"' ? "\"\"" : std::string(1, character);
-    return quoted + "\"";
+void require_no_mass_spec_project_tables(const Project &project) {
+    for (const auto &name : project.list_tables())
+        if (name.starts_with("MASS_SPEC_"))
+            throw std::runtime_error("MassSpec workflow result was stored in project DuckDB: " + name);
 }
 
 void run() {
-    const auto expected = fixture();
-    const auto root = streamfind::test::tmp_projects_dir();
+    const auto root = test::tmp_projects_dir();
     const auto first_path = root / "streamfind-cpp-project-a.duckdb";
     const auto second_path = root / "streamfind-cpp-project-b.duckdb";
-    std::filesystem::remove(first_path);
-    std::filesystem::remove(second_path);
-    const auto &first_spec = expected.at("databases").at(0);
-    const auto &second_spec = expected.at("databases").at(1);
+    std::error_code error;
+    std::filesystem::remove(first_path, error);
+    std::filesystem::remove(second_path, error);
+
     ProjectOptions first_options{first_path, {}};
     ProjectOptions second_options{second_path, {}};
     auto first = Project::create(first_options);
-    const auto schema = plugin_schema_fixture();
-    bool missing_plugin_table_rejected = false;
-    try {
-        ProjectTableStore(first).require_manifest("mass_spec", "mass_spec.base");
-    } catch (const Error &error) {
-        missing_plugin_table_rejected = error.code() == ErrorCode::SchemaMismatch;
-    }
-    if (!missing_plugin_table_rejected) throw std::runtime_error("missing plugin table was accepted");
-    const std::array modules{"mass_spec.base", "mass_spec.chromatograms", "mass_spec.nta"};
-    std::vector<Json> manifests;
-    for (const auto module : modules) {
+    auto second = Project::create(second_options);
+
+    Json results = Json::array();
+    for (const auto *module : {"mass_spec.base", "mass_spec.chromatograms", "mass_spec.nta"}) {
         const auto manifest = catalogue::table_manifest_json("mass_spec", module);
-        if (!manifest) throw std::runtime_error("MassSpec table manifest unavailable");
-        manifests.push_back(*manifest);
+        if (!manifest) throw std::runtime_error("MassSpec workflow-result manifest unavailable");
+        for (const auto &result : *manifest) results.push_back(result);
     }
-    for (const auto &table : schema.at("plugins").at("mass_spec").at("required_tables")) {
-        const Json *found = nullptr;
-        for (const auto &manifest : manifests) {
-            const auto candidate = std::find_if(manifest.begin(), manifest.end(), [&](const auto &entry) {
-                return entry.value("table_contract_name", "") == table.get<std::string>();
-            });
-            if (candidate != manifest.end()) {
-                found = &*candidate;
-                break;
-            }
-        }
-        if (!found) throw std::runtime_error("fixture table missing from manifest");
-        std::string columns;
-        for (const auto &column : found->value("columns", Json::array())) {
-            if (!columns.empty()) columns += ", ";
-            columns += quote_identifier(column.value("name", "")) + " " +
-                       duckdb_type(column.value("type", "string"));
-        }
-        first.execute_sql("CREATE TABLE " + quote_identifier(table.get<std::string>()) + " (" + columns + ")");
-    }
-    for (const auto module : modules) ProjectTableStore(first).require_manifest("mass_spec", module);
+    const auto *analyses = find_resource(results, "analyses_result");
+    if (analyses == nullptr || analyses->at("columns").empty())
+        throw std::runtime_error("analyses_result is missing its declared result columns");
+
+    const auto database_tables = catalogue::project_database_table_manifest_json("mass_spec", "");
+    if (!database_tables || !database_tables->empty())
+        throw std::runtime_error("MassSpec result contracts are incorrectly declared as project database tables");
+    require_no_mass_spec_project_tables(first);
+    require_no_mass_spec_project_tables(second);
+
     bool same_file_rejected = false;
     try {
         Project::create({first_path, {}});
@@ -99,19 +59,19 @@ void run() {
         same_file_rejected = error.code() == ErrorCode::ProjectAlreadyExists;
     }
     if (!same_file_rejected) throw std::runtime_error("second project was accepted in one DuckDB file");
-    auto second = Project::create(second_options);
-        first.close();
+
+    first.close();
     second.close();
     auto reopened_first = Project::open(first_options);
     auto reopened_second = Project::open(second_options);
-    if (!reopened_first.get_plugins().empty() || !reopened_second.get_plugins().empty()) {
+    if (!reopened_first.get_plugins().empty() || !reopened_second.get_plugins().empty())
         throw std::runtime_error("separate project files did not reopen");
-    }
+    require_no_mass_spec_project_tables(reopened_first);
+    require_no_mass_spec_project_tables(reopened_second);
     reopened_first.close();
     reopened_second.close();
-
-    std::filesystem::remove(first_path);
-    std::filesystem::remove(second_path);
+    std::filesystem::remove(first_path, error);
+    std::filesystem::remove(second_path, error);
 }
 
 } // namespace streamfind::multiproject

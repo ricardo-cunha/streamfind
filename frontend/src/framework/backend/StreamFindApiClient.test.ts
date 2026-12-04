@@ -62,7 +62,7 @@ describe('StreamFindApiClient capability discovery', () => {
             id: 'demo',
             name: 'Demo',
             description: 'Example',
-            workflow: { schema_version: 2, version: 1, definition_revision: 1, operations: [], connections: [] },
+            workflow: { metadata: { name: 'Workflow', description: 'Workflow.', schema_version: 3, workflow_id: 'workflow', version: 1, definition_revision: 1 }, operations: [], connections: [] },
           },
         ],
       }),
@@ -88,7 +88,7 @@ describe('StreamFindApiClient capability discovery', () => {
     );
 
     await expect(
-      new StreamFindApiClient('http://service').runOperation('session', 'mass_spec.read_mass_spec_files', {}),
+      new StreamFindApiClient('http://service').run_operation('session', 'mass_spec.base.read_mass_spec_files', {}),
     ).rejects.toThrow('Operation request failed (400): Workflow execution lock was lost');
   });
 
@@ -106,10 +106,7 @@ describe('StreamFindApiClient capability discovery', () => {
 
     await expect(
       new StreamFindApiClient('http://service').saveWorkflow('session', {
-        schema_version: 2,
-        version: 2,
-        definition_revision: 3,
-        metadata: {},
+        metadata: { name: 'Workflow', description: 'Workflow.', schema_version: 3, workflow_id: 'workflow', version: 2, definition_revision: 3 },
         operations: [],
         connections: [],
       }),

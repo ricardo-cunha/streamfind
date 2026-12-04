@@ -15,10 +15,10 @@ using Json = nlohmann::json;
 Json run(sdk::PluginProjectAccess &access, const Json &parameters)
 {
     const auto inputs = parameters.value("_inputs", Json::object());
-    const auto input = inputs.find("fragmentationTreeTable");
+    const auto input = inputs.find("fragmentation_tree_result");
     if (input == inputs.end() || !input->is_object() || !input->contains("result_ref") ||
         !input->at("result_ref").is_string())
-        throw std::invalid_argument("Connect a fragmentationTreeTable input.");
+        throw std::invalid_argument("Connect a fragmentation_tree_table input.");
 
     const auto table = input->at("result_ref").get<std::string>();
     const auto minimum_value = parameters.value("minimum_mass", Json(nullptr));
@@ -87,10 +87,10 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
                 ++output_rows;
             }
         });
-    output.emit(access, "fragmentationTreeTable");
+    output.emit(access, "fragmentation_tree_result");
     return {{"status", "finished"}, {"input_rows", input_rows},
             {"output_rows", output_rows}, {"skipped_mass", skipped_mass},
             {"skipped_duplicate_formulas", skipped_duplicate},
-            {"artifact", "fragmentationTreeTable"}};
+            {"artifact", "fragmentation_tree_result"}};
 }
 } // namespace streamfind::mass_spec::fragmentation::filter_fragmentation_tree

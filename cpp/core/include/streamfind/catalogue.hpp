@@ -65,6 +65,8 @@ STREAMFIND_CORE_API std::optional<Json> tools_json();
 STREAMFIND_CORE_API std::optional<Json> entries_json();
 STREAMFIND_CORE_API std::optional<Json> table_manifest_json(const std::string &plugin,
                                                             const std::string &module_id);
+STREAMFIND_CORE_API std::optional<Json> project_database_table_manifest_json(
+    const std::string &plugin, const std::string &module_id);
 
 /**
  * @brief Method contract documents (kind='method'), for available-methods

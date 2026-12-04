@@ -19,11 +19,11 @@
       "polarity": "null when the reader returns 0; valid ion polarity values are +1 and -1"
     },
     "strings": "Empty identity and chromatogram metadata strings remain empty strings. Empty chromatogram IDs are replaced with chromatogram_<index>.",
-    "summary_vectors": "Summary polarity, mode, level, and configuration vectors are not persisted in analysesTable; corresponding per-spectrum fields are published in spectraHeadersTable.",
+    "summary_vectors": "Summary polarity, mode, level, and configuration vectors are not persisted in analyses_table; corresponding per-spectrum fields are published in spectra_headers_table.",
     "real_header_fields": "Non-finite summary, spectrum-header, and chromatogram-header real values become SQL null. Finite real zero remains zero. Integer header vectors default to zero; polarity zero serializes as SQL null because valid polarity is +1 or -1. Precursor charge defaults to its missing sentinel. Chromatogram optional float vectors default to NaN, except intensity_multiplier defaults to 1.",
     "chromatogram_transition_mz": "precursor_mz and product_mz become null when non-finite and are rounded to two decimals when finite.",
     "chromatogram_point_fields": "Non-finite activation energy, wavelength, and transition m/z become null in chromatogram point rows. Time and intensity are emitted directly. Baseline is zero and raw_intensity equals intensity.",
-    "reader_only_metadata": "Software and hardware are not persisted. Non-empty calibration provenance is returned by the read operation but is not persisted in analysesTable.",
+    "reader_only_metadata": "Software and hardware are not persisted. Non-empty calibration provenance is returned by the read operation but is not persisted in analyses_table.",
     "reader_specific": {
       "BrukerBAF": {
         "ms1_precursor_metadata": "precursor_mz, isolation target/bounds, collision energy, charge, and precursor intensity are unavailable and publish as null.",
@@ -135,7 +135,7 @@
     "reader_api_only": [
       {"field": "software", "type": "string[][]", "unit": null, "cardinality": "zero or more software records per analysis", "missing": "empty when unavailable", "current_public_persistence": "Reader accessor exists; read_mass_spec_files does not persist it"},
       {"field": "hardware", "type": "string[][]", "unit": null, "cardinality": "zero or more instrument records per analysis", "missing": "empty when unavailable", "current_public_persistence": "Reader accessor exists; read_mass_spec_files does not persist it"},
-      {"field": "calibration_provenance", "type": "string", "unit": null, "cardinality": "zero or one value per analysis", "missing": "omitted when unavailable", "current_public_persistence": "Included in the read operation result when non-empty; not persisted in analysesTable"}
+      {"field": "calibration_provenance", "type": "string", "unit": null, "cardinality": "zero or one value per analysis", "missing": "omitted when unavailable", "current_public_persistence": "Included in the read operation result when non-empty; not persisted in analyses_table"}
     ]
   }
 }

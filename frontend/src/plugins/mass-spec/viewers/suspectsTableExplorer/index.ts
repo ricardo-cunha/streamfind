@@ -3,9 +3,9 @@ import '../../massSpecViewerStyles';
 import { createMassSpecViewerPlugin } from '../../massSpecViewerFactory';
 
 export default createMassSpecViewerPlugin({
-  id: 'native.viewer.mass_spec.suspectsTable.suspects_explorer',
-  viewerId: 'mass-spec.suspects-table.suspects-explorer',
+  id: 'native.viewer.mass_spec.suspects_result.suspects_explorer',
+  viewerId: 'mass-spec.suspects-result.suspects-explorer',
   name: 'Suspects explorer',
-  contract: 'https://streamfind.dev/catalogue/plugins/mass_spec#suspectsTable',
+  contract: 'https://streamfind.dev/catalogue/plugins/mass_spec#suspects_result',
   component: SuspectsExplorer,
 });

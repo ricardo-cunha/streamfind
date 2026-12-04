@@ -367,10 +367,10 @@ namespace streamfind::mass_spec::fragmentation::fragment_suspect_targets
 Json run(sdk::PluginProjectAccess &access, const Json &parameters)
 {
     const auto inputs = parameters.value("_inputs", Json::object());
-    const auto table_input = inputs.find("suspectTargetsTable");
+    const auto table_input = inputs.find("suspect_targets_result");
     if (table_input == inputs.end() || !table_input->is_object() ||
         !table_input->contains("result_ref") || !table_input->at("result_ref").is_string())
-        throw std::invalid_argument("Connect a suspectTargetsTable input containing candidate SMILES.");
+        throw std::invalid_argument("Connect a suspect_targets_table input containing candidate SMILES.");
 
     const auto limits = streamfind::mass_spec::fragmentation::detail::parse_fragmenter_limits(parameters);
     const auto java = tools::resolve_java();
@@ -390,7 +390,7 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
                 targets.push_back({batch.is_null(name_column, row) ? std::string{} : std::string(batch.text(name_column, row)),
                                    batch.is_null(smiles_column, row) ? std::string{} : std::string(batch.text(smiles_column, row))});
         });
-    if (targets.empty()) throw std::invalid_argument("suspectTargetsTable contains no target rows.");
+    if (targets.empty()) throw std::invalid_argument("suspect_targets_table contains no target rows.");
 
     std::vector<sdk::TableBatchBuilder::Column> schema{
         {"name", STREAMFIND_PLUGIN_COLUMN_UTF8}, {"fragment_id", STREAMFIND_PLUGIN_COLUMN_UTF8},
@@ -511,7 +511,7 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
     if (fragmented_components == 0 && failed_components > 0)
         throw std::runtime_error("MetFrag Fragmenter failed for every structure component; no fragmentation result was published. First error: " +
             errors.front().value("message", std::string("unknown fragmenter failure")));
-    output.emit(access, "fragmentationTreeTable");
+    output.emit(access, "fragmentation_tree_result");
     return {{"status", errors.empty() ? "finished" : "partial"},
             {"target_rows", targets.size()}, {"fragmented_targets", fragmented},
             {"skipped_without_smiles", skipped}, {"failed_targets", errors.size()},
@@ -522,6 +522,6 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
             {"output_limit_bytes", limits.output_limit_bytes},
             {"maximum_fragment_rows", limits.maximum_fragment_rows},
             {"fragmentation_method", "MetFrag top-down per-depth traversal"},
-            {"artifact", "fragmentationTreeTable"}, {"errors", errors}};
+            {"artifact", "fragmentation_tree_result"}, {"errors", errors}};
 }
 } // namespace streamfind::mass_spec::fragmentation::fragment_suspect_targets

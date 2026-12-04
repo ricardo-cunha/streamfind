@@ -2,17 +2,17 @@ import { localArtifactContract } from '../../framework/artifacts/artifactContrac
 import type { PlotlyTrace, VisualizationSpec } from '../../framework/visualization/visualizationTypes';
 
 export const STATISTICS_TABLE_CONTRACTS = [
-  'pcaScoresTable',
-  'pcaLoadingsTable',
-  'pcaVarianceTable',
-  'plsScoresTable',
-  'plsLoadingsTable',
-  'plsCoefficientsTable',
-  'plsPredictionsTable',
-  'foldChangeTable',
+  'pca_scores_table',
+  'pca_loadings_table',
+  'pca_variance_table',
+  'pls_scores_table',
+  'pls_loadings_table',
+  'pls_coefficients_table',
+  'pls_predictions_table',
+  'fold_change_table',
 ] as const;
 
-export const STATISTICS_RESULT_CONTRACTS = ['pcaDiagnostics', 'plsDiagnostics', 'foldChangeDiagnostics'] as const;
+export const STATISTICS_RESULT_CONTRACTS = ['pca_diagnostics', 'pls_diagnostics', 'fold_change_diagnostics'] as const;
 
 export const STATISTICS_ARTIFACT_CONTRACTS = [...STATISTICS_TABLE_CONTRACTS, ...STATISTICS_RESULT_CONTRACTS] as const;
 
@@ -105,13 +105,13 @@ function panel(
   return { id, title, selectionKind, spec };
 }
 
-function scoreBySample(rows: StatisticsRow[], scoreColumn: string): StatisticsRow[] {
+function scoreBySample(rows: StatisticsRow[], score_column: string): StatisticsRow[] {
   const samples = new Map<string, StatisticsRow>();
   for (const row of rows) {
     const id = text(row, 'sample_id');
     if (!id) continue;
     const sample = samples.get(id) ?? { sample_id: id, group_label: row.group_label };
-    sample[`component_${row.component}`] = row[scoreColumn] ?? null;
+    sample[`component_${row.component}`] = row[score_column] ?? null;
     samples.set(id, sample);
   }
   return [...samples.values()];
@@ -157,7 +157,7 @@ export function buildStatisticsPanels(
 ): StatisticsPlotPanel[] {
   const plotTheme = { ...defaultTheme, ...theme };
   const panels: StatisticsPlotPanel[] = [];
-  const pcaScores = rows.pcaScoresTable ?? [];
+  const pcaScores = rows.pca_scores_table ?? [];
   if (pcaScores.length) {
     const pivoted = scoreBySample(pcaScores, 'score');
     panels.push(
@@ -188,7 +188,7 @@ export function buildStatisticsPanels(
       ),
     );
   }
-  const pcaLoadings = rows.pcaLoadingsTable ?? [];
+  const pcaLoadings = rows.pca_loadings_table ?? [];
   if (pcaLoadings.length) {
     const pivoted = new Map<string, StatisticsRow>();
     for (const row of pcaLoadings) {
@@ -230,7 +230,7 @@ export function buildStatisticsPanels(
       ),
     );
   }
-  const variance = rows.pcaVarianceTable ?? [];
+  const variance = rows.pca_variance_table ?? [];
   if (variance.length) {
     panels.push(
       panel(
@@ -259,7 +259,7 @@ export function buildStatisticsPanels(
     );
   }
 
-  const plsScores = rows.plsScoresTable ?? [];
+  const plsScores = rows.pls_scores_table ?? [];
   if (plsScores.length) {
     const componentOne = plsScores.filter((row) => Number(row.component) === 1);
     panels.push(
@@ -279,7 +279,7 @@ export function buildStatisticsPanels(
       ),
     );
   }
-  const predictions = rows.plsPredictionsTable ?? [];
+  const predictions = rows.pls_predictions_table ?? [];
   if (predictions.length) {
     const numeric = predictions.filter(
       (row) => Number.isFinite(number(row, 'observed_value')) && Number.isFinite(number(row, 'predicted_value')),
@@ -355,7 +355,7 @@ export function buildStatisticsPanels(
       );
     }
   }
-  const plsLoadings = (rows.plsLoadingsTable ?? []).filter((row) => Number(row.component) === 1);
+  const plsLoadings = (rows.pls_loadings_table ?? []).filter((row) => Number(row.component) === 1);
   if (plsLoadings.length) {
     panels.push(
       panel(
@@ -385,7 +385,7 @@ export function buildStatisticsPanels(
       ),
     );
   }
-  const coefficients = rows.plsCoefficientsTable ?? [];
+  const coefficients = rows.pls_coefficients_table ?? [];
   if (coefficients.length) {
     const response = text(coefficients[0], 'response_id');
     const filtered = coefficients.filter((row) => text(row, 'response_id') === response);
@@ -417,9 +417,9 @@ export function buildStatisticsPanels(
       ),
     );
   }
-  const foldChange = rows.foldChangeTable ?? [];
-  if (foldChange.length) {
-    const points = foldChange.filter(
+  const fold_change = rows.fold_change_table ?? [];
+  if (fold_change.length) {
+    const points = fold_change.filter(
       (row) => Number.isFinite(number(row, 'log2_fold_change')) && Number.isFinite(number(row, 'p_value')),
     );
     panels.push(

@@ -727,6 +727,47 @@ int main(int argc, char **argv) {
             return finish(0);
         }
         if (argc >= 4 && std::string(argv[1]) == "workflow" &&
+            std::string(argv[2]) == "operation" && std::string(argv[3]) == "update") {
+            streamfind::Json arguments = streamfind::Json::object();
+            std::filesystem::path patch_path;
+            for (int index = 4; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (index + 1 >= argc) throw std::runtime_error("missing value for workflow operation update option: " + option);
+                const std::string value(argv[++index]);
+                if (option == "--project-path") arguments["project_path"] = value;
+                else if (option == "--operation-id") arguments["operation_id"] = std::stoll(value);
+                else if (option == "--patch-file") patch_path = value;
+                else throw std::runtime_error("unknown workflow operation update option: " + option);
+            }
+            if (!arguments.contains("project_path") || !arguments.contains("operation_id") || patch_path.empty())
+                throw std::runtime_error("workflow operation update requires --project-path, --operation-id, and --patch-file");
+            std::ifstream input(patch_path, std::ios::binary);
+            if (!input) throw std::runtime_error("could not open workflow operation patch file: " + patch_path.string());
+            arguments["patch"] = streamfind::Json::parse(input);
+            streamfind::OperationRegistry operation_registry;
+            const auto result = streamfind::api::run(streamfind::api::command_from_cli_route("workflow operation update"), arguments, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
+        if (argc >= 4 && std::string(argv[1]) == "workflow" &&
+            std::string(argv[2]) == "operation" && std::string(argv[3]) == "remove") {
+            streamfind::Json arguments = streamfind::Json::object();
+            for (int index = 4; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (index + 1 >= argc) throw std::runtime_error("missing value for workflow operation remove option: " + option);
+                const std::string value(argv[++index]);
+                if (option == "--project-path") arguments["project_path"] = value;
+                else if (option == "--operation-id") arguments["operation_id"] = std::stoll(value);
+                else throw std::runtime_error("unknown workflow operation remove option: " + option);
+            }
+            if (!arguments.contains("project_path") || !arguments.contains("operation_id"))
+                throw std::runtime_error("workflow operation remove requires --project-path and --operation-id");
+            streamfind::OperationRegistry operation_registry;
+            const auto result = streamfind::api::run(streamfind::api::command_from_cli_route("workflow operation remove"), arguments, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
+        if (argc >= 4 && std::string(argv[1]) == "workflow" &&
             std::string(argv[2]) == "connection" && std::string(argv[3]) == "add") {
             streamfind::Json arguments = streamfind::Json::object();
             for (int index = 4; index < argc; ++index) {
@@ -752,6 +793,33 @@ int main(int argc, char **argv) {
             const auto result = streamfind::api::run(
                 streamfind::api::command_from_cli_route("workflow connection add"),
                 arguments, operation_registry);
+            std::cout << result.dump(2) << '\n';
+            return finish(0);
+        }
+        if (argc >= 4 && std::string(argv[1]) == "workflow" &&
+            std::string(argv[2]) == "connection" && (std::string(argv[3]) == "update" || std::string(argv[3]) == "remove")) {
+            const std::string action(argv[3]);
+            streamfind::Json arguments = streamfind::Json::object();
+            for (int index = 4; index < argc; ++index) {
+                const std::string option(argv[index]);
+                if (index + 1 >= argc) throw std::runtime_error("missing value for workflow connection option: " + option);
+                const std::string value(argv[++index]);
+                if (option == "--project-path") arguments["project_path"] = value;
+                else if (option == "--connection-index") arguments["connection_index"] = std::stoll(value);
+                else if (option == "--definition-revision") arguments["definition_revision"] = std::stoll(value);
+                else if (option == "--source-operation" || option == "--target-operation")
+                    arguments[option == "--source-operation" ? "source_operation" : "target_operation"] = std::stoll(value);
+                else if (option == "--source-port") arguments["source_port"] = value;
+                else if (option == "--target-port") arguments["target_port"] = value;
+                else throw std::runtime_error("unknown workflow connection option: " + option);
+            }
+            if (!arguments.contains("project_path") || !arguments.contains("connection_index") || !arguments.contains("definition_revision"))
+                throw std::runtime_error("workflow connection " + action + " requires --project-path, --connection-index and --definition-revision");
+            if (action == "update")
+                for (const auto *key : {"source_operation", "source_port", "target_operation", "target_port"})
+                    if (!arguments.contains(key)) throw std::runtime_error(std::string("workflow connection update requires ") + key);
+            streamfind::OperationRegistry operation_registry;
+            const auto result = streamfind::api::run(streamfind::api::command_from_cli_route("workflow connection " + action), arguments, operation_registry);
             std::cout << result.dump(2) << '\n';
             return finish(0);
         }

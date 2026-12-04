@@ -2326,10 +2326,10 @@ namespace streamfind::mass_spec::nta::deconvolution
 
   Json find_features(sdk::PluginProjectAccess &access, const Json &parameters)
   {
-    const auto result_ref = parameters.at("_inputs").at("analysesTable").at("result_ref").get<std::string>();
+    const auto result_ref = parameters.at("_inputs").at("analyses_result").at("result_ref").get<std::string>();
     std::unordered_map<std::string, ::mass_spec::reader::MASS_SPEC_SPECTRA_HEADERS> persisted_headers;
     const auto inputs = parameters.value("_inputs", Json::object());
-    const auto spectra_input = inputs.find("spectraHeadersTable");
+    const auto spectra_input = inputs.find("spectra_headers_result");
     if (spectra_input != inputs.end() && spectra_input->is_object())
     {
       const std::vector<std::string> header_columns{
@@ -2437,7 +2437,7 @@ namespace streamfind::mass_spec::nta::deconvolution
     if (smoothing_strength < 0.0f || smoothing_strength > 1.0f)
       throw std::invalid_argument("smoothing_strength must be between 0 and 1");
     auto debug = sdk::DebugSession::open(
-        "", "mass_spec.find_features", access.operation_instance(),
+        "", "mass_spec.nta.find_features", access.operation_instance(),
         sdk::DebugOptions{debug_analysis, debug_mz, debug_spec_idx});
     utils::set_debug_session(&debug);
     try {
@@ -2461,23 +2461,23 @@ namespace streamfind::mass_spec::nta::deconvolution
         ::streamfind::mass_spec::nta::utils::append_feature_batch_row(output, buffer.get_feature(index));
         ++feature_count;
         if (output.row_count() >= 512) {
-          output.emit(access, "featuresTable");
+          output.emit(access, "features_result");
           output.clear();
         }
       }
-    if (output.row_count() > 0 || feature_count == 0) output.emit(access, "featuresTable");
+    if (output.row_count() > 0 || feature_count == 0) output.emit(access, "features_result");
     Json result = {{"status", "finished"}, {"features", feature_count}};
     if (debug.enabled())
     {
       Json debug_result = {
-          {"schema", "streamfind.mass_spec.find_features_debug/v1"},
+          {"schema", "streamfind.mass_spec.nta.find_features_debug/v1"},
           {"enabled", true},
-          {"operation", "mass_spec.find_features"},
+          {"operation", "mass_spec.nta.find_features"},
           {"analysis", debug_analysis},
           {"mz", debug_mz},
           {"spectrum_index", debug_spec_idx},
           {"log_text", debug.text()}};
-      access.emit_result("findFeaturesDebugResult", debug_result.dump());
+      access.emit_result("find_features_debug_result", debug_result.dump());
     }
     return result;
   }

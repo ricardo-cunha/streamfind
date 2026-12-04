@@ -14,9 +14,9 @@ vi.mock('../../framework/visualization/VisualizationRenderer', () => ({
 
 const artifact: ResultRecord = {
   result_id: 'peaks-1',
-  contract_id: 'chromatogramPeaksTable',
+  contract_id: 'chromatogram_peaks_table',
   representation: 'table',
-  producer_operation: 'mass_spec.find_chromatogram_peaks',
+  producer_operation: 'mass_spec.chromatograms.find_chromatogram_peaks',
   producer_instance: 'node-3',
   workflow_revision: 1,
   status: 'published',
@@ -64,7 +64,7 @@ describe('ChromatogramPeaksViewer', () => {
     const context: ViewerContext = {
       sessionId: 'session-1',
       resultId: 'peaks-1',
-      semanticType: 'chromatogramPeaksTable',
+      semanticType: 'chromatogram_peaks_table',
       artifact,
       pluginApi: { client } as FrontendPluginApi,
     };

@@ -8,15 +8,23 @@ describe('workflow capability model', () => {
         {
           kind: 'operation',
           canonical_id: 'sf:operation',
-          label: 'Operation',
+          label: 'operation',
           definition: 'Runs an operation.',
           project_entry: true,
           plugin: 'core',
+          plugin_label: 'StreamFind',
           module_id: 'core',
+          module_label: 'Core operations',
         },
       ],
     } as never);
-    expect(templates[0]).toMatchObject({ id: 'sf:operation', capabilityId: 'sf:operation', projectEntry: true });
+    expect(templates[0]).toMatchObject({
+      id: 'sf:operation',
+      capabilityId: 'sf:operation',
+      projectEntry: true,
+      pluginLabel: 'StreamFind',
+      moduleLabel: 'Core operations',
+    });
   });
 
   it('classifies operation deck density deterministically', () => {

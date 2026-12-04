@@ -222,7 +222,7 @@ SpectrumFile read_wip_file(const std::filesystem::path &path,
         const auto sy = tree.integer(tree.child(graph, "SizeY")).value_or(1);
         const auto point_count = tree.integer(tree.child(graph, "SizeGraph")).value_or(0);
         const auto *graph_data = tree.path(graph, {"GraphData", "Data"});
-        const auto type = tree.integer(tree.path(graph, {"GraphData", "DataType"})).value_or(-1);
+        const auto type = tree.integer(tree.path(graph, {"GraphData", "data_type"})).value_or(-1);
         if (sx < 1 || sy < 1 || point_count < 2 || point_count > 10'000'000 || graph_data == nullptr)
             continue;
         if (type != 9 && type != 10 && type != 1 && type != 2 && type != 3 && type != 4 && type != 5 && type != 6 && type != 7)
@@ -417,7 +417,7 @@ SpectrumFile read_wip_file(const std::filesystem::path &path,
                 std::to_string(tree.integer(tree.child(graph, "SizeX")).value_or(-1)) +
                 ", SizeY=" + std::to_string(tree.integer(tree.child(graph, "SizeY")).value_or(-1)) +
                 ", SizeGraph=" + std::to_string(tree.integer(tree.child(graph, "SizeGraph")).value_or(-1)) +
-                ", data type=" + std::to_string(tree.integer(tree.path(graph, {"GraphData", "DataType"})).value_or(-1)) +
+                ", data type=" + std::to_string(tree.integer(tree.path(graph, {"GraphData", "data_type"})).value_or(-1)) +
                 (tree.path(graph, {"GraphData", "Data"}) == nullptr ? ", payload missing" : ", payload present");
         }
         throw std::runtime_error("WITec project contains no supported TDGraph spectra (" +

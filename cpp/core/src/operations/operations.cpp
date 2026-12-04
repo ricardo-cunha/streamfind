@@ -15,6 +15,7 @@
 #include <string_view>
 #include <set>
 #include <memory>
+#include <regex>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -113,7 +114,7 @@ std::string canonical_column_expression(const streamfind::RuntimeTableColumn &co
 Json write_table_csv(OperationExecutionContext &context, const Json &parameters,
                      const std::string &operation_instance, const Json &inputs) {
     validate_csv_path(parameters);
-    const auto input = inputs.find("anyTable");
+    const auto input = inputs.find("table");
     if (input == inputs.end() || !input->is_object())
         throw std::invalid_argument("Connect a table input.");
     const auto csv_path = parameters.at("csv_path").get<std::string>();
@@ -235,7 +236,7 @@ Json write_table_csv(OperationExecutionContext &context, const Json &parameters,
 Json write_json(OperationExecutionContext &, const Json &parameters,
                 const std::string &operation_instance, const Json &inputs) {
     validate_json_path(parameters);
-    const auto input = inputs.find("anyJson");
+    const auto input = inputs.find("json");
     if (input == inputs.end() || !input->is_object())
         throw std::invalid_argument("Connect a JSON input.");
     const auto payload = input->find("payload");
@@ -280,9 +281,9 @@ Json read_csv(OperationExecutionContext &context, const Json &parameters,
                           " AS " + quote_identifier(name);
     }
     const auto select_sql = "SELECT " + target_columns + " FROM " + source;
-    const auto descriptor = Json{{"contract_id", "anyTable"}, {"kind", "table"},
+    const auto descriptor = Json{{"contract_id", "table"}, {"kind", "table"},
                                  {"format", "arrow-ipc-file"}, {"schema", columns},
-                                 {"producer_operation", "streamfind.read_csv"},
+                                 {"producer_operation", "streamfind.base.read_csv"},
                                  {"producer_instance", instance},
                                  {"workflow_revision", context.workflow_revision()}};
     const auto allocation = context.outputs().begin(descriptor);
@@ -291,7 +292,7 @@ Json read_csv(OperationExecutionContext &context, const Json &parameters,
     try {
         context.outputs().write_query_result(handle, 0, select_sql);
         const auto reference = context.outputs().finish(handle);
-        return {{"status", "finished"}, {"emitted_results", {{"anyTable", reference}}}};
+        return {{"status", "finished"}, {"emitted_results", {{"table", reference}}}};
     } catch (...) {
         context.outputs().abort(handle, "CSV output failed");
         throw;
@@ -470,10 +471,10 @@ std::string canonical_column_expression(const streamfind::RuntimeTableColumn &co
 }
 
 Json bind_table_rows(OperationExecutionContext &context, const Json &, const std::string &instance, const Json &inputs) {
-    const auto &left_input = required_input(inputs, "leftTable");
-    const auto &right_input = required_input(inputs, "rightTable");
-    const auto left_id = required_result_id(left_input, "leftTable");
-    const auto right_id = required_result_id(right_input, "rightTable");
+    const auto &left_input = required_input(inputs, "left_table");
+    const auto &right_input = required_input(inputs, "right_table");
+    const auto left_id = required_result_id(left_input, "left_table");
+    const auto right_id = required_result_id(right_input, "right_table");
     static std::atomic_uint64_t request_sequence{0};
     const auto request_id = "bind-rows-" + std::to_string(request_sequence.fetch_add(1));
     const auto left_descriptor = request_result_descriptor(context, instance, left_id, request_id + "-left-schema");
@@ -481,16 +482,16 @@ Json bind_table_rows(OperationExecutionContext &context, const Json &, const std
     const auto schema = left_descriptor.value("schema", Json::array());
     if (!schema.is_array() || schema.empty() || schema != right_descriptor.value("schema", Json::array()))
         throw std::invalid_argument("Tables must have identical column names, order, and published types.");
-    const auto descriptor = Json{{"contract_id", "anyTable"}, {"kind", "table"}, {"format", "arrow-ipc-file"},
-                                 {"schema", schema}, {"producer_operation", "streamfind.bind_table_rows"},
+    const auto descriptor = Json{{"contract_id", "table"}, {"kind", "table"}, {"format", "arrow-ipc-file"},
+                                 {"schema", schema}, {"producer_operation", "streamfind.base.bind_table_rows"},
                                  {"producer_instance", instance}, {"workflow_revision", context.workflow_revision()},
                                  {"provenance", {{"lineage_inputs", Json::array({
                                      {{"result_id", left_id},
-                                      {"source_port", source_output_port(left_input, "leftTable")},
-                                      {"target_port", "leftTable"}},
+                                      {"source_port", source_output_port(left_input, "left_table")},
+                                      {"target_port", "left_table"}},
                                      {{"result_id", right_id},
-                                      {"source_port", source_output_port(right_input, "rightTable")},
-                                      {"target_port", "rightTable"}}
+                                      {"source_port", source_output_port(right_input, "right_table")},
+                                      {"target_port", "right_table"}}
                                  })}}}};
     const auto allocation = context.outputs().begin(descriptor);
     const auto handle = allocation.value("output_handle", std::string{});
@@ -510,18 +511,93 @@ Json bind_table_rows(OperationExecutionContext &context, const Json &, const std
                 offset += static_cast<std::uint64_t>(batch->num_rows());
             }
         }
-        return {{"status", "finished"}, {"emitted_results", {{"anyTable", context.outputs().finish(handle)}}}};
+        return {{"status", "finished"}, {"emitted_results", {{"table", context.outputs().finish(handle)}}}};
     } catch (...) {
         context.outputs().abort(handle, "row binding failed");
         throw;
     }
 }
 
+static Json filter_table_regex(OperationExecutionContext &context, const Json &parameters,
+                               const std::string &instance, const Json &inputs) {
+    const auto &input = required_input(inputs, "table");
+    const auto id = required_result_id(input, "table");
+    const auto source = request_result_descriptor(context, instance, id, "regex-filter-schema");
+    const auto schema = source.at("schema");
+    const auto physical_schema = result_table_arrow_schema(schema);
+    const auto column = parameters.at("column_name").get<std::string>();
+    const auto index = physical_schema->GetFieldIndex(column);
+    if (index < 0 ||
+        physical_schema->field(index)->type()->id() != arrow::Type::STRING ||
+        schema.at(index).value("type", "") != "string")
+        throw std::invalid_argument("Regex filter requires a string column: " + column);
+    auto options = std::regex_constants::ECMAScript | std::regex_constants::optimize;
+    if (parameters.value("ignore_case", false)) options |= std::regex_constants::icase;
+    const auto compile = [&](const char *name) {
+        std::vector<std::regex> patterns;
+        for (const auto &pattern : parameters.at(name)) {
+            try {
+                patterns.emplace_back(pattern.get<std::string>(), options);
+            } catch (const std::regex_error &error) {
+                throw std::invalid_argument(std::string("Invalid ") + name + " regular expression: " + error.what());
+            }
+        }
+        return patterns;
+    };
+    const auto include = compile("include_patterns");
+    const auto exclude = compile("exclude_patterns");
+    const auto matches = [](std::string_view value, const auto &patterns) {
+        return std::any_of(patterns.begin(), patterns.end(), [&](const std::regex &pattern) {
+            return std::regex_search(value.begin(), value.end(), pattern);
+        });
+    };
+    const Json descriptor{{"contract_id", "table"}, {"kind", "table"}, {"format", "arrow-ipc-file"},
+                          {"schema", schema}, {"producer_operation", "streamfind.base.filter_table_regex"},
+                          {"producer_instance", instance}, {"workflow_revision", context.workflow_revision()},
+                          {"provenance", {{"lineage_inputs", Json::array({
+                              {{"result_id", id}, {"source_port", source_output_port(input, "table")},
+                               {"target_port", "table"}}
+                          })}}}};
+    const auto handle = context.outputs().begin(descriptor).value("output_handle", std::string{});
+    if (handle.empty()) throw std::runtime_error("Runtime did not allocate the filtered table.");
+    try {
+        auto reader = open_result_reader(context, instance, id, "regex-filter-read");
+        std::uint64_t offset = 0;
+        std::uint64_t sequence = 0;
+        std::uint64_t kept = 0;
+        for (;;) {
+            if (context.cancellation_requested())
+                throw Error(ErrorCode::Cancelled, "Regex filtering was cancelled.");
+            const auto batch = reader->read_typed(offset, 4096);
+            if (!batch || batch->num_rows() == 0) break;
+            const auto &values = static_cast<const arrow::StringArray &>(*batch->column(index));
+            std::int64_t start = -1;
+            for (std::int64_t row = 0; row <= batch->num_rows(); ++row) {
+                const bool valid = row < batch->num_rows() && !values.IsNull(row);
+                const auto value = valid ? values.GetView(row) : std::string_view{};
+                const bool keep = valid && (include.empty() || matches(value, include)) && !matches(value, exclude);
+                if (keep && start < 0) start = row;
+                if (!keep && start >= 0) {
+                    context.outputs().write_table_batch(handle, sequence++, batch->Slice(start, row - start));
+                    kept += static_cast<std::uint64_t>(row - start);
+                    start = -1;
+                }
+            }
+            offset += static_cast<std::uint64_t>(batch->num_rows());
+        }
+        return {{"status", "finished"}, {"rows", kept}, {"input_rows", offset},
+                {"emitted_results", {{"table", context.outputs().finish(handle)}}}};
+    } catch (...) {
+        context.outputs().abort(handle, "Regex filtering failed.");
+        throw;
+    }
+}
+
 Json bind_table_columns(OperationExecutionContext &context, const Json &, const std::string &instance, const Json &inputs) {
-    const auto &left_input = required_input(inputs, "leftTable");
-    const auto &right_input = required_input(inputs, "rightTable");
-    const auto left_id = required_result_id(left_input, "leftTable");
-    const auto right_id = required_result_id(right_input, "rightTable");
+    const auto &left_input = required_input(inputs, "left_table");
+    const auto &right_input = required_input(inputs, "right_table");
+    const auto left_id = required_result_id(left_input, "left_table");
+    const auto right_id = required_result_id(right_input, "right_table");
     static std::atomic_uint64_t request_sequence{0};
     const auto request_id = "bind-columns-" + std::to_string(request_sequence.fetch_add(1));
     const auto left_descriptor = request_result_descriptor(context, instance, left_id, request_id + "-left-schema");
@@ -530,8 +606,8 @@ Json bind_table_columns(OperationExecutionContext &context, const Json &, const 
     const auto right_schema = right_descriptor.value("schema", Json::array());
     if (!left_schema.is_array() || left_schema.empty() || !right_schema.is_array() || right_schema.empty())
         throw std::invalid_argument("Both connected results must publish non-empty Arrow table schemas.");
-    const auto left_rows = required_result_row_count(left_descriptor, "leftTable");
-    const auto right_rows = required_result_row_count(right_descriptor, "rightTable");
+    const auto left_rows = required_result_row_count(left_descriptor, "left_table");
+    const auto right_rows = required_result_row_count(right_descriptor, "right_table");
     if (left_rows != right_rows)
         throw std::invalid_argument("Tables must have the same number of rows for horizontal column binding.");
     Json columns = left_schema;
@@ -551,17 +627,17 @@ Json bind_table_columns(OperationExecutionContext &context, const Json &, const 
     std::vector<std::shared_ptr<arrow::Field>> fields = left_arrow_schema->fields();
     fields.insert(fields.end(), right_arrow_schema->fields().begin(), right_arrow_schema->fields().end());
     const auto output_schema = arrow::schema(std::move(fields));
-    const auto descriptor = Json{{"contract_id", "anyTable"}, {"kind", "table"}, {"format", "arrow-ipc-file"},
-                                 {"schema", columns}, {"producer_operation", "streamfind.bind_table_columns"},
+    const auto descriptor = Json{{"contract_id", "table"}, {"kind", "table"}, {"format", "arrow-ipc-file"},
+                                 {"schema", columns}, {"producer_operation", "streamfind.base.bind_table_columns"},
                                  {"row_count", left_rows},
                                  {"producer_instance", instance}, {"workflow_revision", context.workflow_revision()},
                                  {"provenance", {{"lineage_inputs", Json::array({
                                      {{"result_id", left_id},
-                                      {"source_port", source_output_port(left_input, "leftTable")},
-                                      {"target_port", "leftTable"}},
+                                      {"source_port", source_output_port(left_input, "left_table")},
+                                      {"target_port", "left_table"}},
                                      {{"result_id", right_id},
-                                      {"source_port", source_output_port(right_input, "rightTable")},
-                                      {"target_port", "rightTable"}}
+                                      {"source_port", source_output_port(right_input, "right_table")},
+                                      {"target_port", "right_table"}}
                                  })}}}};
     const auto allocation = context.outputs().begin(descriptor);
     const auto handle = allocation.value("output_handle", std::string{});
@@ -588,7 +664,7 @@ Json bind_table_columns(OperationExecutionContext &context, const Json &, const 
         if (read_aligned_window(*left_reader, left_arrow_schema, left_rows, 1) ||
             read_aligned_window(*right_reader, right_arrow_schema, right_rows, 1))
             throw std::runtime_error("Arrow input contains more rows than its published result descriptor");
-        return {{"status", "finished"}, {"emitted_results", {{"anyTable", context.outputs().finish(handle)}}}};
+        return {{"status", "finished"}, {"emitted_results", {{"table", context.outputs().finish(handle)}}}};
     } catch (...) {
         context.outputs().abort(handle, "column binding failed");
         throw;
@@ -601,44 +677,50 @@ void register_operations(const Json &entries, OperationRegistry &operations) {
     for (const auto &entry : entries) {
         if (entry.value("kind", "") != "operation") continue;
         const auto canonical_id = entry.value("canonical_id", "");
-        if (canonical_id == "streamfind.select_paths") {
+        if (canonical_id == "streamfind.base.select_paths") {
             auto definition = catalogue::operation_definition(entry);
             operations.register_operation(
                 Operation(std::move(definition), &detail::select_paths, &detail::validate_paths));
-        } else if (canonical_id == "streamfind.write_table_csv") {
+        } else if (canonical_id == "streamfind.base.write_table_csv") {
             auto definition = catalogue::operation_definition(entry);
             operations.register_operation(
                 Operation(std::move(definition), &detail::write_table_csv, &detail::validate_csv_path));
-        } else if (canonical_id == "streamfind.write_json") {
+        } else if (canonical_id == "streamfind.base.write_json") {
             auto definition = catalogue::operation_definition(entry);
             operations.register_operation(
                 Operation(std::move(definition), &detail::write_json, &detail::validate_json_path));
-        } else if (canonical_id == "streamfind.read_csv") {
+        } else if (canonical_id == "streamfind.base.read_csv") {
             auto definition = catalogue::operation_definition(entry);
             operations.register_operation(
                 Operation(std::move(definition), &detail::read_csv, &detail::validate_csv_input_path));
-        } else if (canonical_id == "streamfind.bind_table_rows") {
+        } else if (canonical_id == "streamfind.base.bind_table_rows") {
             auto definition = catalogue::operation_definition(entry);
             operations.register_operation(
                 Operation(std::move(definition), &detail::bind_table_rows));
-        } else if (canonical_id == "streamfind.bind_table_columns") {
+        } else if (canonical_id == "streamfind.base.bind_table_columns") {
             auto definition = catalogue::operation_definition(entry);
             operations.register_operation(
                 Operation(std::move(definition), &detail::bind_table_columns));
+        } else if (canonical_id == "streamfind.base.filter_table_regex") {
+            auto definition = catalogue::operation_definition(entry);
+            operations.register_operation(
+                Operation(std::move(definition), &detail::filter_table_regex));
         }
     }
-    if (!operations.find("streamfind.select_paths"))
-        throw std::invalid_argument("catalogue: core operation is missing streamfind.select_paths");
-    if (!operations.find("streamfind.write_table_csv"))
-        throw std::invalid_argument("catalogue: core operation is missing streamfind.write_table_csv");
-    if (!operations.find("streamfind.write_json"))
-        throw std::invalid_argument("catalogue: core operation is missing streamfind.write_json");
-    if (!operations.find("streamfind.read_csv"))
-        throw std::invalid_argument("catalogue: core operation is missing streamfind.read_csv");
-    if (!operations.find("streamfind.bind_table_rows"))
-        throw std::invalid_argument("catalogue: core operation is missing streamfind.bind_table_rows");
-    if (!operations.find("streamfind.bind_table_columns"))
-        throw std::invalid_argument("catalogue: core operation is missing streamfind.bind_table_columns");
+    if (!operations.find("streamfind.base.select_paths"))
+        throw std::invalid_argument("catalogue: core operation is missing streamfind.base.select_paths");
+    if (!operations.find("streamfind.base.write_table_csv"))
+        throw std::invalid_argument("catalogue: core operation is missing streamfind.base.write_table_csv");
+    if (!operations.find("streamfind.base.write_json"))
+        throw std::invalid_argument("catalogue: core operation is missing streamfind.base.write_json");
+    if (!operations.find("streamfind.base.read_csv"))
+        throw std::invalid_argument("catalogue: core operation is missing streamfind.base.read_csv");
+    if (!operations.find("streamfind.base.bind_table_rows"))
+        throw std::invalid_argument("catalogue: core operation is missing streamfind.base.bind_table_rows");
+    if (!operations.find("streamfind.base.bind_table_columns"))
+        throw std::invalid_argument("catalogue: core operation is missing streamfind.base.bind_table_columns");
+    if (!operations.find("streamfind.base.filter_table_regex"))
+        throw std::invalid_argument("catalogue: core operation is missing streamfind.base.filter_table_regex");
 }
 
 }  // namespace streamfind::core_operations

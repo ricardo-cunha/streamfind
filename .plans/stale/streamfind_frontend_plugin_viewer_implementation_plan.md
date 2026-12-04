@@ -70,14 +70,14 @@ was running; the packaged viewer import was validated independently and no
 frontend page error was observed before the expected backend failure state.
 
 The plugin manifest now declares ownership metadata for domains and artifact
-contracts. `streamfind.mass-spec` declares `mass_spec` and `featuresTable`,
+contracts. `streamfind.mass-spec` declares `mass_spec` and `features_table`,
 while `streamfind.core` declares `visualizationSpecResult`. The runtime exposes
 `providersForArtifact()` so future artifact routing can distinguish activated
 core and domain providers without hardcoded domain checks.
 
 Viewer compatibility is now split between semantic contracts and generic
 representations. Domain plugins register semantic viewers such as
-`featuresTable`; core registers the generic table viewer for the `table`
+`features_table`; core registers the generic table viewer for the `table`
 representation. `ViewerResolver` and the artifact menu query both values, so
 `CanvasShell` no longer names `core.table` directly. Artifact contract helpers
 only normalize and compare backend-provided identifiers; they no longer contain
@@ -97,7 +97,7 @@ Each plugin now owns `plugin.manifest.json` beside its entry point. The build
 and development manifest tools discover `src/plugins/*/plugin.manifest.json`,
 filter registrations by activation mode, and resolve each declared source
 entry through the Vite manifest. They no longer name `streamfind.mass-spec`,
-`featuresTable`, or any other plugin/domain in build code. The bundled-entry
+`features_table`, or any other plugin/domain in build code. The bundled-entry
 graph uses a Vite glob with the core bootstrap excluded, so adding a plugin
 requires adding its folder and registration file rather than editing a central
 manifest generator.
@@ -149,7 +149,7 @@ The current frontend already contains useful foundations:
 -   `frontend/src/visualization/visualizationTypes.ts`
     -   Defines the current versioned visualization envelope.
     -   The current implementation is intentionally Plotly-focused.
--   `cpp/core/semantic/artifacts.ttl`
+-   `cpp/core/semantic/results.ttl`
     -   Defines `visualizationSpecResult` as a bounded, versioned
         visualization envelope.
 -   `cpp/core/src/project_table_store.cpp`
@@ -254,7 +254,7 @@ acceptance contract, not optional polish:
 - Load the complete feature artifact through bounded pages and render the
   overview with Plotly `scattergl`; do not silently fall back to SVG for the
   large feature plot.
-- Keep `featuresTable` and `spectraHeadersTable` on the same generic,
+- Keep `features_table` and `spectra_headers_table` on the same generic,
   domain-agnostic virtualized table path. Feature-specific controls belong in
   the Feature Inspector, not in the generic renderer.
 - Keep server-side search, sorting, filtering, and pagination for generic

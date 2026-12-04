@@ -219,15 +219,22 @@ try {
     $projectOpen = $true
 
     $workflow = @{
-        schema_version = 2
+        metadata = @{
+            name = 'Verify sciex mrm parity'
+            description = 'Run the StreamFind development workflow for verify sciex mrm parity.'
+            schema_version = 3
+            workflow_id = 'verify-sciex-mrm-parity'
+            version = 1
+            definition_revision = 1
+        }
         operations = @(
-            @{ id = 1; operation = 'mass_spec.read_mass_spec_files'; parameters = @{ source_paths = @($RawWiffPath) }; inputs = @{}; position = @{} }
+            @{ id = 1; operation = 'mass_spec.base.read_mass_spec_files'; parameters = @{ source_paths = @($RawWiffPath) }; inputs = @{}; position = @{} }
         )
         connections = @()
     }
     $workflowInfo = Invoke-McpTool $process $script:requestId 'get_workflow' @{ project_path = $database }
     $script:requestId++
-    $workflow.definition_revision = [int]$workflowInfo.definition_revision
+    $workflow.metadata.definition_revision = [int]$workflowInfo.metadata.definition_revision
     Invoke-McpTool $process $script:requestId 'set_workflow' @{ project_path = $database; workflow = $workflow } | Out-Null
     $script:requestId++
     $validation = Invoke-McpTool $process $script:requestId 'validate_workflow' @{ project_path = $database; workflow = $workflow }
@@ -239,14 +246,14 @@ try {
 
     $inventory = @(Invoke-McpTool $process $script:requestId 'get_result_inventory' @{ project_path = $database })
     $script:requestId++
-    $sourceSummaryRows = Get-PublishedRows $inventory '1' 'analysesTable' @(
+    $sourceSummaryRows = Get-PublishedRows $inventory '1' 'analyses_result' @(
         'analysis', 'analysis_index', 'source_analysis_number', 'file_name', 'file_path',
         'file_dir', 'file_extension', 'format',
         'number_spectra', 'number_chromatograms'
     ) 1000
     Assert-SciexCatalogue $sourceSummaryRows
     Assert-SciexSummaryIdentity $sourceSummaryRows
-    $sourceHeaderRows = Get-PublishedRows $inventory '1' 'chromatogramsHeadersTable' @(
+    $sourceHeaderRows = Get-PublishedRows $inventory '1' 'chromatograms_headers_result' @(
         'analysis', 'index', 'chromatogram_id', 'array_length', 'precursor_mz',
         'activation_ce', 'product_mz', 'chromatogram_type'
     )
@@ -305,22 +312,29 @@ try {
     $projectOpen = $true
 
     $workflow = @{
-        schema_version = 2
+        metadata = @{
+            name = 'Verify sciex mrm parity'
+            description = 'Run the StreamFind development workflow for verify sciex mrm parity.'
+            schema_version = 3
+            workflow_id = 'verify-sciex-mrm-parity'
+            version = 1
+            definition_revision = 1
+        }
         operations = @(
-            @{ id = 1; operation = 'mass_spec.read_mass_spec_files'; parameters = @{ source_paths = @($RawWiffPath) }; inputs = @{}; position = @{} },
-            @{ id = 2; operation = 'mass_spec.get_chromatograms_headers'; parameters = @{ analysis_names = @($AnalysisName); indices = @() }; inputs = @{}; position = @{} },
-            @{ id = 3; operation = 'mass_spec.get_raw_chromatograms'; parameters = @{ analysis_names = @($AnalysisName); indices = @() }; inputs = @{}; position = @{} }
+            @{ id = 1; operation = 'mass_spec.base.read_mass_spec_files'; parameters = @{ source_paths = @($RawWiffPath) }; inputs = @{}; position = @{} },
+            @{ id = 2; operation = 'mass_spec.chromatograms.get_chromatograms_headers'; parameters = @{ analysis_names = @($AnalysisName); indices = @() }; inputs = @{}; position = @{} },
+            @{ id = 3; operation = 'mass_spec.base.get_raw_chromatograms'; parameters = @{ analysis_names = @($AnalysisName); indices = @() }; inputs = @{}; position = @{} }
         )
         connections = @(
-            @{ source_operation = 1; source_port = 'analysesTable'; target_operation = 2; target_port = 'analysesTable' },
-            @{ source_operation = 1; source_port = 'chromatogramsHeadersTable'; target_operation = 2; target_port = 'chromatogramsHeadersTable' },
-            @{ source_operation = 1; source_port = 'analysesTable'; target_operation = 3; target_port = 'analysesTable' },
-            @{ source_operation = 2; source_port = 'chromatogramsHeadersTable'; target_operation = 3; target_port = 'chromatogramsHeadersTable' }
+            @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 2; target_port = 'analyses_result' },
+            @{ source_operation = 1; source_port = 'chromatograms_headers_result'; target_operation = 2; target_port = 'chromatograms_headers_result' },
+            @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 3; target_port = 'analyses_result' },
+            @{ source_operation = 2; source_port = 'chromatograms_headers_result'; target_operation = 3; target_port = 'chromatograms_headers_result' }
         )
     }
     $workflowInfo = Invoke-McpTool $process $script:requestId 'get_workflow' @{ project_path = $database }
     $script:requestId++
-    $workflow.definition_revision = [int]$workflowInfo.definition_revision
+    $workflow.metadata.definition_revision = [int]$workflowInfo.metadata.definition_revision
     Invoke-McpTool $process $script:requestId 'set_workflow' @{ project_path = $database; workflow = $workflow } | Out-Null
     $script:requestId++
     $validation = Invoke-McpTool $process $script:requestId 'validate_workflow' @{ project_path = $database; workflow = $workflow }
@@ -332,10 +346,10 @@ try {
     $inventory = @(Invoke-McpTool $process $script:requestId 'get_result_inventory' @{ project_path = $database })
     $script:requestId++
     foreach ($required in @(
-            @{ producer = '1'; port = 'analysesTable' },
-            @{ producer = '1'; port = 'chromatogramsHeadersTable' },
-            @{ producer = '2'; port = 'chromatogramsHeadersTable' },
-            @{ producer = '3'; port = 'chromatogramsTable' }
+            @{ producer = '1'; port = 'analyses_result' },
+            @{ producer = '1'; port = 'chromatograms_headers_result' },
+            @{ producer = '2'; port = 'chromatograms_headers_result' },
+            @{ producer = '3'; port = 'chromatograms_result' }
         )) {
         $published = @($inventory | Where-Object {
                 [string]$_.producer_instance -eq $required.producer -and
@@ -345,7 +359,7 @@ try {
         if ($published.Count -ne 1) { throw "Missing public SCIEX result $($required.producer)/$($required.port)." }
     }
 
-    $preReopenSummaryRows = Get-PublishedRows $inventory '1' 'analysesTable' @(
+    $preReopenSummaryRows = Get-PublishedRows $inventory '1' 'analyses_result' @(
         'analysis', 'analysis_index', 'source_analysis_number', 'file_name', 'file_path',
         'file_dir', 'file_extension', 'format',
         'number_spectra', 'number_chromatograms'
@@ -359,7 +373,7 @@ try {
     $script:requestId++
     $projectOpen = $true
 
-    $summaryRows = Get-PublishedRows $inventory '1' 'analysesTable' @(
+    $summaryRows = Get-PublishedRows $inventory '1' 'analyses_result' @(
         'analysis', 'analysis_index', 'source_analysis_number', 'file_name', 'file_path',
         'file_dir', 'file_extension', 'format',
         'number_spectra', 'number_chromatograms'
@@ -380,12 +394,12 @@ try {
         $issues.Add("Selected native sample reports $($selectedSummary[0].number_spectra) spectra; expected an MRM-only entry.")
     }
 
-    $publicHeaders = Get-PublishedRows $inventory '2' 'chromatogramsHeadersTable' @(
+    $publicHeaders = Get-PublishedRows $inventory '2' 'chromatograms_headers_result' @(
         'analysis', 'index', 'chromatogram_id', 'array_length', 'polarity', 'precursor_mz',
         'activation_ce', 'product_mz', 'signal_type', 'chromatogram_type', 'detector', 'channel',
         'units', 'start_time', 'end_time'
     )
-    $publicPoints = Get-PublishedRows $inventory '3' 'chromatogramsTable' @(
+    $publicPoints = Get-PublishedRows $inventory '3' 'chromatograms_result' @(
         'analysis', 'index', 'chromatogram_id', 'signal_type', 'chromatogram_type', 'detector',
         'channel', 'units', 'rt', 'raw_intensity', 'intensity'
     )

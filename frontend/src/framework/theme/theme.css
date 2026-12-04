@@ -426,11 +426,10 @@ button:active {
   text-decoration: none;
 }
 .sf-ontology-wiki-index small {
-  overflow: hidden;
   color: var(--sf-text-muted);
   font-size: 0.68rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .sf-ontology-wiki-entry {
   min-width: 0;
@@ -438,8 +437,10 @@ button:active {
   padding: 18px 24px 28px;
 }
 .sf-ontology-wiki-entry > code {
+  display: block;
   color: var(--sf-accent);
   font-size: 0.78rem;
+  overflow-wrap: anywhere;
 }
 .sf-ontology-wiki-entry section {
   margin-top: 18px;

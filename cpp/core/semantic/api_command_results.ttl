@@ -1,0 +1,269 @@
+@prefix sfcore: <https://streamfind.dev/catalogue/core#> .
+@prefix sf: <https://streamfind.dev/vocabulary#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+sfcore:dynamic_command_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.dynamic_command_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Dynamic JSON command result" ;
+    skos:definition "JSON value returned by a command whose payload shape depends on the selected package, operation, or runtime state. The command definition and examples describe the fields and variants callers should expect." ;
+    sf:type sf:json .
+
+sfcore:result_inventory_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.result_inventory_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Published result inventory" ;
+    skos:definition "Array of immutable published result descriptors, including producer, output contract, workflow revision, representation, status, and available schema metadata. MCP exposes the array as structuredContent.results." ;
+    sf:type sf:array ;
+    sf:items sfcore:published_artifact_result .
+
+sfcore:requested_result_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.requested_result_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Requested result response" ;
+    skos:definition "Result descriptors for metadata-only discovery, or one selected JSON payload or bounded Arrow table page when include_data is true. In MCP structuredContent.results contains the descriptors, and a table page's data member is an array of JSON row objects." ;
+    sf:type sf:array ;
+    sf:items sfcore:published_artifact_result .
+
+sfcore:published_artifact_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.published_artifact_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Published artifact descriptor" ;
+    skos:definition "Identifies a published output by result_id and representation. When requested, data holds the published JSON value or a table page of row objects with the selected column names as keys." ;
+    sf:type sf:json .
+
+sfcore:resolved_inputs_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.resolved_inputs_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Resolved operation inputs" ;
+    skos:definition "Array of explicit workflow input bindings with source node, output contract, published result reference, and resolution status." ;
+    sf:type sf:json .
+
+sfcore:catalogue_plugin_list_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.catalogue_plugin_list_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Operation plugin list" ;
+    skos:definition "Array of plugin identifiers that have at least one exposed executable operation in the loaded package." ;
+    sf:type sf:json .
+
+sfcore:catalogue_module_list_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.catalogue_module_list_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Operation module list" ;
+    skos:definition "Array of module identifiers that contain executable operations for the selected plugin." ;
+    sf:type sf:json .
+
+sfcore:catalogue_operation_list_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.catalogue_operation_list_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Operation summary list" ;
+    skos:definition "Array of executable operation summaries with canonical_id, label, plugin, module_id, and definition." ;
+    sf:type sf:json .
+
+sfcore:catalogue_operation_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.catalogue_operation_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Operation definition result" ;
+    skos:definition "Complete semantic catalogue entry for one executable operation, including parameters, result schema, typed ports, and execution guidance." ;
+    sf:type sf:json .
+
+sfcore:workflow_demos_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.workflow_demos_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Workflow demos result" ;
+    skos:definition "Object containing the workflows array discovered and validated from the package's demo resources." ;
+    sf:type sf:json .
+
+sfcore:service_availability_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.service_availability_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Service availability" ;
+    skos:definition "Service health and package endpoint metadata, with status connected or started and a boolean started field; never includes the authentication token." ;
+    sf:type sf:json .
+
+sfcore:dependency_list_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.dependency_list_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Dependency inventory" ;
+    skos:definition "Array of dependency descriptors declared by enabled plugins, including provider and installation metadata." ;
+    sf:type sf:json .
+
+sfcore:dependency_install_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.dependency_install_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Dependency installation result" ;
+    skos:definition "Structured per-dependency installation outcomes returned by the service after validating selection and network consent." ;
+    sf:type sf:json .
+
+sfcore:project_descriptor_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.project_descriptor_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Project descriptor" ;
+    skos:definition "Project identity, derived plugins, workflow, schema and framework versions, creation information, table list, and cache summary." ;
+    sf:type sf:json ;
+    sf:has_property
+        sfcore:schema_version_column,
+        sfcore:framework_version_column,
+        sfcore:created_at_column,
+        sfcore:project_workflow_column .
+
+sfcore:scheduler_settings_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.scheduler_settings_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler settings result" ;
+    skos:definition "Object returned by get_scheduler_settings and set_scheduler_settings. It has scheduler_settings (the complete canonical settings object) and configuration_revision (the next concurrency token to use for a later update)." ;
+    sf:type sf:json ;
+    sf:has_property
+        sfcore:scheduler_settings_field,
+        sfcore:configuration_revision_field .
+
+sfcore:scheduler_state_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.scheduler_state_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scheduler runtime state result" ;
+    skos:definition "Read-only snapshot with scheduler (null before the project has a runtime record), recent occurrences, newest-first run_history, history_limit, and history_offset." ;
+    sf:type sf:json ;
+    sf:has_property
+        sfcore:scheduler_runtime_field,
+        sfcore:scheduler_occurrences_field,
+        sfcore:scheduler_run_history_field,
+        sfcore:scheduler_history_limit_field,
+        sfcore:scheduler_history_offset_field .
+
+sfcore:validation_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.validation_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Validation result" ;
+    skos:definition "Whether validation succeeded and an explanatory message." ;
+    sf:type sf:json ;
+    sf:has_property
+        sfcore:valid_field,
+        sfcore:info_field .
+
+sfcore:plugins_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.plugins_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Project plugins result" ;
+    skos:definition "The plugins represented by persisted workflow operations." ;
+    sf:type sf:array ;
+    sf:items sfcore:pluginField .
+
+sfcore:metadata_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.metadata_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Metadata object result" ;
+    skos:definition "The descriptive metadata JSON object attached to the saved workflow and returned by workflow metadata read or update commands." ;
+    sf:type sf:json ;
+    sf:has_property sfcore:metadata_object_column .
+
+sfcore:workflow_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.workflow_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Workflow result" ;
+    skos:definition "The persisted workflow definition with descriptive metadata, configured nodes, typed-port connections, and definition revision." ;
+    sf:type sf:json .
+
+sfcore:audit_entries_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.audit_entries_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Audit trail result" ;
+    skos:definition "The project's ordered audit events." ;
+    sf:type sf:array ;
+    sf:items sfcore:audit_entry_result .
+
+sfcore:audit_entry_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.audit_entry_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Audit entry" ;
+    skos:definition "One persisted project audit event." ;
+    sf:type sf:json ;
+    sf:has_property
+        sfcore:operation_type_column,
+        sfcore:object_type_column,
+        sfcore:operation_details_column,
+        sfcore:created_at_column .
+
+sfcore:workflow_execution_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.workflow_execution_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Workflow execution result" ;
+    skos:definition "Workflow results, cancellation state, and the persisted workflow." ;
+    sf:type sf:json .
+
+sfcore:workflow_execution_entries_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.workflow_execution_entries_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Workflow execution entries" ;
+    skos:definition "Execution status for persisted operation executions." ;
+    sf:type sf:json ;
+    sf:has_property
+        sfcore:workflow_revision_column,
+        sfcore:step_index_column,
+        sfcore:execution_operation_column,
+        sfcore:parameter_hash_column,
+        sfcore:execution_status_column,
+        sfcore:started_at_column,
+        sfcore:completed_at_column,
+        sfcore:execution_error_column,
+        sfcore:cache_key_column .
+
+sfcore:api_command_status_result
+    a sf:api_command_result ;
+    sf:asset_id "streamfind.api_command_status_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "API command status" ;
+    skos:definition "Control-plane status response returned by a project-management API command." ;
+    sf:type sf:json ;
+    sf:has_property
+        sfcore:status_field,
+        sfcore:info_field,
+        sfcore:updated_field .

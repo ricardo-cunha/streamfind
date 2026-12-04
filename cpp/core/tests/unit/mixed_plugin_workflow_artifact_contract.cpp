@@ -29,6 +29,8 @@ OperationRunner test_runner(Project &project, const OperationRegistry &registry)
         Json emitted = Json::object();
         const auto workflow = project.get_workflow();
         for (const auto &port : operation->definition().output_ports) {
+            const auto output_type = port.schema.value("type", "json");
+            const auto table_output = output_type == "table";
             const auto result_id = "test-result-" + instance + "-" + port.id;
             Json lineage = Json::array();
             for (const auto &edge : workflow.connections) {
@@ -42,14 +44,14 @@ OperationRunner test_runner(Project &project, const OperationRegistry &registry)
             }
             project.register_result_manifest({
                 {"result_id", result_id}, {"contract_id", port.semantic_contract},
-                {"kind", port.data_kind}, {"format", port.data_kind == "table" ? "arrow-ipc-file" : "json"},
+                {"kind", table_output ? "table" : "json"}, {"format", table_output ? "arrow-ipc-file" : "json"},
                 {"state", "published"}, {"producer_operation", operation_id},
                 {"producer_instance", instance}, {"workflow_revision", workflow.version},
-                {"row_count", port.data_kind == "table" ? 1 : 0},
-                {"schema", port.data_kind == "table" ? Json::array({{{"name", "value"}, {"type", "string"}}}) : Json::array()},
+                {"row_count", table_output ? 1 : 0},
+                {"schema", table_output ? Json::array({{{"name", "value"}, {"type", "string"}}}) : Json::array()},
                 {"provenance", {{"lineage_inputs", lineage}}}});
             emitted[port.id] = {{"result_id", result_id}, {"output_port_id", port.id},
-                                {"contract_id", port.semantic_contract}, {"representation", port.data_kind}};
+                                {"contract_id", port.semantic_contract}, {"representation", output_type}};
         }
         return Json{{"status", "finished"}, {"emitted_results", std::move(emitted)}};
     };
@@ -62,7 +64,7 @@ Operation make_table_operation(const std::string &operation_id,
     definition.id = operation_id;
     definition.name = operation_id;
     definition.plugin = plugin;
-    definition.output_ports.push_back({"table", contract, "one", "table", {"table"}, false});
+    definition.output_ports.push_back({"table", contract, "one", {"table"}, false, Json{{"type", "table"}}});
     return Operation(std::move(definition));
 }
 
@@ -75,26 +77,26 @@ void run() {
         OperationRegistry registry;
         {
             auto project = Project::create({path, {}});
-        registry.register_operation(make_table_operation("plugin_a.make_table", "plugin_a", "anyTable"));
+        registry.register_operation(make_table_operation("plugin_a.make_table", "plugin_a", "table"));
 
         OperationDefinition second_definition;
         second_definition.id = "plugin_b.make_table";
         second_definition.name = "plugin_b.make_table";
         second_definition.plugin = "plugin_b";
-        second_definition.input_ports.push_back({"input", "anyTable", "one", "table", {"table"}, false});
-        second_definition.output_ports.push_back({"table", "anyTable", "one", "table", {"table"}, false});
+        second_definition.input_ports.push_back({"input", "table", "one", {"table"}, false, Json{{"type", "table"}}});
+        second_definition.output_ports.push_back({"table", "table", "one", {"table"}, false, Json{{"type", "table"}}});
         ParameterDefinition table_parameter;
         table_parameter.name = "sourceTable";
         table_parameter.description = "Table result supplied by a workflow connection.";
         table_parameter.type.kind = ParameterType::table;
         table_parameter.required = true;
-        table_parameter.semantic_contract = "anyTable";
+        table_parameter.semantic_contract = "table";
         second_definition.parameters.definitions.push_back(std::move(table_parameter));
         registry.register_operation(Operation(std::move(second_definition)));
 
         Workflow workflow;
         workflow.workflow_id = "mixed-plugin";
-        workflow.name = "Mixed plugin artifact workflow";
+        workflow.metadata["name"] = "Mixed plugin artifact workflow";
         workflow.version = 7;
         workflow.operations = {
             {"1", "plugin_a.make_table", ParameterValues{Json::object()}, Json::object(), Json::object()},
@@ -140,8 +142,8 @@ void run() {
         });
         if (source == inventory.end() || consumer == inventory.end())
             throw std::runtime_error("artifact inventory lost producer instances");
-        if (source->value("contract_id", "") != "anyTable" ||
-            consumer->value("contract_id", "") != "anyTable" ||
+        if (source->value("contract_id", "") != "table" ||
+            consumer->value("contract_id", "") != "table" ||
             source->value("workflow_revision", "") != "7" ||
             consumer->value("workflow_revision", "") != "7" ||
             source->value("result_id", "") == consumer->value("result_id", "") ||

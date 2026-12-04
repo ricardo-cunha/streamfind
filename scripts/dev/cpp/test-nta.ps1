@@ -181,7 +181,7 @@ function Assert-NtaWorkflowResults {
     $queryArguments.analysis_names = $analysisNames
     $analysesArguments = @{}
     foreach ($entry in $BaseArguments.GetEnumerator()) { $analysesArguments[$entry.Key] = $entry.Value }
-    $analyses = Invoke-McpTool $process 900 'mass_spec.get_analyses' $analysesArguments
+    $analyses = Invoke-McpTool $process 900 'mass_spec.base.get_analyses' $analysesArguments
     $analysisCount = if ($analyses.PSObject.Properties.Name -contains 'row_count') {
         [int]$analyses.row_count
     } else {
@@ -195,7 +195,7 @@ function Assert-NtaWorkflowResults {
         $featureArguments = @{}
         foreach ($entry in $BaseArguments.GetEnumerator()) { $featureArguments[$entry.Key] = $entry.Value }
         $featureArguments.analysis_names = @($analysisName)
-        $features = Invoke-McpTool $process $featureQueryId 'mass_spec.get_features' $featureArguments
+        $features = Invoke-McpTool $process $featureQueryId 'mass_spec.nta.get_features' $featureArguments
         if ($features.PSObject.Properties.Name -contains 'row_count') {
             $featureCount += [int]$features.row_count
             $ms2Count += @($features.columns.ms2_size | Where-Object { $_ -gt 0 }).Count
@@ -208,7 +208,7 @@ function Assert-NtaWorkflowResults {
         $suspectArguments = @{}
         foreach ($entry in $BaseArguments.GetEnumerator()) { $suspectArguments[$entry.Key] = $entry.Value }
         $suspectArguments.analysis_names = @($analysisName)
-        $suspects = Invoke-McpTool $process ($featureQueryId + 100) 'mass_spec.get_suspects' $suspectArguments
+        $suspects = Invoke-McpTool $process ($featureQueryId + 100) 'mass_spec.nta.get_suspects' $suspectArguments
         if ($suspects.PSObject.Properties.Name -contains 'row_count') {
             foreach ($rowIndex in 0..([int]$suspects.row_count - 1)) {
                 $suspectRows.Add([pscustomobject]@{
@@ -252,7 +252,7 @@ try {
     if (-not $RunPipeline) {
         $added = Invoke-McpTool $process 3 'run_method' @{
             project_path = $database
-            method = 'mass_spec.read_mass_spec_files'
+            method = 'mass_spec.base.read_mass_spec_files'
             parameters = @{ source_paths = $sourcePaths }
         }
         $addedCount = if ($added.PSObject.Properties.Name -contains 'row_count') {
@@ -267,19 +267,19 @@ try {
 
         Invoke-McpTool $process 4 'run_method' @{
             project_path = $database
-            method = 'mass_spec.set_replicate_names'
+            method = 'mass_spec.base.set_replicate_names'
             parameters = @{ replicate_names = $replicateNames }
         } | Out-Null
         Invoke-McpTool $process 5 'run_method' @{
             project_path = $database
-            method = 'mass_spec.set_blank_names'
+            method = 'mass_spec.base.set_blank_names'
             parameters = @{ blank_names = $blankNames }
         } | Out-Null
         Write-Host '[setup] replicate and blank labels assigned'
     }
 
     if ($RunPipeline) {
-        $workflowPath = Join-Path $repoRoot 'cpp\plugins\mass_spec\resources\workflows\non-target-screening-basic.json'
+        $workflowPath = Join-Path $repoRoot 'cpp\plugins\mass_spec\resources\workflows\non-target-screening-demo.json'
         $workflow = Get-Content -LiteralPath $workflowPath -Raw | ConvertFrom-Json
         $workflow.operations | Where-Object { $_.id -eq 1 } | ForEach-Object {
             $_.parameters.source_paths = $sourcePaths
@@ -290,7 +290,7 @@ try {
         $workflow.operations | Where-Object { $_.id -eq 3 } | ForEach-Object {
             $_.parameters.blank_names = $blankNames
         }
-        $workflow.operations | Where-Object { $_.id -eq 21 } | ForEach-Object {
+        $workflow.operations | Where-Object { $_.id -eq 20 } | ForEach-Object {
             $_.parameters.suspect_targets_csv_path = $suspectsPath
         }
         $workflowOperations = @($workflow.operations)

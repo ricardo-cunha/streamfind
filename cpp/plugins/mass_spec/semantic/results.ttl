@@ -1,0 +1,1067 @@
+@prefix sfcore: <https://streamfind.dev/catalogue/core#> .
+@prefix sfms: <https://streamfind.dev/catalogue/plugins/mass_spec#> .
+@prefix sf: <https://streamfind.dev/vocabulary#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+sfms:find_features_debug_result
+    a sf:result ;
+    sf:asset_id "mass_spec.find_features_debug_result" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Find features debug result" ;
+    skos:definition "Structured in-artifact diagnostic payload produced by mass-spec feature detection when debug selectors are enabled." ;
+    sf:type sf:json .
+
+sfms:quantification_debug_result
+    a sf:result ;
+    sf:asset_id "mass_spec.quantification_debug_result" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Quantification debug result" ;
+    skos:definition "Structured in-artifact diagnostic payload produced by the complete quantification workflow when debug selectors are enabled." ;
+    sf:type sf:json .
+
+sfms:create_components_debug_result
+    a sf:result ;
+    sf:asset_id "mass_spec.create_components_debug_result" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Create components debug result" ;
+    skos:definition "Structured in-artifact diagnostic payload produced by component creation." ;
+    sf:type sf:json .
+
+sfms:annotate_components_debug_result
+    a sf:result ;
+    sf:asset_id "mass_spec.annotate_components_debug_result" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Annotate components debug result" ;
+    skos:definition "Structured in-artifact diagnostic payload produced by component annotation." ;
+    sf:type sf:json .
+
+sfms:fill_features_debug_result
+    a sf:result ;
+    sf:asset_id "mass_spec.fill_features_debug_result" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Fill feature gaps debug result" ;
+    skos:definition "Structured in-artifact diagnostic payload produced by feature gap filling." ;
+    sf:type sf:json .
+
+sfms:group_features_debug_result
+    a sf:result ;
+    sf:asset_id "mass_spec.group_features_debug_result" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Group features debug result" ;
+    skos:definition "Structured in-artifact diagnostic payload produced by feature grouping." ;
+    sf:type sf:json .
+
+sfms:analyses_result
+    a sf:result ;
+    sf:asset_id "mass_spec.base.analyses_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:base ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Analyses table" ;
+    skos:definition "Persisted summary and metadata for imported mass spectrometry analyses." ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:analysis_index_column,
+        sfms:source_analysis_number_column,
+        sfms:replicate_name_column,
+        sfms:blank_name_column,
+        sfms:file_name_column,
+        sfms:file_path_column,
+        sfms:file_dir_column,
+        sfms:file_extension_column,
+        sfms:format_column,
+        sfms:type_column,
+        sfms:time_stamp_column,
+        sfms:number_spectra_column,
+        sfms:number_chromatograms_column,
+        sfms:number_spectra_binary_arrays_column,
+        sfms:min_mz_column,
+        sfms:max_mz_column,
+        sfms:start_rt_column,
+        sfms:end_rt_column,
+        sfms:has_ion_mobility_column,
+        sfms:concentration_column .
+
+sfms:spectra_headers_result
+    a sf:result ;
+    sf:asset_id "mass_spec.base.spectra_headers_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:base ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Spectra headers table" ;
+    skos:definition "Persisted header metadata for spectra in a mass spectrometry analysis." ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:index_column,
+        sfms:scan_column,
+        sfms:array_length_column,
+        sfms:level_column,
+        sfms:mode_column,
+        sfms:polarity_column,
+        sfms:configuration_column,
+        sfms:low_mz_column,
+        sfms:high_mz_column,
+        sfms:bp_mz_column,
+        sfms:bp_int_column,
+        sfms:tic_column,
+        sfms:rt_column,
+        sfms:mobility_column,
+        sfms:precursor_scan_column,
+        sfms:window_mz_column,
+        sfms:window_mz_low_column,
+        sfms:window_mz_high_column,
+        sfms:precursor_mz_column,
+        sfms:precursor_intensity_column,
+        sfms:precursor_charge_column,
+        sfms:activation_ce_column .
+
+sfms:chromatograms_headers_result
+    a sf:result ;
+    sf:asset_id "mass_spec.base.chromatograms_headers_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:base ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Chromatograms headers table" ;
+    skos:definition "Persisted header metadata for chromatograms in a mass spectrometry analysis." ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:index_column,
+        sfms:chromatogram_id_column,
+        sfms:array_length_column,
+        sfms:polarity_column,
+        sfms:precursor_mz_column,
+        sfms:activation_ce_column,
+        sfms:product_mz_column,
+        sfms:signal_type_column,
+        sfms:chromatogram_type_column,
+        sfms:detector_column,
+        sfms:channel_column,
+        sfms:units_column,
+        sfms:wavelength_nm_column,
+        sfms:interval_ms_column,
+        sfms:start_time_column,
+        sfms:end_time_column,
+        sfms:intensity_multiplier_column .
+
+sfms:chromatograms_result
+    a sf:result ;
+    sf:asset_id "mass_spec.chromatograms.chromatograms_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:chromatograms ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Chromatograms table" ;
+    skos:definition "Persisted self-describing chromatogram point records for mass spectrometry analyses. Each point carries the channel metadata needed to identify its acquisition transition." ;
+    sf:navigation_column sfms:analysis_name_column, sfms:index_column, sfms:precursor_mz_column, sfms:product_mz_column, sfms:chromatogram_type_column, sfms:signal_type_column, sfms:detector_column, sfms:channel_column, sfms:wavelength_nm_column, sfms:polarity_column ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:index_column,
+        sfms:chromatogram_id_column,
+        sfms:polarity_column,
+        sfms:precursor_mz_column,
+        sfms:activation_ce_column,
+        sfms:product_mz_column,
+        sfms:signal_type_column,
+        sfms:chromatogram_type_column,
+        sfms:detector_column,
+        sfms:channel_column,
+        sfms:wavelength_nm_column,
+        sfms:units_column,
+        sfms:rt_column,
+        sfms:raw_intensity_column,
+        sfms:baseline_column,
+        sfms:intensity_column .
+
+sfms:chromatogram_peaks_result
+    a sf:result ;
+    sf:asset_id "mass_spec.chromatograms.chromatogram_peaks_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:chromatograms ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Chromatogram peaks table" ;
+    skos:definition "Persisted chromatographic peak records. Detector-independent: one self-describing row per detected peak within a chromatogram, including channel metadata and optional padded EIC arrays." ;
+    sf:navigation_column sfms:analysis_name_column, sfms:chromatogram_index_column, sfms:precursor_mz_column, sfms:product_mz_column, sfms:chromatogram_type_column, sfms:signal_type_column, sfms:detector_column, sfms:channel_column, sfms:wavelength_nm_column, sfms:polarity_column ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:chromatogram_index_column,
+        sfms:peak_id_column,
+        sfms:chromatogram_id_column,
+        sfms:polarity_column,
+        sfms:precursor_mz_column,
+        sfms:product_mz_column,
+        sfms:activation_ce_column,
+        sfms:signal_type_column,
+        sfms:chromatogram_type_column,
+        sfms:detector_column,
+        sfms:channel_column,
+        sfms:wavelength_nm_column,
+        sfms:units_column,
+        sfms:rt_column,
+        sfms:rt_start_column,
+        sfms:rt_end_column,
+        sfms:peak_height_column,
+        sfms:peak_raw_height_column,
+        sfms:area_column,
+        sfms:peak_raw_area_column,
+        sfms:peak_baseline_area_column,
+        sfms:peak_width_column,
+        sfms:peak_fwhm_column,
+        sfms:noise_column,
+        sfms:peak_snr_column,
+        sfms:peak_asymmetry_column,
+        sfms:peak_sharpness_column,
+        sfms:peak_plates_column,
+        sfms:peak_number_points_column,
+        sfms:eic_size_column,
+        sfms:eic_rt_column,
+        sfms:eic_intensity_column,
+        sfms:eic_raw_intensity_column,
+        sfms:eic_baseline_column,
+        sfms:integration_algorithm_column,
+        sfms:integration_status_column,
+        sfms:manual_override_column .
+
+sfms:mrm_quantification_method_result
+    a sf:result ;
+    sf:asset_id "mass_spec.chromatograms.mrm_quantification_method_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:chromatograms ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "MRM quantification method table" ;
+    skos:definition "One lean horizontal row per analyte or internal standard containing retention-time, response/calibration, precursor/product m/z transition, normalization, and qualifier-ratio settings consumed by MRM calibration and quantification." ;
+    sf:has_column
+        sfms:quant_target_id_column,
+        sfms:quant_role_column,
+        sfms:internal_standard_id_column,
+        sfms:rt_column,
+        sfms:rt_tolerance_column,
+        sfms:response_metric_column,
+        sfms:normalization_column,
+        sfms:regression_model_column,
+        sfms:weighting_column,
+        sfms:intercept_mode_column,
+        sfms:replicate_mode_column,
+        sfms:quantifier_polarity_column,
+        sfms:quantifier_precursor_mz_column,
+        sfms:quantifier_product_mz_column,
+        sfms:quantifier_mz_tolerance_ppm_column,
+        sfms:qualifier_polarity_column,
+        sfms:qualifier_precursor_mz_column,
+        sfms:qualifier_product_mz_column,
+        sfms:qualifier_mz_tolerance_ppm_column,
+        sfms:expected_ratio_column,
+        sfms:ratio_tolerance_column,
+        sfms:enabled_column .
+
+sfms:quantification_analyses_result
+    a sf:result ;
+    sf:asset_id "mass_spec.chromatograms.quantification_analyses_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:chromatograms ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Quantification analyses table" ;
+    skos:definition "Project-specific analysis and sample-role assignments supplying only calibrator, QC, blank, zero, and unknown concentration context required by quantification." ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:quant_target_id_column,
+        sfms:sample_type_column,
+        sfms:calibration_level_column,
+        sfms:nominal_concentration_column,
+        sfms:dilution_factor_column,
+        sfms:exclude_column .
+
+sfms:quantification_result
+    a sf:result ;
+    sf:asset_id "mass_spec.chromatograms.quantification_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:chromatograms ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Quantification table" ;
+    skos:definition "Unified analyte per-analysis quantification rows containing selected quantifier, qualifier, and assigned internal-standard peak responses, compact EIC arrays, calibration-point diagnostics, and final concentration results." ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:quant_target_id_column,
+        sfms:quant_role_column,
+        sfms:sample_type_column,
+        sfms:calibration_level_column,
+        sfms:nominal_concentration_column,
+        sfms:dilution_factor_column,
+        sfms:exclude_column,
+        sfms:internal_standard_id_column,
+        sfms:normalization_column,
+        sfms:chromatogram_index_column,
+        sfms:peak_id_column,
+        sfms:quant_peak_rt_column,
+        sfms:quant_peak_rt_start_column,
+        sfms:quant_peak_rt_end_column,
+        sfms:quant_peak_area_column,
+        sfms:quant_peak_height_column,
+        sfms:eic_size_column,
+        sfms:eic_rt_column,
+        sfms:eic_intensity_column,
+        sfms:qualifier_eic_size_column,
+        sfms:qualifier_eic_rt_column,
+        sfms:qualifier_eic_intensity_column,
+        sfms:internal_standard_eic_size_column,
+        sfms:internal_standard_eic_rt_column,
+        sfms:internal_standard_eic_intensity_column,
+        sfms:quantifier_chromatogram_id_column,
+        sfms:qualifier_chromatogram_id_column,
+        sfms:qualifier_chromatogram_index_column,
+        sfms:qualifier_peak_id_column,
+        sfms:qualifier_peak_rt_column,
+        sfms:qualifier_peak_rt_start_column,
+        sfms:qualifier_peak_rt_end_column,
+        sfms:qualifier_peak_area_column,
+        sfms:qualifier_peak_height_column,
+        sfms:internal_standard_peak_rt_column,
+        sfms:internal_standard_peak_rt_start_column,
+        sfms:internal_standard_peak_rt_end_column,
+        sfms:internal_standard_peak_area_column,
+        sfms:internal_standard_peak_height_column,
+        sfms:qualifier_rt_error_column,
+        sfms:qualifier_candidate_count_column,
+        sfms:candidate_peak_ids_column,
+        sfms:qualifier_candidate_peak_ids_column,
+        sfms:response_metric_column,
+        sfms:response_column,
+        sfms:internal_standard_response_column,
+        sfms:internal_standard_concentration_column,
+        sfms:response_ratio_column,
+        sfms:qualifier_response_column,
+        sfms:qualifier_ratio_column,
+        sfms:quantification_status_column,
+        sfms:quantifier_status_column,
+        sfms:internal_standard_status_column,
+        sfms:candidate_count_column,
+        sfms:qualifier_status_column,
+        sfms:included_column,
+        sfms:back_calculated_concentration_column,
+        sfms:regression_concentration_column,
+        sfms:residual_column,
+        sfms:relative_residual_column,
+        sfms:exclusion_reason_column,
+        sfms:rt_error_column,
+        sfms:calculated_concentration_column,
+        sfms:final_concentration_column,
+        sfms:concentration_unit_column,
+        sfms:qualifier_ratio_pass_column,
+        sfms:accuracy_percent_column,
+        sfms:flags_column,
+        sfms:calibration_range_status_column,
+        sfms:calibration_level_status_column,
+        sfms:calibration_replicate_count_column,
+        sfms:qc_status_column,
+        sfms:blank_status_column,
+        sfms:carryover_status_column,
+        sfms:dilution_status_column .
+
+sfms:quantification_calibration_models_result
+    a sf:result ;
+    sf:asset_id "mass_spec.chromatograms.quantification_calibration_models_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:chromatograms ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Calibration models table" ;
+    skos:definition "Persisted calibration model coefficients and fit diagnostics for each configured analyte." ;
+    sf:has_column
+        sfms:quant_target_id_column,
+        sfms:calibration_model_column,
+        sfms:weighting_column,
+        sfms:intercept_mode_column,
+        sfms:coefficient0_column,
+        sfms:coefficient1_column,
+        sfms:coefficient2_column,
+        sfms:coefficient3_column,
+        sfms:r_squared_column,
+        sfms:adjusted_r_squared_column,
+        sfms:rmse_column,
+        sfms:n_points_column,
+        sfms:range_min_column,
+        sfms:range_max_column,
+        sfms:calibration_limit_min_column,
+        sfms:calibration_limit_max_column,
+        sfms:calibration_distinct_levels_column,
+        sfms:min_replicates_per_level_column,
+        sfms:max_replicates_per_level_column,
+        sfms:replicate_mode_column,
+        sfms:replicate_status_column,
+        sfms:calibration_acceptance_status_column,
+        sfms:calibration_plugin_status_column,
+        sfms:monotonicity_status_column,
+        sfms:fit_status_column .
+
+sfms:calibration_result
+    a sf:result ;
+    sf:asset_id "mass_spec.chromatograms.calibration_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:chromatograms ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "MRM calibration observations" ;
+    skos:definition "Reference peak observations, calibration point diagnostics, and QC results for an MRM calibration, linked to its fitted models by calibration_id." ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:quant_target_id_column,
+        sfms:quant_role_column,
+        sfms:sample_type_column,
+        sfms:calibration_level_column,
+        sfms:nominal_concentration_column,
+        sfms:dilution_factor_column,
+        sfms:exclude_column,
+        sfms:internal_standard_id_column,
+        sfms:normalization_column,
+        sfms:chromatogram_index_column,
+        sfms:peak_id_column,
+        sfms:quant_peak_rt_column,
+        sfms:quant_peak_rt_start_column,
+        sfms:quant_peak_rt_end_column,
+        sfms:quant_peak_area_column,
+        sfms:quant_peak_height_column,
+        sfms:eic_size_column,
+        sfms:eic_rt_column,
+        sfms:eic_intensity_column,
+        sfms:qualifier_eic_size_column,
+        sfms:qualifier_eic_rt_column,
+        sfms:qualifier_eic_intensity_column,
+        sfms:internal_standard_eic_size_column,
+        sfms:internal_standard_eic_rt_column,
+        sfms:internal_standard_eic_intensity_column,
+        sfms:quantifier_chromatogram_id_column,
+        sfms:qualifier_chromatogram_id_column,
+        sfms:qualifier_chromatogram_index_column,
+        sfms:qualifier_peak_id_column,
+        sfms:qualifier_peak_rt_column,
+        sfms:qualifier_peak_rt_start_column,
+        sfms:qualifier_peak_rt_end_column,
+        sfms:qualifier_peak_area_column,
+        sfms:qualifier_peak_height_column,
+        sfms:internal_standard_peak_rt_column,
+        sfms:internal_standard_peak_rt_start_column,
+        sfms:internal_standard_peak_rt_end_column,
+        sfms:internal_standard_peak_area_column,
+        sfms:internal_standard_peak_height_column,
+        sfms:qualifier_rt_error_column,
+        sfms:qualifier_candidate_count_column,
+        sfms:candidate_peak_ids_column,
+        sfms:qualifier_candidate_peak_ids_column,
+        sfms:response_metric_column,
+        sfms:response_column,
+        sfms:internal_standard_response_column,
+        sfms:internal_standard_concentration_column,
+        sfms:response_ratio_column,
+        sfms:qualifier_response_column,
+        sfms:qualifier_ratio_column,
+        sfms:quantification_status_column,
+        sfms:quantifier_status_column,
+        sfms:internal_standard_status_column,
+        sfms:candidate_count_column,
+        sfms:qualifier_status_column,
+        sfms:included_column,
+        sfms:back_calculated_concentration_column,
+        sfms:regression_concentration_column,
+        sfms:residual_column,
+        sfms:relative_residual_column,
+        sfms:exclusion_reason_column,
+        sfms:rt_error_column,
+        sfms:calculated_concentration_column,
+        sfms:final_concentration_column,
+        sfms:concentration_unit_column,
+        sfms:qualifier_ratio_pass_column,
+        sfms:accuracy_percent_column,
+        sfms:flags_column,
+        sfms:calibration_range_status_column,
+        sfms:calibration_level_status_column,
+        sfms:calibration_replicate_count_column,
+        sfms:qc_status_column,
+        sfms:blank_status_column,
+        sfms:carryover_status_column,
+        sfms:dilution_status_column,
+        sfms:mrm_calibration_id_column .
+
+sfms:calibration_models_result
+    a sf:result ;
+    sf:asset_id "mass_spec.chromatograms.calibration_models_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:chromatograms ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "MRM calibration models" ;
+    skos:definition "One fitted model per target, linked to calibration observations by calibration_id." ;
+    sf:has_column
+        sfms:mrm_calibration_id_column,
+        sfms:mrm_method_signature_column,
+        sfms:mrm_transition_tolerance_column,
+        sfms:quant_target_id_column,
+        sfms:calibration_model_column,
+        sfms:weighting_column,
+        sfms:intercept_mode_column,
+        sfms:coefficient0_column,
+        sfms:coefficient1_column,
+        sfms:coefficient2_column,
+        sfms:coefficient3_column,
+        sfms:r_squared_column,
+        sfms:adjusted_r_squared_column,
+        sfms:rmse_column,
+        sfms:n_points_column,
+        sfms:range_min_column,
+        sfms:range_max_column,
+        sfms:calibration_limit_min_column,
+        sfms:calibration_limit_max_column,
+        sfms:calibration_distinct_levels_column,
+        sfms:min_replicates_per_level_column,
+        sfms:max_replicates_per_level_column,
+        sfms:replicate_mode_column,
+        sfms:replicate_status_column,
+        sfms:calibration_acceptance_status_column,
+        sfms:calibration_plugin_status_column,
+        sfms:monotonicity_status_column,
+        sfms:fit_status_column .
+
+sfms:features_result
+    a sf:result ;
+    sf:asset_id "mass_spec.nta.features_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:nta ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Features table" ;
+    skos:definition "Persisted features (i.e., chromatographic mass spectrometry peaks) detected for non-target analysis." ;
+    sf:navigation_column sfms:analysis_name_column, sfms:feature_column, sfms:feature_component_column, sfms:rt_column, sfms:mz_column ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:replicate_name_column,
+        sfms:blank_name_column,
+        sfms:name_column,
+        sfms:feature_column,
+        sfms:feature_component_column,
+        sfms:feature_group_column,
+        sfms:adduct_column,
+        sfms:rt_column,
+        sfms:mz_column,
+        sfms:mass_column,
+        sfms:intensity_column,
+        sfms:noise_column,
+        sfms:sn_column,
+        sfms:area_column,
+        sfms:trace_count_column,
+        sfms:rt_min_column,
+        sfms:rt_max_column,
+        sfms:width_column,
+        sfms:mz_min_column,
+        sfms:mz_max_column,
+        sfms:ppm_column,
+        sfms:fwhm_rt_column,
+        sfms:fwhm_mz_column,
+        sfms:gaussian_a_column,
+        sfms:gaussian_mu_column,
+        sfms:gaussian_sigma_column,
+        sfms:gaussian_r2_column,
+        sfms:jaggedness_column,
+        sfms:sharpness_column,
+        sfms:asymmetry_column,
+        sfms:modality_column,
+        sfms:plates_column,
+        sfms:polarity_column,
+        sfms:filtered_column,
+        sfms:filter_column,
+        sfms:filled_column,
+        sfms:correction_column,
+        sfms:eic_size_column,
+        sfms:eic_rt_column,
+        sfms:eic_mz_column,
+        sfms:eic_intensity_column,
+        sfms:eic_baseline_column,
+        sfms:eic_smoothed_column,
+        sfms:ms1_size_column,
+        sfms:ms1_mz_column,
+        sfms:ms1_intensity_column,
+        sfms:ms2_size_column,
+        sfms:ms2_mz_column,
+        sfms:ms2_intensity_column,
+        sfms:annotation_category_column,
+        sfms:annotation_type_column,
+        sfms:annotation_parent_feature_column,
+        sfms:annotation_element_column,
+        sfms:annotation_mass_error_da_column,
+        sfms:annotation_mass_error_ppm_column,
+        sfms:annotation_rt_error_column,
+        sfms:annotation_rel_intensity_column,
+        sfms:annotation_expected_rel_intensity_min_column,
+        sfms:annotation_expected_rel_intensity_max_column,
+        sfms:annotation_score_column,
+        sfms:annotation_estimated_carbon_count_column,
+        sfms:annotation_mass_to_carbon_column,
+        sfms:annotation_mass_defect_to_carbon_column,
+        sfms:annotation_estimated_formula_column,
+        sfms:annotation_fluorine_to_carbon_column,
+        sfms:annotation_hydrogen_to_fluorine_column,
+        sfms:annotation_fluorine_mass_percent_column,
+        sfms:annotation_fluorination_score_column,
+        sfms:annotation_chlorine_to_carbon_column,
+        sfms:annotation_hydrogen_to_chlorine_column,
+        sfms:annotation_chlorine_mass_percent_column,
+        sfms:annotation_bromine_to_carbon_column,
+        sfms:annotation_hydrogen_to_bromine_column,
+        sfms:annotation_bromine_mass_percent_column,
+        sfms:annotation_iodine_to_carbon_column,
+        sfms:annotation_hydrogen_to_iodine_column,
+        sfms:annotation_iodine_mass_percent_column,
+        sfms:annotation_halogenation_score_column,
+        sfms:component_size_column,
+        sfms:component_rt_center_column,
+        sfms:component_rt_spread_column,
+        sfms:component_density_column,
+        sfms:component_mean_correlation_column,
+        sfms:component_best_partner_column,
+        sfms:component_max_correlation_column,
+        sfms:component_mean_correlation_to_component_column,
+        sfms:component_membership_score_column,
+        sfms:component_is_core_column,
+        sfms:component_bridge_flag_column .
+
+sfms:suspects_result
+    a sf:result ;
+    sf:asset_id "mass_spec.nta.suspects_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:nta ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Suspects table" ;
+    skos:definition "Persisted suspect-screening assignment rows." ;
+    sf:navigation_column sfms:analysis_name_column, sfms:feature_column, sfms:feature_component_column, sfms:exp_rt_column, sfms:exp_mass_column ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:replicate_name_column,
+        sfms:feature_column,
+        sfms:feature_group_column,
+        sfms:feature_component_column,
+        sfms:adduct_column,
+        sfms:candidate_rank_column,
+        sfms:name_column,
+        sfms:polarity_column,
+        sfms:db_mass_column,
+        sfms:exp_mass_column,
+        sfms:error_mass_column,
+        sfms:db_rt_column,
+        sfms:exp_rt_column,
+        sfms:error_rt_column,
+        sfms:intensity_column,
+        sfms:area_column,
+        sfms:id_level_column,
+        sfms:score_column,
+        sfms:shared_fragments_column,
+        sfms:cosine_similarity_column,
+        sfms:formula_column,
+        sfms:smiles_column,
+        sfms:in_ch_i_column,
+        sfms:in_ch_i_key_column,
+        sfms:x_log_p_column,
+        sfms:db_ms2_size_column,
+        sfms:db_ms2_mz_column,
+        sfms:db_ms2_intensity_column,
+        sfms:db_ms2_formula_column,
+        sfms:db_ms2_smiles_column,
+        sfms:eic_size_column,
+        sfms:eic_rt_column,
+        sfms:eic_mz_column,
+        sfms:eic_intensity_column,
+        sfms:eic_baseline_column,
+        sfms:eic_smoothed_column,
+        sfms:ms1_size_column,
+        sfms:ms1_mz_column,
+        sfms:ms1_intensity_column,
+        sfms:ms2_size_column,
+        sfms:ms2_mz_column,
+        sfms:ms2_intensity_column,
+        sfms:isotope_theoretical_peaks_column,
+        sfms:isotope_matched_peaks_column,
+        sfms:isotope_similarity_column,
+        sfms:isotope_match_column .
+
+sfms:internal_standards_result
+    a sf:result ;
+    sf:asset_id "mass_spec.nta.internal_standards_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:nta ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Internal standards table" ;
+    skos:definition "Persisted internal-standard assignment rows with a shared suspect-identification vocabulary and an independent contract for alignment, correction, and QC." ;
+    skos:broader sfms:suspects_result ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:replicate_name_column,
+        sfms:feature_column,
+        sfms:feature_group_column,
+        sfms:feature_component_column,
+        sfms:adduct_column,
+        sfms:candidate_rank_column,
+        sfms:name_column,
+        sfms:polarity_column,
+        sfms:db_mass_column,
+        sfms:exp_mass_column,
+        sfms:error_mass_column,
+        sfms:db_rt_column,
+        sfms:exp_rt_column,
+        sfms:error_rt_column,
+        sfms:intensity_column,
+        sfms:area_column,
+        sfms:id_level_column,
+        sfms:score_column,
+        sfms:shared_fragments_column,
+        sfms:cosine_similarity_column,
+        sfms:formula_column,
+        sfms:smiles_column,
+        sfms:in_ch_i_column,
+        sfms:in_ch_i_key_column,
+        sfms:x_log_p_column,
+        sfms:db_ms2_size_column,
+        sfms:db_ms2_mz_column,
+        sfms:db_ms2_intensity_column,
+        sfms:db_ms2_formula_column,
+        sfms:db_ms2_smiles_column,
+        sfms:eic_size_column,
+        sfms:eic_rt_column,
+        sfms:eic_mz_column,
+        sfms:eic_intensity_column,
+        sfms:eic_baseline_column,
+        sfms:eic_smoothed_column,
+        sfms:ms1_size_column,
+        sfms:ms1_mz_column,
+        sfms:ms1_intensity_column,
+        sfms:ms2_size_column,
+        sfms:ms2_mz_column,
+        sfms:ms2_intensity_column,
+        sfms:isotope_theoretical_peaks_column,
+        sfms:isotope_matched_peaks_column,
+        sfms:isotope_similarity_column,
+        sfms:isotope_match_column .
+
+sfms:transformation_products_result
+    a sf:result ;
+    sf:asset_id "mass_spec.nta.transformation_products_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:nta ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Transformation products table" ;
+    skos:definition "Persisted transformation-product assignment rows." ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:feature_group_column,
+        sfms:tp_precursor_feature_group_column,
+        sfms:tp_main_precursor_feature_group_column,
+        sfms:tp_assignment_rank_column,
+        sfms:name_column,
+        sfms:formula_column,
+        sfms:mass_column,
+        sfms:smiles_column,
+        sfms:in_ch_i_column,
+        sfms:in_ch_i_key_column,
+        sfms:x_log_p_column,
+        sfms:tp_transformation_column,
+        sfms:tp_precursor_name_column,
+        sfms:tp_precursor_formula_column,
+        sfms:tp_precursor_mass_column,
+        sfms:tp_precursor_smiles_column,
+        sfms:tp_precursor_in_ch_i_column,
+        sfms:tp_precursor_in_ch_i_key_column,
+        sfms:tp_precursor_x_log_p_column,
+        sfms:tp_main_precursor_name_column,
+        sfms:tp_main_precursor_formula_column,
+        sfms:tp_main_precursor_mass_column,
+        sfms:tp_main_precursor_smiles_column,
+        sfms:tp_main_precursor_in_ch_i_column,
+        sfms:tp_main_precursor_in_ch_i_key_column,
+        sfms:tp_main_precursor_x_log_p_column,
+        sfms:cosine_similarity_column,
+        sfms:tp_main_precursor_cosine_similarity_column,
+        sfms:tp_rt_plausibility_column,
+        sfms:tp_main_precursor_rt_plausibility_column,
+        sfms:tp_assignment_score_column,
+        sfms:tp_network_level_column,
+        sfms:tp_assignment_status_column .
+
+sfms:tic_result
+    a sf:result ;
+    sf:asset_id "mass_spec.tic_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Total ion current" ;
+    skos:definition "Table of total ion current records." ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:replicate_name_column,
+        sfms:polarity_column,
+        sfms:level_column,
+        sfms:rt_column,
+        sfms:mobility_column,
+        sfms:tic_column,
+        sfms:bp_mz_column,
+        sfms:bp_int_column .
+
+sfms:spectra_result
+    a sf:result ;
+    sf:asset_id "mass_spec.spectra_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Spectra" ;
+    skos:definition "Table of raw spectra." ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:replicate_name_column,
+        sfms:name_column,
+        sfms:polarity_column,
+        sfms:level_column,
+        sfms:pre_mz_column,
+        sfms:pre_mz_low_column,
+        sfms:pre_mz_high_column,
+        sfms:pre_ce_column,
+        sfms:rt_column,
+        sfms:mobility_column,
+        sfms:mz_column,
+        sfms:intensity_column .
+
+sfms:eic_result
+    a sf:result ;
+    sf:asset_id "mass_spec.eic_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Extracted ion chromatograms" ;
+    skos:definition "Table of extracted ion chromatogram spectra." ;
+    sf:navigation_column sfms:analysis_name_column, sfms:name_column, sfms:rt_column, sfms:mz_column ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:replicate_name_column,
+        sfms:name_column,
+        sfms:polarity_column,
+        sfms:level_column,
+        sfms:pre_mz_column,
+        sfms:pre_mz_low_column,
+        sfms:pre_mz_high_column,
+        sfms:pre_ce_column,
+        sfms:rt_column,
+        sfms:mobility_column,
+        sfms:mz_column,
+        sfms:intensity_column .
+
+sfms:ms1_result
+    a sf:result ;
+    sf:asset_id "mass_spec.ms1_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "MS1 spectra" ;
+    skos:definition "Table of clustered and presence-filtered MS1 spectrum points." ;
+    sf:navigation_column sfms:analysis_name_column, sfms:name_column, sfms:rt_column, sfms:mz_column ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:replicate_name_column,
+        sfms:name_column,
+        sfms:polarity_column,
+        sfms:level_column,
+        sfms:pre_mz_column,
+        sfms:pre_mz_low_column,
+        sfms:pre_mz_high_column,
+        sfms:pre_ce_column,
+        sfms:rt_column,
+        sfms:mobility_column,
+        sfms:mz_column,
+        sfms:intensity_column .
+
+sfms:ms2_result
+    a sf:result ;
+    sf:asset_id "mass_spec.ms2_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "MS2 spectra" ;
+    skos:definition "Table of clustered and presence-filtered MS2 spectrum points." ;
+    sf:navigation_column sfms:analysis_name_column, sfms:name_column, sfms:rt_column, sfms:mz_column ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:replicate_name_column,
+        sfms:name_column,
+        sfms:polarity_column,
+        sfms:level_column,
+        sfms:pre_mz_column,
+        sfms:pre_mz_low_column,
+        sfms:pre_mz_high_column,
+        sfms:pre_ce_column,
+        sfms:rt_column,
+        sfms:mobility_column,
+        sfms:mz_column,
+        sfms:intensity_column .
+
+sfms:analysis_names_result
+    a sf:result ;
+    sf:asset_id "mass_spec.analysis_names_result" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Analysis names" ;
+    skos:definition "Analysis names ordered as stored in the analyses table." ;
+    sf:type sf:array ;
+    sf:items sfms:analysis_name_column .
+
+sfms:replicate_names_result
+    a sf:result ;
+    sf:asset_id "mass_spec.replicate_names_result" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Replicate names" ;
+    skos:definition "Replicate names ordered as stored in the analyses table." ;
+    sf:type sf:array ;
+    sf:items sfms:replicate_name_column .
+
+sfms:blank_names_result
+    a sf:result ;
+    sf:asset_id "mass_spec.blank_names_result" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Blank names" ;
+    skos:definition "Blank names ordered as stored in the analyses table." ;
+    sf:type sf:array ;
+    sf:items sfms:blank_name_column .
+
+sfms:concentrations_result
+    a sf:result ;
+    sf:asset_id "mass_spec.concentrations_result" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Concentrations" ;
+    skos:definition "Concentrations ordered as stored in the analyses table." ;
+    sf:type sf:array ;
+    sf:items sfms:concentration_column .
+
+sfms:targets_result
+    a sf:result ;
+    sf:asset_id "mass_spec.base.targets_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:base ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Targets table" ;
+    skos:definition "Schema for target rows supplied inline or through a published Arrow table connection." ;
+    sf:has_column
+        sfms:name_column,
+        sfms:analysis_name_column,
+        sfms:polarity_column,
+        sfms:level_column,
+        sfms:mass_column,
+        sfms:mass_min_column,
+        sfms:mass_max_column,
+        sfms:mz_column,
+        sfms:mz_min_column,
+        sfms:mz_max_column,
+        sfms:rt_column,
+        sfms:rt_min_column,
+        sfms:rt_max_column .
+
+sfms:rt_windows_result
+    a sf:result ;
+    sf:asset_id "mass_spec.nta.rt_windows_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:nta ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Retention-time windows table" ;
+    skos:definition "Optional rows defining inclusive retention-time windows for mass-spectrometry feature detection." ;
+    sf:has_column
+        sfms:rt_min_column,
+        sfms:rt_max_column .
+
+sfms:suspect_targets_result
+    a sf:result ;
+    sf:asset_id "mass_spec.nta.suspect_targets_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:nta ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Suspect targets table" ;
+    skos:definition "Schema for suspect or MetFrag candidate rows. Mass or m/z is sufficient for matching; chemical identity, retention time, and positive- or negative-mode MS2 reference spectra are optional." ;
+    sf:has_column
+        sfms:name_column,
+        sfms:mass_column,
+        sfms:polarity_column,
+        sfms:mz_column,
+        sfms:rt_column,
+        sfms:formula_column,
+        sfms:smiles_column,
+        sfms:in_ch_i_column,
+        sfms:in_ch_i_key_column,
+        sfms:x_log_p_column,
+        sfms:fragments_mz_pos_column,
+        sfms:fragments_intensity_pos_column,
+        sfms:fragments_mz_neg_column,
+        sfms:fragments_intensity_neg_column .
+
+sfms:transformation_product_candidates_result
+    a sf:result ;
+    sf:asset_id "mass_spec.nta.transformation_product_candidates_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:nta ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Transformation candidates table" ;
+    skos:definition "Schema for candidate transformation-product rows supplied to transformation-product assignment." ;
+    sf:has_column
+        sfms:tp_product_name_column,
+        sfms:tp_transformation_column,
+        sfms:tp_precursor_name_column,
+        sfms:tp_precursor_formula_column,
+        sfms:tp_precursor_mass_column,
+        sfms:tp_precursor_smiles_column,
+        sfms:tp_precursor_in_ch_i_column,
+        sfms:tp_precursor_in_ch_i_key_column,
+        sfms:tp_precursor_x_log_p_column,
+        sfms:tp_main_precursor_name_column,
+        sfms:tp_main_precursor_formula_column,
+        sfms:tp_main_precursor_mass_column,
+        sfms:tp_main_precursor_smiles_column,
+        sfms:tp_main_precursor_in_ch_i_column,
+        sfms:tp_main_precursor_in_ch_i_key_column,
+        sfms:tp_main_precursor_x_log_p_column,
+        sfms:smiles_column,
+        sfms:in_ch_i_column,
+        sfms:in_ch_i_key_column .
+
+
+sfms:fragmentation_tree_result
+    a sf:result ;
+    sf:asset_id "mass_spec.base.fragmentation_tree_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:base ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "MetFrag fragmentation tree table" ;
+    skos:definition "One row per generated MetFrag fragment. The shared name column identifies the source suspect; the shared SMILES, formula, and mass columns describe the fragment. Parent references, tree depth, atom/bond provenance, and matched neutral-loss data are also retained." ;
+    sf:has_column
+        sfms:name_column,
+        sfms:fragment_id_column,
+        sfms:fragment_parent_id_column,
+        sfms:smiles_column,
+        sfms:formula_column,
+        sfms:mass_column,
+        sfms:fragment_depth_column,
+        sfms:fragment_atom_indices_column,
+        sfms:fragment_broken_bond_indices_column,
+        sfms:fragment_neutral_losses_column,
+        sfms:fragment_data_column .

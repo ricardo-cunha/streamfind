@@ -11,7 +11,9 @@ export type NodeTemplate = {
   capabilityId?: string;
   projectEntry?: boolean;
   plugin?: string;
+  pluginLabel?: string;
   module?: string;
+  moduleLabel?: string;
 };
 
 export type DocumentationFocus = { section: 'inputs' | 'outputs' | 'parameters'; key: string };
@@ -36,6 +38,8 @@ export function capabilityTemplates(capabilities: ServiceCapabilities): NodeTemp
       capabilityId: capability.canonical_id,
       projectEntry: capability.project_entry === true,
       plugin: capability.plugin,
+      pluginLabel: capability.plugin_label,
       module: capability.module_id,
+      moduleLabel: capability.module_label,
     }));
 }

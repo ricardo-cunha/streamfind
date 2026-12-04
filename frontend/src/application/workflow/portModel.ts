@@ -13,38 +13,36 @@ export type NodePort = {
   description?: string;
   table?: CapabilityPort['table'];
   semanticContract?: string;
-  dataKind?: CapabilityPort['data_kind'];
   schema?: JsonSchema;
   representations?: string[];
   typeKey: string;
 };
 
 export function portTypeKey(port: CapabilityPort | NodePort): string {
-  const dataKind = 'dataKind' in port ? port.dataKind : 'data_kind' in port ? port.data_kind : undefined;
   const contract =
     'semanticContract' in port
       ? port.semanticContract
       : 'semantic_contract' in port
         ? port.semantic_contract
         : undefined;
-  if (dataKind && contract) return `${dataKind}:${contract}`;
-  if (dataKind) return dataKind;
-  if (contract) return contract;
   const representations = 'representations' in port ? port.representations : undefined;
-  if (representations?.length) return representations.slice().sort().join('|');
   if (port.schema?.type) {
     const schemaType = Array.isArray(port.schema.type) ? port.schema.type.join('|') : port.schema.type;
-    if (schemaType === 'array' || schemaType === 'object') return 'structured_value';
-    if (schemaType === 'table') return 'table';
-    return schemaType;
+    const portKind = schemaType === 'array' || schemaType === 'json' || schemaType === 'object'
+      ? 'structured_value'
+      : schemaType;
+    if (contract) return `${portKind}:${contract}`;
+    return portKind;
   }
+  if (contract) return contract;
+  if (representations?.length) return representations.slice().sort().join('|');
   return 'unknown';
 }
 
 export function visualPortTypeKey(port: NodePort): string {
   const schemaType = Array.isArray(port.schema?.type) ? port.schema.type[0] : port.schema?.type;
   if (schemaType === 'array') return schemaTypeLabel(port.schema);
-  if (schemaType === 'object') return 'object';
+  if (schemaType === 'json' || schemaType === 'object') return 'json';
   if (schemaType === 'table') return 'table';
   return port.typeKey;
 }
@@ -150,7 +148,6 @@ export function nodePorts(capability: BackendCapability | undefined): { inputs: 
     description: port.schema?.description,
     table: port.table,
     semanticContract: port.semantic_contract,
-    dataKind: port.data_kind,
     schema: port.schema,
     representations: port.representations,
     typeKey: portTypeKey(port),
@@ -162,13 +159,13 @@ export function nodePorts(capability: BackendCapability | undefined): { inputs: 
 }
 
 export function portMatchesParameter(sourcePort: NodePort, parameter: CapabilityParameter): boolean {
+  if (parameter.schema.type === 'table') return sourcePort.schema?.type === 'table';
   const parameterKind =
-    parameter.schema.type === 'table'
-      ? 'table'
-      : parameter.schema.type === 'object' || parameter.schema.type === 'array'
-        ? 'structured_value'
-        : parameter.schema.type;
-  const sourceKind = sourcePort.dataKind;
+    parameter.schema.type === 'json' || parameter.schema.type === 'object' || parameter.schema.type === 'array'
+      ? 'structured_value'
+      : parameter.schema.type;
+  const sourceType = Array.isArray(sourcePort.schema?.type) ? sourcePort.schema.type[0] : sourcePort.schema?.type;
+  const sourceKind = ['json', 'object', 'array'].includes(String(sourceType)) ? 'structured_value' : sourceType;
   const parameterContract =
     parameter.semantic_contract ||
     (typeof parameter.schema['x-streamfind-semantic-contract'] === 'string'
@@ -181,16 +178,12 @@ export function portMatchesParameter(sourcePort: NodePort, parameter: Capability
 }
 
 export function portMatchesPort(sourcePort: NodePort, targetPort: NodePort): boolean {
-  const dynamicTableConnection =
-    (targetPort.semanticContract === 'anyTable' || sourcePort.semanticContract === 'anyTable') &&
-    targetPort.dataKind === 'table' &&
-    sourcePort.dataKind === 'table';
-  const typeCompatible = dynamicTableConnection || sourcePort.typeKey === targetPort.typeKey;
+  if (sourcePort.schema?.type === 'table' && targetPort.schema?.type === 'table') return true;
   return (
     Boolean(sourcePort.semanticContract) &&
-    (sourcePort.semanticContract === targetPort.semanticContract || dynamicTableConnection) &&
+    sourcePort.semanticContract === targetPort.semanticContract &&
     sourcePort.typeKey !== 'unknown' &&
     targetPort.typeKey !== 'unknown' &&
-    typeCompatible
+    sourcePort.typeKey === targetPort.typeKey
   );
 }

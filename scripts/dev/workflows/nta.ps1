@@ -28,7 +28,7 @@ function Get-ReplicateLabel([string]$AnalysisName) {
     throw "Cannot derive wastewater replicate label from: $AnalysisName"
 }
 
-$workflowPath = Join-Path $repoRoot 'cpp/plugins/mass_spec/resources/workflows/non-target-screening-basic.json'
+$workflowPath = Join-Path $repoRoot 'cpp/plugins/mass_spec/resources/workflows/non-target-screening-demo.json'
 $workflow = Get-Content -LiteralPath $workflowPath -Raw | ConvertFrom-Json
 $workflow.operations | Where-Object id -eq 1 | ForEach-Object { $_.parameters.source_paths = @($files.FullName) }
 $workflow.operations | Where-Object id -eq 2 | ForEach-Object { $_.parameters.replicate_names = @($files | ForEach-Object { Get-ReplicateLabel $_.BaseName }) }

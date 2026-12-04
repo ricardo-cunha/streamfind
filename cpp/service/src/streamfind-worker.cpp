@@ -301,8 +301,10 @@ int main(int argc, char **argv) {
         const auto workflow = request_line.value("workflow", Json::object());
         if (!workflow.is_object() || workflow.empty())
             throw std::runtime_error("worker workflow snapshot is missing");
-        if (!workflow.contains("schema_version") || !workflow.at("schema_version").is_number_integer())
-            throw std::runtime_error("worker workflow snapshot has no schema_version: " + workflow.dump());
+        if (!workflow.contains("metadata") || !workflow.at("metadata").is_object() ||
+            !workflow.at("metadata").contains("schema_version") ||
+            !workflow.at("metadata").at("schema_version").is_number_integer())
+            throw std::runtime_error("worker workflow snapshot has no metadata.schema_version: " + workflow.dump());
         const auto service_port = request_line.value("service_port", static_cast<std::uint16_t>(0));
         const auto session_id = request_line.value("session_id", std::string{});
         const auto operation_id = request_line.at("operation_id").get<std::string>();
@@ -332,7 +334,7 @@ int main(int argc, char **argv) {
                                                   request.lease_id, request.payload);
             }, session_id, run_id, operation_id, operation_instance,
             std::move(navigation_columns_by_contract), receive_handle);
-        const auto workflow_revision = workflow.value("version", 0);
+        const auto workflow_revision = workflow.at("metadata").value("version", 0);
         detail::WorkerExecutionContext context(service_port, session_id, run_id, operation_id,
             operation_instance, workflow_revision, request_line.value("inputs", Json(nullptr)),
             output_sink, request_line.value("computation_key", std::string{}), receive_handle);

@@ -660,12 +660,15 @@ Json ProjectRuntimeManager::validate_workflow(const std::string &session_id, con
                 {"workflow", workflow.to_json()}, {"valid", diagnostics.empty()}, {"diagnostics", diagnostics}};
 }
 
-Json ProjectRuntimeManager::save_workflow(const std::string &session_id, const Json &definition) {
+Json ProjectRuntimeManager::save_workflow(const std::string &session_id, const Json &definition,
+                                          bool require_connected_inputs) {
     std::lock_guard lock(mutex_);
     const auto iterator = projects_.find(session_id);
     if (iterator == projects_.end()) throw std::invalid_argument("project session not found");
-    if (!definition.is_object() || !definition.contains("definition_revision") ||
-        !definition.at("definition_revision").is_number_integer())
+    if (!definition.is_object() || !definition.contains("metadata") ||
+        !definition.at("metadata").is_object() ||
+        !definition.at("metadata").contains("definition_revision") ||
+        !definition.at("metadata").at("definition_revision").is_number_integer())
         throw std::invalid_argument("workflow save requires the definition_revision returned by the latest workflow read");
     auto workflow = Workflow::from_json(definition);
     const auto current = workflow_definitions_.at(session_id);
@@ -679,7 +682,7 @@ Json ProjectRuntimeManager::save_workflow(const std::string &session_id, const J
     workflow.version = execution_definition_unchanged
         ? current.version : std::max(current.version + 1, workflow.version);
     workflow.definition_revision = current.definition_revision + 1;
-    iterator->second->set_workflow(workflow, *operations_);
+    iterator->second->set_workflow(workflow, *operations_, require_connected_inputs);
     workflow_definitions_[session_id] = workflow;
     return Json{{"workflow", workflow.to_json()}, {"valid", true}, {"diagnostics", Json::array()}};
 }
@@ -1529,7 +1532,7 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
                 result.value("status", std::string{}) != "published") continue;
             const auto contract = result.value("contract_id", std::string{});
             const bool port_matches = contract == connection.source_port ||
-                contract == "anyTable" ||
+                contract == "table" ||
                 (contract.size() > connection.source_port.size() + 1 &&
                  contract.ends_with("#" + connection.source_port));
             if (!port_matches) continue;
@@ -2019,10 +2022,6 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
                     // scheduled, so this also prevents a stale manager copy
                     // from losing the required workflow schema metadata.
                     auto worker_workflow = project->get_workflow().to_json();
-                    // Workflow is a v2-only contract at the worker boundary.
-                    // Keep the serialized request explicit even if a project
-                    // was opened from an older in-memory snapshot.
-                    worker_workflow["schema_version"] = 2;
                     request.workflow = std::move(worker_workflow);
                     request.parameters = parameters;
                     request.inputs = inputs;
@@ -2262,17 +2261,18 @@ Json ProjectRuntimeManager::run_operation(const std::string &session_id,
     const ResultStore store(project->get_database_path());
     const auto cache_parameters = detail::stable_cache_value(resolved_parameters, store);
     const auto cache_inputs = detail::stable_cache_value(effective_inputs, store);
-    const auto computation_key = fingerprint::operation(
-        operation_id, effective_instance, operation->definition().version,
-        cache_parameters, cache_inputs);
-    const auto cached_results = store.find_cached_results(computation_key);
+    const auto computation_key = operation->definition().cacheable
+        ? fingerprint::operation(operation_id, effective_instance, operation->definition().version,
+                                 cache_parameters, cache_inputs)
+        : std::string{};
+    const auto cached_results = computation_key.empty() ? Json::array() : store.find_cached_results(computation_key);
     if (cached_results.is_array() && !cached_results.empty()) {
         bool complete = true;
         for (const auto &port : operation->definition().output_ports) {
             // Success signals are run-local notifications, not reusable result
             // payloads. They are emitted again when a cached operation is reused.
-            if (port.optional || port.id == "operationSuccessSignal" ||
-                port.semantic_contract == "operationSuccessSignal") continue;
+            if (port.optional || port.id == "operation_success_signal" ||
+                port.semantic_contract == "operation_success_signal") continue;
             const auto found = std::any_of(cached_results.begin(), cached_results.end(), [&](const Json &result) {
                 const auto output_port = result.value("output_port_id", result.value("contract_id", std::string{}));
                 return output_port == port.id || output_port == port.semantic_contract;
@@ -2298,7 +2298,7 @@ Json ProjectRuntimeManager::run_operation(const std::string &session_id,
         }
     }
 
-    if (operation_log_callback_)
+    if (operation_log_callback_ && !computation_key.empty())
         operation_log_callback_(session_id, operation_id,
             "operation.cache_miss (" + operation_id + "): No complete checksum-validated result set matched computation key " +
             computation_key + ".");

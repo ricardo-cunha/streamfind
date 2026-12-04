@@ -60,6 +60,8 @@ inline Json capability_operations_json(const std::string &plugin,
         if (!include_schema) {
             operations.push_back(Json{{"canonical_id", canonical_id}, {"label", label},
                                       {"plugin", plugin}, {"module_id", entry.value("module_id", "")},
+                                      {"plugin_label", entry.value("plugin_label", "")},
+                                      {"module_label", entry.value("module_label", "")},
                                       {"definition", entry.value("definition", "")}});
         } else {
             operations.push_back(entry);

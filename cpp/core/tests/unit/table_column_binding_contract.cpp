@@ -189,9 +189,9 @@ void run_case(const Operation &binding,
          {"right", descriptor(row_count, "right_value", "integer")}},
         {{"left", left_path}, {"right", right_path}});
     const auto result = binding.run_context(context, Json::object(), "3", {
-        {"leftTable", {{"result_id", "left"}, {"output_port_id", "anyTable"}}},
-        {"rightTable", {{"result_id", "right"}, {"output_port_id", "anyTable"}}}});
-    require(result.at("emitted_results").at("anyTable").at("result_id") == "bound-result",
+        {"left_table", {{"result_id", "left"}, {"output_port_id", "table"}}},
+        {"right_table", {{"result_id", "right"}, {"output_port_id", "table"}}}});
+    require(result.at("emitted_results").at("table").at("result_id") == "bound-result",
             "column binder did not return the published table result");
     require(context.output.abort_reason.empty(), "column binder aborted a valid result");
     const auto expected_schema = arrow::schema({arrow::field("left_name", arrow::utf8()),
@@ -215,6 +215,51 @@ void run_case(const Operation &binding,
             "column binder did not concatenate values by row position");
 }
 
+void verify_receiving_schema() {
+    OperationDefinition definition;
+    definition.id = "streamfind.base.example_typed_consumer";
+    OperationDefinition::Port port;
+    port.id = "typed_input";
+    port.schema = {
+        {"type", "table"},
+        {"properties", {
+            {"identity", {{"type", "array"}, {"items", {{"type", "string"}, {"x-streamfind-nullable", false}}}}},
+            {"diagnostic", {{"type", "array"}, {"items", {{"type", "real"}, {"x-streamfind-required", false}}}}},
+        }}};
+    definition.input_ports.push_back(std::move(port));
+    bool ran = false;
+    const Operation consumer(std::move(definition),
+        [&](OperationExecutionContext &, const Json &, const std::string &, const Json &) {
+            ran = true;
+            return Json::object();
+        });
+    const auto run = [&](Json schema) {
+        auto source = descriptor(0, "identity", "string");
+        source["schema"] = std::move(schema);
+        BindingContext context({{"source", std::move(source)}}, {});
+        return consumer.run_context(context, Json::object(), "3",
+                                    {{"typed_input", {{"result_id", "source"}}}});
+    };
+    const Json valid{{{"name", "extra"}, {"type", "boolean"}},
+                     {{"name", "identity"}, {"type", "string"}, {"nullable", false}}};
+    run(valid);
+    require(ran, "consumer rejected a typed empty table with an optional column absent");
+    for (const auto *failure : {"missing", "incompatible", "non-nullable"}) {
+        ran = false;
+        auto invalid = valid;
+        if (std::string_view(failure) == "missing") invalid.erase(1);
+        else if (std::string_view(failure) == "incompatible") invalid[1]["type"] = "integer";
+        else invalid[1]["nullable"] = true;
+        bool rejected = false;
+        try {
+            run(invalid);
+        } catch (const Error &error) {
+            rejected = std::string_view(error.what()).find(failure) != std::string_view::npos;
+        }
+        require(rejected && !ran, "typed consumer ran despite incompatible input schema");
+    }
+}
+
 }  // namespace streamfind::table_column_binding_contract_detail
 
 int main() {
@@ -230,7 +275,7 @@ int main() {
         require(entries.has_value(), "runtime catalogue could not be loaded");
         streamfind::OperationRegistry operations;
         streamfind::core_operations::register_operations(*entries, operations);
-        const auto *binding = operations.find("streamfind.bind_table_columns");
+        const auto *binding = operations.find("streamfind.base.bind_table_columns");
         require(binding != nullptr, "generic column-binding operation is not registered");
 
         const auto left_schema = arrow::schema({arrow::field("left_name", arrow::utf8())});
@@ -245,6 +290,7 @@ int main() {
         write_arrow_file(empty_left_path, left_schema, {});
         write_arrow_file(empty_right_path, right_schema, {});
         run_case(*binding, empty_left_path, empty_right_path, 0, {}, {});
+        verify_receiving_schema();
 
         std::error_code ignored;
         for (const auto &path : {left_path, right_path, empty_left_path, empty_right_path})

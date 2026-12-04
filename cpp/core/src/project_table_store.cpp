@@ -24,7 +24,7 @@ std::string manifest_sql_type(const Json &column) {
     if (type == "boolean") return "BOOLEAN";
     if (type == "timestamp") return "TIMESTAMP";
     if (type == "binary") return "BLOB";
-    if (type == "object" || type == "array") return "JSON";
+    if (type == "json" || type == "object" || type == "array") return "JSON";
     if (type == "decimal") {
         const auto width = column.value("precision", 18);
         const auto scale = column.value("scale", 3);
@@ -304,23 +304,22 @@ void ProjectTableStore::transaction(Project &project,
     project.table_transaction(owned_tables, callback);
 }
 
-void ProjectTableStore::install_manifest_schema(Project &project,
-                                                 const std::string &plugin,
-                                                 const std::string &module_id) {
-    const auto manifest = catalogue::table_manifest_json(plugin, "");
+void ProjectTableStore::install_database_manifest_schema(Project &project,
+                                                          const std::string &plugin,
+                                                          const std::string &module_id) {
+    const auto manifest = catalogue::project_database_table_manifest_json(plugin, module_id);
     if (!manifest) throw Error(ErrorCode::SchemaMismatch, "module table manifest unavailable: " + module_id);
     std::vector<std::string> owned_tables;
     std::set<std::string> modules;
     for (const auto &table : *manifest)
     {
-        // Generic input contracts such as anyTable have no owned project
-        // schema. Their column definitions live in published Arrow result
-        // manifests and must not be materialized as empty DuckDB tables.
+        // Project database tables with no declared columns do not have a
+        // physical schema to install.
         if (!table.value("columns", Json::array()).is_array() ||
             table.value("columns", Json::array()).empty()) {
             continue;
         }
-        owned_tables.push_back(detail::manifest_identifier(table.at("table_contract_name").get<std::string>()));
+        owned_tables.push_back(detail::manifest_identifier(table.at("name").get<std::string>()));
         modules.insert(table.value("module_id", std::string{}));
     }
     ProjectTableStore::transaction(project, owned_tables, [&](ProjectTableStore &tables) {
@@ -333,11 +332,13 @@ void ProjectTableStore::install_manifest_schema(Project &project,
                 table.value("columns", Json::array()).empty()) {
                 continue;
             }
-            const auto table_name = detail::manifest_identifier(table.at("table_contract_name").get<std::string>());
+            const auto table_name = detail::manifest_identifier(table.at("name").get<std::string>());
             std::vector<std::string> definitions;
             for (const auto &column : table.value("columns", Json::array())) {
                 const auto name = detail::manifest_identifier(column.at("name").get<std::string>());
-                definitions.push_back(name + " " + detail::manifest_sql_type(column));
+                const auto database_type = column.value("database_type", std::string{});
+                definitions.push_back(name + " " + (database_type.empty()
+                    ? detail::manifest_sql_type(column) : database_type));
             }
             tables.ensure_table(table_name, "CREATE TABLE IF NOT EXISTS " + table_name + " (" +
                                              [&] { std::string text; for (size_t i = 0; i < definitions.size(); ++i) { if (i) text += ", "; text += definitions[i]; } return text; }() + ")");
@@ -400,7 +401,7 @@ void ProjectTableStore::require(const std::vector<TableRequirement> &requirement
                 : expected == "real" ? (actual == "DOUBLE" || actual == "FLOAT" || actual == "DECIMAL")
                 : expected == "boolean" ? actual == "BOOLEAN"
                 : expected == "timestamp" ? actual.find("TIMESTAMP") != std::string::npos
-                : expected == "array" || expected == "object" ? actual == "JSON"
+                : expected == "array" || expected == "json" || expected == "object" ? actual == "JSON"
                 : true;
             if (!compatible)
                 throw Error(ErrorCode::SchemaMismatch, "incompatible type for " + column + " in plugin table " +
@@ -409,13 +410,13 @@ void ProjectTableStore::require(const std::vector<TableRequirement> &requirement
     }
 }
 
-void ProjectTableStore::require_manifest(const std::string &plugin, const std::string &module_id) const {
-    const auto manifest = catalogue::table_manifest_json(plugin, module_id);
+void ProjectTableStore::require_database_manifest(const std::string &plugin, const std::string &module_id) const {
+    const auto manifest = catalogue::project_database_table_manifest_json(plugin, module_id);
     if (!manifest) throw Error(ErrorCode::DatabaseError, "generated table manifest unavailable");
     std::vector<TableRequirement> requirements;
     for (const auto &table : *manifest) {
         TableRequirement requirement;
-        requirement.name = table.value("table_contract_name", "");
+        requirement.name = table.value("name", "");
         for (const auto &column : table.value("columns", Json::array()))
             requirement.required_column_types.emplace_back(column.value("name", ""), column.value("type", ""));
         requirements.push_back(std::move(requirement));
@@ -423,9 +424,9 @@ void ProjectTableStore::require_manifest(const std::string &plugin, const std::s
     require(requirements);
 }
 
-void ProjectTableStore::require_installed_manifest(const std::string &plugin,
-                                                   const std::string &module_id,
-                                                   int minimum_version) const {
+void ProjectTableStore::require_installed_database_manifest(const std::string &plugin,
+                                                            const std::string &module_id,
+                                                            int minimum_version) const {
     try {
         const auto rows = impl_
             ? detail::store_query_json(*impl_, "SELECT schema_version FROM MODULE_SCHEMA WHERE plugin_id = '" +
@@ -439,7 +440,7 @@ void ProjectTableStore::require_installed_manifest(const std::string &plugin,
     } catch (const std::exception &) {
         throw Error(ErrorCode::SchemaMismatch, "module schema is not installed: " + module_id);
     }
-    require_manifest(plugin, module_id);
+    require_database_manifest(plugin, module_id);
 }
 
 void ProjectTableStore::ensure_table(const std::string &table_name, const std::string &ddl) const {

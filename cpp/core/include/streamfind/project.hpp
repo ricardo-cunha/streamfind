@@ -81,7 +81,7 @@ struct STREAMFIND_CORE_API RuntimeTableColumn {
 /** @brief Central compatibility rule for workflow table contracts. */
 STREAMFIND_CORE_API bool table_contracts_compatible(
     std::string_view provided_contract, std::string_view required_contract,
-    std::string_view provided_data_kind, std::string_view required_data_kind) noexcept;
+    std::string_view provided_type, std::string_view required_type) noexcept;
 
 /** @brief One typed, column-oriented table value. */
 struct STREAMFIND_CORE_API TableColumn {
@@ -144,6 +144,8 @@ struct STREAMFIND_CORE_API ParameterDefinition {
     Json constraints = Json::object();
     /// Semantic table contract required when this parameter is connection-bound.
     std::string semantic_contract;
+    /// Projected input schema used to validate an Arrow-backed table parameter.
+    Json table_input_schema = Json::object();
     /// UI hints that do not affect execution semantics.
     Json ui = Json::object();
 
@@ -264,7 +266,6 @@ struct STREAMFIND_CORE_API OperationDefinition {
         std::string id;
         std::string semantic_contract;
         std::string cardinality{"one"};
-        std::string data_kind;
         std::vector<std::string> representations;
         bool optional{false};
         /// Generated JSON schema used for runtime validation of dynamic tables.
@@ -276,6 +277,7 @@ struct STREAMFIND_CORE_API OperationDefinition {
 
     std::string id, name, description, plugin, version{"1"};
     bool project_entry{false};
+    bool cacheable{true};
 
     ParameterSchema parameters;
     std::vector<Port> input_ports;
@@ -345,11 +347,9 @@ struct STREAMFIND_CORE_API WorkflowConnection {
 class STREAMFIND_CORE_API Workflow {
 public:
     /// Version of the portable workflow-definition document format.
-    int schema_version{2};
+    int schema_version{3};
     /// Stable identity of the reusable workflow definition.
-    std::string workflow_id;
-    /// Display name of the workflow.
-    std::string name;
+    std::string workflow_id{"workflow"};
     /// Incremented whenever a Project stores a new workflow definition.
     int version{1};
     /// Monotonic concurrency token, incremented on every saved definition including layout edits.
@@ -363,7 +363,7 @@ public:
     std::vector<WorkflowConnection> connections;
 
     /** @brief Validate operation instances and port bindings against the installed catalogue. */
-    void validate(const OperationRegistry &registry) const;
+    void validate(const OperationRegistry &registry, bool require_connected_inputs = true) const;
     /** @brief Export the workflow definition as JSON. */
     Json to_json() const;
 
@@ -493,7 +493,8 @@ public:
     /** @brief Replace a workflow without revalidation, for copying an already validated graph. */
     void set_workflow(Workflow workflow);
     /** @brief Persist an operation workflow after validating it against installed operations. */
-    void set_workflow(Workflow workflow, const OperationRegistry &registry);
+    void set_workflow(Workflow workflow, const OperationRegistry &registry,
+                      bool require_connected_inputs = true);
     /** @brief Remove persisted workflow revisions older than the current revision. */
     void clear_workflow_history();
     /** @brief Remove cache manifests while retaining published artifacts. */

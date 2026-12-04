@@ -91,7 +91,19 @@ function maxFinite(values: number[]): number {
 
 function withAlpha(hex: string, alpha: number): string {
   const normalized = hex.replace('#', '');
-  if (normalized.length !== 6) return hex;
+  if (normalized.length !== 6) {
+    const hsl = hex.match(/^hsl\(\s*(-?\d+(?:\.\d+)?)\s+([\d.]+)%\s+([\d.]+)%\s*\)$/i);
+    if (!hsl) return hex;
+    const hue = ((Number(hsl[1]) % 360) + 360) % 360 / 360;
+    const saturation = Math.max(0, Math.min(100, Number(hsl[2]))) / 100;
+    const lightness = Math.max(0, Math.min(100, Number(hsl[3]))) / 100;
+    const channel = (offset: number) => {
+      const k = (offset + hue * 12) % 12;
+      const chroma = saturation * Math.min(lightness, 1 - lightness);
+      return Math.round(255 * (lightness - chroma * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+    };
+    return `rgba(${channel(0)}, ${channel(8)}, ${channel(4)}, ${alpha})`;
+  }
   const red = Number.parseInt(normalized.slice(0, 2), 16);
   const green = Number.parseInt(normalized.slice(2, 4), 16);
   const blue = Number.parseInt(normalized.slice(4, 6), 16);

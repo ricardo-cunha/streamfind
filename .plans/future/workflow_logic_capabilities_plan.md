@@ -111,11 +111,11 @@ and accidental concurrent side effects.
 Generic logic should enable user-defined persistence workflows, for example:
 
 ```text
-sensors.capture_opcua_timeseries
+sensors.base.capture_opcua_timeseries
         |
     core.if / core.assert
         |
-  sensors.normalize_sensor_table
+  sensors.base.normalize_sensor_table
         |
   user-selected persistence operation
 ```

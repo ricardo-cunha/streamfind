@@ -23,14 +23,16 @@ streamfind::OperationRunner test_runner(streamfind::Project &project,
         for (const auto &port : operation->definition().output_ports) {
             if (operation_id == "test.incomplete" && port.id == "test.missing") continue;
             const auto result_id = "lifecycle-result-" + std::to_string(executions.load());
+            const auto output_type = port.schema.value("type", "json");
+            const auto table_output = output_type == "table";
             project.register_result_manifest({
                 {"result_id", result_id}, {"contract_id", port.semantic_contract},
-                {"kind", port.data_kind}, {"format", port.data_kind == "table" ? "arrow-ipc-file" : "json"},
+                {"kind", table_output ? "table" : "json"}, {"format", table_output ? "arrow-ipc-file" : "json"},
                 {"state", "published"}, {"producer_operation", operation_id},
                 {"producer_instance", instance}, {"workflow_revision", project.get_workflow().version},
                 {"schema", streamfind::Json::array()}});
             emitted[port.id] = {{"result_id", result_id}, {"contract_id", port.semantic_contract},
-                                {"representation", port.data_kind}};
+                                {"representation", output_type}};
         }
         return streamfind::Json{{"status", operation_id == "test.tail" ? "tail" : "finished"},
                                 {"emitted_results", std::move(emitted)}};
@@ -41,10 +43,12 @@ int run() {
     bool string_ids_rejected = false;
     try {
         static_cast<void>(streamfind::Workflow::from_json({
-        {"schema_version", 2}, {"definition_revision", 1},
+        {"metadata", {{"name", "String id check"}, {"description", "Test workflow."},
+                       {"schema_version", 3}, {"workflow_id", "string-id-check"},
+                       {"version", 1}, {"definition_revision", 1}}},
         {"operations", streamfind::Json::array({
-            {{"id", "operation-1"}, {"operation", "test.producer"}},
-            {{"id", "operation-2"}, {"operation", "test.consumer"}}})},
+            {{"id", "operation-1"}, {"operation", "test.producer"}, {"parameters", streamfind::Json::object()}},
+            {{"id", "operation-2"}, {"operation", "test.consumer"}, {"parameters", streamfind::Json::object()}}})},
         {"connections", streamfind::Json::array({
             {{"source_operation", "operation-1"}, {"source_port", "result"},
              {"target_operation", "operation-2"}, {"target_port", "input"}}})}}));
@@ -56,17 +60,42 @@ int run() {
         return 1;
     }
     const auto numeric_id_workflow = streamfind::Workflow::from_json({
-        {"schema_version", 2}, {"definition_revision", 1},
+        {"metadata", {{"name", "Numeric id check"}, {"description", "Test workflow."},
+                       {"schema_version", 3}, {"workflow_id", "numeric-id-check"},
+                       {"version", 1}, {"definition_revision", 1}}},
         {"operations", streamfind::Json::array({
-            {{"id", 1}, {"operation", "test.producer"}},
-            {{"id", 2}, {"operation", "test.consumer"}}})},
+            {{"id", 1}, {"operation", "test.producer"}, {"parameters", streamfind::Json::object()}},
+            {{"id", 2}, {"operation", "test.consumer"}, {"parameters", streamfind::Json::object()}}})},
         {"connections", streamfind::Json::array({
             {{"source_operation", 1}, {"source_port", "result"},
              {"target_operation", 2}, {"target_port", "input"}}})}});
     const auto numeric_id_round_trip = numeric_id_workflow.to_json();
     if (numeric_id_round_trip.at("operations").at(0).at("id") != 1 ||
-        numeric_id_round_trip.at("connections").at(0).at("source_operation") != 1) {
+        numeric_id_round_trip.at("connections").at(0).at("source_operation") != 1 ||
+        numeric_id_round_trip.size() != 3 || numeric_id_round_trip.contains("name") || numeric_id_round_trip.contains("schema_version") ||
+        numeric_id_round_trip.at("metadata").at("schema_version") != 3 ||
+        numeric_id_round_trip.at("metadata").at("workflow_id") != "numeric-id-check") {
         std::cerr << "integer workflow node IDs changed JSON representation\n";
+        return 1;
+    }
+    bool duplicate_name_rejected = false;
+    try { static_cast<void>(streamfind::Workflow::from_json({
+        {"metadata", {{"name", "Valid name"}, {"description", "Valid description."},
+                       {"schema_version", 3}, {"workflow_id", "duplicate-name"},
+                       {"version", 1}, {"definition_revision", 1}}},
+        {"name", "duplicate"}})); }
+    catch (const streamfind::Error &) { duplicate_name_rejected = true; }
+    if (!duplicate_name_rejected) {
+        std::cerr << "workflow schema accepted a redundant top-level name\n";
+        return 1;
+    }
+    bool missing_identity_metadata_rejected = false;
+    try { static_cast<void>(streamfind::Workflow::from_json({
+        {"metadata", {{"name", "Missing identity"}, {"description", "Identity fields omitted."}}},
+        {"operations", streamfind::Json::array()}, {"connections", streamfind::Json::array()}})); }
+    catch (const streamfind::Error &) { missing_identity_metadata_rejected = true; }
+    if (!missing_identity_metadata_rejected) {
+        std::cerr << "workflow schema accepted metadata without required identity and revision fields\n";
         return 1;
     }
 
@@ -82,14 +111,14 @@ int run() {
     definition.plugin = "test";
     definition.parameters.definitions.push_back({"a", "First fingerprint parameter", {streamfind::ParameterType::integer}, nullptr, false});
     definition.parameters.definitions.push_back({"b", "Second fingerprint parameter", {streamfind::ParameterType::integer}, nullptr, false});
-    definition.output_ports.push_back({"test.result", "test.result", "one", "json", {"json"}, false});
+    definition.output_ports.push_back({"test.result", "test.result", "one", {"json"}, false, {{"type", "json"}}});
     operations.register_operation(streamfind::Operation(definition));
 
     streamfind::OperationDefinition consumer_definition;
     consumer_definition.id = "test.consumer";
     consumer_definition.name = "Consumer operation";
     consumer_definition.plugin = "test";
-    consumer_definition.input_ports.push_back({"input", "test.table", "one", "table", {"table"}, false});
+    consumer_definition.input_ports.push_back({"input", "test.table", "one", {"table"}, false, {{"type", "table"}}});
     operations.register_operation(streamfind::Operation(consumer_definition));
 
     auto project = streamfind::Project::create({path, {}});
@@ -97,6 +126,14 @@ int run() {
     auto incremental_workflow = project.get_workflow();
     incremental_workflow.operations.push_back({"1", "test.consumer", {streamfind::Json::object()},
                                                streamfind::Json::object(), streamfind::Json::object()});
+    incremental_workflow.validate(operations, false);
+    bool incomplete_rejected_for_execution_validation = false;
+    try { incremental_workflow.validate(operations); }
+    catch (const streamfind::Error &) { incomplete_rejected_for_execution_validation = true; }
+    if (!incomplete_rejected_for_execution_validation) {
+        std::cerr << "strict workflow validation accepted an unconnected required input\n";
+        return 1;
+    }
     project.set_workflow(incremental_workflow);
     const auto added = streamfind::Json{{"updated", true}, {"workflow", project.get_workflow().to_json()}};
     if (!added.at("updated") || added.at("workflow").at("operations").size() != 1) {
@@ -104,7 +141,7 @@ int run() {
         return 1;
     }
     streamfind::Workflow workflow;
-    workflow.name = "operation graph lifecycle";
+    workflow.metadata["name"] = "operation graph lifecycle";
     workflow.definition_revision = 7;
     workflow.operations.push_back({"2", "test.tail", {streamfind::Json::object()}, streamfind::Json::object(), streamfind::Json::object()});
     project.set_workflow(workflow, operations);
@@ -215,8 +252,8 @@ int run() {
     incomplete_definition.id = "test.incomplete";
     incomplete_definition.name = "Incomplete output operation";
     incomplete_definition.plugin = "test";
-    incomplete_definition.output_ports.push_back({"test.result", "test.result", "one", "json", {"json"}, false});
-    incomplete_definition.output_ports.push_back({"test.missing", "test.missing", "one", "json", {"json"}, false});
+    incomplete_definition.output_ports.push_back({"test.result", "test.result", "one", {"json"}, false, {{"type", "json"}}});
+    incomplete_definition.output_ports.push_back({"test.missing", "test.missing", "one", {"json"}, false, {{"type", "json"}}});
     operations.register_operation(streamfind::Operation(incomplete_definition));
     workflow.operations = {{"4", "test.incomplete", {streamfind::Json::object()}, streamfind::Json::object(), streamfind::Json::object()}};
     project.set_workflow(workflow, operations);

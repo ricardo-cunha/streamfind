@@ -141,7 +141,11 @@ const auto &command_bindings() {
         CommandBinding{"get_audit_trail"sv, ProjectCommand::get_audit_trail},
         CommandBinding{"close"sv, ProjectCommand::close},
         CommandBinding{"add_operation"sv, ProjectCommand::add_operation},
+        CommandBinding{"update_operation"sv, ProjectCommand::update_operation},
+        CommandBinding{"remove_operation"sv, ProjectCommand::remove_operation},
         CommandBinding{"connect_operations"sv, ProjectCommand::connect_operations},
+        CommandBinding{"update_connection"sv, ProjectCommand::update_connection},
+        CommandBinding{"remove_connection"sv, ProjectCommand::remove_connection},
         CommandBinding{"get_result_inventory"sv, ProjectCommand::get_result_inventory},
         CommandBinding{"get_current_result_inventory"sv, ProjectCommand::get_current_result_inventory},
         CommandBinding{"request_result"sv, ProjectCommand::request_result},
@@ -332,9 +336,54 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
             {"parameters", request.value("parameters", Json::object())},
             {"inputs", request.value("inputs", Json::object())},
             {"position", request.value("position", Json::object())}});
-        auto saved = service::save_workflow(attachment, updated);
+        auto saved = service::save_workflow(attachment, updated, false);
         saved["assigned_operation_id"] = assigned_id;
         return saved;
+    }
+    case ProjectCommand::update_operation: {
+        if (!request.contains("operation_id"))
+            throw Error(ErrorCode::InvalidArgument, "Request requires operation_id");
+        const auto attachment = service::attach_project(
+            detail::options_from_request(request).database_path.parent_path());
+        auto workflow = service::get_workflow(attachment);
+        const auto id = detail::workflow_operation_id(request.at("operation_id"));
+        auto &operations = workflow["operations"];
+        const auto node = std::find_if(operations.begin(), operations.end(), [&](const Json &item) {
+            return detail::workflow_operation_id(item.at("id")) == id;
+        });
+        if (node == operations.end())
+            throw Error(ErrorCode::InvalidArgument, "Unknown workflow operation node ID: " + id);
+        const auto patch = request.value("patch", Json::object());
+        if (!patch.is_object())
+            throw Error(ErrorCode::InvalidArgument, "patch must be an object");
+        for (auto item = patch.begin(); item != patch.end(); ++item) {
+            if (item.key() != "operation" && item.key() != "parameters" &&
+                item.key() != "inputs" && item.key() != "position")
+                throw Error(ErrorCode::InvalidArgument, "Unsupported workflow operation patch field: " + item.key());
+            (*node)[item.key()] = item.value();
+        }
+        return service::save_workflow(attachment, workflow, false);
+    }
+    case ProjectCommand::remove_operation: {
+        if (!request.contains("operation_id"))
+            throw Error(ErrorCode::InvalidArgument, "Request requires operation_id");
+        const auto attachment = service::attach_project(
+            detail::options_from_request(request).database_path.parent_path());
+        auto workflow = service::get_workflow(attachment);
+        const auto id = detail::workflow_operation_id(request.at("operation_id"));
+        auto &operations = workflow["operations"];
+        const auto before = operations.size();
+        operations.erase(std::remove_if(operations.begin(), operations.end(), [&](const Json &item) {
+            return detail::workflow_operation_id(item.at("id")) == id;
+        }), operations.end());
+        if (operations.size() == before)
+            throw Error(ErrorCode::InvalidArgument, "Unknown workflow operation node ID: " + id);
+        auto &connections = workflow["connections"];
+        connections.erase(std::remove_if(connections.begin(), connections.end(), [&](const Json &item) {
+            return detail::workflow_operation_id(item.at("source_operation")) == id ||
+                   detail::workflow_operation_id(item.at("target_operation")) == id;
+        }), connections.end());
+        return service::save_workflow(attachment, workflow, false);
     }
     case ProjectCommand::connect_operations: {
         const auto attachment = service::attach_project(
@@ -345,7 +394,37 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
             {"source_port", request.at("source_port")},
             {"target_operation", request.at("target_operation")},
             {"target_port", request.at("target_port")}});
-        return service::save_workflow(attachment, workflow);
+        return service::save_workflow(attachment, workflow, false);
+    }
+    case ProjectCommand::update_connection:
+    case ProjectCommand::remove_connection: {
+        if (!request.contains("connection_index") || !request.at("connection_index").is_number_integer() ||
+            request.at("connection_index").get<std::int64_t>() < 0)
+            throw Error(ErrorCode::InvalidArgument, "Request requires a nonnegative connection_index");
+        const auto attachment = service::attach_project(
+            detail::options_from_request(request).database_path.parent_path());
+        auto workflow = service::get_workflow(attachment);
+        const auto revision = request.find("definition_revision");
+        if (revision == request.end() || !revision->is_number_integer() || revision->get<std::int64_t>() < 1)
+            throw Error(ErrorCode::InvalidArgument, "Request requires a positive definition_revision");
+        if (workflow.at("metadata").at("definition_revision") != *revision)
+            throw Error(ErrorCode::WorkflowValidation, "Workflow definition changed. Read the current workflow before editing a connection.");
+        auto &connections = workflow["connections"];
+        const auto index = static_cast<std::size_t>(request.at("connection_index").get<std::int64_t>());
+        if (index >= connections.size())
+            throw Error(ErrorCode::InvalidArgument, "connection_index is outside the workflow connection list");
+        if (command == ProjectCommand::remove_connection) {
+            connections.erase(connections.begin() + static_cast<Json::difference_type>(index));
+        } else {
+            for (const auto *key : {"source_operation", "source_port", "target_operation", "target_port"})
+                if (!request.contains(key))
+                    throw Error(ErrorCode::InvalidArgument, std::string("Request requires ") + key);
+            connections[index] = Json{{"source_operation", request.at("source_operation")},
+                                      {"source_port", request.at("source_port")},
+                                      {"target_operation", request.at("target_operation")},
+                                      {"target_port", request.at("target_port")}};
+        }
+        return service::save_workflow(attachment, workflow, false);
     }
     case ProjectCommand::get_result_inventory: {
         const auto attachment = service::attach_project(detail::options_from_request(request).database_path.parent_path());
@@ -529,7 +608,10 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
     }
     case ProjectCommand::get_workflow_metadata: {
         const auto attachment = service::attach_project(detail::options_from_request(request).database_path.parent_path());
-        return detail::metadata_table(service::get_workflow(attachment).value("metadata", Json::object()));
+        auto metadata = service::get_workflow(attachment).value("metadata", Json::object());
+        for (const auto *key : {"schema_version", "workflow_id", "version", "definition_revision"})
+            metadata.erase(key);
+        return detail::metadata_table(metadata);
     }
     case ProjectCommand::set_workflow_metadata: {
         if (!request.contains("workflow_metadata") || !request.contains("definition_revision"))
@@ -546,11 +628,22 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
                         "definition_revision must be a positive integer");
         const auto attachment = service::attach_project(detail::options_from_request(request).database_path.parent_path());
         auto workflow = service::get_workflow(attachment);
-        if (workflow.value("definition_revision", 0) != revision_value.get<int>())
+        if (workflow.value("metadata", Json::object()).value("definition_revision", 0) != revision_value.get<int>())
             throw Error(ErrorCode::InvalidArgument, "Workflow definition revision is stale; read the latest workflow and retry");
-        workflow["metadata"] = request.at("workflow_metadata");
+        Json metadata = Json::object();
+        for (const auto *key : {"schema_version", "workflow_id", "version", "definition_revision"})
+            metadata[key] = workflow.at("metadata").at(key);
+        for (auto item = request.at("workflow_metadata").begin();
+             item != request.at("workflow_metadata").end(); ++item)
+            if (item.key() != "schema_version" && item.key() != "workflow_id" &&
+                item.key() != "version" && item.key() != "definition_revision")
+                metadata[item.key()] = item.value();
+        workflow["metadata"] = std::move(metadata);
         const auto saved = service::save_workflow(attachment, workflow);
-        return detail::metadata_table(saved.value("workflow", Json::object()).value("metadata", Json::object()));
+        auto saved_metadata = saved.value("workflow", Json::object()).value("metadata", Json::object());
+        for (const auto *key : {"schema_version", "workflow_id", "version", "definition_revision"})
+            saved_metadata.erase(key);
+        return detail::metadata_table(saved_metadata);
     }
     case ProjectCommand::get_scheduler_state: {
         return run_scheduler_command("get_scheduler_state", request);

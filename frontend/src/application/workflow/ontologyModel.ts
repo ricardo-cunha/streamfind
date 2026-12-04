@@ -14,7 +14,7 @@ export function schemaOntologyDetails(schema: JsonSchema | undefined): string[] 
 }
 
 export function portOntologyDetails(port: NodePort): string[] {
-  return [`type: ${port.schema ? schemaTypeLabel(port.schema) : port.dataKind || 'value'}`];
+  return [`type: ${port.schema ? schemaTypeLabel(port.schema) : 'value'}`];
 }
 
 export function parameterOntologyDetails(parameter: CapabilityParameter): string[] {

@@ -2,8 +2,9 @@
 #include "streamfind/data_proxy_protocol.hpp"
 #include "streamfind/operation_output.hpp"
 
-#include <iostream>
+#include <cctype>
 #include <filesystem>
+#include <iostream>
 #include <stdexcept>
 
 #ifdef _WIN32
@@ -110,13 +111,32 @@ int main() {
                 }
                 return streamfind::data_proxy::failure(request, "unexpected", "unexpected request").to_json();
             },
-            "session-metadata", "run-metadata", "operation-metadata", "instance-metadata",
+            "session-metadata", "run-metadata", "mass_spec.base.read_mass_spec_files", "1",
             streamfind::Json::object(), [&] { return create_test_writer(output_path); });
         const streamfind::Json provenance{{"lineage_inputs", streamfind::Json::array({
-            {{"result_id", "source-1"}, {"source_port", "anyTable"}, {"target_port", "leftTable"}}})}};
+            {{"result_id", "source-1"}, {"source_port", "table"}, {"target_port", "left_table"}}})}};
         const auto metadata_handle = metadata_sink.begin({
-            {"kind", "binary"}, {"format", "binary"}, {"provenance", provenance},
+            {"kind", "binary"}, {"format", "binary"}, {"contract_id", "analyses_table"},
+            {"result_name", "mass_spec.base.read_mass_spec_files / node 1"},
+            {"provenance", provenance},
             {"workflow_revision", 7}, {"producer_operation", "streamfind.test"}});
+        const auto generated_result_id = allocation_payload.value("result_id", std::string{});
+        const std::string expected_result_prefix =
+            "result.mass_spec.base.read_mass_spec_files.1.analyses_table.";
+        require(generated_result_id.rfind(expected_result_prefix, 0) == 0,
+                "generated result ID did not preserve its plugin, module, operation, node, and contract parts");
+        const auto generated_suffix = generated_result_id.substr(expected_result_prefix.size());
+        const auto suffix_separator = generated_suffix.find('-');
+        bool valid_generated_suffix = suffix_separator != std::string::npos && suffix_separator > 0 &&
+            suffix_separator + 1 < generated_suffix.size() &&
+            generated_suffix.find('-', suffix_separator + 1) == std::string::npos;
+        for (std::size_t index = 0; valid_generated_suffix && index < generated_suffix.size(); ++index) {
+            if (index != suffix_separator)
+                valid_generated_suffix = std::isxdigit(static_cast<unsigned char>(generated_suffix[index])) != 0;
+        }
+        require(valid_generated_suffix, "generated result ID did not include its unique clock-sequence suffix");
+        require(!allocation_payload.contains("result_name"),
+                "output allocation retained the redundant result name");
         require(allocation_payload.value("extension", std::string{}) == "binary",
                 "binary output did not retain its format extension");
         static_cast<void>(metadata_sink.finish(metadata_handle.at("output_handle")));
@@ -124,6 +144,8 @@ int main() {
                 "output descriptor lineage was lost before publication");
         require(published_metadata.at("workflow_revision") == 7,
                 "output descriptor workflow revision was lost before publication");
+        require(!published_metadata.contains("result_name"),
+                "published result retained the redundant result name");
         std::filesystem::remove(output_path);
 
         streamfind::DataProxyOutputSink arrow_extension_sink(

@@ -264,12 +264,15 @@ int main() {
         const auto created_workflow = text_json(call(session, 61, "get_workflow", {{"project_path", metadata_path.string()}}));
         require(created_workflow.at("metadata") ==
                              streamfind::Json({{"name", "Untitled workflow"},
-                                                {"description", "Describe the purpose of this workflow."}}),
+                                                {"description", "Describe the purpose of this workflow."},
+                                                {"schema_version", 3}, {"workflow_id", "workflow"},
+                                                {"version", 1}, {"definition_revision", 1}}),
                 "new workflow did not receive required metadata defaults");
         auto replacement_workflow = created_workflow;
-        replacement_workflow["metadata"] = {{"name", "MCP workflow"},
-                                             {"description", "MCP contract test workflow"},
-                                             {"owner", "mcp"}, {"purpose", "contract test"}};
+        replacement_workflow["metadata"]["name"] = "MCP workflow";
+        replacement_workflow["metadata"]["description"] = "MCP contract test workflow";
+        replacement_workflow["metadata"]["owner"] = "mcp";
+        replacement_workflow["metadata"]["purpose"] = "contract test";
         const auto updated = call(session, 7, "set_workflow",
                                   {{"project_path", metadata_path.string()},
                                    {"workflow", replacement_workflow}});
@@ -277,6 +280,8 @@ int main() {
         const auto saved_metadata = text_json(call(session, 8, "get_workflow", {{"project_path", metadata_path.string()}}));
         require(saved_metadata.at("metadata") ==
                              streamfind::Json({{"name", "MCP workflow"}, {"description", "MCP contract test workflow"},
+                                                {"schema_version", 3}, {"workflow_id", "workflow"},
+                                                {"version", 1}, {"definition_revision", 2},
                                                 {"owner", "mcp"}, {"purpose", "contract test"}}),
                 "MCP workflow metadata update was not persisted");
         const auto closed = call(session, 9, "close", {{"project_path", metadata_path.string()}});
@@ -291,12 +296,16 @@ int main() {
                                                 {{"plugin", "mass_spec"}, {"module", "mass_spec.nta"}}));
         require(operations.is_array() && !operations.empty(), "mass_spec.nta operations were not discoverable");
         const auto first = operations.at(0);
-        const std::set<std::string> summary_fields = {"canonical_id", "label", "plugin", "module_id", "definition"};
+        const std::set<std::string> summary_fields = {
+            "canonical_id", "asset_id", "label", "plugin", "plugin_label", "module_id", "module_label", "definition"};
         require(first.size() == summary_fields.size(), "operation summary has unexpected fields");
         for (const auto &field : summary_fields)
             require(first.contains(field) && first.at(field).is_string(), "operation summary field is missing or not a string");
         require(first.value("canonical_id", "").rfind("mass_spec.", 0) == 0 &&
-                    first.value("module_id", "") == "mass_spec.nta",
+                    first.value("asset_id", "").rfind("mass_spec.", 0) == 0 &&
+                    first.value("module_id", "") == "mass_spec.nta" &&
+                    first.value("plugin_label", "") == "Mass spectrometry" &&
+                    first.value("module_label", "") == "MassSpec NTA module",
                 "filtered operation summary is not canonical");
         require(!first.contains("parameters") && !first.contains("input_ports") && !first.contains("executable"),
                 "operation summary leaked full catalogue detail");
@@ -310,7 +319,7 @@ int main() {
 
         const auto searched = text_json(call(session, 4, "get_operations",
                                              {{"plugin", "mass_spec"}, {"search", "nta"}}));
-        require(searched.is_array() && !searched.empty() && searched.size() <= operations.size(),
+        require(searched.is_array() && !searched.empty(),
                 "operation search returned an invalid result");
         for (const auto &operation : searched)
             require(operation.value("canonical_id", "").find("nta") != std::string::npos ||

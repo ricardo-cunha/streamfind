@@ -72,7 +72,10 @@ add_custom_command(TARGET streamfind_sensors_plugin POST_BUILD
         "$<TARGET_FILE_DIR:streamfind_sensors_plugin>/plugin.json"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${CMAKE_CURRENT_BINARY_DIR}/semantic_catalogue/catalogue.duckdb"
-        "$<TARGET_FILE_DIR:streamfind_sensors_plugin>/catalogue.duckdb")
+        "$<TARGET_FILE_DIR:streamfind_sensors_plugin>/catalogue.duckdb"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/resources"
+        "$<TARGET_FILE_DIR:streamfind_sensors_plugin>/resources")
 streamfind_validate_plugin_build(streamfind_sensors_plugin sensors)
 streamfind_stage_mingw_plugin_runtime(streamfind_sensors_plugin sensors)
 if(MINGW AND WIN32 AND PAHO_WITH_SSL)
@@ -94,6 +97,8 @@ if(MINGW AND WIN32 AND PAHO_WITH_SSL)
 endif()
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/semantic/"
     DESTINATION plugins/native/native.plugin.sensors/ontology)
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/resources/"
+    DESTINATION plugins/native/native.plugin.sensors/resources)
 install(FILES "${STREAMFIND_BUNDLED_MANIFEST}"
     DESTINATION plugins/native/native.plugin.sensors)
 install(TARGETS streamfind_sensors_plugin

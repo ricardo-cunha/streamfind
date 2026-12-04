@@ -336,7 +336,7 @@ Viewer API compatibility is separately versioned. Persist source so users can re
 - Installation uses **separate named graphs per plugin** with provenance (plugin ID, version, hash, graph ID). The runtime catalogue may present a merged query view, but source graphs remain immutable and ownership is checked before merge.
 - Namespaces are immutable for a published plugin identity. Changing a plugin/namespace requires a new identity. Any released data or project migration must be separately scoped and approved; do not add migration code to this refactor.
 
-**Example:** `sfms:featuresTable` and `sfms:relMinIntensityParameter` are existing
+**Example:** `sfms:features_result` and `sfms:rel_min_intensity_parameter` are existing
 terms in the current mass-spec catalogue. `sfms:PeakTable` and
 `sfms:minimum_intensity` are not current term IDs; do not use those names as if
 they were verified catalogue entries. The custom plugin below owns a new
@@ -344,8 +344,8 @@ they were verified catalogue entries. The custom plugin below owns a new
 
 ```text
 Bundled plugin: mass_spec (prefix sfms)
-  sfms:featuresTable                   [existing table contract]
-  sfms:relMinIntensityParameter        [existing parameter; reuse only if semantics fit]
+  sfms:features_result                   [existing table contract]
+  sfms:rel_min_intensity_parameter        [existing parameter; reuse only if semantics fit]
 
 Custom plugin: custom.plugin.peak_tools
 Custom plugin: peak_tools (prefix sfpq)
@@ -353,14 +353,14 @@ Custom plugin: peak_tools (prefix sfpq)
   sfpq:peakQualityTable                [new output table contract: allowed]
   sfpq:minQualityThresholdParameter    [new local parameter: allowed]
 
-sfpq:peakQualityOperation uses sfms:featuresTable as its input and
+sfpq:peakQualityOperation uses sfms:features_result as its input and
 sfpq:peakQualityTable as its output. It may reference
-sfms:relMinIntensityParameter only when that parameter's existing meaning,
+sfms:rel_min_intensity_parameter only when that parameter's existing meaning,
 units, and constraints fit the operation; otherwise it uses
 sfpq:minQualityThresholdParameter.
 
 REJECT: defining sfms:new_parameter
-REJECT: changing sfms:relMinIntensityParameter's definition or constraints
+REJECT: changing sfms:rel_min_intensity_parameter's definition or constraints
 REJECT: registering a second plugin/plugin called mass_spec
 ```
 
@@ -385,10 +385,10 @@ before it is allocated.
 **Agent and generator rules:** `streamfind dev plugin create` allocates a unique plugin namespace; `add-operation` generates semantic definitions in that namespace only. Agent prompts and MCP tool schemas must state “reuse external vocabulary by reference only; never extend another plugin.” Provide catalogue lookup commands so generators can discover existing terms rather than duplicate them.
 
 **Required tests:**
-- Accept custom operation using `sfms:featuresTable` and referencing `sfms:relMinIntensityParameter` without redefining either, when its semantics fit the operation.
+- Accept custom operation using `sfms:features_result` and referencing `sfms:rel_min_intensity_parameter` without redefining either, when its semantics fit the operation.
 - Accept same display label `minimum intensity` in two separate plugins with distinct IRIs.
 - Reject duplicate `mass_spec` plugin identity and reserved namespace aliases.
-- Reject custom triples redefining `sfms:relMinIntensityParameter`, adding `sfms:new_parameter`, or replacing a bundled SHACL shape.
+- Reject custom triples redefining `sfms:rel_min_intensity_parameter`, adding `sfms:new_parameter`, or replacing a bundled SHACL shape.
 - Reject missing external term, wrong semantic type, conflicting result contract, and unauthorized cross-plugin relationship.
 - Verify failed installation leaves bundled graph and active registry unchanged; verify upgrade preserves graph ownership and provenance.
 
@@ -1201,7 +1201,7 @@ and keep generated projects, build outputs, and logs under the checkout's
 ## 10. First vertical slice: mass-spec peak quality
 
 Implement a user plugin `custom.plugin.peak_tools` that owns the new `peak_tools` plugin and namespace. It may consume mass-spectrometry vocabulary by reference, but it never defines or modifies terms in the bundled `mass_spec` namespace. Include:
-- `peak_tools.peak_quality` operation reading the existing `sfms:featuresTable` contract through host APIs;
+- `peak_tools.peak_quality` operation reading the existing `sfms:features_result` contract through host APIs;
 - deterministic quality score computation on a small test fixture;
 - output table contract `sfpq:peakQualityTable` in the extension's own namespace, published through the existing service as a typed table artifact;
 - semantic metadata for operation inputs, outputs, and parameters, defining new terms only in the extension's plugin;
@@ -1264,7 +1264,7 @@ The workstream is complete only if a user who has **never cloned the streamfind 
 - [`docs/plugin-development.md`](https://github.com/ricardo-cunha/streamfind/blob/dev_refactoring/docs/plugin-development.md)
 - [`docs/releases.md`](https://github.com/ricardo-cunha/streamfind/blob/dev_refactoring/docs/releases.md)
 - [`cpp/sdk/src/plugin_manifest.cpp`](https://github.com/ricardo-cunha/streamfind/blob/dev_refactoring/cpp/sdk/src/plugin_manifest.cpp)
-- [`cpp/plugins/mass_spec/semantic/artifacts.ttl`](https://github.com/ricardo-cunha/streamfind/blob/dev_refactoring/cpp/plugins/mass_spec/semantic/artifacts.ttl)
+- [`cpp/plugins/mass_spec/semantic/results.ttl`](https://github.com/ricardo-cunha/streamfind/blob/dev_refactoring/cpp/plugins/mass_spec/semantic/results.ttl)
 - [`cpp/plugins/mass_spec/semantic/parameters.ttl`](https://github.com/ricardo-cunha/streamfind/blob/dev_refactoring/cpp/plugins/mass_spec/semantic/parameters.ttl)
 - [`frontend/src/framework/plugins/pluginTypes.ts`](https://github.com/ricardo-cunha/streamfind/blob/dev_refactoring/frontend/src/framework/plugins/pluginTypes.ts)
 - [`frontend/src/framework/artifacts/artifactContracts.ts`](https://github.com/ricardo-cunha/streamfind/blob/dev_refactoring/frontend/src/framework/artifacts/artifactContracts.ts)

@@ -125,7 +125,7 @@ function Get-MzmlPublishedRows {
 
 function Write-MzmlChromatogramPages {
     param([object[]]$Inventory, [string]$Producer, [string]$OutputPath, [int]$Index)
-    $found = @($Inventory | Where-Object { [string]$_.producer_instance -eq $Producer -and [string]$_.contract_id -eq 'chromatogramsTable' -and [string]$_.status -eq 'published' })
+    $found = @($Inventory | Where-Object { [string]$_.producer_instance -eq $Producer -and [string]$_.contract_id -eq 'chromatograms_result' -and [string]$_.status -eq 'published' })
     if ($found.Count -ne 1) { throw "Expected one published chromatogram point result from operation $Producer." }
     Set-Content -LiteralPath $OutputPath -Value '' -Encoding utf8
     $offset = 0
@@ -167,34 +167,34 @@ try {
 
     $operations = [System.Collections.Generic.List[object]]::new()
     $connections = [System.Collections.Generic.List[object]]::new()
-    $operations.Add(@{ id = 1; operation = 'mass_spec.read_mass_spec_files'; parameters = @{ source_paths = @($MzmlPath) }; inputs = @{}; position = @{} })
-    $operations.Add(@{ id = 2; operation = 'mass_spec.get_spectra_headers'; parameters = @{ analysis_names = @(); indices = @() }; inputs = @{}; position = @{} })
-    $connections.Add(@{ source_operation = 1; source_port = 'analysesTable'; target_operation = 2; target_port = 'analysesTable' })
-    $connections.Add(@{ source_operation = 1; source_port = 'spectraHeadersTable'; target_operation = 2; target_port = 'spectraHeadersTable' })
+    $operations.Add(@{ id = 1; operation = 'mass_spec.base.read_mass_spec_files'; parameters = @{ source_paths = @($MzmlPath) }; inputs = @{}; position = @{} })
+    $operations.Add(@{ id = 2; operation = 'mass_spec.base.get_spectra_headers'; parameters = @{ analysis_names = @(); indices = @() }; inputs = @{}; position = @{} })
+    $connections.Add(@{ source_operation = 1; source_port = 'analyses_result'; target_operation = 2; target_port = 'analyses_result' })
+    $connections.Add(@{ source_operation = 1; source_port = 'spectra_headers_result'; target_operation = 2; target_port = 'spectra_headers_result' })
     $nextId = 3
     foreach ($index in $selectedSpectrumIndices) {
         $headerId = $nextId; $pointsId = $nextId + 1; $nextId += 2
-        $operations.Add(@{ id = $headerId; operation = 'mass_spec.get_spectra_headers'; parameters = @{ analysis_names = @(); indices = @([int]$index) }; inputs = @{}; position = @{} })
-        $operations.Add(@{ id = $pointsId; operation = 'mass_spec.get_raw_spectra'; parameters = @{ analysis_names = @(); indices = @([int]$index) }; inputs = @{}; position = @{} })
-        $connections.Add(@{ source_operation = 1; source_port = 'analysesTable'; target_operation = $headerId; target_port = 'analysesTable' })
-        $connections.Add(@{ source_operation = 1; source_port = 'spectraHeadersTable'; target_operation = $headerId; target_port = 'spectraHeadersTable' })
-        $connections.Add(@{ source_operation = 1; source_port = 'analysesTable'; target_operation = $pointsId; target_port = 'analysesTable' })
-        $connections.Add(@{ source_operation = $headerId; source_port = 'spectraHeadersTable'; target_operation = $pointsId; target_port = 'spectraHeadersTable' })
+        $operations.Add(@{ id = $headerId; operation = 'mass_spec.base.get_spectra_headers'; parameters = @{ analysis_names = @(); indices = @([int]$index) }; inputs = @{}; position = @{} })
+        $operations.Add(@{ id = $pointsId; operation = 'mass_spec.base.get_raw_spectra'; parameters = @{ analysis_names = @(); indices = @([int]$index) }; inputs = @{}; position = @{} })
+        $connections.Add(@{ source_operation = 1; source_port = 'analyses_result'; target_operation = $headerId; target_port = 'analyses_result' })
+        $connections.Add(@{ source_operation = 1; source_port = 'spectra_headers_result'; target_operation = $headerId; target_port = 'spectra_headers_result' })
+        $connections.Add(@{ source_operation = 1; source_port = 'analyses_result'; target_operation = $pointsId; target_port = 'analyses_result' })
+        $connections.Add(@{ source_operation = $headerId; source_port = 'spectra_headers_result'; target_operation = $pointsId; target_port = 'spectra_headers_result' })
         $spectrumPointOperations.Add(@{ index = [int]$index; producer = [string]$pointsId })
     }
     $chromHeadersId = $nextId; $chromPointsId = $nextId + 1
-    $operations.Add(@{ id = $chromHeadersId; operation = 'mass_spec.get_chromatograms_headers'; parameters = @{ analysis_names = @(); indices = @() }; inputs = @{}; position = @{} })
-    $connections.Add(@{ source_operation = 1; source_port = 'analysesTable'; target_operation = $chromHeadersId; target_port = 'analysesTable' })
-    $connections.Add(@{ source_operation = 1; source_port = 'chromatogramsHeadersTable'; target_operation = $chromHeadersId; target_port = 'chromatogramsHeadersTable' })
+    $operations.Add(@{ id = $chromHeadersId; operation = 'mass_spec.chromatograms.get_chromatograms_headers'; parameters = @{ analysis_names = @(); indices = @() }; inputs = @{}; position = @{} })
+    $connections.Add(@{ source_operation = 1; source_port = 'analyses_result'; target_operation = $chromHeadersId; target_port = 'analyses_result' })
+    $connections.Add(@{ source_operation = 1; source_port = 'chromatograms_headers_result'; target_operation = $chromHeadersId; target_port = 'chromatograms_headers_result' })
     if ($reference.chromatograms.Count -gt 0) {
-        $operations.Add(@{ id = $chromPointsId; operation = 'mass_spec.get_raw_chromatograms'; parameters = @{ analysis_names = @(); indices = @() }; inputs = @{}; position = @{} })
-        $connections.Add(@{ source_operation = 1; source_port = 'analysesTable'; target_operation = $chromPointsId; target_port = 'analysesTable' })
-        $connections.Add(@{ source_operation = $chromHeadersId; source_port = 'chromatogramsHeadersTable'; target_operation = $chromPointsId; target_port = 'chromatogramsHeadersTable' })
+        $operations.Add(@{ id = $chromPointsId; operation = 'mass_spec.base.get_raw_chromatograms'; parameters = @{ analysis_names = @(); indices = @() }; inputs = @{}; position = @{} })
+        $connections.Add(@{ source_operation = 1; source_port = 'analyses_result'; target_operation = $chromPointsId; target_port = 'analyses_result' })
+        $connections.Add(@{ source_operation = $chromHeadersId; source_port = 'chromatograms_headers_result'; target_operation = $chromPointsId; target_port = 'chromatograms_headers_result' })
     }
 
-    $workflow = @{ schema_version = 2; operations = @($operations.ToArray()); connections = @($connections.ToArray()) }
+    $workflow = @{ metadata = @{ name = 'Verify mzml reader parity'; description = 'Validate reader results against reference data.'; schema_version = 3; workflow_id = 'verify-mzml-reader-parity'; version = 1; definition_revision = 1 }; operations = @($operations.ToArray()); connections = @($connections.ToArray()) }
     $workflowInfo = Invoke-McpTool $process $script:requestId 'get_workflow' @{ project_path = $database }; $script:requestId++
-    $workflow.definition_revision = [int]$workflowInfo.definition_revision
+    $workflow.metadata.definition_revision = [int]$workflowInfo.metadata.definition_revision
     Invoke-McpTool $process $script:requestId 'set_workflow' @{ project_path = $database; workflow = $workflow } | Out-Null; $script:requestId++
     $validation = Invoke-McpTool $process $script:requestId 'validate_workflow' @{ project_path = $database; workflow = $workflow }; $script:requestId++
     if (-not $validation.valid) { throw "Public mzML workflow validation failed: $($validation | ConvertTo-Json -Depth 8 -Compress)" }
@@ -205,12 +205,12 @@ try {
     Invoke-McpTool $process $script:requestId 'close' @{ project_path = $database } | Out-Null; $script:requestId++
     $inventory = @(Invoke-McpTool $process $script:requestId 'get_result_inventory' @{ project_path = $database }); $script:requestId++
 
-    $summary = Get-MzmlPublishedRows $inventory '1' 'analysesTable' @('analysis', 'file_name', 'file_path', 'file_dir', 'file_extension', 'format', 'type', 'time_stamp', 'number_spectra', 'number_chromatograms', 'number_spectra_binary_arrays', 'min_mz', 'max_mz', 'start_rt', 'end_rt', 'has_ion_mobility') 10
-    $spectrumHeaders = Get-MzmlPublishedRows $inventory '1' 'spectraHeadersTable' @('analysis', 'index', 'scan', 'array_length', 'level', 'mode', 'polarity', 'lowmz', 'highmz', 'bpmz', 'bpint', 'tic', 'rt', 'mobility', 'precursor_scan', 'window_mz', 'window_mzlow', 'window_mzhigh', 'precursor_mz', 'precursor_intensity', 'precursor_charge', 'activation_ce')
-    $chromatogramHeaders = Get-MzmlPublishedRows $inventory '1' 'chromatogramsHeadersTable' @('analysis', 'index', 'chromatogram_id', 'array_length', 'polarity', 'precursor_mz', 'activation_ce', 'product_mz', 'signal_type', 'chromatogram_type', 'detector', 'channel', 'units', 'start_time', 'end_time')
+    $summary = Get-MzmlPublishedRows $inventory '1' 'analyses_result' @('analysis', 'file_name', 'file_path', 'file_dir', 'file_extension', 'format', 'type', 'time_stamp', 'number_spectra', 'number_chromatograms', 'number_spectra_binary_arrays', 'min_mz', 'max_mz', 'start_rt', 'end_rt', 'has_ion_mobility') 10
+    $spectrumHeaders = Get-MzmlPublishedRows $inventory '1' 'spectra_headers_result' @('analysis', 'index', 'scan', 'array_length', 'level', 'mode', 'polarity', 'lowmz', 'highmz', 'bpmz', 'bpint', 'tic', 'rt', 'mobility', 'precursor_scan', 'window_mz', 'window_mzlow', 'window_mzhigh', 'precursor_mz', 'precursor_intensity', 'precursor_charge', 'activation_ce')
+    $chromatogramHeaders = Get-MzmlPublishedRows $inventory '1' 'chromatograms_headers_result' @('analysis', 'index', 'chromatogram_id', 'array_length', 'polarity', 'precursor_mz', 'activation_ce', 'product_mz', 'signal_type', 'chromatogram_type', 'detector', 'channel', 'units', 'start_time', 'end_time')
     $spectrumPoints = [ordered]@{}
     foreach ($operation in $spectrumPointOperations) {
-        $spectrumPoints[[string]$operation.index] = Get-MzmlPublishedRows $inventory ([string]$operation.producer) 'spectraTable' @('analysis', 'rt', 'mz', 'intensity')
+        $spectrumPoints[[string]$operation.index] = Get-MzmlPublishedRows $inventory ([string]$operation.producer) 'spectra_result' @('analysis', 'rt', 'mz', 'intensity')
     }
     $chromPointFiles = [ordered]@{}
     if ($reference.chromatograms.Count -gt 0) {

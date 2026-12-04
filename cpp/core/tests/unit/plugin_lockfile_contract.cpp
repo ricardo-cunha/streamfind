@@ -12,8 +12,8 @@ int main() {
             "version": "0.8.0",
             "package_digest": "sha256:mass-spec",
             "abi_version": {"major": 3, "minor": 0},
-            "operation_ids": ["mass_spec.read_mass_spec_files"],
-            "result_contract_versions": {"mass_spec.read_mass_spec_files": "1"}
+            "operation_ids": ["mass_spec.base.read_mass_spec_files"],
+            "result_contract_versions": {"mass_spec.base.read_mass_spec_files": "1"}
         }]
     })json");
     if (!valid.valid || valid.lockfile.plugins.size() != 1 || valid.lockfile.plugins.front().abi_major != 3)

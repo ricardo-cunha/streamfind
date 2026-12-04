@@ -9,9 +9,9 @@ import { visualizationRegistry } from '../../framework/visualization/Visualizati
 
 const artifact: ResultRecord = {
   result_id: 'features-1',
-  contract_id: 'sfms:featuresTable',
+  contract_id: 'sfms:features_result',
   representation: 'table',
-  producer_operation: 'mass_spec.find_features',
+  producer_operation: 'mass_spec.nta.find_features',
   producer_instance: 'node-1',
   workflow_revision: 2,
   status: 'published',

@@ -19,10 +19,10 @@ foreach ($requiredPath in @((Join-Path $sourceContainer 'project.duckdb'), $sour
 }
 
 $workflow = Get-Content -LiteralPath $workflowPath -Raw | ConvertFrom-Json
-$blankNode = $workflow.operations | Where-Object { $_.operation -eq 'mass_spec.subtract_blank' } | Select-Object -First 1
-if (-not $blankNode) { throw 'The source workflow has no mass_spec.subtract_blank operation.' }
-$readNode = $workflow.operations | Where-Object { $_.operation -eq 'mass_spec.read_mass_spec_files' } | Select-Object -First 1
-if (-not $readNode) { throw 'The source workflow has no mass_spec.read_mass_spec_files operation.' }
+$blankNode = $workflow.operations | Where-Object { $_.operation -eq 'mass_spec.nta.subtract_blank' } | Select-Object -First 1
+if (-not $blankNode) { throw 'The source workflow has no mass_spec.nta.subtract_blank operation.' }
+$readNode = $workflow.operations | Where-Object { $_.operation -eq 'mass_spec.base.read_mass_spec_files' } | Select-Object -First 1
+if (-not $readNode) { throw 'The source workflow has no mass_spec.base.read_mass_spec_files operation.' }
 foreach ($inputPath in $readNode.parameters.source_paths) {
     if (-not (Test-Path -LiteralPath $inputPath)) {
         throw "Wastewater source file from the workflow is unavailable: $inputPath"
@@ -100,16 +100,16 @@ try {
     $inventory = Invoke-RestMethod -Uri "$endpoint/projects/$session/results" -TimeoutSec 60
     $results = @($inventory.results)
     $inputInstance = [string](@($workflow.connections | Where-Object {
-        $_.target_operation -eq $blankNode.id -and $_.target_port -eq 'featuresTable'
+        $_.target_operation -eq $blankNode.id -and $_.target_port -eq 'features_result'
     } | Select-Object -First 1).source_operation)
     $inputResult = $results | Where-Object {
-        $_.contract_id -eq 'featuresTable' -and $_.producer_instance -eq $inputInstance -and $_.status -eq 'published'
+        $_.contract_id -eq 'features_result' -and $_.producer_instance -eq $inputInstance -and $_.status -eq 'published'
     } | Select-Object -First 1
     $outputResult = $results | Where-Object {
-        $_.contract_id -eq 'featuresTable' -and $_.producer_instance -eq [string]$blankNode.id -and $_.status -eq 'published'
+        $_.contract_id -eq 'features_result' -and $_.producer_instance -eq [string]$blankNode.id -and $_.status -eq 'published'
     } | Select-Object -First 1
     if (-not $inputResult -or -not $outputResult) {
-        throw 'Could not resolve the input and output featuresTable results for subtract_blank.'
+        throw 'Could not resolve the input and output features_table results for subtract_blank.'
     }
 
     $columns = @('analysis', 'feature', 'blank', 'replicate', 'intensity', 'filtered', 'filter')

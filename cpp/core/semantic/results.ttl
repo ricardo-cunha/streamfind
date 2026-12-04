@@ -1,0 +1,71 @@
+@prefix sf: <https://streamfind.dev/vocabulary#> .
+@prefix sfcore: <https://streamfind.dev/catalogue/core#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+sfcore:table_result
+    a sf:result ;
+    sf:asset_id "streamfind.table_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Table" ;
+    skos:definition "Generic table result contract for operations that accept published tabular results without requiring a plugin-specific schema." ;
+    sf:dynamic_schema true ;
+    sf:port_id "table" ;
+    sf:semantic_contract "table" .
+
+sfcore:json_result
+    a sf:result ;
+    sf:asset_id "streamfind.json_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "JSON" ;
+    skos:definition "Generic JSON input contract for operations that accept structured JSON payloads." ;
+    sf:type sf:json ;
+    sf:port_id "json" ;
+    sf:semantic_contract "json" .
+
+sfcore:left_table_result
+    a sf:result ;
+    sf:asset_id "streamfind.left_table_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Left table" ;
+    skos:definition "Operation-local generic table input port used as the left side of a generic table binding." ;
+    sf:dynamic_schema true ;
+    sf:port_id "left_table" ;
+    sf:semantic_contract "table" .
+
+sfcore:right_table_result
+    a sf:result ;
+    sf:asset_id "streamfind.right_table_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Right table" ;
+    skos:definition "Operation-local generic table input port used as the right side of a generic table binding." ;
+    sf:dynamic_schema true ;
+    sf:port_id "right_table" ;
+    sf:semantic_contract "table" .
+
+sfcore:operation_success_signal_result
+    a sf:result ;
+    sf:asset_id "streamfind.operation_success_signal_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Operation success signal" ;
+    skos:definition "Boolean result emitted for every operation to indicate whether it completed successfully." ;
+    sf:type sf:boolean ;
+    sf:port_id "operation_success_signal" ;
+    sf:semantic_contract "operation_success_signal" .
+
+sfcore:selected_paths_result
+    a sf:result ;
+    sf:asset_id "streamfind.selected_paths_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Selected files and folders" ;
+    skos:definition "The selected paths in their original order." ;
+    sf:type sf:array ;
+    sf:items sfcore:file_path_column .

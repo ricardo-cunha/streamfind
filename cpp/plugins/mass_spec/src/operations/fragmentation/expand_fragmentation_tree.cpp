@@ -34,10 +34,10 @@ std::string suffix_after_last_underscore(const std::string &value)
 Json run(sdk::PluginProjectAccess &access, const Json &parameters)
 {
     const auto inputs = parameters.value("_inputs", Json::object());
-    const auto input = inputs.find("fragmentationTreeTable");
+    const auto input = inputs.find("fragmentation_tree_result");
     if (input == inputs.end() || !input->is_object() || !input->contains("result_ref") ||
         !input->at("result_ref").is_string())
-        throw std::invalid_argument("Connect a fragmentationTreeTable input.");
+        throw std::invalid_argument("Connect a fragmentation_tree_table input.");
 
     const auto table = input->at("result_ref").get<std::string>();
     const int max_candidates = parameters.value("max_inverse_candidates", 500);
@@ -80,7 +80,7 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
             output.append_row(batch, row);
         }
     });
-    if (source_rows.empty()) throw std::invalid_argument("fragmentationTreeTable contains no rows.");
+    if (source_rows.empty()) throw std::invalid_argument("fragmentation_tree_table contains no rows.");
 
     std::vector<detail::SourceFragment> roots;
     std::unordered_map<std::string, std::string> parent_by_id;
@@ -89,7 +89,7 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
         if (!source.id.empty() && !source.parent_id.empty()) parent_by_id[source.id] = source.parent_id;
         if (source.parent_id.empty()) roots.push_back(source);
     }
-    if (roots.empty()) throw std::invalid_argument("fragmentationTreeTable has no MOL-derived main compound row without parent_id.");
+    if (roots.empty()) throw std::invalid_argument("fragmentation_tree_table has no MOL-derived main compound row without parent_id.");
 
     // A MOL can contain disconnected components. The MetFrag fragmenter keeps
     // those components as separate roots so it can process them safely, but
@@ -310,9 +310,9 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
         }
     }
 
-    output.emit(access, "fragmentationTreeTable");
+    output.emit(access, "fragmentation_tree_result");
     return {{"status", "finished"}, {"input_rows", source_rows.size()},
             {"root_rows", roots.size()}, {"generated_inverse_rows", generated},
-            {"skipped_roots", skipped}, {"artifact", "fragmentationTreeTable"}};
+            {"skipped_roots", skipped}, {"artifact", "fragmentation_tree_result"}};
 }
 } // namespace streamfind::mass_spec::fragmentation::expand_fragmentation_tree

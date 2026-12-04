@@ -19,7 +19,7 @@ function artifact(contract: string, resultId = 'artifact-1'): ResultRecord {
     result_id: resultId,
     contract_id: contract,
     representation: contract.endsWith('Table') ? 'table' : 'json',
-    producer_operation: 'statistics.pca',
+    producer_operation: 'statistics.analysis.pca',
     producer_instance: 'node-statistics-1',
     workflow_revision: 1,
     status: 'current',
@@ -48,7 +48,7 @@ describe('statistics frontend plugin', () => {
     plugins.register(coreFrontendPlugin);
     plugins.register(statisticsFrontendPlugin);
 
-    expect(plugins.providersForArtifact('sfstat:pcaScoresTable')).toEqual([]);
+    expect(plugins.providersForArtifact('sfstat:pca_scores_result')).toEqual([]);
     expect(STATISTICS_ARTIFACT_CONTRACTS).toHaveLength(11);
     for (const contract of STATISTICS_TABLE_CONTRACTS)
       expect(viewers.resolve({ semanticType: contract, representation: 'table' })?.id).toBe('core.table');
@@ -61,18 +61,18 @@ describe('statistics frontend plugin', () => {
   it('builds bounded Plotly panels with selectable sample and variable IDs', () => {
     const panels = buildStatisticsPanels(
       {
-        pcaScoresTable: [
+        pca_scores_table: [
           { sample_id: 's1', component: '1', score: '-1', group_label: 'A' },
           { sample_id: 's1', component: '2', score: '0.5', group_label: 'A' },
           { sample_id: 's2', component: '1', score: '1', group_label: 'B' },
           { sample_id: 's2', component: '2', score: '-0.5', group_label: 'B' },
         ],
-        pcaLoadingsTable: [
+        pca_loadings_table: [
           { variable_id: 'v1', component: '1', loading: '0.8' },
           { variable_id: 'v1', component: '2', loading: '0.1' },
         ],
-        pcaVarianceTable: [{ component: '1', explained_variance_ratio: '0.8' }],
-        foldChangeTable: [{ variable_id: 'v1', log2_fold_change: '1.5', p_value: '0.01', significant: 'true' }],
+        pca_variance_table: [{ component: '1', explained_variance_ratio: '0.8' }],
+        fold_change_table: [{ variable_id: 'v1', log2_fold_change: '1.5', p_value: '0.01', significant: 'true' }],
       },
       'artifact-1',
       { text: '#111', grid: '#ddd', background: '#fff', accent: '#39f' },
@@ -101,8 +101,8 @@ describe('statistics frontend plugin', () => {
   });
 
   it('does not render a second table inside the plot viewer', async () => {
-    const summaryArtifact = artifact('foldChangeDiagnostics', 'summary-1');
-    const tableArtifact = artifact('foldChangeTable', 'table-1');
+    const summaryArtifact = artifact('fold_change_diagnostics', 'summary-1');
+    const tableArtifact = artifact('fold_change_table', 'table-1');
     const currentResults = vi.fn().mockResolvedValue([summaryArtifact, tableArtifact]);
     const resultQuery = vi.fn().mockResolvedValue({
       result_id: tableArtifact.result_id,
@@ -123,7 +123,7 @@ describe('statistics frontend plugin', () => {
   });
 
   it('shows an actionable error when artifact loading fails', async () => {
-    const selected = artifact('pcaDiagnostics');
+    const selected = artifact('pca_diagnostics');
     const currentResults = vi.fn().mockRejectedValue(new Error('service unavailable'));
     const resultQuery = vi.fn();
     render(<StatisticsDashboard context={viewerContext(selected, currentResults, resultQuery)} />);
@@ -132,7 +132,7 @@ describe('statistics frontend plugin', () => {
   });
 
   it('renders an empty-result message when only diagnostics are available', async () => {
-    const selected = { ...artifact('pcaDiagnostics'), payload: { method: 'pca' } };
+    const selected = { ...artifact('pca_diagnostics'), payload: { method: 'pca' } };
     const currentResults = vi.fn().mockResolvedValue([selected]);
     const resultQuery = vi.fn();
     render(<StatisticsDashboard context={viewerContext(selected, currentResults, resultQuery)} />);

@@ -231,7 +231,6 @@ set(STREAMFIND_CORE_SOURCES
     core/src/api.cpp
     core/src/project.cpp
     core/src/project_schema.cpp
-    core/src/project_migration_v5.cpp
     core/src/project_database.cpp
     core/src/fingerprint.cpp
     core/src/mcp.cpp
@@ -526,7 +525,7 @@ if(STREAMFIND_BUILD_TESTS)
         COMMAND streamfind_workflow_demo_discovery_contract)
     set_tests_properties(streamfind_workflow_demo_discovery_contract
         PROPERTIES LABELS "framework;service")
-    add_dependencies(streamfind_project_table_store_manifest_contract streamfind_core_catalogue)
+    add_dependencies(streamfind_workflow_result_table_contract streamfind_aggregate_catalogue)
     if(TARGET streamfind_mass_spec_project_isolation_contract)
         add_dependencies(streamfind_mass_spec_project_isolation_contract streamfind_aggregate_catalogue)
     endif()
@@ -552,7 +551,7 @@ foreach(_plugin_plugin IN LISTS STREAMFIND_PLUGIN_DOMAINS)
     string(APPEND STREAMFIND_ENABLED_PLUGINS_JSON "\"native.plugin.${_plugin_plugin}\"")
 endforeach()
 set(STREAMFIND_ENABLED_VIEWERS_JSON
-    "\"native.viewer.mass_spec.featuresTable.feature_inspector\", \"native.viewer.mass_spec.suspectTargetsTable.suspect_targets_viewer\", \"native.viewer.mass_spec.eicTable.eic_table_explorer\", \"native.viewer.mass_spec.ticTable.tic_table_explorer\", \"native.viewer.mass_spec.chromatogramPeaksTable.chromatogram_peaks_viewer\", \"native.viewer.mass_spec.chromatogramsTable.chromatograms_table_viewer\", \"native.viewer.mass_spec.suspectsTable.suspects_explorer\", \"native.viewer.mass_spec.internalStandardsTable.suspects_explorer\", \"native.viewer.mass_spec.findFeaturesDebugResult.find_features_debug_viewer\", \"native.viewer.mass_spec.quantificationTable.quantification_viewer\", \"native.viewer.mass_spec.quantificationCalibrationModelsTable.quantification_viewer\", \"native.viewer.raman\", \"native.viewer.sensors\", \"native.viewer.statistics\"")
+    "\"native.viewer.mass_spec.calibration_models_result.mrm_calibration\", \"native.viewer.mass_spec.calibration_result.mrm_calibration\", \"native.viewer.mass_spec.chromatogram_peaks_result.chromatogram_peaks_viewer\", \"native.viewer.mass_spec.chromatograms_result.chromatograms_result_viewer\", \"native.viewer.mass_spec.eic_result.eic_result_explorer\", \"native.viewer.mass_spec.features_result.feature_inspector\", \"native.viewer.mass_spec.find_features_debug_result.find_features_debug_viewer\", \"native.viewer.mass_spec.internal_standards_result.suspects_explorer\", \"native.viewer.mass_spec.quantification_calibration_models_result.quantification_viewer\", \"native.viewer.mass_spec.quantification_result.quantification_viewer\", \"native.viewer.mass_spec.suspect_targets_result.suspect_targets_viewer\", \"native.viewer.mass_spec.suspects_result.suspects_explorer\", \"native.viewer.mass_spec.tic_result.tic_result_explorer\", \"native.viewer.raman\", \"native.viewer.sensors\", \"native.viewer.statistics\"")
 file(GENERATE
     OUTPUT "$<TARGET_FILE_DIR:streamfind_mcp>/streamfind.json"
     CONTENT "{\n  \"server\": {\"port\": 8787, \"automatic_port_fallback\": true},\n  \"worker\": {\"memory_limit_mb\": 0},\n  \"tray\": {\"enabled\": true, \"start_with_app\": true, \"start_with_service\": true, \"status_interval_ms\": 2000, \"notifications\": true},\n  \"plugin_roots\": {\"development\": [], \"deployment\": [\"${CMAKE_BINARY_DIR}/plugins/native\"]},\n  \"viewer_roots\": {\"development\": [], \"deployment\": [\"${CMAKE_BINARY_DIR}/viewers/native\"]},\n  \"enabled_plugins\": [${STREAMFIND_ENABLED_PLUGINS_JSON}],\n  \"enabled_viewers\": [${STREAMFIND_ENABLED_VIEWERS_JSON}]\n}\n")

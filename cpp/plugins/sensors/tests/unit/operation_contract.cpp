@@ -122,7 +122,7 @@ void test_sensor_timeseries_normalization() {
          {"unit", "pH"}, {"quality", "missing"}, {"status", "BadNoData"}},
     });
     const auto parameters = Json{
-        {"_inputs", {{"tableInput", {{"result_ref", "source"}}}}},
+        {"_inputs", {{"table_input", {{"result_ref", "source"}}}}},
         {"source_id_column", "device"},
         {"signal_id_column", "sensor"},
         {"event_time_column", "when"},
@@ -135,9 +135,9 @@ void test_sensor_timeseries_normalization() {
     const auto result = operations::detail::normalize_sensor_table(access, parameters);
     require(result.at("contract") == "SENSOR_TIMESERIES", "normalizer returned the wrong contract");
     require(result.at("rows_emitted") == 2, "normalizer emitted the wrong row count");
-    require(access.emitted.contains("sensorTimeseriesTable"), "normalizer did not emit its table");
+    require(access.emitted.contains("sensor_timeseries_result"), "normalizer did not emit its table");
 
-    const auto &batch = access.emitted.at("sensorTimeseriesTable");
+    const auto &batch = access.emitted.at("sensor_timeseries_result");
     require(batch->num_rows() == 2, "sensor time-series row count is incorrect");
     const auto event_index = batch->schema()->GetFieldIndex("event_time");
     const auto value_index = batch->schema()->GetFieldIndex("value_double");
@@ -212,7 +212,7 @@ void test_sensor_timeseries_validation() {
          {"event_id", "event-3"}}});
 
     const auto parameters = Json{
-        {"_inputs", {{"sensorTimeseriesTable", {{"result_ref", "timeseries"}}}}}};
+        {"_inputs", {{"sensor_timeseries_result", {{"result_ref", "timeseries"}}}}}};
     const auto report = operations::detail::validate_timeseries(access, parameters);
     require(report.at("contract") == "SENSOR_TIMESERIES_V1",
             "validation returned the wrong contract");
@@ -225,7 +225,7 @@ void test_sensor_timeseries_validation() {
             "validation missed the out-of-order observation");
     require(report.at("quality_rows").at("good") == 2,
             "validation counted good quality incorrectly");
-    require(access.emitted_results.contains("sensorValidationReport"),
+    require(access.emitted_results.contains("sensor_validation_report"),
             "validation did not emit its report");
 }
 
@@ -238,7 +238,7 @@ void test_sensor_timeseries_wide_normalization() {
          {"pH", nullptr}, {"temperature", 25.6}},
     });
     const auto parameters = Json{
-        {"_inputs", {{"tableInput", {{"result_ref", "wide_source"}}}}},
+        {"_inputs", {{"table_input", {{"result_ref", "wide_source"}}}}},
         {"layout", "wide"},
         {"source_id_column", "device"},
         {"event_time_column", "when"},
@@ -247,7 +247,7 @@ void test_sensor_timeseries_wide_normalization() {
     };
     const auto result = operations::detail::normalize_sensor_table(access, parameters);
     require(result.at("rows_emitted") == 4, "wide normalizer emitted the wrong row count");
-    const auto &batch = access.emitted.at("sensorTimeseriesTable");
+    const auto &batch = access.emitted.at("sensor_timeseries_result");
     require(batch->num_rows() == 4, "wide sensor time-series row count is incorrect");
     const auto signal_index = batch->schema()->GetFieldIndex("signal_id");
     const auto value_index = batch->schema()->GetFieldIndex("value_double");
@@ -292,14 +292,14 @@ void test_sensor_timeseries_filter() {
         make_row("2026-11-19T12:00:02.000000Z", 7.3, "event-3")});
 
     const auto parameters = Json{
-        {"_inputs", {{"sensorTimeseriesTable", {{"result_ref", "timeseries"}}}}},
+        {"_inputs", {{"sensor_timeseries_result", {{"result_ref", "timeseries"}}}}},
         {"start_time", "2026-11-19T12:00:01.000000Z"},
         {"end_time", "2026-11-19T12:00:02.000000Z"}};
     const auto result = operations::detail::filter_timeseries(access, parameters);
     require(result.at("input_rows") == 3, "filter counted the wrong input rows");
     require(result.at("rows_selected") == 1, "filter selected the wrong time window");
-    require(access.emitted.contains("sensorTimeseriesTable"), "filter did not emit a table");
-    require(access.emitted.at("sensorTimeseriesTable")->num_rows() == 1,
+    require(access.emitted.contains("sensor_timeseries_result"), "filter did not emit a table");
+    require(access.emitted.at("sensor_timeseries_result")->num_rows() == 1,
             "filter emitted the wrong row count");
 }
 
@@ -330,12 +330,12 @@ void test_sensor_timeseries_resampling() {
         make_row("2026-11-19T12:01:10.000000Z", nullptr, "missing", "event-3")});
 
     const auto parameters = Json{
-        {"_inputs", {{"sensorTimeseriesTable", {{"result_ref", "timeseries"}}}}},
+        {"_inputs", {{"sensor_timeseries_result", {{"result_ref", "timeseries"}}}}},
         {"window_seconds", 60.0},
         {"aggregation", "mean"}};
     const auto result = operations::detail::resample_timeseries(access, parameters);
     require(result.at("rows_emitted") == 2, "resampler emitted the wrong row count");
-    const auto &batch = access.emitted.at("sensorTimeseriesTable");
+    const auto &batch = access.emitted.at("sensor_timeseries_result");
     require(batch->num_rows() == 2, "resampler output row count is incorrect");
     const auto event_index = batch->schema()->GetFieldIndex("event_time");
     const auto value_index = batch->schema()->GetFieldIndex("value_double");
@@ -378,7 +378,7 @@ void test_sensor_timeseries_rolling_statistics() {
         make_row("2026-11-19T12:00:03.000000Z", 8.0, "event-3")});
 
     const auto parameters = Json{
-        {"_inputs", {{"sensorTimeseriesTable", {{"result_ref", "timeseries"}}}}},
+        {"_inputs", {{"sensor_timeseries_result", {{"result_ref", "timeseries"}}}}},
         {"rolling_window_seconds", 2.0},
         {"rolling_statistic", "mean"}};
     const auto result = operations::detail::rolling_statistics(access, parameters);
@@ -386,7 +386,7 @@ void test_sensor_timeseries_rolling_statistics() {
             "rolling statistics returned the wrong contract");
     require(result.at("rows_emitted") == 3,
             "rolling statistics emitted the wrong row count");
-    const auto &batch = access.emitted.at("sensorTimeseriesTable");
+    const auto &batch = access.emitted.at("sensor_timeseries_result");
     const auto signal_index = batch->schema()->GetFieldIndex("signal_id");
     const auto value_index = batch->schema()->GetFieldIndex("value_double");
     const auto signals = std::static_pointer_cast<arrow::StringArray>(batch->column(signal_index));
@@ -428,7 +428,7 @@ void test_sensor_timeseries_alignment() {
         make_row("temperature", "2026-11-19T12:00:03.000000Z", 25.8, "temp-2")});
 
     const auto parameters = Json{
-        {"_inputs", {{"sensorTimeseriesTable", {{"result_ref", "timeseries"}}}}},
+        {"_inputs", {{"sensor_timeseries_result", {{"result_ref", "timeseries"}}}}},
         {"reference_signal", "pH"},
         {"tolerance_seconds", 0.5}};
     const auto result = operations::detail::align_timeseries(access, parameters);
@@ -438,7 +438,7 @@ void test_sensor_timeseries_alignment() {
             "alignment emitted the wrong row count");
     require(result.at("matched_rows") == 3 && result.at("missing_rows") == 1,
             "alignment counted matches incorrectly");
-    const auto &batch = access.emitted.at("sensorAlignedTable");
+    const auto &batch = access.emitted.at("sensor_aligned_result");
     const auto status_index = batch->schema()->GetFieldIndex("alignment_status");
     const auto delta_index = batch->schema()->GetFieldIndex("time_delta_microseconds");
     const auto value_index = batch->schema()->GetFieldIndex("value_double");
@@ -477,7 +477,7 @@ void test_project_aligned_timeseries() {
           {"alignment_status", "missing"}, {"time_delta_microseconds", nullptr}}});
 
     const auto base_parameters = Json{
-        {"_inputs", {{"sensorAlignedTable", {{"result_ref", "aligned"}}}}}};
+        {"_inputs", {{"sensor_aligned_result", {{"result_ref", "aligned"}}}}}};
     auto reference_parameters = base_parameters;
     reference_parameters["time_axis"] = "reference";
     const auto reference_result =
@@ -485,7 +485,7 @@ void test_project_aligned_timeseries() {
     require(reference_result.at("rows_emitted") == 2 &&
                 reference_result.at("missing_rows") == 1,
             "aligned projection emitted incorrect reference-axis counts");
-    const auto &reference_batch = access.emitted.at("sensorTimeseriesTable");
+    const auto &reference_batch = access.emitted.at("sensor_timeseries_result");
     const auto reference_time_index = reference_batch->schema()->GetFieldIndex("event_time");
     const auto reference_times = std::static_pointer_cast<arrow::TimestampArray>(
         reference_batch->column(reference_time_index));
@@ -500,7 +500,7 @@ void test_project_aligned_timeseries() {
         operations::detail::project_aligned_timeseries(access, observed_parameters);
     require(observed_result.at("observed_axis_fallback_rows") == 1,
             "observed-axis projection did not count missing fallbacks");
-    const auto &observed_batch = access.emitted.at("sensorTimeseriesTable");
+    const auto &observed_batch = access.emitted.at("sensor_timeseries_result");
     const auto observed_times = std::static_pointer_cast<arrow::TimestampArray>(
         observed_batch->column(observed_batch->schema()->GetFieldIndex("event_time")));
     require(observed_times->Value(0) == 1767225600200000LL &&

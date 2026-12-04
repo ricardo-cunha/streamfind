@@ -126,19 +126,23 @@ try {
         rt_windows = @(@{ rtmin = 0; rtmax = 3400 })
     }
     $workflow = [ordered]@{
-        name = 'concurrent-find-features-components'
-        schema_version = 2
-        workflow_id = "concurrent-find-features-components-$WorkerIndex"
-        version = 1
+        metadata = @{
+            name = 'concurrent-find-features-components'
+            description = 'Run the StreamFind development workflow for test concurrent find features.'
+            schema_version = 3
+            workflow_id = "concurrent-find-features-components-$WorkerIndex"
+            version = 1
+            definition_revision = 1
+        }
         operations = @(
-            [ordered]@{ id = 1; operation = 'mass_spec.read_mass_spec_files'; parameters = [ordered]@{ source_paths = @($FixturePath) }; inputs = @{} }
-            [ordered]@{ id = 2; operation = 'mass_spec.find_features'; parameters = $parameters; inputs = @{} }
-            [ordered]@{ id = 3; operation = 'mass_spec.create_components'; parameters = [ordered]@{ rt_window = @(-2.5, 2.5); min_correlation = 0.85 }; inputs = @{} }
+            [ordered]@{ id = 1; operation = 'mass_spec.base.read_mass_spec_files'; parameters = [ordered]@{ source_paths = @($FixturePath) }; inputs = @{} }
+            [ordered]@{ id = 2; operation = 'mass_spec.nta.find_features'; parameters = $parameters; inputs = @{} }
+            [ordered]@{ id = 3; operation = 'mass_spec.nta.create_components'; parameters = [ordered]@{ rt_window = @(-2.5, 2.5); min_correlation = 0.85 }; inputs = @{} }
         )
         connections = @(
-            [ordered]@{ source_operation = 1; source_port = 'analysesTable'; target_operation = 2; target_port = 'analysesTable' }
-            [ordered]@{ source_operation = 1; source_port = 'spectraHeadersTable'; target_operation = 2; target_port = 'spectraHeadersTable' }
-            [ordered]@{ source_operation = 2; source_port = 'featuresTable'; target_operation = 3; target_port = 'featuresTable' }
+            [ordered]@{ source_operation = 1; source_port = 'analyses_result'; target_operation = 2; target_port = 'analyses_result' }
+            [ordered]@{ source_operation = 1; source_port = 'spectra_headers_result'; target_operation = 2; target_port = 'spectra_headers_result' }
+            [ordered]@{ source_operation = 2; source_port = 'features_result'; target_operation = 3; target_port = 'features_result' }
         )
     }
     if ($Scenario -eq 'Failed') {
@@ -187,8 +191,8 @@ try {
     $inventory = Invoke-ServiceJson ("/projects/$sessionId/results")
     $status = [string]$execution.state
     $featureRows = @($inventory.results | Where-Object {
-        (($null -ne $_.PSObject.Properties['contract_id']) -and $_.PSObject.Properties['contract_id'].Value -eq 'featuresTable') -or
-        (($null -ne $_.PSObject.Properties['output_port']) -and $_.PSObject.Properties['output_port'].Value -eq 'featuresTable')
+        (($null -ne $_.PSObject.Properties['contract_id']) -and $_.PSObject.Properties['contract_id'].Value -eq 'features_result') -or
+        (($null -ne $_.PSObject.Properties['output_port']) -and $_.PSObject.Properties['output_port'].Value -eq 'features_result')
     }).Count
 
     $progressValue = if ($execution.PSObject.Properties.Name -contains 'progress') { $execution.progress } else { '{}' }

@@ -58,7 +58,7 @@ namespace streamfind::mass_spec::nta::read_csv_suspect_targets
                                list("fragments_mz_pos"), list("fragments_intensity_pos"),
                                list("fragments_mz_neg"), list("fragments_intensity_neg")});
         }
-        output.emit(access, "suspectTargetsTable");
+        output.emit(access, "suspect_targets_result");
         return {{"rows", parsed.size()}, {"path", path}};
     }
 }

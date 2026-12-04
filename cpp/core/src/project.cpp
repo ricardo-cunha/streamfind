@@ -6,7 +6,6 @@
 #include "streamfind/project.hpp"
 #include "streamfind/fingerprint.hpp"
 #include "streamfind/project_table_store.hpp"
-#include "project_migration_v5.hpp"
 #include "project_schema.hpp"
 
 #include <algorithm>
@@ -196,30 +195,6 @@ namespace streamfind
 
 ;
 
-        bool has_column(duckdb_connection connection, const char *table, const char *column)
-        {
-            Statement statement = nullptr;
-            const std::string sql = "SELECT 1 FROM information_schema.columns WHERE table_name = ? AND column_name = ? LIMIT 1";
-            if (duckdb_prepare(connection, sql.c_str(), &statement) == DuckDBError)
-            {
-                if (statement)
-                    duckdb_destroy_prepare(&statement);
-                throw Error(ErrorCode::DatabaseError, "inspect schema");
-            }
-            StatementGuard guard(statement);
-            bind_text(statement, 1, table);
-            bind_text(statement, 2, column);
-            duckdb_result result{};
-            if (duckdb_execute_prepared(statement, &result) == DuckDBError)
-            {
-                const std::string message = db_error(result);
-                duckdb_destroy_result(&result);
-                throw Error(ErrorCode::DatabaseError, "inspect schema: " + message);
-            }
-            ResultGuard result_guard(result);
-            return duckdb_row_count(&result) != 0;
-        }
-
         idx_t project_row_count(duckdb_connection connection)
         {
             duckdb_result result{};
@@ -277,29 +252,6 @@ namespace streamfind
             query(connection,
                   "CREATE INDEX IF NOT EXISTS idx_result_cache_output_result ON RESULT_CACHE_OUTPUT (result_id)",
                   "index RESULT_CACHE_OUTPUT result");
-        }
-
-        void ensure_project_configuration(duckdb_connection connection)
-        {
-            query(connection,
-                  "CREATE TABLE IF NOT EXISTS PROJECT_CONFIGURATION (singleton BOOLEAN PRIMARY KEY DEFAULT TRUE, configuration_schema_version INTEGER NOT NULL, configuration_revision BIGINT NOT NULL, settings JSON NOT NULL)",
-                  "create PROJECT_CONFIGURATION table");
-            query(connection,
-                  "INSERT INTO PROJECT_CONFIGURATION (singleton, configuration_schema_version, configuration_revision, settings) "
-                  "SELECT TRUE, 2, 1, '{\"scheduler\":{\"enabled\":false,\"execution_mode\":\"detailed\",\"trigger\":{\"type\":\"interval\",\"seconds\":300}}}'::JSON "
-                  "WHERE NOT EXISTS (SELECT 1 FROM PROJECT_CONFIGURATION)",
-                  "initialize PROJECT_CONFIGURATION");
-            query(connection,
-                  "CREATE TABLE IF NOT EXISTS PROJECT_SCHEDULE_STATE (schedule_id VARCHAR PRIMARY KEY, generation BIGINT NOT NULL, definition JSON NOT NULL DEFAULT '{}', lifecycle VARCHAR NOT NULL, interval_anchor TIMESTAMP, next_due TIMESTAMP, retry_count INTEGER NOT NULL DEFAULT 0, active_occurrence_id VARCHAR, last_diagnostic VARCHAR, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-                  "create PROJECT_SCHEDULE_STATE table");
-            query(connection,
-                  "CREATE TABLE IF NOT EXISTS PROJECT_SCHEDULE_OCCURRENCE (schedule_id VARCHAR NOT NULL, generation BIGINT NOT NULL, occurrence_key VARCHAR NOT NULL, due_at TIMESTAMP NOT NULL, status VARCHAR NOT NULL, attempt INTEGER NOT NULL DEFAULT 0, active_launch_id VARCHAR, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (schedule_id, generation, occurrence_key))",
-                  "create PROJECT_SCHEDULE_OCCURRENCE table");
-            query(connection,
-                  "CREATE TABLE IF NOT EXISTS PROJECT_RUN_HISTORY (launch_id VARCHAR PRIMARY KEY, schedule_id VARCHAR, generation BIGINT, occurrence_key VARCHAR, attempt INTEGER NOT NULL DEFAULT 1, workflow_id VARCHAR NOT NULL, workflow_revision BIGINT NOT NULL, trigger_kind VARCHAR NOT NULL, execution_mode VARCHAR NOT NULL, started_at TIMESTAMP, finished_at TIMESTAMP, outcome VARCHAR NOT NULL, redacted_error VARCHAR, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-                  "create PROJECT_RUN_HISTORY table");
-            if (!has_column(connection, "PROJECT_SCHEDULE_STATE", "definition"))
-                query(connection, "ALTER TABLE PROJECT_SCHEDULE_STATE ADD COLUMN definition JSON NOT NULL DEFAULT '{}'", "migrate schedule definitions");
         }
 
         std::string sql_quote(const std::string &value)
@@ -438,6 +390,8 @@ namespace streamfind
                 return ParameterType::real;
             if (name == "boolean")
                 return ParameterType::boolean;
+            if (name == "json")
+                return ParameterType::object;
             if (name == "array")
                 return ParameterType::array;
             if (name == "object")
@@ -544,15 +498,12 @@ namespace streamfind
         return schema;
     }
 
-    bool table_contracts_compatible(std::string_view provided_contract,
-                                    std::string_view required_contract,
-                                    std::string_view provided_data_kind,
-                                    std::string_view required_data_kind) noexcept
+    bool table_contracts_compatible(std::string_view,
+                                    std::string_view,
+                                    std::string_view provided_type,
+                                    std::string_view required_type) noexcept
     {
-        if (provided_data_kind != "table" || required_data_kind != "table")
-            return false;
-        return provided_contract == required_contract || required_contract == "anyTable" ||
-               provided_contract == "anyTable";
+        return provided_type == "table" && required_type == "table";
     }
 
     std::size_t Table::row_count() const
@@ -1074,7 +1025,6 @@ namespace streamfind
         return {{"id", id},
                 {"semantic_contract", semantic_contract},
                 {"cardinality", cardinality},
-                {"data_kind", data_kind},
                 {"representations", representations},
                 {"optional", optional},
                 {"schema", schema}};
@@ -1088,7 +1038,6 @@ namespace streamfind
         port.id = value.at("id").get<std::string>();
         port.semantic_contract = value.value("semantic_contract", "");
         port.cardinality = value.value("cardinality", "one");
-        port.data_kind = value.value("data_kind", "");
         port.representations = value.value("representations", std::vector<std::string>{});
         port.optional = value.value("optional", false);
         port.schema = value.value("schema", Json::object());
@@ -1129,6 +1078,72 @@ namespace streamfind
                 {"output_ports", output_ports}};
     }
     Json Operation::resolve_parameters(const Json &value) const { return definition_.parameters.resolve_and_validate(value); }
+
+    static std::string canonical_table_type(const Json &column)
+    {
+        auto type = column.value("type", std::string{});
+        if (type == "number") return "real";
+        if (type == "json") return "object";
+        return type;
+    }
+
+    static bool table_column_matches(const Json &expected, const Json &actual)
+    {
+        if (canonical_table_type(expected) != canonical_table_type(actual)) return false;
+        if (expected.contains("x-streamfind-nullable") &&
+            !expected.at("x-streamfind-nullable").get<bool>() &&
+            actual.value("nullable", true))
+            return false;
+        if (expected.contains("items"))
+            return actual.contains("items") && table_column_matches(expected.at("items"), actual.at("items"));
+        return true;
+    }
+
+    static void validate_connected_table(OperationExecutionContext &context, const std::string &operation,
+                                         const std::string &instance, const std::string &port,
+                                         const Json &input, const Json &expected_schema)
+    {
+        if (!input.is_object())
+            throw Error(ErrorCode::WorkflowValidation, operation + "." + port + " requires a result table reference");
+        auto id = input.value("$result_ref", input.value("result_id", std::string{}));
+        if (id.empty()) {
+            const auto reference = input.value("result_ref", input.value("payload_ref", std::string{}));
+            if (reference.starts_with("result:")) id = reference.substr(7);
+        }
+        const auto label = operation + "." + port + " (result " + id + ")";
+        if (id.empty()) throw Error(ErrorCode::WorkflowValidation, label + " requires a result table ID");
+        const auto descriptor = data_proxy::Envelope::from_json(context.request_data(data_proxy::request(
+            "validate-table-" + port, context.data_proxy_session_id(), context.data_proxy_run_id(), {}, instance, {},
+            Json{{"method", "describe_result"}, {"result_id", id}})));
+        if (!descriptor.error_code.empty())
+            throw Error(ErrorCode::WorkflowValidation, label + ": " + descriptor.error_message);
+        if (descriptor.payload.value("kind", "") != "table" ||
+            descriptor.payload.value("format", "") != "arrow-ipc-file")
+            throw Error(ErrorCode::WorkflowValidation, label + " requires an Arrow table");
+        const auto expected = expected_schema.value("properties", Json::object());
+        const auto actual = descriptor.payload.value("schema", Json::array());
+        if (!actual.is_array())
+            throw Error(ErrorCode::WorkflowValidation, label + " has an invalid table schema");
+        for (const auto &[name, property] : expected.items()) {
+            const auto field = std::find_if(actual.begin(), actual.end(), [&](const Json &column) {
+                return column.value("name", "") == name;
+            });
+            const auto expected_column = property.is_object() &&
+                property.value("type", std::string{}) == "array" && property.contains("items")
+                ? property.at("items") : property;
+            if (field == actual.end()) {
+                if (!expected_column.value("x-streamfind-required", true)) continue;
+                throw Error(ErrorCode::WorkflowValidation, label + " is missing column " + name);
+            }
+            if (expected_column.value("x-streamfind-nullable", true) == false && field->value("nullable", true))
+                throw Error(ErrorCode::WorkflowValidation, label + " requires non-nullable column " + name);
+            if (!table_column_matches(expected_column, *field))
+                throw Error(ErrorCode::WorkflowValidation, label + " has an incompatible type for column " + name +
+                            " (expected " + canonical_table_type(expected_column) +
+                            ", got " + canonical_table_type(*field) + ")");
+        }
+    }
+
     Json Operation::run_context(OperationExecutionContext &context, const Json &value,
                                 const std::string &operation_instance,
                                 const Json &inputs) const
@@ -1145,6 +1160,18 @@ namespace streamfind
             }
             const auto resolved = resolve_parameters(parameter_values);
             if (validator_) validator_(resolved);
+            for (const auto &port : definition_.input_ports) {
+                if (port.schema.value("type", "") == "table" && inputs.contains(port.id))
+                    validate_connected_table(context, definition_.id, operation_instance, port.id,
+                                             inputs.at(port.id), port.schema);
+            }
+            for (const auto &parameter : definition_.parameters.definitions) {
+                const auto input = resolved.find(parameter.name);
+                if (parameter.type.kind == ParameterType::table && input != resolved.end() &&
+                    input->is_object() && input->contains("$result_ref"))
+                    validate_connected_table(context, definition_.id, operation_instance,
+                                             "parameter:" + parameter.name, *input, parameter.table_input_schema);
+            }
             auto result = executor_(context, resolved, operation_instance, inputs);
 
             const auto emitted_reference = [&](const std::string &port_id,
@@ -1159,7 +1186,7 @@ namespace streamfind
             for (const auto &port : definition_.output_ports) {
                 if (port.semantic_contract.empty() || port.optional) continue;
                 const auto *emitted = emitted_reference(port.id, port.semantic_contract);
-                if (port.data_kind == "table") {
+                if (port.schema.value("type", "") == "table") {
                     if (emitted == nullptr ||
                         (!emitted->contains("result_id") && !emitted->contains("payload_ref")))
                         throw Error(ErrorCode::MethodExecution,
@@ -1167,7 +1194,7 @@ namespace streamfind
                     continue;
                 }
                 if (emitted != nullptr) continue;
-                Json payload = port.semantic_contract == "operationSuccessSignal" ? Json(true) : result;
+                Json payload = port.semantic_contract == "operation_success_signal" ? Json(true) : result;
                 if (result.is_object()) {
                     if (result.contains(port.id)) payload = result.at(port.id);
                     else if (result.contains(port.semantic_contract)) payload = result.at(port.semantic_contract);
@@ -1248,10 +1275,15 @@ namespace streamfind
             value.at("operation").get<std::string>().empty())
             throw Error(ErrorCode::WorkflowValidation,
                         "Workflow operation requires an id and non-empty operation");
+        for (auto item = value.begin(); item != value.end(); ++item)
+            if (item.key() != "id" && item.key() != "operation" && item.key() != "parameters" && item.key() != "inputs" && item.key() != "position")
+                throw Error(ErrorCode::WorkflowValidation, "Unknown workflow operation field: " + item.key());
         WorkflowOperation output;
         output.id = workflow_instance_id(value.at("id"), "Workflow operation id");
         output.operation = value.at("operation").get<std::string>();
-        output.parameters = ParameterValues::from_json(value.value("parameters", Json::object()));
+        if (!value.contains("parameters") || !value.at("parameters").is_object())
+            throw Error(ErrorCode::WorkflowValidation, "Workflow operation parameters must be an object: " + output.id);
+        output.parameters = ParameterValues::from_json(value.at("parameters"));
         output.inputs = value.value("inputs", Json::object());
         if (!output.inputs.is_object())
             throw Error(ErrorCode::WorkflowValidation,
@@ -1260,10 +1292,10 @@ namespace streamfind
         if (!output.position.is_object())
             throw Error(ErrorCode::WorkflowValidation,
                         "Workflow operation position must be an object: " + output.id);
-        for (const auto &coordinate : {"x", "y"})
-            if (output.position.contains(coordinate) && !output.position.at(coordinate).is_number())
-                throw Error(ErrorCode::WorkflowValidation,
-                            "Workflow operation position coordinate must be numeric: " + output.id);
+        if (!output.position.empty() &&
+            (output.position.size() != 2 || !output.position.contains("x") || !output.position.contains("y") ||
+             !output.position.at("x").is_number() || !output.position.at("y").is_number()))
+            throw Error(ErrorCode::WorkflowValidation, "Workflow operation position requires numeric x and y: " + output.id);
         return output;
     }
 
@@ -1290,6 +1322,9 @@ namespace streamfind
             !value.contains("target_port") || !value.at("target_port").is_string())
             throw Error(ErrorCode::WorkflowValidation,
                         "Workflow connection requires source and target operation ids and ports");
+        for (auto item = value.begin(); item != value.end(); ++item)
+            if (item.key() != "source_operation" && item.key() != "source_port" && item.key() != "target_operation" && item.key() != "target_port")
+                throw Error(ErrorCode::WorkflowValidation, "Unknown workflow connection field: " + item.key());
         WorkflowConnection output{
             workflow_instance_id(value.at("source_operation"), "Workflow connection source operation id"),
             value.at("source_port").get<std::string>(),
@@ -1302,11 +1337,14 @@ namespace streamfind
     }
 
 
-    void Workflow::validate(const OperationRegistry &registry) const
+    void Workflow::validate(const OperationRegistry &registry, bool require_connected_inputs) const
     {
-        if (schema_version != 2)
+        if (schema_version != 3)
             throw Error(ErrorCode::SchemaMismatch,
                         "Unsupported workflow schema version: " + std::to_string(schema_version));
+        if (workflow_id.empty() || version < 1 || definition_revision < 1)
+            throw Error(ErrorCode::WorkflowValidation,
+                        "Workflow metadata requires workflow_id and positive version and definition_revision values");
         if (!metadata.is_object())
             throw Error(ErrorCode::WorkflowValidation, "Workflow metadata must be an object");
         const auto require_metadata_text = [&](const char *key) {
@@ -1392,12 +1430,18 @@ namespace streamfind
             if (input_port != target->second->input_ports.end() &&
                 !table_contracts_compatible(source_port->semantic_contract,
                                             input_port->semantic_contract,
-                                            source_port->data_kind,
-                                            input_port->data_kind))
+                                            source_port->schema.value("type", ""),
+                                            input_port->schema.value("type", "")))
                 throw Error(ErrorCode::WorkflowValidation,
                             "Workflow connection has incompatible contracts: " + connection.source_port +
                             " -> " + connection.target_port);
-            if (parameter_binding && !target_parameter->semantic_contract.empty() &&
+            if (parameter_binding && target_parameter->type.kind == ParameterType::table &&
+                source_port->schema.value("type", "") != "table")
+                throw Error(ErrorCode::WorkflowValidation,
+                            "Workflow table parameter requires a table: " + connection.source_port +
+                            " -> " + connection.target_port);
+            if (parameter_binding && target_parameter->type.kind != ParameterType::table &&
+                !target_parameter->semantic_contract.empty() &&
                 source_port->semantic_contract != target_parameter->semantic_contract)
                 throw Error(ErrorCode::WorkflowValidation,
                             "Workflow connection has incompatible contracts: " + connection.source_port +
@@ -1407,7 +1451,7 @@ namespace streamfind
         }
         for (const auto &[operation_id, definition] : definitions)
             for (const auto &port : definition->input_ports)
-                if (!port.optional && !connected_inputs[operation_id].contains(port.id))
+                if (require_connected_inputs && !port.optional && !connected_inputs[operation_id].contains(port.id))
                     throw Error(ErrorCode::WorkflowValidation,
                                 "Required workflow input is not connected: " + operation_id + "." + port.id);
         std::vector<std::string> ready;
@@ -1425,10 +1469,12 @@ namespace streamfind
 
     Json Workflow::to_json() const
     {
-        Json output = {{"schema_version", schema_version}, {"workflow_id", workflow_id},
-                       {"name", name}, {"version", version},
-                       {"definition_revision", definition_revision},
-                       {"metadata", metadata},
+        Json serialized_metadata = metadata;
+        serialized_metadata["schema_version"] = schema_version;
+        serialized_metadata["workflow_id"] = workflow_id;
+        serialized_metadata["version"] = version;
+        serialized_metadata["definition_revision"] = definition_revision;
+        Json output = {{"metadata", std::move(serialized_metadata)},
                        {"operations", Json::array()}, {"connections", Json::array()}};
         for (const auto &operation : operations)
             output["operations"].push_back(operation.to_json());
@@ -1446,32 +1492,53 @@ namespace streamfind
         Workflow workflow;
         if (!value.is_object())
             throw Error(ErrorCode::WorkflowValidation, "Workflow must be an operation graph object");
-        if (value.contains("steps"))
-            throw Error(ErrorCode::WorkflowValidation, "Legacy workflow steps are not supported; use operations and connections");
-        workflow.name = value.value("name", "");
-        if (!value.contains("schema_version") || !value.at("schema_version").is_number_integer() ||
-            value.at("schema_version").get<int>() != 2)
-            throw Error(ErrorCode::SchemaMismatch, "Workflow requires schema_version 2");
-        workflow.schema_version = value.at("schema_version").get<int>();
-        workflow.workflow_id = value.value("workflow_id", "");
-        if (value.contains("version") && !value.at("version").is_number_integer())
-            throw Error(ErrorCode::SchemaMismatch, "Workflow version must be an integer");
-        workflow.version = value.value("version", 1);
-        if (value.contains("definition_revision") && !value.at("definition_revision").is_number_integer())
-            throw Error(ErrorCode::SchemaMismatch, "Workflow definition_revision must be an integer");
-        workflow.definition_revision = value.value("definition_revision", workflow.version);
+        for (auto item = value.begin(); item != value.end(); ++item)
+            if (item.key() != "metadata" && item.key() != "operations" && item.key() != "connections")
+                throw Error(ErrorCode::SchemaMismatch,
+                            "Workflow root field must be metadata, operations, or connections: " + item.key());
+        if (!value.contains("metadata") || !value.at("metadata").is_object())
+            throw Error(ErrorCode::WorkflowValidation, "Workflow metadata must be an object");
+        workflow.metadata = value.at("metadata");
+        const auto require_integer = [&](const char *key) {
+            const auto field = workflow.metadata.find(key);
+            if (field == workflow.metadata.end() || !field->is_number_integer())
+                throw Error(ErrorCode::SchemaMismatch,
+                            std::string("Workflow metadata requires integer ") + key);
+        };
+        require_integer("schema_version");
+        require_integer("version");
+        require_integer("definition_revision");
+        const auto workflow_id = workflow.metadata.find("workflow_id");
+        if (workflow_id == workflow.metadata.end() || !workflow_id->is_string() ||
+            workflow_id->get<std::string>().empty())
+            throw Error(ErrorCode::SchemaMismatch,
+                        "Workflow metadata requires a non-empty workflow_id");
+        if (workflow.metadata.at("schema_version").get<int>() != 3)
+            throw Error(ErrorCode::SchemaMismatch, "Workflow requires metadata.schema_version 3");
+        workflow.schema_version = workflow.metadata.at("schema_version").get<int>();
+        workflow.workflow_id = workflow_id->get<std::string>();
+        workflow.version = workflow.metadata.at("version").get<int>();
+        workflow.definition_revision = workflow.metadata.at("definition_revision").get<int>();
+        for (const auto *key : {"schema_version", "workflow_id", "version", "definition_revision"})
+            workflow.metadata.erase(key);
+        if (workflow.version < 1)
+            throw Error(ErrorCode::SchemaMismatch, "Workflow version must be a positive integer");
         if (workflow.definition_revision < 1)
             throw Error(ErrorCode::SchemaMismatch, "Workflow definition_revision must be a positive integer");
-        if (value.contains("metadata") && !value.at("metadata").is_object())
-            throw Error(ErrorCode::WorkflowValidation, "Workflow metadata must be an object");
-        workflow.metadata = value.value("metadata", Json::object());
-        if (!workflow.metadata.contains("name")) workflow.metadata["name"] = "Untitled workflow";
-        if (!workflow.metadata.contains("description"))
-            workflow.metadata["description"] = "Describe the purpose of this workflow.";
+        if (!workflow.metadata.contains("name") || !workflow.metadata.at("name").is_string() ||
+            workflow.metadata.at("name").get<std::string>().empty())
+            throw Error(ErrorCode::WorkflowValidation, "Workflow metadata requires a non-empty name");
+        if (!workflow.metadata.contains("description") || !workflow.metadata.at("description").is_string() ||
+            workflow.metadata.at("description").get<std::string>().empty())
+            throw Error(ErrorCode::WorkflowValidation, "Workflow metadata requires a non-empty description");
 
-        for (const auto &item : value.value("operations", Json::array()))
+        if (!value.contains("operations") || !value.at("operations").is_array())
+            throw Error(ErrorCode::WorkflowValidation, "Workflow operations must be an array");
+        for (const auto &item : value.at("operations"))
             workflow.operations.push_back(WorkflowOperation::from_json(item));
-        for (const auto &item : value.value("connections", Json::array()))
+        if (!value.contains("connections") || !value.at("connections").is_array())
+            throw Error(ErrorCode::WorkflowValidation, "Workflow connections must be an array");
+        for (const auto &item : value.at("connections"))
             workflow.connections.push_back(WorkflowConnection::from_json(item));
         return workflow;
     }
@@ -1605,13 +1672,13 @@ namespace streamfind
                 throw Error(ErrorCode::ProjectAlreadyExists,
                     "refusing to create a StreamFind project in a DuckDB file that already contains objects");
             create_schema(connection.get());
+            query(connection.get(),
+                "INSERT INTO PROJECT_CONFIGURATION (singleton, configuration_schema_version, configuration_revision, settings) "
+                "VALUES (TRUE, 2, 1, '{\"scheduler\":{\"enabled\":false,\"execution_mode\":\"detailed\",\"trigger\":{\"type\":\"interval\",\"seconds\":300}}}'::JSON)",
+                "initialize PROJECT_CONFIGURATION");
         } else {
-            detail::migrate_project_schema_v5_to_v6(connection.get());
-            detail::validate_project_schema(connection.get(), false);
-        }
-        ensure_project_configuration(connection.get());
-        if (!creating)
             detail::validate_project_schema(connection.get());
+        }
         const idx_t existing_projects = project_row_count(connection.get());
         if (!creating && existing_projects != 1)
             throw Error(ErrorCode::SchemaMismatch, "project database must contain exactly one PROJECT row");
@@ -1621,11 +1688,15 @@ namespace streamfind
         {
             const auto workflow_metadata = options.workflow_metadata.is_null()
                 ? Json::object() : options.workflow_metadata;
-            Json initial_workflow = {{"schema_version", 2},
-                                     {"workflow_id", "workflow"},
-                                     {"name", "Workflow"},
-                                     {"version", 1},
-                                     {"metadata", workflow_metadata},
+            Json initial_metadata = workflow_metadata;
+            if (!initial_metadata.contains("name")) initial_metadata["name"] = "Untitled workflow";
+            if (!initial_metadata.contains("description"))
+                initial_metadata["description"] = "Describe the purpose of this workflow.";
+            initial_metadata["schema_version"] = 3;
+            initial_metadata["workflow_id"] = "workflow";
+            initial_metadata["version"] = 1;
+            initial_metadata["definition_revision"] = 1;
+            Json initial_workflow = {{"metadata", std::move(initial_metadata)},
                                      {"operations", Json::array()}, {"connections", Json::array()}};
             initial_workflow = Workflow::from_json(initial_workflow).to_json();
             const auto result_store_id = options.result_store_id.empty()
@@ -1834,7 +1905,7 @@ namespace streamfind
                     : existing->value("schedule_id", std::string{"project-scheduler"});
                 Json internal_schedule{
                     {"id", schedule_id},
-                    {"workflow_id", workflow.value("workflow_id", std::string{})},
+                    {"workflow_id", workflow.value("metadata", Json::object()).value("workflow_id", std::string{})},
                     {"enabled", scheduler.at("enabled")},
                     {"execution_mode", scheduler.at("execution_mode")},
                     {"trigger", scheduler.at("trigger")}};
@@ -2095,7 +2166,7 @@ namespace streamfind
 
     void Project::set_workflow(Workflow workflow_value)
     {
-        if (workflow_value.schema_version != 2)
+        if (workflow_value.schema_version != 3)
             throw Error(ErrorCode::SchemaMismatch, "Unsupported workflow schema version");
         const auto execution = query_json("SELECT status FROM WORKFLOW_EXECUTION LIMIT 1");
         if (!execution.empty())
@@ -2113,10 +2184,11 @@ namespace streamfind
         impl_->workflow = workflow_value;
     }
 
-    void Project::set_workflow(Workflow workflow_value, const OperationRegistry &registry)
+    void Project::set_workflow(Workflow workflow_value, const OperationRegistry &registry,
+                               bool require_connected_inputs)
     {
         const auto previous_workflow = get_workflow();
-        workflow_value.validate(registry);
+        workflow_value.validate(registry, require_connected_inputs);
         const auto execution = query_json("SELECT status FROM WORKFLOW_EXECUTION LIMIT 1");
         if (!execution.empty())
         {
@@ -2793,7 +2865,7 @@ namespace streamfind
                     break;
                 const auto contract = artifact.value("contract_id", "");
                 const bool port_matches = contract == connection.source_port ||
-                    contract == "anyTable" ||
+                    contract == "table" ||
                     (contract.size() > connection.source_port.size() + 1 &&
                      contract.ends_with("#" + connection.source_port));
                 if (artifact.value("producer_instance", "") == connection.source_operation &&
@@ -2938,9 +3010,12 @@ namespace streamfind
             }
             const auto resolved_parameters = executor->resolve_parameters(effective_parameters);
             const auto parameter_hash = fingerprint::hash(fingerprint::canonical_json(resolved_parameters));
-            const auto cache_key = fingerprint::operation(operation.operation, operation.id, executor->definition().version,
-                                                          resolved_parameters, inputs);
+            const auto cache_key = executor->definition().cacheable
+                ? fingerprint::operation(operation.operation, operation.id, executor->definition().version,
+                                         resolved_parameters, inputs)
+                : std::string{};
             const auto cached_artifacts = [&]() {
+                if (cache_key.empty()) return Json::array();
                 ResultCacheLookup cache_lookup;
                 {
                     std::lock_guard lock(impl_->mutex);
@@ -3045,7 +3120,7 @@ namespace streamfind
             }
             const auto result = runner(operation.operation, effective_parameters, operation.id,
                                        inputs, cache_key, outgoing[operation_id].empty());
-            if (result.contains("emitted_results") && result.at("emitted_results").is_object()) {
+            if (!cache_key.empty() && result.contains("emitted_results") && result.at("emitted_results").is_object()) {
                 bool complete_outputs = true;
                 for (const auto &port : executor->definition().output_ports) {
                     if (port.optional) continue;
@@ -3294,7 +3369,7 @@ namespace streamfind
                     const auto workflow = project_rows.empty() ? Json::object() :
                         Json::parse(project_rows.front().at("workflow").get<std::string>());
                     desired_definition = Json{{"id", schedule_id},
-                        {"workflow_id", workflow.value("workflow_id", std::string{})},
+                        {"workflow_id", workflow.value("metadata", Json::object()).value("workflow_id", std::string{})},
                         {"execution_mode", scheduler.value("execution_mode", std::string{"detailed"})},
                         {"trigger", scheduler.value("trigger", Json::object())}};
                     if (scheduler.contains("retry_policy"))
@@ -3359,10 +3434,11 @@ namespace streamfind
     Json WorkflowExecutionManager::create(const Json &request)
     {
         const auto workflow = project_->get_workflow().to_json();
-        const auto revision = request.value("workflow_revision", workflow.value("version", 0));
+        const auto workflow_metadata = workflow.value("metadata", Json::object());
+        const auto revision = request.value("workflow_revision", workflow_metadata.value("version", 0));
         const auto definition_revision = request.value("definition_revision",
-            workflow.value("definition_revision", revision));
-        const auto workflow_id = request.value("workflow_id", workflow.value("workflow_id", std::string{}));
+            workflow_metadata.value("definition_revision", revision));
+        const auto workflow_id = request.value("workflow_id", workflow_metadata.value("workflow_id", std::string{}));
         auto progress = request.value("progress", Json::object());
         if (!progress.is_object()) progress = Json::object();
         const auto requested_launch_id = request.value("launch_id", std::string{});

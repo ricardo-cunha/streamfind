@@ -10,6 +10,8 @@ export function defaultParameters(capability: BackendCapability): Record<string,
           ? parameter.schema.default
           : parameter.schema.type === 'array' || parameter.schema.type === 'table'
             ? []
+            : parameter.schema.type === 'json'
+              ? {}
             : parameter.schema.type === 'boolean'
               ? false
               : ['integer', 'number', 'real', 'float', 'double'].includes(String(parameter.schema.type))
@@ -57,9 +59,9 @@ export function isSimplePathParameter(parameter: CapabilityParameter): boolean {
 }
 
 export function isFileListParameter(parameter: CapabilityParameter): boolean {
-  if (parameter.schema.type !== 'array' || parameter.schema.items?.type !== 'object') return false;
+  if (parameter.schema.type !== 'array' || !['object', 'json'].includes(String(parameter.schema.items?.type))) return false;
   if (parameter.extensions?.length || parameter.path_kind) return true;
-  const properties = parameter.schema.items.properties;
+  const properties = parameter.schema.items?.properties;
   return Boolean(
     properties &&
     Object.values(properties).some(
@@ -79,6 +81,7 @@ export function isTableParameter(parameter: CapabilityParameter): boolean {
 export function isJsonParameter(parameter: CapabilityParameter): boolean {
   return (
     parameter.schema.type === 'table' ||
+    parameter.schema.type === 'json' ||
     parameter.schema.type === 'object' ||
     (parameter.schema.type === 'array' && !isFileListParameter(parameter))
   );
@@ -284,7 +287,7 @@ export function validateJsonValue(value: unknown, schema: JsonSchema, path = 'va
       }
       return null;
     }
-    if (type === 'object') {
+    if (type === 'object' || (type === 'json' && schema.properties)) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) return `${path} must be an object.`;
       const object = value as Record<string, unknown>;
       for (const required of schema.required || []) {

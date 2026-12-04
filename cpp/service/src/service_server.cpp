@@ -3,6 +3,7 @@
 #include "streamfind/service/workflow_demo_discovery.hpp"
 #include "streamfind/project_layout.hpp"
 #include "streamfind/plugin_configuration.hpp"
+#include "streamfind/sdk/semantic_resources.hpp"
 #include "streamfind/core/vendors/openbabel.hpp"
 #include "fixedEnvelopes.h"
 #include "element_tables.h"
@@ -15,6 +16,7 @@
 #include <cmath>
 #include <cstring>
 #include <cwchar>
+#include <cstdlib>
 #include <filesystem>
 #include <functional>
 #include <fstream>
@@ -764,22 +766,55 @@ ServiceServer::~ServiceServer() { stop();
 #endif
 }
 
+static void resolve_demo_paths(Json &value, const std::filesystem::path &demo_directory,
+                               const std::filesystem::path &data_directory) {
+    if (value.is_array()) {
+        for (auto &item : value) resolve_demo_paths(item, demo_directory, data_directory);
+    } else if (value.is_string()) {
+        const auto text = value.get<std::string>();
+        const std::filesystem::path *root = nullptr;
+        std::string_view relative;
+        if (text.starts_with("example-data:")) {
+            root = &data_directory;
+            relative = std::string_view(text).substr(13);
+        } else if (text.starts_with("demo-resource:")) {
+            root = &demo_directory;
+            relative = std::string_view(text).substr(14);
+        }
+        if (root == nullptr) return;
+        const auto path = std::filesystem::u8path(relative);
+        if (path.empty() || path.has_root_path() ||
+            std::find(path.begin(), path.end(), std::filesystem::path("..")) != path.end())
+            throw std::invalid_argument("Invalid workflow demo resource path");
+        const auto resolved = std::filesystem::absolute(*root / path).generic_u8string();
+        value = std::string(resolved.begin(), resolved.end());
+    }
+}
+
 Json ServiceServer::workflow_demos() const {
     Json workflows = Json::array();
     auto files = detail::workflow_demo_files(application_root_.parent_path());
     if (files.empty() && runtime_root_ != application_root_.parent_path())
         files = detail::workflow_demo_files(runtime_root_);
+    const auto *configured_data = std::getenv("STREAMFIND_EXAMPLE_DATA_ROOT");
+    const auto data_directory = configured_data && *configured_data
+        ? std::filesystem::u8path(configured_data)
+        : sdk::streamfind_home() / "streamfind.data" / "data";
     for (const auto &file : files) {
         try {
-            const auto document = Json::parse(detail::read_text_file(file));
-            const auto workflow = document.contains("workflow") ? document.at("workflow") : document;
-            auto parsed = Workflow::from_json(workflow);
+            auto document = Json::parse(detail::read_text_file(file));
+            for (auto &operation : document.at("operations"))
+                for (auto &[key, value] : operation.at("parameters").items()) {
+                    (void)key;
+                    resolve_demo_paths(value, file.parent_path(), data_directory);
+                }
+            auto parsed = Workflow::from_json(document);
             parsed.validate(operations_);
-            Json metadata = document.value("metadata", Json::object());
-            const auto id = metadata.value("id", file.stem().string());
+            Json metadata = parsed.metadata;
+            const auto id = parsed.workflow_id.empty() ? file.stem().string() : parsed.workflow_id;
             workflows.push_back({
                 {"id", id},
-                {"name", metadata.value("name", parsed.name.empty() ? id : parsed.name)},
+                {"name", metadata.value("name", parsed.metadata.value("name", id))},
                 {"description", metadata.value("description", "Workflow demonstration")},
                 {"use_case", metadata.value("use_case", "")},
                 {"plugin", metadata.value("plugin", "")},
@@ -1233,16 +1268,17 @@ void ServiceServer::handle_client(std::intptr_t socket) {
                 const auto result = projects_.clear_node_results(session_id, request.value("producer_instance", std::string{}));
                 publish_project_updated(session_id);
                 detail::send_http(socket, 200, result);
-            } else if (method == "POST" && path.rfind("/projects/", 0) == 0 && path.ends_with("/workflow") && !path.ends_with("/workflow/state")) {
+            } else if (method == "POST" && route.rfind("/projects/", 0) == 0 && route.ends_with("/workflow") && !route.ends_with("/workflow/state")) {
                 const auto prefix = std::string("/projects/");
                 const auto suffix = std::string("/workflow");
-                const auto session_id = detail::percent_decode(path.substr(prefix.size(), path.size() - prefix.size() - suffix.size()));
-                const auto saved = projects_.save_workflow(session_id, Json::parse(body));
+                const auto session_id = detail::percent_decode(route.substr(prefix.size(), route.size() - prefix.size() - suffix.size()));
+                const auto saved = projects_.save_workflow(session_id, Json::parse(body),
+                    query_value("require_connected_inputs") != "false");
                 const auto workflow = saved.value("workflow", Json::object());
                 events_.publish(Json{{"type", "workflow.definition_changed"},
                                      {"project", session_id},
-                                     {"payload", Json{{"workflow_revision", workflow.value("version", 0)},
-                                                       {"definition_revision", workflow.value("definition_revision", 0)},
+                                     {"payload", Json{{"workflow_revision", workflow.value("metadata", Json::object()).value("version", 0)},
+                                                       {"definition_revision", workflow.value("metadata", Json::object()).value("definition_revision", 0)},
                                                        {"workflow", workflow}}}});
                 detail::send_http(socket, 200, saved);
             } else if (method == "GET" && path.rfind("/projects/", 0) == 0 && path.ends_with("/workflow/state")) {

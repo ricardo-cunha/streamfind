@@ -14,9 +14,9 @@ SMF evidence remains limited to the observed supplied layout.
 
 Implement native C++ ingestion and processing of Raman and infrared spectra,
 including spectra acquired over time and spectra with spatial dimensions.
-The first executable entry point will be `raman.read_raman_files`, replacing
+The first executable entry point will be `raman.base.read_raman_files`, replacing
 `raman.add_analyses` and its semantic resource `sfram:ramanAddAnalyses` atomically.
-Use `sfram:readRamanFiles` for the new declaration. Do not retain an alias,
+Use `sfram:read_raman_files` for the new declaration. Do not retain an alias,
 forwarder, old execution path, or automatic workflow migration.
 
 Keep the plugin ID and operation prefix `raman`; represent Raman versus IR as
@@ -284,7 +284,7 @@ the caller explicitly requests a spatial/channel reduction.
 
 ## 5. Entry operation and persisted contracts
 
-### 5.1 `raman.read_raman_files`
+### 5.1 `raman.base.read_raman_files`
 
 The operation has `sf:projectEntry true`, no required input ports, and a
 required non-empty `source_paths` array of explicit file paths, like the
@@ -325,17 +325,17 @@ indexed access for standalone readers and future bounded inspection.
 ### 5.2 Proposed first-generation table contracts
 
 Declare every column, type, nullability, and relationship in Raman-owned
-`semantic/artifacts.ttl` and `semantic/columns.ttl`; the following is the schema
+`semantic/results.ttl` and `semantic/columns.ttl`; the following is the schema
 design to implement, not a substitute for those declarations.
 
 | Port / contract | Grain and principal columns |
 | --- | --- |
-| `analysesTable` / `RAMAN_ANALYSES` | One logical analysis: `analysis_id`, display `analysis`, `analysis_index`, `technique`, `acquisition_kind`, nullable `replicate`, `blank`, `reference`, `concentration`, `number_spectra`, `has_time`, `has_spatial_coordinates`, nullable `start_time_seconds`, `end_time_seconds`, `created_at`. |
+| `analyses_table` / `RAMAN_ANALYSES` | One logical analysis: `analysis_id`, display `analysis`, `analysis_index`, `technique`, `acquisition_kind`, nullable `replicate`, `blank`, `reference`, `concentration`, `number_spectra`, `has_time`, `has_spatial_coordinates`, nullable `start_time_seconds`, `end_time_seconds`, `created_at`. |
 | `sourceRecordsTable` / `RAMAN_SOURCE_RECORDS` | One physical file/record association: `source_id`, `file_path`, `format`, `format_version`, `reader_version`, `source_fingerprint`, `record_id`, nullable `parent_record_id`, `record_kind`, `record_role`, `caption`, nullable `analysis_id`, `supported`, `diagnostic`. Non-spectral records can have no analysis ID. |
-| `spectraHeadersTable` / `RAMAN_SPECTRA_HEADERS` | One spectrum: `analysis_id`, `spectrum_id`, `index`, `source_id`, `record_id`, `source_frame_index`, nullable `channel_id`, `array_length`, `axis_kind`, `axis_unit`, `axis_order`, `source_axis_kind`, `source_axis_unit`, `signal_kind`, `signal_unit`, nullable `excitation_wavelength_nm`, `exposure_seconds`, `time_seconds`, `time_kind`, `time_origin`, `timing_source`, `axis_min`, `axis_max`, `calibration_id`. |
-| `spectraTable` / `RAMAN_SPECTRA` | One point: `analysis_id`, `spectrum_id`, `point_index`, `source_point_index`, `source_spectral_coordinate`, `spectral_coordinate`, `intensity`, `validity`. Double-valued coordinates/signals; missing measurements are null with an explicit validity reason. Preserve the source coordinate alongside any calibrated coordinate. |
+| `spectra_headers_table` / `RAMAN_SPECTRA_HEADERS` | One spectrum: `analysis_id`, `spectrum_id`, `index`, `source_id`, `record_id`, `source_frame_index`, nullable `channel_id`, `array_length`, `axis_kind`, `axis_unit`, `axis_order`, `source_axis_kind`, `source_axis_unit`, `signal_kind`, `signal_unit`, nullable `excitation_wavelength_nm`, `exposure_seconds`, `time_seconds`, `time_kind`, `time_origin`, `timing_source`, `axis_min`, `axis_max`, `calibration_id`. |
+| `spectra_table` / `RAMAN_SPECTRA` | One point: `analysis_id`, `spectrum_id`, `point_index`, `source_point_index`, `source_spectral_coordinate`, `spectral_coordinate`, `intensity`, `validity`. Double-valued coordinates/signals; missing measurements are null with an explicit validity reason. Preserve the source coordinate alongside any calibrated coordinate. |
 | `spectrumCoordinatesTable` / `RAMAN_SPECTRUM_COORDINATES` | One additional coordinate per spectrum/dimension: `analysis_id`, `spectrum_id`, `dimension_id`, `dimension_kind`, `coordinate_index`, nullable `coordinate_value`, `coordinate_unit`, `coordinate_origin`, `value_source`. Covers spatial/detector axes without fixing a dense shape. Time is authoritative in the headers, not duplicated here. |
-| `sourceMetadataTable` / `RAMAN_SOURCE_METADATA` | One metadata occurrence: `source_id`, `record_id`, nullable `spectrum_id`, `metadata_path`, `occurrence`, `value_type`, `value`, nullable `unit`, `origin`. Preserves repeated keys, raw units, calibration coefficients, source time values, and uninterpreted metadata. |
+| `source_metadata_table` / `RAMAN_SOURCE_METADATA` | One metadata occurrence: `source_id`, `record_id`, nullable `spectrum_id`, `metadata_path`, `occurrence`, `value_type`, `value`, nullable `unit`, `origin`. Preserves repeated keys, raw units, calibration coefficients, source time values, and uninterpreted metadata. |
 
 All IDs are strings except explicitly integer indices/counts. Physical
 quantities are nullable doubles when absent; flags are booleans. Enum values
@@ -350,7 +350,7 @@ one-to-one source indices for interpolated or averaged points. Calibration
 IDs reference documented calibration metadata occurrences; new operations
 that create calibration records must declare that linkage in their contracts.
 
-Emit these contracts and `sfcore:operationSuccessSignal`, with a small result
+Emit these contracts and `sfcore:operation_success_signal_result`, with a small result
 summary of sources, analyses, spectra, points, and diagnostics. Empty optional
 tables still have a discoverable schema. Confirm the host's empty-table
 emission behavior in the initial contract test before downstream nodes rely
@@ -367,7 +367,7 @@ aggregation lineage will be declared when their operations are added.
 Forward request parameters and `_inputs` in the Raman entrypoint, following
 the existing SDK pattern. Keep only the new reader ID in the capability
 registry and catalogue when the first implementation is complete. Update
-discovery tests and documentation together. Implement `raman.remove_analyses`
+discovery tests and documentation together. Implement `raman.base.raman_remove_analyses`
 as a real typed selection operation over connected artifacts, preserving
 historical artifacts and source files; it must cease returning placeholder
 success. Its outputs must consistently filter related spectra and metadata.
@@ -522,12 +522,12 @@ baseline/corrected/raw relationship that can be checked numerically.
 
 Define future trace contracts independently from MS tables:
 
-- `chromatogramsHeadersTable`: trace ID, source spectral artifact, analysis,
+- `chromatograms_headers_table`: trace ID, source spectral artifact, analysis,
   time kind/unit, channel/spatial selection, spectral band and unit,
   reduction method, signal quantity and resulting unit.
-- `chromatogramsTable`: trace ID, point index, time in seconds, intensity,
+- `chromatograms_table`: trace ID, point index, time in seconds, intensity,
   validity, and spectrum membership through a separate relation where needed.
-- `chromatogramPeaksTable`: peak ID, trace ID, apex/start/end time, height,
+- `chromatogram_peaks_table`: peak ID, trace ID, apex/start/end time, height,
   area, width, noise/SNR definition, and detected-versus-filled status.
 
 For irregular spectral grids, use a defined trapezoidal band integral with
@@ -554,9 +554,9 @@ not silently produce comparable totals. Static spectra have no chromatogram.
 - [ ] Add Raman semantic tables/columns/parameters and module declarations.
 - [ ] Implement bounded emission of decoded points and metadata artifacts.
 - [ ] Fix entrypoint parameter/input forwarding.
-- [ ] Replace `raman.add_analyses` with `raman.read_raman_files` everywhere
+- [ ] Replace `raman.add_analyses` with `raman.base.read_raman_files` everywhere
   in the C++ runtime/catalogue/docs in the same change.
-- [ ] Implement typed `raman.remove_analyses` and test referential consistency.
+- [ ] Implement typed `raman.base.raman_remove_analyses` and test referential consistency.
 - [ ] Prove a workflow can read a spectrum, inspect its artifacts, filter its
   analysis selection, persist, close, and reopen the project.
 
@@ -582,7 +582,7 @@ not silently produce comparable totals. Static spectra have no chromatogram.
 
 ### M4 — Spectral processing
 
-- [x] Port `NormalizeSpectra` as `raman.normalize_spectra` with per-spectrum
+- [x] Port `NormalizeSpectra` as `raman.base.normalize_spectra` with per-spectrum
   min-max, SNV, SD scaling, block weighting, and mean-centering algorithms;
   define dimensionless output metadata and reject undefined degenerate cases.
 - [x] Add an initial native `airpls` baseline correction operation with a

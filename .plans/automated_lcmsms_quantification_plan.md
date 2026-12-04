@@ -18,25 +18,31 @@ and publishes results and a report without requiring the app to stay open.
 Every reported concentration can be traced to its sample, selected peaks,
 method revision, calibration run, and QC decisions.
 
-The same sample quantification branch accepts the calibration table and models
-from a side branch of the same acquisition, stored results, a disk bundle, or
-a separate project. The branch inherits the configured MRM method from that
-pair and can process QC, blanks, and unknowns in a new acquisition. The
-existing quantification operations and their workflow remain available.
+The same sample quantification branch accepts separate calibration observation
+and fitted-model tables from a side branch of the same acquisition, stored
+results, a disk bundle, or a separate project. The branch inherits the
+configured MRM method and fitted models from those tables and can process QC,
+blanks, and unknowns in a new acquisition. The existing quantification
+operations and their workflow remain available.
 Compound records add structures and descriptors for analytes and internal
 standards to results and reports.
 
 ## Starting point in this checkout
 
-- The [MRM workflow demo](../cpp/plugins/mass_spec/resources/workflows/mrm-quantification.json)
+- The [combined MRM validation workflow](../scripts/dev/workflows/resources/quantification-sciex-mix1.workflow.json)
   reads acquisition files, loads chromatograms, finds peaks, and connects
-  `mass_spec.set_quantification_plan` to `mass_spec.quantify`. The plan node
-  validates project-specific assignments against `analysesTable`.
-- `mass_spec.quantify` already has internal response-extraction, fitting, and
+  `mass_spec.chromatograms.set_mrm_quantification_method` to `mass_spec.chromatograms.mrm_calibration_and_quantification`. The method
+  node publishes only the reusable `mrm_quantification_method_result`; calibration
+  and quantification receive their own `quant_sample_assignments` parameter.
+- `mass_spec.chromatograms.mrm_calibration_and_quantification` already has internal response-extraction, fitting, and
   model-application stages, but the operation runs all three. It publishes
-  `quantificationTable` and `quantificationCalibrationModelsTable`; calibration
+  `quantification_result` and `quantification_calibration_models_result`; calibration
   points are assembled internally and their diagnostics are attached to results.
-  The current viewer discovers the two tables as sibling artifacts.
+  The MRM calibration operation consumes the connected
+  `mrm_quantification_method_result` and publishes `calibration_result` observations
+  plus a separate `calibration_models_result` with one fitted model per target.
+  The method table is produced once by the plan node or loaded independently;
+  it is not duplicated as a calibration output.
 - The current response extraction iterates the analysis-and-target assignment
   rows and selects peaks by analysis name. Assignments already determine which
   analyses receive results, even though the operation reads the peak table
@@ -53,17 +59,16 @@ standards to results and reports.
 - Open Babel already sits behind the shared native adapter. Suspect-target
   import uses it for structure normalization and the app already renders SVG
   structures through the chemistry endpoint.
-- Table-port compatibility currently permits `anyTable` in either direction
-  when both ports use the `table` data kind. Other table-port pairings compare
-  semantic contract IDs. Table parameters have separate matching rules. The
-  new graph needs a shared validation path for actual tables received through
-  these connections.
+- The editor and graph validator accept table ports and table parameters by
+  their projected table type. At execution, the receiving contract checks the
+  actual Arrow schema, including required columns, nested types, and declared
+  nullability. The regex filter preserves the source table schema.
 
 ## 1. Proposed canvas for one WIFF file
 
 Read the WIFF and its companion files once for metadata. **Load chromatograms**
-uses the analyses and chromatogram headers to publish `chromatogramsTable`.
-**Find chromatogram peaks** consumes it and publishes `chromatogramPeaksTable`.
+uses the analyses and chromatogram headers to publish `chromatograms_result`.
+**Find chromatogram peaks** consumes it and publishes `chromatogram_peaks_result`.
 Connect that table directly to both MRM nodes for the simplest canvas. Each
 node's `analysesAssignment` table parameter selects the named analyses and
 targets it processes. Keep **Regex filter table rows** as an optional node on
@@ -72,26 +77,29 @@ either branch and as a separate generic table operation.
 ```mermaid
 flowchart TD
     Read["Read mass spec files"] -->|Analyses and chromatogram headers| Load["Load chromatograms"]
-    Load -->|chromatogramsTable| Peaks["Find chromatogram peaks"]
-    Peaks -->|chromatogramPeaksTable| Fit["MRM calibration"]
-    Peaks -->|chromatogramPeaksTable| Quantify["MRM quantification"]
-    Fit -->|calibrationTable| Quantify
-    Fit -->|calibrationModelsTable| Quantify
-    Quantify --> Results["quantificationTable"]
+    Load -->|chromatograms_result| Peaks["Find chromatogram peaks"]
+    Peaks -->|chromatogram_peaks_result| Fit["MRM calibration"]
+    Peaks -->|chromatogram_peaks_result| Quantify["MRM quantification"]
+    Fit -->|calibration_result| Quantify
+    Fit -->|calibration_models_result| Quantify
+    Plan["Set MRM quantification method"] -->|mrm_quantification_method_result| Fit
+    Plan -->|mrm_quantification_method_result| Quantify
+    Quantify --> Results["quantification_result"]
 ```
 
 For a batch of new sample chromatograms, the same read → load → find peaks
-chain feeds **MRM quantification**. **Load calibration** supplies its other
-two inputs. Include a sample filter when the input contains injections that
-should be omitted.
+chain feeds **MRM quantification**. **Load calibration** supplies the
+observation, model, and method table inputs. Include a sample filter when the
+input contains injections that should be omitted.
 
 | Canvas node | Editable parameters | Connected data and published results |
 | --- | --- | --- |
-| Read mass spec files → Load chromatograms → Find chromatogram peaks | Source paths, chromatogram selection, and peak finding settings on their existing nodes | Reads metadata, loads points, and detects and integrates peaks once before the split. Publishes one shared `chromatogramPeaksTable`. |
+| Read mass spec files → Load chromatograms → Find chromatogram peaks | Source paths, chromatogram selection, and peak finding settings on their existing nodes | Reads metadata, loads points, and detects and integrates peaks once before the split. Publishes one shared `chromatogram_peaks_result`. |
 | Regex filter table rows (optional) | String column, inclusion and exclusion regex rules, case option | Takes a generic table and returns a generic table with the selected rows and the same column schema. Set the column to `analysis` when filtering peak rows. |
-| MRM calibration | Method table, reference analysis assignment table, fit and QC settings | Selects assigned reference analyses from the incoming peak table, assigns responses to method targets, fits models, and evaluates QC. Publishes `calibrationTable` and `calibrationModelsTable`. |
-| MRM quantification | Sample analysis assignment table, preparation defaults and overrides, sample-run QC and release settings | Selects assigned sample analyses from the incoming peak table, inherits the method from the two calibration tables, applies the models, and publishes a fresh `quantificationTable`. |
-| Load calibration | Source and exact calibration selection | Resolves a stored calibration or loads its disk bundle and outputs the same two typed tables as MRM calibration. |
+| Set MRM quantification method | Editable MRM method rows | Validates and publishes only `mrm_quantification_method_result`, including analyte/internal-standard links, response and fit settings, and MRM precursor/product m/z assignments. It does not configure sample roles or analyses. |
+| MRM calibration | Connected `mrm_quantification_method_result`, `Quantification sample assignments`, fit and QC settings | Selects assigned reference analyses from the incoming peak table, extracts responses using precursor/product m/z, fits models, and evaluates QC. Publishes `calibration_result` and `calibration_models_result`; both share `calibration_id`. |
+| MRM quantification | Connected method, calibration observation and model tables; `Quantification sample assignments`; sample-run QC and release settings | Selects assigned sample analyses from the incoming peak table and applies the supplied method and calibration to publish `quantification_result`. |
+| Load calibration | Source and exact calibration selection | Resolves a stored calibration or loads the three-table disk bundle and outputs `calibration_result`, `calibration_models_result`, and the separately stored `mrm_quantification_method_result`. |
 
 ### 1.1 How analysis assignments and optional regex filters work
 
@@ -147,29 +155,33 @@ unavailable, record an unevaluated status.
 
 ### 1.2 What happens in calibration
 
-1. Edit the compact MRM method table directly in **MRM calibration**, using
-   the transition fields described in section 1.5. Enter the analyte and
-   internal-standard targets once. Keep fit settings on analyte rows.
+1. Configure **Set MRM quantification method** once with the compact method
+   table. It emits `mrm_quantification_method_result`, which can feed calibration and
+   quantification independently or be loaded from a stored result/bundle.
+   Keep fit settings on analyte rows.
 2. Enter known concentrations in a second table parameter keyed by standard or
    QC level and target, with explicit per-injection overrides where needed.
    One shared level definition can serve replicate injections. Resolve dilution,
    internal-standard concentration, and any target exclusions before fitting.
-3. Use the existing response extraction logic on the connected peak rows.
-   Record upstream peak-processing provenance with the method snapshot.
+3. Use the connected method table and existing response extraction logic on
+   the connected peak rows. Calibration does not emit another method table.
    Fit only eligible calibrator observations. Check fit
    status, range, and calibration-point diagnostics, then back-calculate the
    designated QCs and record calibration acceptance.
-4. Publish two outputs. `calibrationTable` holds the reference observations,
-   calibration QC and peak evidence. `calibrationModelsTable` holds fitted
-   coefficients, limits, and acceptance states. Bind both to the same immutable
-   calibration identity and persist the method snapshot with the pair.
-   A failed fit or QC remains inspectable with its acceptance status.
+4. Publish `calibration_result` with reference observations, calibration QC,
+   peak evidence, point inclusion and residual diagnostics, plus a shared
+   `calibration_id`. Publish one row per target in `calibration_models_result`
+   with fitted coefficients, limits, acceptance states, and the same
+   calibration identity. The method table remains a separate reusable input.
+   Failed fits and QC remain inspectable in the relevant table.
 
 ### 1.3 What happens in sample quantification
 
-1. Receive both calibration tables from the fit or load node. Validate that
-   they belong to the same calibration and read the frozen method settings
-   before assigning peaks. Check that the input peak-processing recipe is
+1. Receive `calibration_result` and `calibration_models_result` from the fit or
+   load node, and connect the same `mrm_quantification_method_result` produced by the
+   plan or calibration load. Validate matching
+   calibration identity between observations and models and use the explicit
+   method table before assigning peaks. Check that the input peak-processing recipe is
    compatible with the saved calibration. Use the recorded settings to
    configure **Find chromatogram peaks** in the sample-only workflow.
 2. Resolve the incoming analysis metadata and actual preparation factors.
@@ -181,39 +193,41 @@ unavailable, record an unevaluated status.
    Assign the already integrated peaks, check qualifiers, and compute the
    response to which the fitted inverse is applied.
    Report missing or ambiguous channel matches per target.
-4. Publish `quantificationTable` with sample results, QC and blank outcomes,
+4. Publish `quantification_result` with sample results, QC and blank outcomes,
    peak evidence, and the exact calibration identity. If the calibration cannot
    be released, publish a hold diagnostic and skip concentration calculation.
    Reporting can consume the results and provenance in a later node.
 
 ### 1.4 Keep plan inputs on their owning nodes
 
-Reuse existing table parameter editors and validation directly on the two new
-MRM nodes. Keep `mass_spec.set_quantification_plan`, `mass_spec.quantify`,
+Reuse existing table parameter editors and validation directly on the MRM
+nodes. Keep the general-purpose `mass_spec.chromatograms.mrm_calibration_and_quantification`,
 the standalone chromatogram and peak nodes, and their existing contracts.
 Add the simplified workflow as a separate demo. Share the existing
 response selection, fitting, and inversion routines across the operations.
 Preserve peak and EIC inspection in the new outputs.
 
-### 1.5 Compact MRM method parameter
+### 1.5 Compact MRM method table
 
-Give the new **MRM calibration** node its own MRM-specific table parameter
-schema. Use the transition fields already present in `chromatogramsTable`
-and carried through to the connected `chromatogramPeaksTable`. The peak
-table is sufficient for matching, so there is no additional required input
-edge from the chromatogram points. Keep the existing method schema for the
-existing general-purpose quantification nodes.
+The **Set MRM quantification method** node owns the editable MRM-specific table
+parameter and publishes the typed `mrm_quantification_method_result`. MRM calibration
+and quantification consume that output as an input. Use transition fields
+already present in `chromatograms_result` and carried through to the connected
+`chromatogram_peaks_result`. The peak table is sufficient for matching, so there
+is no additional required input edge from chromatogram points.
 
 | Editable in the new method | Purpose |
 | --- | --- |
 | Target ID and role | Identify an analyte or internal standard and link an analyte to its assigned internal-standard target, when used. The link determines whether response-ratio normalization is used. |
 | Quantifier Q1 and Q3, optional qualifier Q1 and Q3 | Select observed MRM transitions by `precursor_mz` and `product_mz`. Use a shared m/z tolerance setting by default, with a specific override only when the method requires one. |
 | Polarity and expected retention window, where needed | Disambiguate transitions and choose eligible peaks. Use known `polarity` and the peak retention-time axis. Keep the expected window optional and distinguish it from the observed RT. |
-| Response and curve settings | Keep area or height, concentration unit, model, and any non-default fit settings that control the result. Put weighting, intercept, limits, replicate policy, and qualifier-ratio acceptance in advanced settings with explicit defaults. Internal-standard targets have no fit settings. |
+| Response and curve settings | Keep area or height, model, and any non-default fit settings that control the result. Put weighting, intercept, replicate policy, and qualifier-ratio acceptance in advanced settings with explicit defaults. Calibration limits come from observed calibration points, and concentration units are supplied with sample assignments/results rather than duplicated in the method. Internal-standard targets have no fit settings. |
 
 Offer a picker populated from observed transition pairs on the connected result
 when available, with direct Q1/Q3 entry for authoring before data arrives.
-Use signal and chromatogram type to recognize MRM/SRM from the incoming rows.
+Select transitions by precursor/product m/z and optional polarity, retention
+time, and m/z tolerance. Do not configure signal type, detector, wavelength,
+or a separate quantifier signal type in the method schema.
 Keep detector/vendor, signal type, chromatogram type, wavelength, collision
 energy, channel labels, local chromatogram indices, raw-file details, and
 chemical descriptors out of the editable method table. They can still be
@@ -221,15 +235,16 @@ shown as observed evidence or resolved from a separate compound record.
 Where Q1/Q3, polarity and retention criteria leave multiple eligible channels,
 report the ambiguity. If an assay genuinely requires a channel discriminator,
 allow deliberate selection from observed channels in an advanced control and
-record its matching rule. Persist portable matching rules in the calibration
-snapshot and keep source-local indices as result provenance.
+record its matching rule. Persist portable matching rules in the separate
+`mrm_quantification_method_result` and keep source-local indices as result provenance.
 
 Keep sample roles, calibration levels, nominal concentrations, dilution, and
-internal-standard spike concentrations in `analysesAssignment`. The new
-**MRM quantification** node receives the compact method through the calibration
-snapshot and needs only the applicable sample assignments and batch settings.
-Build and validate the compact method once at the new node boundary and reuse
-the current response-selection and model code. Validate Mix1 and Pac with the
+internal-standard spike concentrations in the **Quantification sample
+assignments** parameter on each consuming operation. The **MRM quantification**
+node receives the explicit `mrm_quantification_method_result` from the plan node or a
+calibration load/source, plus its own sample assignments and batch settings.
+Build and validate the method once at the plan boundary and validate its shared
+contract at calibration and quantification. Validate Mix1 and Pac with the
 compact method, including missing and ambiguous transitions, and confirm the
 default editor has no repeated acquisition metadata columns.
 
@@ -251,21 +266,23 @@ with the existing combined workflow.
 
 ## 2. Make calibration reusable and auditable
 
-- Expose `calibrationTable` and `calibrationModelsTable` as two typed ports
-  for one immutable, versioned calibration. Store the method snapshot and QC
-  evidence with the pair, using result metadata or catalogue-defined data that
-  travels with the tables. The points table records the observations, fit
-  inclusion and exclusions, and residuals. The model table supplies the
-  coefficients and bounds used to calculate concentrations. Record producer and
+- Expose separate `calibration_result`, `calibration_models_result`, and existing
+  `mrm_quantification_method_result` typed ports for one immutable calibration.
+  Observations and models are linked by `calibration_id`.
+  Keep reference observations, fit inclusion and exclusions, residuals, and
+  QC evidence in `calibration_result`. Store exactly one model row per target,
+  including coefficients, bounds, and acceptance status, in
+  `calibration_models_result`. Keep method settings in the existing
+  `mrm_quantification_method_result` contract. Record producer and
   workflow revision, source batch and response IDs, method compatibility
   signature, coefficient semantics, response and concentration bases, and
   per-target acceptance. Keep large EIC payloads in response artifacts and
   reference their original rows. The sample branch produces its own
-  `quantificationTable` as a new result.
-- Resolve the same pair through two typed edges from the side
-  branch, exact published result IDs in the same project, a selected fit
-  from a separate project, or a disk bundle. For disk and cross-project reuse,
-  transfer both typed tables and the method snapshot together with a manifest
+  `quantification_result` as a new result.
+- Resolve the observations, models, and method table through typed edges from the side branch, exact published
+  result IDs in the same project, a selected fit from a separate project, or a
+  disk bundle. For disk and cross-project reuse, transfer all three typed tables
+  together with a manifest
   that binds their identities and verifies their integrity. Preserve source
   provenance and include the QC evidence used for acceptance. Validate schema,
   identity, and completeness on import so points, coefficients, and method
@@ -278,11 +295,11 @@ with the existing combined workflow.
   or revocation separately from immutable fit data. Make retention dependencies
   explicit so clearing run results cannot silently break a pinned calibration
   or the evidence referenced by a report.
-- Use the inherited method as the source of truth for sample response assignment.
-  Validate the calibration's internal method signature and check acquisition
-  metadata against the snapshot, including transitions and polarity. When
-  reusing already extracted responses, verify their extraction signature
-  against the snapshot, including response metric, processing, normalization,
+- Use the explicit `mrm_quantification_method_result` as the source of truth for sample
+  response assignment. Validate the calibration's internal method signature
+  and check acquisition metadata against that table, including transitions and
+  polarity. When reusing already extracted responses, verify their extraction
+  signature against the method table, including response metric, processing, normalization,
   concentration basis, and units. Treat reporting-only edits as independent of
   calibration compatibility. Reject incompatible, unsupported, or ambiguous
   calibrations before processing when detectable. Represent missing or unfit
@@ -297,8 +314,8 @@ with the existing combined workflow.
 
 Treat table wiring and input validation as separate decisions. When both
 ends declare data kind `table`, accept the connection in the editor and graph
-validator. This covers `featuresTable → anyTable`,
-`anyTable → featuresTable`, and the peak-table round trip through the regex
+validator. This covers `features_result → table`,
+`table → features_result`, and the peak-table round trip through the regex
 filter. Apply the same rule to table-valued parameters. Under this rule, two
 differently named specific table ports can also connect. The receiving
 contract determines whether the resulting table can be used. Keep existing
@@ -321,8 +338,8 @@ when the producer advertises the expected semantic contract.
 Treat binding as an operation-local view of the input. Preserve the source
 artifact's ID, schema, and producer. A generic filter preserves table shape
 and lineage in its output, while a typed consumer checks the columns and any
-domain invariants it relies on. For example, the calibration consumer also
-checks that the pair came from the same fit. Report the failing node and port,
+domain invariants it relies on. For example, the quantification consumer also
+checks consistent calibration IDs and repeated model values per target. Report the failing node and port,
 the source result, and missing columns or incompatible types. Stop that
 operation before it publishes results.
 
@@ -403,8 +420,8 @@ acquisition latency requirement; it would use the same admission path.
 
 | Result opened | What the viewer shows | Related data |
 | --- | --- | --- |
-| `calibrationTable` or `calibrationModelsTable` | One **Calibration** view, with the fit, residuals, and models across the top and the reference points/QC table below. Preserve compound filtering, plot-to-row selection, copyable text, peak sparklines, and the peak detail modal. | Resolve the exact model and observations pair from either result. Show the fit identity, settings and QC outcomes. |
-| `quantificationTable` produced by **MRM quantification** | The current **Results** layout as a standalone view. Include response/concentration plots and filters, result rows and flags, EIC sparklines, and peak details. A tab bar is unnecessary for this single view. | Read the selected quantification result. Use recorded model limits and any per-row scales needed for plot overlays. Link to the exact calibration viewer for fit and point inspection. |
+| `calibration_result` or `calibration_models_result` | One **Calibration** view, with the fit, residuals, and model summary across the top and the reference points/QC table below. Preserve compound filtering, plot-to-row selection, copyable text, peak sparklines, and the peak detail modal. | Resolve sibling observations and model artifacts from the same producer and run, and verify their shared calibration identity. The method remains the separate `mrm_quantification_method_result`. |
+| `quantification_result` produced by **MRM quantification** | The current **Results** layout as a standalone view. Include response/concentration plots and filters, result rows and flags, EIC sparklines, and peak details. A tab bar is unnecessary for this single view. | Read the selected quantification result. Use recorded model limits and any per-row scales needed for plot overlays. Link to the exact calibration viewer for fit and point inspection. |
 | Existing combined-operation results | The established **Calibration** and **Results** tabs, rendered from the existing combined-operation artifacts. | Use the original data contract for the combined operation so saved projects retain their current inspection experience. |
 
 Implementation in `frontend/src/plugins/mass-spec`:
@@ -414,22 +431,21 @@ Implementation in `frontend/src/plugins/mass-spec`:
    Share the table, plot and peak-detail components, and preserve the existing
    two-panel composition for the combined operation. Give each new panel a
    data loader suited to its input contract. Use typed artifact provenance to
-   select the composition for `quantificationTable`, since both operations
+   select the composition for `quantification_result`, since both operations
    publish that contract.
 2. Register both new calibration contracts against the shared Calibration
-   viewer with separate entry points and `plugin.manifest.json` files, following
+   viewer with their entry points and `plugin.manifest.json`, following
    the existing
    [`quantificationCalibrationModelsResults`](../frontend/src/plugins/mass-spec/viewers/quantificationCalibrationModelsResults/index.ts)
    and [`quantificationTableResults`](../frontend/src/plugins/mass-spec/viewers/quantificationTableResults/index.ts)
    registration pattern. Update the existing quantification entry point to
    route by artifact provenance and verify all registrations in the packaged
    frontend manifest.
-3. Give the two calibration outputs a shared calibration identity and exact
-   result references discoverable from either artifact, including imported
-   calibrations. Resolve that pair from published results by ID. The Results
-   view should fetch only the sample rows and any linked model fields needed
-   for overlays. Fetch calibration point rows when the calibration view opens.
-   If a referenced artifact is missing or the pair fails validation, show a
+3. Give each calibration pair one identity, including imported calibrations.
+   Resolve both exact results by ID. The Results view
+   should fetch only sample rows and any linked calibration fields needed for
+   overlays. Fetch calibration rows when the Calibration view opens. If the
+   table fails validation, show a
    specific diagnostic. Use the original result and stable row keys for
    plot-to-row navigation, evidence and export.
 4. Page and filter table data through result queries. Request only columns
@@ -466,7 +482,7 @@ repository and keep vendor data and generated projects out of it.
 
 - Start with the tracked
   [Mix1 development workflow](../scripts/dev/workflows/resources/quantification-sciex-mix1.workflow.json)
-  and existing [MRM demo](../cpp/plugins/mass_spec/resources/workflows/mrm-quantification.json)
+  and existing [MRM demo](../cpp/plugins/mass_spec/resources/workflows/mrm-reusable-calibration.json)
   for transition, assignment and peak-finding settings. Capture the current
   combined operation as the parity baseline using the same model parameters
   and data. For Pac and the additional WIFFs, review the
@@ -487,7 +503,8 @@ repository and keep vendor data and generated projects out of it.
 - Run Mix1 with both a direct and a regex-filtered peak path, then repeat with
   the exact calibration loaded after reopen, from disk, and from another
   project. Use a sample-only assignment subset with no calibrators to prove no
-  fit runs in that path. Test missing or mixed calibration pairs, incompatible
+  fit runs in that path. Test missing calibration rows, inconsistent IDs or
+  repeated model fields, incompatible
   peak schemas, excluded analyses, and missing peaks. Run Pac as a separate
   assay with its own calibration. Use small synthetic native fixtures for
   deterministic edge cases in the calibration and quantification contracts.
@@ -535,8 +552,8 @@ repository and keep vendor data and generated projects out of it.
   fields, confirm typed stored-result binding, retention and cross-project
   transfer options, and register the operation parameter and artifact schemas.
   Implement table-kind wiring, shared receiving-schema validation and the
-  schema-preserving regex filter. Verify `featuresTable` and
-  `chromatogramPeaksTable` round trips through a generic output, including
+  schema-preserving regex filter. Verify `features_result` and
+  `chromatogram_peaks_result` round trips through a generic output, including
   a zero-row result and a schema mismatch. Cover both concentration bases and
   separate declared and fitted limits. Register the compact MRM method
   parameter and its defaults alongside the existing method contract.
@@ -549,11 +566,11 @@ repository and keep vendor data and generated projects out of it.
   enter the fit. Verify that parameters edited on
   each node and the equivalent manifest values resolve to the same assignments.
   Use Wagner for diclofenac and linear for sulfamethoxazole. Compare results for
-  the same sample analyses using the connected table pair, the exact stored
-  pair after project reopen, a disk bundle, and a calibration transferred
+  the same sample analyses using the connected observation/model tables, the
+  exact stored pair after project reopen, a disk bundle, and a calibration transferred
   from a separate project. Verify the existing workflow and new demo both run,
   and that the sample branch uses inherited transitions with no calibrants.
-  Verify the paired calibration viewer and the standalone Results viewer.
+  Verify the paired-table calibration viewer and the standalone Results viewer.
   Check the original injection
   ordering across the split, retained calibration evidence in the viewer,
   numerical parity for supported model families, and clear failures for
@@ -575,5 +592,167 @@ repository and keep vendor data and generated projects out of it.
 
 The first implementation slice covers generic table connections and the regex
 operation in A, followed by the assignment-based single-WIFF canvas,
-equivalence with optional regex prefilters, the connected calibration pair,
+equivalence with optional regex prefilters, the connected calibration tables,
 and same-project stored-result reuse in B.
+
+### Acceptance progress — 2026-12-04
+
+The checked items below record work verified in the packaged service on port
+`8791`. The A and B headings remain open because their uncompleted acceptance
+criteria are still required.
+
+Latest A/B evidence from the packaged Mix1 reuse run and focused contracts:
+
+- The 12-operation Mix1 workflow completed in 331.087 seconds. Its 64 sample
+  rows matched across combined, direct, and regex paths. Closing and reattaching
+  the project preserved the published calibration results and all 64 direct
+  quantification rows.
+- Loading the saved three-table calibration in a separate project completed in
+  308.956 seconds and reproduced all 64 rows. A tampered method-file checksum
+  was rejected after 97.614 seconds; a different method was rejected after
+  313.592 seconds.
+- The five focused native contracts passed: assignment/method validation,
+  calibration fitting and inversion, typed Arrow result binding, table schema
+  validation, and workflow result catalogue/project-database separation. The
+  calibration contract covers linear, linear-through-zero, mean response
+  factor, quadratic, power, Wagner, and Hill fit/predict/inverse behavior.
+  Table binding covers typed zero-row tables, schema order, optional columns,
+  and missing, incompatible, or wrongly nullable required columns. Assignment
+  validation covers empty assignments, duplicate assignments, blank analysis
+  names, and invalid concentrations.
+- The focused calibration/quantification viewer frontend test passed (2/2).
+  It now asserts both dilution-only axis labels for a no-internal-standard
+  calibration and internal-standard-corrected concentration, response-ratio,
+  and residual labels for an internal-standard calibration. This is
+  component-level evidence; packaged-app viewer navigation has not yet been
+  inspected.
+- The standalone packaged bundle-contract check passed for valid load,
+  unsupported version, incomplete file manifest, a manifest ID mismatch,
+  observations mixed from a different calibration while carrying a valid file
+  checksum, and a bad checksum. It verifies the load operation publishes the
+  method, observation, and model tables for a valid bundle.
+- The latest instrumented provenance report is
+  `tmp/logs/mrm-calibration-reuse-f2c932ac8a.json`. It records input/package
+  hashes, result IDs, row counts, workflow and operation elapsed times, and
+  cache-hit telemetry. The primary project already had published results at
+  test start, but the four measured runs reported no cache hits among successful
+  operations. This is operation-level timing evidence, not the required fresh
+  versus cached comparison; peak worker memory and viewer timings are also
+  missing.
+
+- [x] Table ports and table parameters connect by data kind, with receiving
+  schemas checked at execution. The regex row filter preserves table shape.
+- [x] Packaged Mix1 workflow matched 64 assigned sample rows across the
+  combined, direct, and regex-filtered paths. Calibration fitted diclofenac
+  with Wagner and sulfamethoxazol with linear regression.
+- [x] No-internal-standard workflow completed with 7 models, 35 calibration
+  observations, and 21 quantification rows. Its calibration bundle loaded into
+  a separate project and reproduced all 21 compared rows. Checksum corruption
+  and a method mismatch were rejected.
+- [x] Six open projects were run. The 12-operation shared-branches workflow
+  completed with 28 published results. The no-internal-standard workflow
+  completed with 62 results after its save path was changed to a fresh
+  temporary directory. The 5-operation reload workflow completed with 22
+  results. The 20-operation NTA workflow completed with 42 results. The
+  zero-operation project completed as a no-op.
+- [x] The bundle validation project failed at quantification because its MRM
+  method intentionally differed from the calibration method. This confirms
+  the method-compatibility rejection path. Its 46 published intermediate
+  results are expected for that negative test.
+- [x] MRM operations now take the acquisition `analyses_result` alongside the
+  peak table, and reject unknown or ambiguous assigned analysis names before
+  peak matching. The focused validation contract accepts known analysis names
+  independently of peak rows and rejects unknown and duplicate metadata names;
+  packaged direct, filtered, and separate-project workflows all include the
+  metadata connection.
+- [ ] Complete the performance record with fresh and cached repeat runs and
+  operation-level cache status. The latest report has input checksums, package
+  identity, result IDs, four workflow timings, and operation timings, but uses
+  a project with prior published results, records no cache hits, and lacks
+  peak-memory and viewer timings.
+- [ ] Finish A by verifying actual `features_result` and
+  `chromatogram_peaks_result` through generic output round trips, including
+  zero-row results. Generic typed zero-row binding, schema mismatch/nullability
+  diagnostics, assignment structure corner cases, and model fit/inverse edge
+  cases now pass focused contracts; verify the domain-result cases and
+  concentration-basis examples together.
+- [ ] Finish B with workflow-level numerical parity across the supported model
+  matrix; empty, unknown, unassigned, excluded, and no-peak analysis cases; QC
+  fit exclusion; absent fits; incompatible channels; and packaged-app viewer
+  navigation. Same-project reopen and valid separate-project disk reuse now
+  pass; invalid model inverses, unsupported bundle versions, incomplete and
+  mixed calibration bundles, checksum failures, and method-signature failures
+  are verified.
+- [ ] Complete C file-drop admission, duplicate and partial delivery handling,
+  QC holds, interruption and retry behavior, calibration pinning, and batch
+  reports through the public workflow path.
+- [ ] Complete D compound structure validation, descriptor checks, reporting
+  exports, depiction in the packaged app, and a repeatable unattended workflow
+  with its operator guide.
+
+## Implementation checkpoint — 2026-12-02
+
+The new split workflow has been exercised against
+`E:\example_files\raw_vendor_files\sciex\250124_Mix1.wiff` in the packaged
+worktree service on port `8791`. The validation project is
+`tmp/projects/mrm-shared-branches-52ae44964c.sf`.
+
+- One shared import, chromatogram load, and peak-finding path fed the old
+  combined operation and the new direct and regex-filtered calibration and
+  quantification paths. The validated graph contained 11 workflow operations;
+  peak finding ran once.
+- The new calibration nodes fitted diclofenac with Wagner and
+  sulfamethoxazole with linear regression, both with successful fit status.
+- The 64 unknown/blank rows from the new direct quantification node matched
+  the old combined node, and the 64 rows from the regex-filtered branch matched
+  the direct branch exactly for the compared result fields.
+- The new save and load operations wrote a calibration bundle under
+  `tmp/projects/mrm-calibration-bundle-52ae44964c/`. Quantification using the
+  loaded tables produced 64 rows identical to the new direct quantification
+  node (`0` differing rows).
+- The packaged app is left open on the Mix1 workflow at `http://127.0.0.1:8791`
+  for inspection.
+
+This checkpoint verifies the new operations and same-project disk-bundle
+round-trip. It does not complete acceptance A or B: no-internal-standard input,
+cross-project calibration transfer, reopen/reload persistence, edge cases,
+full viewer inspection, and the listed incompatibility/error paths still need
+separate validation. Intake automation and chemistry enrichment remain later
+phases C and D.
+
+## 2026-12-04 implementation and workflow checks
+
+The connected and disk workflows now bind each model to the effective method
+and the calibration's default transition tolerance. A disk bundle uses three
+separate Arrow tables and a versioned integrity manifest. Regenerate earlier
+bundles with the current save operation. The calibration viewer selects outputs
+from the same run and verifies their calibration ID.
+
+Phases A and B remain open until the full fixture matrix is checked, including
+project close/reopen persistence, model-family parity, the remaining edge
+cases, packaged viewer navigation, and recorded performance. Phases C and D
+remain open for batch intake, reports, and compound identity.
+
+The refreshed package passed 58 native checks and 130 frontend tests. The
+service on port `8791` listed all eight demos and resolved the bundled
+Statistics CSV. The packaged CLI rejected a stale connection edit without
+changing the graph. The NTA workflow generator saved and validated its
+20-operation graph through MCP. The no-internal-standard MRM demo published
+seven models, 35 calibration observations, and 21 quantification rows.
+
+Mix1 produced 64 matching sample rows across the combined, direct, and regex
+paths. Both split calibration nodes fitted diclofenac with Wagner and
+sulfamethoxazol with linear regression. The no-internal-standard bundle was
+loaded in a separate project and reproduced all 21 compared rows. Changing the
+bundle checksum or substituting a height-based method for the fitted area-based
+method was rejected.
+
+On 2026-12-04, all six projects then open in the packaged app were run. The
+shared-branches, no-internal-standard, reload, and NTA workflows completed.
+The no-internal-standard project's existing bundle destination prevented its
+first rerun, so that disposable workflow was updated to write to a fresh
+directory and rerun successfully. The bundle mismatch project failed at the
+expected method-signature check. The empty project completed as a no-op. The
+service returned to a healthy idle state. These runs verified workflow
+execution, not the remaining performance, edge-case, viewer, unattended intake,
+or chemistry acceptance criteria listed above.

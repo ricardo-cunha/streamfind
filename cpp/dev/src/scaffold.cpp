@@ -44,7 +44,7 @@ std::string operation_function(const std::string &plugin, const std::string &ope
            "    if (access.is_cancelled()) throw std::runtime_error(\"operation cancelled\");\n"
            "    const auto value = parameters.value(\"value\", 1.0);\n"
            "    const auto scale = parameters.value(\"scale\", 2.0);\n"
-           "    const Json result = {{\"operation\", \"" + plugin + "." + operation + "\"}, {\"value\", value * scale}};\n"
+           "    const Json result = {{\"operation\", \"" + plugin + ".operations." + operation + "\"}, {\"value\", value * scale}};\n"
            "    access.emit_result(\"" + operation + "Result\", result.dump());\n"
            "    return result;\n"
            "}\n\n";
@@ -56,25 +56,25 @@ std::string operation_declaration(const std::string &operation) {
 
 std::string operation_semantic(const std::string &plugin, const std::string &operation) {
     return "\nex:" + operation + "\n"
-           "    a sf:Operation ;\n"
-           "    sf:operationId \"" + plugin + "." + operation + "\" ;\n"
-           "    sf:availableInPlugin ex:" + plugin + " ;\n"
-           "    sf:providedByModule ex:operationsModule ;\n"
+           "    a sf:operation ;\n"
+           "    sf:asset_id \"" + plugin + ".operations." + operation + "\" ;\n"
+           "    sf:from_plugin ex:" + plugin + " ;\n"
+           "    sf:from_module ex:operations ;\n"
            "    skos:inScheme sfcore:scheme ;\n"
            "    skos:prefLabel \"" + operation + "\" ;\n"
            "    skos:definition \"Compute a deterministic numeric result for the " + operation + " operation.\" ;\n"
            "    sf:category \"example\" ;\n"
-           "    sf:hasParameter ex:valueParameter, ex:scaleParameter ;\n"
-           "    sf:hasOutputPort ex:" + operation + "Result ;\n"
+           "    sf:has_parameter ex:valueParameter, ex:scaleParameter ;\n"
+           "    sf:has_output_port ex:" + operation + "Result ;\n"
            "    sf:returns ex:" + operation + "Result .\n\n"
            "ex:" + operation + "Result\n"
-           "    a sf:OperationResult ;\n"
-           "    sf:availableInPlugin ex:" + plugin + " ;\n"
+           "    a sf:result ;\n"
+           "    sf:asset_id \"" + plugin + "." + operation + "Result\" ;\n"
+           "    sf:from_plugin ex:" + plugin + " ;\n"
            "    skos:inScheme sfcore:scheme ;\n"
-           "    sf:dataKind \"json\" ;\n"
            "    skos:prefLabel \"" + operation + " result\" ;\n"
            "    skos:definition \"Numeric output published by the " + operation + " operation.\" ;\n"
-           "    sf:type \"object\" .\n";
+           "    sf:type sf:json .\n";
 }
 
 const char *cmake_template = R"CMAKE(cmake_minimum_required(VERSION 3.21)
@@ -159,7 +159,7 @@ std::string operations_header(const std::string &plugin) {
 std::string operations_source(const std::string &plugin, const std::string &operation) {
     return "#include \"operations/operations.hpp\"\n#include <stdexcept>\n\nnamespace streamfind::generated::operations {\n" +
         operation_function(plugin, operation) +
-        "Operation find(std::string_view capability_id) {\n    if (capability_id == \"" + plugin + "." + operation + "\") return &execute_" + operation + ";\n    return nullptr;\n}\n} // namespace streamfind::generated::operations\n";
+        "Operation find(std::string_view capability_id) {\n    if (capability_id == \"" + plugin + ".operations." + operation + "\") return &execute_" + operation + ";\n    return nullptr;\n}\n} // namespace streamfind::generated::operations\n";
 }
 
 std::string entrypoint(const std::string &plugin) {
@@ -227,11 +227,11 @@ std::string contract_test(const std::string &plugin, const std::string &operatio
            "    streamfind_plugin_descriptor descriptor{};\n    if (streamfind_plugin_get_descriptor(STREAMFIND_PLUGIN_ABI_MAJOR, STREAMFIND_PLUGIN_ABI_MINOR, &descriptor) != STREAMFIND_PLUGIN_OK) return 1;\n"
            "    if (std::string_view(descriptor.plugin_id) != \"custom.plugin." + plugin + "\") return 2;\n"
            "    if (!streamfind::generated::operations::find(\"" + plugin + ".measure\")) return 3;\n"
-           "    if (!streamfind::generated::operations::find(\"" + plugin + "." + operation + "\")) return 4;\n    return 0;\n}\n";
+           "    if (!streamfind::generated::operations::find(\"" + plugin + ".operations." + operation + "\")) return 4;\n    return 0;\n}\n";
 }
 
 std::string semantic(const std::string &plugin, const std::string &operation) {
-    return "@prefix sfcore: <https://streamfind.dev/catalogue/core#> .\n@prefix ex: <https://streamfind.dev/catalogue/plugins/" + plugin + "#> .\n@prefix sf: <https://streamfind.dev/vocabulary#> .\n@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n\nex:" + plugin + " a sf:Plugin ; skos:inScheme sfcore:scheme ; skos:prefLabel \"" + plugin + "\" ; skos:definition \"A generated native plugin.\" .\n\nex:operationsModule a sf:PluginModule ; sf:availableInPlugin ex:" + plugin + " ; skos:inScheme sfcore:scheme ; skos:prefLabel \"Operations\" ; skos:definition \"Generated operations.\" .\n\nex:valueParameter a sf:Parameter ; sf:availableInPlugin ex:" + plugin + " ; skos:inScheme sfcore:scheme ; skos:prefLabel \"Value\" ; skos:definition \"Numeric input value.\" ; sf:type \"real\" ; sf:required false ; sf:default \"1\" ; sf:example \"3\" .\n\nex:scaleParameter a sf:Parameter ; sf:availableInPlugin ex:" + plugin + " ; skos:inScheme sfcore:scheme ; skos:prefLabel \"Scale\" ; skos:definition \"Numeric scale.\" ; sf:type \"real\" ; sf:required false ; sf:default \"2\" ; sf:example \"2\" .\n" + operation_semantic(plugin, operation);
+    return "@prefix sfcore: <https://streamfind.dev/catalogue/core#> .\n@prefix ex: <https://streamfind.dev/catalogue/plugins/" + plugin + "#> .\n@prefix sf: <https://streamfind.dev/vocabulary#> .\n@prefix skos: <http://www.w3.org/2004/02/skos/core#> .\n\nex:" + plugin + " a sf:plugin ; sf:asset_id \"" + plugin + "\" ; sf:from_plugin ex:" + plugin + " ; skos:inScheme sfcore:scheme ; skos:prefLabel \"" + plugin + "\" ; skos:definition \"A generated native plugin.\" .\n\nex:operations a sf:plugin_module ; sf:asset_id \"" + plugin + ".operations\" ; sf:from_plugin ex:" + plugin + " ; skos:inScheme sfcore:scheme ; skos:prefLabel \"Operations\" ; skos:definition \"Generated operations.\" .\n\nex:valueParameter a sf:parameter ; sf:asset_id \"" + plugin + ".valueParameter\" ; sf:from_plugin ex:" + plugin + " ; skos:inScheme sfcore:scheme ; skos:prefLabel \"Value\" ; skos:definition \"Numeric input value.\" ; sf:type sf:real ; sf:required false ; sf:default \"1\" ; sf:example \"3\" .\n\nex:scaleParameter a sf:parameter ; sf:asset_id \"" + plugin + ".scaleParameter\" ; sf:from_plugin ex:" + plugin + " ; skos:inScheme sfcore:scheme ; skos:prefLabel \"Scale\" ; skos:definition \"Numeric scale.\" ; sf:type sf:real ; sf:required false ; sf:default \"2\" ; sf:example \"2\" .\n" + operation_semantic(plugin, operation);
 }
 
 } // namespace streamfind::dev::scaffold_detail
@@ -271,8 +271,8 @@ int add_plugin_operation(const Request &request) {
     for (const auto &path : {manifest, header, source, semantic}) if (!std::filesystem::is_regular_file(path)) throw std::runtime_error("generated plugin scaffold file is missing: " + path.string());
     auto source_text = [&]() { std::ifstream input(source); std::ostringstream text; text << input.rdbuf(); return text.str(); }();
     const auto plugin = root.filename().string();
-    if (source_text.find("capability_id == \"" + plugin + "." + operation + "\"") != std::string::npos)
-        throw std::runtime_error("operation already exists: " + plugin + "." + operation);
+    if (source_text.find("capability_id == \"" + plugin + ".operations." + operation + "\"") != std::string::npos)
+        throw std::runtime_error("operation already exists: " + plugin + ".operations." + operation);
     auto header_text = [&]() { std::ifstream input(header); std::ostringstream text; text << input.rdbuf(); return text.str(); }();
     const auto declaration_marker = "// STREAMFIND_OPERATION_DECLARATIONS\n";
     if (header_text.find(declaration_marker) == std::string::npos) throw std::runtime_error("operation declaration marker is missing");
@@ -284,7 +284,7 @@ int add_plugin_operation(const Request &request) {
     const auto find_marker = "Operation find(std::string_view capability_id) {\n";
     const auto find_position = source_text.find(find_marker);
     if (find_position == std::string::npos) throw std::runtime_error("operation lookup marker is missing");
-    source_text.insert(find_position + std::string(find_marker).size(), "    if (capability_id == \"" + plugin + "." + operation + "\") return &execute_" + operation + ";\n");
+    source_text.insert(find_position + std::string(find_marker).size(), "    if (capability_id == \"" + plugin + ".operations." + operation + "\") return &execute_" + operation + ";\n");
     auto semantic_text = [&]() { std::ifstream input(semantic); std::ostringstream text; text << input.rdbuf(); return text.str(); }();
     scaffold_detail::write_atomic(header, header_text);
     scaffold_detail::write_atomic(source, source_text);

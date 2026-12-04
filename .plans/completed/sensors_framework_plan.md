@@ -46,7 +46,7 @@ generic persistence and data-flow operations.
 
 - [x] Added the `SENSOR_TIMESERIES_V1` semantic table contract and explicit
   typed observation columns.
-- [x] Added `sensors.normalize_sensor_table` for explicit input-column mapping,
+- [x] Added `sensors.base.normalize_sensor_table` for explicit input-column mapping,
   quality/provenance normalization, and bounded Arrow batch publication.
 - [x] Corrected SDK timestamp conversion to preserve microseconds and normalize
   ISO-8601 UTC offsets.
@@ -60,7 +60,7 @@ generic persistence and data-flow operations.
 - [x] Add the first time-series processing operation, a non-mutating validator
   for the canonical table contract.
 - [x] Implement the CSV-to-`SENSOR_TIMESERIES` workflow through generic
-  `streamfind.read_csv` and explicit long/wide normalization mappings.
+  `streamfind.base.read_csv` and explicit long/wide normalization mappings.
 - [x] Add protocol-independent inclusive-start/exclusive-end time filtering
   over `SENSOR_TIMESERIES`, preserving typed values, quality, and provenance.
 - [x] Add fixed-window UTC resampling with explicit `mean`/`last`
@@ -70,17 +70,17 @@ generic persistence and data-flow operations.
 - [x] Add an explicit aligned-table projection back to `SENSOR_TIMESERIES_V1`
   with reference and observed time-axis policies.
 - [x] Add rolling mean, minimum, maximum, and standard-deviation operations
-  that emit derived observations through `sensorTimeseriesTable`.
+  that emit derived observations through `sensor_timeseries_table`.
 
 ## Current baseline: OPC UA reference acquisition
 
 The sensors plugin currently provides three plugin-owned operations:
 
-- `sensors.explore_opcua_server` connects to an endpoint and emits bounded
+- `sensors.base.explore_opcua_server` connects to an endpoint and emits bounded
   endpoint, namespace, and hierarchical node metadata.
-- `sensors.inspect_opcua_node` queries selected-node definition, attributes,
+- `sensors.base.inspect_opcua_node` queries selected-node definition, attributes,
   type information, properties, and an on-demand value snapshot.
-- `sensors.collect_opcua_data` accepts known node IDs directly, classifies each
+- `sensors.base.collect_opcua_data` accepts known node IDs directly, classifies each
   node by OPC UA `NodeClass`, reads values only from value-bearing Variable
   nodes, and emits a typed table with status and value metadata.
 
@@ -173,7 +173,7 @@ The existing operations remain useful and should not be replaced:
 3. Collect known nodes as a point-in-time classified snapshot.
 
 The next OPC UA acquisition operation is a separate bounded operation,
-tentatively named `sensors.capture_opcua_timeseries`. It should reuse the
+tentatively named `sensors.base.capture_opcua_timeseries`. It should reuse the
 open62541 connection and decoding code while adding:
 
 - polling or monitored-item capture modes;
@@ -224,8 +224,8 @@ inside the sensors plugin and use the existing SDK batch facilities.
 | MQTT | Bounded topic subscription | QoS, retained messages, duplicates, payload mapping |
 | Modbus/serial | Future bounded polling adapter | Registers, scaling, device timestamps |
 
-CSV should reuse the generic `streamfind.read_csv` operation. A sensors-owned
-`sensors.normalize_sensor_table` operation can map arbitrary imported columns
+CSV should reuse the generic `streamfind.base.read_csv` operation. A sensors-owned
+`sensors.base.normalize_sensor_table` operation can map arbitrary imported columns
 into `SENSOR_TIMESERIES`, supporting explicit mappings for both wide and long
 inputs without duplicating CSV parsing.
 
@@ -241,11 +241,11 @@ tables:
 
 | Operation ID | Input | Output |
 | --- | --- | --- |
-| `sensors.validate_timeseries` | Any table or sensor table | Validation report |
-| `sensors.filter_timeseries` | `SENSOR_TIMESERIES` | `SENSOR_TIMESERIES` |
-| `sensors.resample_timeseries` | `SENSOR_TIMESERIES` | `SENSOR_TIMESERIES` |
-| `sensors.align_timeseries` | Multiple sensor series | Aligned measurement table |
-| `sensors.rolling_statistics` | `SENSOR_TIMESERIES` | `SENSOR_TIMESERIES` |
+| `sensors.base.validate_timeseries` | Any table or sensor table | Validation report |
+| `sensors.base.filter_timeseries` | `SENSOR_TIMESERIES` | `SENSOR_TIMESERIES` |
+| `sensors.base.resample_timeseries` | `SENSOR_TIMESERIES` | `SENSOR_TIMESERIES` |
+| `sensors.base.align_timeseries` | Multiple sensor series | Aligned measurement table |
+| `sensors.base.rolling_statistics` | `SENSOR_TIMESERIES` | `SENSOR_TIMESERIES` |
 
 The first processing slice should be validation, time filtering, resampling,
 and alignment. It must define missing samples, out-of-order events, duplicate
@@ -254,21 +254,21 @@ propagation. Cross-run accumulation, append semantics, and historical-series
 querying are intentionally outside this plan; a user workflow may compose
 finite results with generic persistence and data-flow operations.
 
-The first processing operation is `sensors.filter_timeseries`. It accepts a
+The first processing operation is `sensors.base.filter_timeseries`. It accepts a
 canonical time-series input and optional normalized UTC `start_time` and
 `end_time` bounds. The interval is left-closed and right-open, so a row at
 `start_time` is retained while a row at `end_time` is excluded. Filtering
 copies the canonical typed columns without changing values or quality and is
 safe to compose with the validator before resampling and alignment.
 
-The resampling operation is `sensors.resample_timeseries`. It anchors fixed
+The resampling operation is `sensors.base.resample_timeseries`. It anchors fixed
 windows at the Unix epoch, uses left-closed/right-open intervals, supports
 numeric `mean` and latest-observation `last`, and propagates a partial window
 with both valid and missing numeric readings as `uncertain`. A window with no
 usable value remains `missing`, so the validator can distinguish an absent
 reading from a degraded aggregate.
 
-The alignment operation is `sensors.align_timeseries`. It uses one signal as
+The alignment operation is `sensors.base.align_timeseries`. It uses one signal as
 the per-source reference timeline, selects the nearest observation from every
 other signal within a non-negative tolerance, and emits `SENSOR_ALIGNED_V1`.
 The aligned table retains both the reference and matched event times, typed
@@ -276,7 +276,7 @@ values and quality metadata, an `alignment_status` of `reference`, `matched`,
 or `missing`, and a signed microsecond delta. Unmatched signals are represented
 explicitly as missing rows rather than being silently dropped.
 
-The projection operation is `sensors.project_aligned_timeseries`. It is the
+The projection operation is `sensors.base.project_aligned_timeseries`. It is the
 explicit bridge from `SENSOR_ALIGNED_V1` to `SENSOR_TIMESERIES_V1`; generic
 filtering, resampling, validation, and future analysis nodes consume the
 projected canonical table. Its `reference` axis uses the reference timeline,
@@ -329,14 +329,14 @@ timestamps, quality, and status semantics.
 
 ### M2 — CSV-to-time-series workflow
 
-Reuse `streamfind.read_csv`; implement explicit time, signal, value, unit, and
+Reuse `streamfind.base.read_csv`; implement explicit time, signal, value, unit, and
 quality mappings for long and wide inputs.
 
 **Exit:** CSV → `SENSOR_TIMESERIES` works in a packaged `.sf` project.
 
 ### M3 — Bounded OPC UA time-series acquisition
 
-Implement `sensors.capture_opcua_timeseries` using the existing connection and
+Implement `sensors.base.capture_opcua_timeseries` using the existing connection and
 decoder, with bounded polling/subscription, cancellation, timestamp
 preservation, reconnect policy, and Arrow batch publication.
 
@@ -375,7 +375,7 @@ required for this adapter.
 
 Add rolling mean, minimum, maximum, and standard-deviation statistics over
 finite `SENSOR_TIMESERIES` inputs. The operation emits derived observations
-through the same canonical `sensorTimeseriesTable` contract and preserves
+through the same canonical `sensor_timeseries_table` contract and preserves
 typed values, quality, timestamps, and provenance. Non-numeric, missing, and
 uncertain observations are handled explicitly by the operation contract.
 

@@ -9,9 +9,9 @@
   "source": "src/plugins/statistics/index.ts",
   "plugins": ["statistics"],
   "artifactContracts": [
-    "https://streamfind.dev/catalogue/plugins/statistics#pcaDiagnostics",
-    "https://streamfind.dev/catalogue/plugins/statistics#plsDiagnostics",
-    "https://streamfind.dev/catalogue/plugins/statistics#foldChangeDiagnostics"
+    "https://streamfind.dev/catalogue/plugins/statistics#pca_diagnostics",
+    "https://streamfind.dev/catalogue/plugins/statistics#pls_diagnostics",
+    "https://streamfind.dev/catalogue/plugins/statistics#fold_change_diagnostics"
   ],
   "capabilities": ["statistics-linked-results-dashboard"]
 }

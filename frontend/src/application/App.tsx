@@ -95,6 +95,7 @@ function requireWorkflowMetadata(value: unknown): Record<string, unknown> {
 }
 type OntologyEntry = {
   id: string;
+  aliases?: string[];
   label: string;
   kind: 'table' | 'operation' | 'api-command' | 'method' | 'parameter' | 'field' | 'result';
   definition: string;
@@ -105,7 +106,7 @@ type OntologyEntry = {
 
   parameter?: CapabilityParameter;
   usages?: string[];
-  dataKind?: string;
+  type?: string;
 };
 
 function workflowPluginClass(operation: string): string {
@@ -119,20 +120,22 @@ function ontologyEntries(capabilities: ServiceCapabilities): OntologyEntry[] {
     const storage = (column.duckdb_type || '').toLowerCase();
     const primitive = column.primitive_type && column.primitive_type !== 'unknown' ? column.primitive_type : undefined;
     const inferred =
-      type === 'real' || type === 'number' || storage === 'double' || storage === 'float'
+      type === 'real' || type === 'number' || (!type && (storage === 'double' || storage === 'float'))
         ? 'double'
-        : type === 'integer' || storage.includes('int')
+        : type === 'integer' || (!type && storage.includes('int'))
           ? 'integer'
-          : type === 'boolean' || storage === 'boolean'
+          : type === 'boolean' || (!type && storage === 'boolean')
             ? 'boolean'
-            : type === 'timestamp' || storage.includes('timestamp') || storage === 'date'
+            : type === 'timestamp' || (!type && (storage.includes('timestamp') || storage === 'date'))
               ? 'timestamp'
-              : type === 'object' || storage === 'struct'
+              : type === 'json' || type === 'object' || (!type && storage === 'struct')
                 ? 'struct'
-                : type === 'array' || storage === 'list'
+                : type === 'array' || (!type && storage === 'list')
                   ? 'list'
                   : 'varchar';
-    return { ...column, primitive_type: primitive || inferred };
+    const normalized = { ...column, primitive_type: primitive || inferred };
+    if (!normalized.element && column.items) normalized.element = schemaColumn('item', column.items, true);
+    return normalized;
   };
   const schemaColumn = (name: string, schema: JsonSchema, required: boolean): TableColumnContract => {
     const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
@@ -148,13 +151,16 @@ function ontologyEntries(capabilities: ServiceCapabilities): OntologyEntry[] {
               ? 'timestamp'
               : type === 'array'
                 ? 'list'
-                : type === 'object'
+        : type === 'object' || type === 'json'
                   ? 'struct'
                   : type === 'string'
                     ? 'varchar'
                     : 'unknown';
     const column: TableColumnContract = {
+      asset_id:
+        typeof schema['x-streamfind-asset-id'] === 'string' ? schema['x-streamfind-asset-id'] : undefined,
       name,
+      label: typeof schema.title === 'string' ? schema.title : undefined,
       type,
       primitive_type: primitiveType,
       duckdb_type: storageType || primitiveType,
@@ -162,9 +168,9 @@ function ontologyEntries(capabilities: ServiceCapabilities): OntologyEntry[] {
       description: schema.description,
     };
     if (type === 'array' && schema.items) {
-      column.element = schemaColumn('element', schema.items, true);
+      column.element = schemaColumn('item', schema.items, true);
     }
-    if (type === 'object' && schema.properties) {
+    if ((type === 'object' || type === 'json') && schema.properties) {
       column.fields = Object.entries(schema.properties).map(([fieldName, fieldSchema]) =>
         schemaColumn(fieldName, fieldSchema as JsonSchema, (schema.required || []).includes(fieldName)),
       );
@@ -173,10 +179,15 @@ function ontologyEntries(capabilities: ServiceCapabilities): OntologyEntry[] {
   };
   const tableFromPort = (port: CapabilityPort): TableContract | undefined => {
     if (port.table) return port.table;
-    if (port.data_kind !== 'table' || !port.schema?.properties) return undefined;
+    if (port.schema?.type !== 'table' || !port.schema.properties) return undefined;
     const required = new Set(port.schema.required || []);
     return {
+      asset_id:
+        typeof port.schema['x-streamfind-asset-id'] === 'string'
+          ? port.schema['x-streamfind-asset-id']
+          : undefined,
       table_contract_name: port.id,
+      label: port.schema.title,
       description: port.schema.description,
       columns: Object.entries(port.schema.properties).map(([name, schema]) =>
         schemaColumn(name, schema as JsonSchema, required.has(name)),
@@ -187,7 +198,12 @@ function ontologyEntries(capabilities: ServiceCapabilities): OntologyEntry[] {
     if (parameter.schema.type !== 'table' || !parameter.schema.properties) return undefined;
     const required = new Set(parameter.schema.required || []);
     return {
+      asset_id:
+        typeof parameter.schema['x-streamfind-asset-id'] === 'string'
+          ? parameter.schema['x-streamfind-asset-id']
+          : undefined,
       table_contract_name: parameter.name,
+      label: parameter.schema.title,
       description: parameter.description,
       columns: Object.entries(parameter.schema.properties).map(([name, schema]) =>
         schemaColumn(name, schema as JsonSchema, required.has(name)),
@@ -204,13 +220,19 @@ function ontologyEntries(capabilities: ServiceCapabilities): OntologyEntry[] {
         columns.set(normalized.name, { ...columns.get(normalized.name), ...normalized });
       });
       existing.table = { ...existing.table, ...table, columns: [...columns.values()] };
+      existing.id = table.asset_id || table.resource_id || existing.id;
+      existing.aliases = Array.from(
+        new Set([...(existing.aliases || []), table.table_contract_name, table.resource_id || ''].filter(Boolean)),
+      );
+      existing.label = table.label || existing.label;
       if (!existing.definition || existing.definition === 'Ontology table contract.')
         existing.definition = table.description || existing.definition;
       return;
     }
     entries.set(table.table_contract_name, {
-      id: table.table_contract_name,
-      label: table.table_contract_name,
+      id: table.asset_id || table.resource_id || table.table_contract_name,
+      aliases: [table.table_contract_name, table.resource_id].filter((value): value is string => Boolean(value)),
+      label: table.label || table.table_contract_name,
       kind: 'table',
       definition: table.description || 'Ontology table contract.',
       table: { ...table, columns: (table.columns || []).map(normalizeColumn) },
@@ -239,7 +261,8 @@ function ontologyEntries(capabilities: ServiceCapabilities): OntologyEntry[] {
   const tableEntries = [...entries.values()];
 
   const operationEntries = capabilities.operations.map((capability) => ({
-    id: capability.canonical_id,
+    id: capability.asset_id || capability.canonical_id,
+    aliases: [capability.canonical_id, capability.asset_id].filter((value): value is string => Boolean(value)),
     label: capability.label,
     kind:
       capability.kind === 'command'
@@ -253,12 +276,14 @@ function ontologyEntries(capabilities: ServiceCapabilities): OntologyEntry[] {
   const parameterMap = new Map<string, OntologyEntry>();
   capabilities.operations.forEach((capability) => {
     capability.parameters.forEach((parameter) => {
-      const existing = parameterMap.get(parameter.name);
+      const parameterKey = parameter.asset_id || `${capability.plugin}.${parameter.name}`;
+      const existing = parameterMap.get(parameterKey);
       if (existing) {
         existing.usages = [...(existing.usages || []), capability.label];
       } else {
-        parameterMap.set(parameter.name, {
-          id: parameter.name,
+        parameterMap.set(parameterKey, {
+          id: parameter.asset_id || parameter.name,
+          aliases: [parameter.name, parameter.asset_id].filter((value): value is string => Boolean(value)),
           label: parameter.label || parameter.name,
           kind: 'parameter',
           definition: parameter.description || 'Ontology parameter.',
@@ -281,25 +306,54 @@ function ontologyEntries(capabilities: ServiceCapabilities): OntologyEntry[] {
       ...(capability.outputs || []),
     ];
     ports.forEach((port) => {
-      const id = port.table?.table_contract_name || port.semantic_contract || port.id;
+      const schemaAssetId = typeof port.schema?.['x-streamfind-asset-id'] === 'string'
+        ? port.schema['x-streamfind-asset-id']
+        : undefined;
+      const id = port.table?.asset_id || schemaAssetId || port.semantic_contract || port.table?.table_contract_name || port.id;
       const table = tableFromPort(port);
-      const dataKind = 'data_kind' in port ? port.data_kind : undefined;
+      const type = port.schema?.type ? String(port.schema.type) : undefined;
       if (!portEntries.has(id) && !entries.has(id)) {
         portEntries.set(id, {
           id,
-          label: port.table?.table_contract_name || port.label || id,
+          aliases: [port.table?.table_contract_name, port.semantic_contract, port.id].filter(
+            (value): value is string => Boolean(value),
+          ),
+      label: port.label || port.table?.table_contract_name || id,
           kind: 'result',
           definition: port.table?.description || port.schema?.description || 'Ontology port contract.',
           table,
-          dataKind: dataKind || 'value',
+          type: type || 'value',
         });
       }
     });
   });
 
+  const columnEntries = new Map<string, OntologyEntry>();
+  const addColumnEntries = (column: TableColumnContract, table: TableContract) => {
+    const parentId = table.asset_id || table.table_contract_name;
+    const id = column.asset_id || `${parentId}.${column.name}`;
+    if (!columnEntries.has(id)) {
+      columnEntries.set(id, {
+        id,
+        aliases: [column.name, `${table.table_contract_name}.${column.name}`],
+        label: column.label || column.name,
+        kind: 'field',
+        definition: column.description || `Column “${column.name}” in this table contract.`,
+        column,
+        parentId,
+      });
+    }
+    if (column.element) addColumnEntries(column.element, table);
+    column.fields?.forEach((field) => addColumnEntries(field, table));
+  };
+  tableEntries.forEach((entry) => {
+    const table = entry.table;
+    if (table) table.columns.forEach((column) => addColumnEntries(column, table));
+  });
+
   return Array.from(
     new Map(
-      [...tableEntries, ...operationEntries, ...parameterEntries, ...portEntries.values()].map((entry) => [
+      [...tableEntries, ...columnEntries.values(), ...operationEntries, ...parameterEntries, ...portEntries.values()].map((entry) => [
         entry.id,
         entry,
       ]),
@@ -308,8 +362,11 @@ function ontologyEntries(capabilities: ServiceCapabilities): OntologyEntry[] {
 }
 
 function columnType(column: TableColumnContract): string {
+  if (column.type && column.type.toLowerCase() !== 'unknown') {
+    if (column.type.toLowerCase() === 'array' && column.element) return `array<${columnType(column.element)}>`;
+    return column.type.toLowerCase() === 'json' ? 'JSON' : column.type;
+  }
   if (column.duckdb_type && column.duckdb_type.toLowerCase() !== 'unknown') return column.duckdb_type;
-  if (column.type && column.type.toLowerCase() !== 'unknown') return column.type;
   if (column.primitive_type && column.primitive_type.toLowerCase() !== 'unknown') return column.primitive_type;
   return 'value';
 }
@@ -357,13 +414,21 @@ function OntologyColumn({
           className="sf-ontology-entry-link sf-ontology-detail-link"
           onClick={() => onOpenColumn(column, parentId)}
         >
-          {column.name}
+          {column.name === 'item' ? column.label || 'array item' : column.name}
         </button>
       </strong>
       <span>
-        {columnType(column)} · {column.nullable === false ? 'required' : 'nullable'}
+        {columnType(column)}
+        {column.nullable !== undefined ? ` · ${column.nullable ? 'nullable' : 'required'}` : ''}
         {` · ${column.description || `Column “${column.name}” in this table contract.`}`}
       </span>
+      {column.asset_id ? (
+        <small>
+          <OntologyTermLink term={column.asset_id} onOpenTerm={onOpenTerm}>
+            {column.asset_id}
+          </OntologyTermLink>
+        </small>
+      ) : null}
       {column.element ? (
         <ul>
           <OntologyColumn
@@ -410,7 +475,7 @@ function OntologyCapabilityDetails({
     ...(capability.output_ports || []),
     ...(capability.outputs || []),
   ];
-  const portLabel = (port: CapabilityPort) => port.table?.table_contract_name || port.label || port.id;
+  const portLabel = (port: CapabilityPort) => port.label || port.table?.table_contract_name || port.id;
   const portTerm = (port: CapabilityPort) => port.table?.table_contract_name || port.semantic_contract || port.id;
   return (
     <>
@@ -445,7 +510,7 @@ function OntologyCapabilityDetails({
               </strong>
               <span>{port.table?.description || port.schema?.description || port.id}</span>
               <small>
-                type: {port.data_kind || 'value'}
+                type: {port.schema?.type || 'value'}
                 {port.table ? ` · ${port.table.table_contract_name}` : ''}
               </small>
             </div>
@@ -464,7 +529,7 @@ function OntologyCapabilityDetails({
               </strong>
               <span>{port.table?.description || port.schema?.description || port.id}</span>
               <small>
-                type: {port.data_kind || 'value'}
+                type: {port.schema?.type || 'value'}
                 {port.table ? ` · ${port.table.table_contract_name}` : ''}
               </small>
             </div>
@@ -489,11 +554,13 @@ function OntologyWiki({
   const [selectedId, setSelectedId] = useState(initialTerm || entries[0]?.id || '');
   const [selectedColumn, setSelectedColumn] = useState<{ column: TableColumnContract; parentId?: string } | null>(null);
   const [history, setHistory] = useState<string[]>([]);
+  const resolveEntry = (term: string) => entries.find((entry) => entry.id === term || entry.aliases?.includes(term));
   const selectTerm = (term: string) => {
     setSelectedColumn(null);
-    if (term === selectedId) return;
+    const resolvedId = resolveEntry(term)?.id || term;
+    if (resolvedId === selectedId) return;
     if (selectedId) setHistory((items) => [...items, selectedId]);
-    setSelectedId(term);
+    setSelectedId(resolvedId);
   };
   const selectColumn = (column: TableColumnContract, parentId?: string) => setSelectedColumn({ column, parentId });
   const goBack = () => {
@@ -503,14 +570,16 @@ function OntologyWiki({
     setSelectedId(previous);
   };
   const filtered = entries.filter((entry) =>
-    `${entry.id} ${entry.label} ${entry.definition}`.toLowerCase().includes(query.trim().toLowerCase()),
+    `${entry.id} ${entry.aliases?.join(' ')} ${entry.label} ${entry.definition}`
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
   );
-  const selected = entries.find((entry) => entry.id === selectedId) || filtered[0] || entries[0];
+  const selected = resolveEntry(selectedId) || filtered[0] || entries[0];
   return (
     <section className="sf-ontology-wiki" aria-label="Ontology wiki">
       <header className="sf-ontology-wiki-header">
         <div>
-          <h1>Search the streamfind glossary</h1>
+          <h1>Search the StreamFind semantic catalogue</h1>
         </div>
         <div className="sf-ontology-wiki-header-actions">
           <button
@@ -532,10 +601,10 @@ function OntologyWiki({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search ontology terms"
-            aria-label="Search ontology terms"
+            placeholder="Search semantic assets"
+            aria-label="Search semantic assets"
           />
-          <div className="sf-ontology-wiki-count">{filtered.length} terms</div>
+          <div className="sf-ontology-wiki-count">{filtered.length} assets</div>
           {filtered.map((entry) => (
             <button
               key={entry.id}
@@ -556,31 +625,73 @@ function OntologyWiki({
               <span className="sf-eyebrow">table column</span>
               <h2>{selectedColumn.column.name}</h2>
               <code>
-                {selectedColumn.parentId
-                  ? `${selectedColumn.parentId}.${selectedColumn.column.name}`
-                  : selectedColumn.column.name}
+                {selectedColumn.column.asset_id ||
+                  (selectedColumn.parentId
+                    ? `${selectedColumn.parentId}.${selectedColumn.column.name}`
+                    : selectedColumn.column.name)}
               </code>
               <p>
                 {selectedColumn.column.description || `Column “${selectedColumn.column.name}” in this table contract.`}
               </p>
               <div className="sf-ontology-type">
-                type: {columnType(selectedColumn.column)} ·{' '}
-                {selectedColumn.column.nullable === false ? 'required' : 'nullable'}
+                type: {columnType(selectedColumn.column)}
+                {selectedColumn.column.nullable !== undefined
+                  ? ` · ${selectedColumn.column.nullable ? 'nullable' : 'required'}`
+                  : ''}
               </div>
             </>
           ) : selected ? (
             <>
               <span className="sf-eyebrow">{selected.kind}</span>
-              <h2>{selected.label}</h2>
+              <h2>{selected.kind === 'field' && selected.column ? selected.column.name : selected.label}</h2>
               <code>{selected.id}</code>
               <p>{selected.definition}</p>
+              {selected.kind === 'field' && selected.column ? (
+                <>
+                  <div className="sf-ontology-type">
+                    type: {columnType(selected.column)}
+                    {selected.column.nullable !== undefined
+                      ? ` · ${selected.column.nullable ? 'nullable' : 'required'}`
+                      : ''}
+                  </div>
+                  {selected.parentId ? (
+                    <div className="sf-ontology-type">
+                      <strong>Table</strong>{' '}
+                      <OntologyTermLink term={selected.parentId} onOpenTerm={selectTerm}>
+                        {resolveEntry(selected.parentId)?.label || selected.parentId}
+                      </OntologyTermLink>
+                    </div>
+                  ) : null}
+                  {selected.column.element || selected.column.fields?.length ? (
+                    <ul className="sf-ontology-columns">
+                      {selected.column.element ? (
+                        <OntologyColumn
+                          column={selected.column.element}
+                          parentId={selected.parentId}
+                          onOpenTerm={selectTerm}
+                          onOpenColumn={selectColumn}
+                        />
+                      ) : null}
+                      {selected.column.fields?.map((field) => (
+                        <OntologyColumn
+                          key={field.name}
+                          column={field}
+                          parentId={selected.parentId}
+                          onOpenTerm={selectTerm}
+                          onOpenColumn={selectColumn}
+                        />
+                      ))}
+                    </ul>
+                  ) : null}
+                </>
+              ) : null}
               {selected.kind === 'result' && !selected.table ? (
-                <div className="sf-ontology-type">type: {selected.dataKind || 'value'}</div>
+                <div className="sf-ontology-type">type: {selected.type || 'value'}</div>
               ) : null}
               {selected.table ? (
                 <section>
                   <h3>Table contract</h3>
-                  <div className="sf-ontology-type">type: {selected.dataKind || 'table'}</div>
+                  <div className="sf-ontology-type">type: {selected.type || 'table'}</div>
                   <ul className="sf-ontology-columns">
                     {selected.table.columns.map((column) => (
                       <OntologyColumn
@@ -815,7 +926,7 @@ function ProjectCard({
     if (!client) return;
     setEditorSaving(true);
     try {
-      const saved = await client.setSchedulerSettings(project.session_id, value);
+      const saved = await client.set_scheduler_settings(project.session_id, value);
       setConfiguration(saved);
       setDraft(saved);
       setEditorOpen(false);
@@ -846,7 +957,7 @@ function ProjectCard({
       } else {
         const current = configuration ?? await client.schedulerSettings(project.session_id);
         const executionMode = current.scheduler_settings.enabled ? current.scheduler_settings.execution_mode : 'detailed';
-        const result = await client.runWorkflow(project.session_id, executionMode);
+        const result = await client.run_workflow(project.session_id, executionMode);
         setConfiguration(current);
         notifyApp({ kind: 'success', message: `Workflow run ${result.state} for ${projectName}.` });
       }
@@ -1138,7 +1249,7 @@ function ProjectPreview({
   onOpenWorkflow: (project: ProjectSession) => void;
   onClose: () => void;
 }) {
-  const [workflow, setWorkflow] = useState<WorkflowDefinition | null>(null);
+  const [workflow, set_workflow] = useState<WorkflowDefinition | null>(null);
   const [workflowState, setWorkflowState] = useState<WorkflowState | null>(null);
   const [workflowFailure, setWorkflowFailure] = useState<string | null>(null);
   const [artifactCount, setArtifactCount] = useState(0);
@@ -1148,10 +1259,10 @@ function ProjectPreview({
     client
       .workflowDefinition(project.session_id)
       .then((definition) => {
-        if (active) setWorkflow(definition.workflow);
+        if (active) set_workflow(definition.workflow);
       })
       .catch(() => {
-        if (active) setWorkflow(null);
+        if (active) set_workflow(null);
       });
     client
       .workflowState(project.session_id)
@@ -1220,7 +1331,7 @@ function ProjectPreview({
             <code>{project.project_path}</code>
             <div className="sf-workflow-summary">
               <span>
-                {workflow?.operations.length ?? 0} operations · Revision {workflow?.version ?? 0}
+                {workflow?.operations.length ?? 0} operations · Revision {workflow?.metadata.version ?? 0}
               </span>
               <span>State: {displayState}</span>
               <span>Results: {artifactCount} published</span>
@@ -1418,21 +1529,21 @@ function ProjectHub({
     const loadSummaries = async () => {
       const entries = await Promise.all(
         projects.map(async (project) => {
-          const [workflowResult, stateResult] = await Promise.allSettled([
+          const [workflow_result, stateResult] = await Promise.allSettled([
             typeof client.workflowDefinition === 'function'
               ? client.workflowDefinition(project.session_id)
               : Promise.reject(new Error('workflow definition unavailable')),
             client.workflowState(project.session_id),
           ]);
           if (stateResult.status !== 'fulfilled') return null;
-          const workflow = workflowResult.status === 'fulfilled' ? workflowResult.value.workflow : undefined;
+          const workflow = workflow_result.status === 'fulfilled' ? workflow_result.value.workflow : undefined;
           return [
             project.session_id,
             {
               ...(workflow
                 ? {
                     operationCount: workflow.operations.length,
-                    revision: workflow.version,
+                    revision: workflow.metadata.version,
                     plugins: workflowPlugins(workflow),
                   }
                 : {}),
@@ -1480,7 +1591,7 @@ function ProjectHub({
               ...(entry[2]
                 ? {
                     operationCount: entry[2].operations.length,
-                    revision: entry[2].version,
+                    revision: entry[2].metadata.version,
                     plugins: workflowPlugins(entry[2]),
                   }
                 : {}),
@@ -1541,10 +1652,10 @@ function ProjectHub({
         const initialDefinition = await client.workflowDefinition(project.session_id);
         const workflow = {
           ...selectedDemo.workflow,
-          definition_revision: initialDefinition.workflow.definition_revision,
+          definition_revision: initialDefinition.workflow.metadata.definition_revision,
           metadata: workflowMetadata as WorkflowDefinition['metadata'],
         };
-        const validation = await client.validateWorkflow(project.session_id, workflow);
+        const validation = await client.validate_workflow(project.session_id, workflow);
         if (!validation.valid)
           throw new Error(validation.diagnostics.map((item) => item.message).join('; ') || 'Workflow demo is invalid.');
         await client.saveWorkflow(project.session_id, workflow);

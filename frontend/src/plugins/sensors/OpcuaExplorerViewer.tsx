@@ -116,9 +116,9 @@ export function OpcuaExplorerViewer({ context }: ViewerComponentProps) {
     let active = true;
     setDetailsState({ nodeId, loading: true, details: null, error: null });
     void client
-      .runOperation(
+      .run_operation(
         context.sessionId,
-        payload.detail_operation || 'sensors.inspect_opcua_node',
+        payload.detail_operation || 'sensors.base.inspect_opcua_node',
         { endpoint, node_id: nodeId, timeout_seconds: 10 },
         `opcua-details-${nodeId}`,
       )
@@ -537,7 +537,7 @@ function linkNodeId(value: string | GraphNode) {
 function nodeClassLabel(nodeClass: number) {
   if (nodeClass === 1) return 'Object';
   if (nodeClass === 2) return 'Variable';
-  if (nodeClass === 4) return 'Method';
+  if (nodeClass === 4) return 'method';
   return nodeClass ? `Class ${nodeClass}` : 'Unspecified';
 }
 

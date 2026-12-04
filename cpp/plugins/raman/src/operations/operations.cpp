@@ -123,7 +123,7 @@ class SpectrumPointBatch {
             }
             output.append_row(values);
         }
-        output.emit(access, "spectraTable");
+        output.emit(access, "spectra_result");
         clear();
     }
 
@@ -480,7 +480,7 @@ Json read_raman_files(sdk::PluginProjectAccess &access, const Json &parameters) 
             points.emit(access);
         }
         if (metadata_rows.row_count() >= 4096) {
-            metadata_rows.emit(access, "sourceMetadataTable");
+            metadata_rows.emit(access, "source_metadata_result");
             metadata_rows.clear();
         }
         if (access.is_cancelled()) throw std::runtime_error("Raman file import cancelled");
@@ -488,8 +488,8 @@ Json read_raman_files(sdk::PluginProjectAccess &access, const Json &parameters) 
                                "Imported Raman spectra from " + path.filename().string());
     }
 
-    if (analyses.row_count() != 0) analyses.emit(access, "analysesTable");
-    if (metadata_rows.row_count() != 0) metadata_rows.emit(access, "sourceMetadataTable");
+    if (analyses.row_count() != 0) analyses.emit(access, "analyses_result");
+    if (metadata_rows.row_count() != 0) metadata_rows.emit(access, "source_metadata_result");
     if (emitted_points != total_points)
         throw std::runtime_error("Raman point batch count does not match parsed point count");
     return {{"sources", paths.size()}, {"spectra", total_spectra},
@@ -553,7 +553,7 @@ Json remove_analyses(sdk::PluginProjectAccess &access, const Json &parameters) {
     }
 
     const std::vector<std::string> names_columns = {"analysis_id", "analysis"};
-    const auto analyses_input = inputs.at("analysesTable");
+    const auto analyses_input = inputs.at("analyses_result");
     const auto analyses_table = analyses_input.at("result_ref").get<std::string>();
     std::unordered_set<std::string> removed_ids;
     Json removed_names = Json::array();
@@ -574,11 +574,11 @@ Json remove_analyses(sdk::PluginProjectAccess &access, const Json &parameters) {
         }
     });
 
-    filter_analysis_artifact(access, inputs, "analysesTable", "analysesTable",
+    filter_analysis_artifact(access, inputs, "analyses_result", "analyses_result",
                              analysis_columns, analysis_types, removed_ids);
-    filter_analysis_artifact(access, inputs, "spectraTable", "spectraTable",
+    filter_analysis_artifact(access, inputs, "spectra_result", "spectra_result",
                              point_columns, point_types, removed_ids);
-    filter_analysis_artifact(access, inputs, "sourceMetadataTable", "sourceMetadataTable",
+    filter_analysis_artifact(access, inputs, "source_metadata_result", "source_metadata_result",
                              metadata_columns, metadata_types, removed_ids);
     return {{"removed", std::move(removed_names)}, {"count", removed_ids.size()}};
 }
@@ -714,7 +714,7 @@ Json normalize_spectra(sdk::PluginProjectAccess &access, const Json &parameters)
     if (lift_to_zero && method != NormalizationMethod::standard_normal_variate)
         throw std::invalid_argument("lift_to_zero is only valid with the snv algorithm");
 
-    const auto points_table = required_table_name(inputs, "spectraTable");
+    const auto points_table = required_table_name(inputs, "spectra_result");
     constexpr std::size_t output_batch_size = 4096;
     const auto point_count = access.count_rows(points_table);
     if (point_count == 0)
@@ -751,7 +751,7 @@ Json normalize_spectra(sdk::PluginProjectAccess &access, const Json &parameters)
                 : sdk::TableBatchBuilder::Cell(std::monostate{});
             output_rows.append_row(spectrum_rows[index]);
             if (output_rows.row_count() == output_batch_size) {
-                output_rows.emit(access, "spectraTable");
+                output_rows.emit(access, "spectra_result");
                 output_rows.clear();
             }
         }
@@ -774,7 +774,7 @@ Json normalize_spectra(sdk::PluginProjectAccess &access, const Json &parameters)
             if (spectrum_id != current_spectrum_id) {
                 flush_spectrum();
                 if (completed_spectra.contains(spectrum_id))
-                    throw std::runtime_error("spectraTable rows are not grouped by spectrum_id");
+                    throw std::runtime_error("spectra_table rows are not grouped by spectrum_id");
                 current_spectrum_id = spectrum_id;
             }
             TypedRow values;
@@ -785,7 +785,7 @@ Json normalize_spectra(sdk::PluginProjectAccess &access, const Json &parameters)
         }
     });
     flush_spectrum();
-    if (output_rows.row_count() != 0) output_rows.emit(access, "spectraTable");
+    if (output_rows.row_count() != 0) output_rows.emit(access, "spectra_result");
     if (transformed_points != point_count)
         throw std::runtime_error("normalize_spectra emitted a different number of points than it read");
     access.report_progress(1.0, "Normalized " + std::to_string(transformed_spectra) + " Raman/IR spectra.");
@@ -814,7 +814,7 @@ Json correct_spectra_baseline(sdk::PluginProjectAccess &access, const Json &para
     if (itermax < 1 || itermax > 1000)
         throw std::invalid_argument("itermax must be between 1 and 1000");
 
-    const auto points_table = required_table_name(inputs, "spectraTable");
+    const auto points_table = required_table_name(inputs, "spectra_result");
     const auto point_count = access.count_rows(points_table);
     if (point_count == 0)
         throw std::invalid_argument("correct_spectra_baseline requires non-empty spectral points");
@@ -859,11 +859,11 @@ Json correct_spectra_baseline(sdk::PluginProjectAccess &access, const Json &para
             spectrum_rows[index][intensity_column] = signal[index] - clipped_baseline;
             corrected_rows.append_row(spectrum_rows[index]);
             if (baseline_rows.row_count() == batch_size) {
-                baseline_rows.emit(access, "baselineTable");
+                baseline_rows.emit(access, "baseline_result");
                 baseline_rows.clear();
             }
             if (corrected_rows.row_count() == batch_size) {
-                corrected_rows.emit(access, "spectraTable");
+                corrected_rows.emit(access, "spectra_result");
                 corrected_rows.clear();
             }
         }
@@ -885,7 +885,7 @@ Json correct_spectra_baseline(sdk::PluginProjectAccess &access, const Json &para
             if (spectrum_id != current_spectrum) {
                 flush();
                 if (completed.contains(spectrum_id))
-                    throw std::runtime_error("spectraTable rows are not grouped by spectrum_id");
+                    throw std::runtime_error("spectra_table rows are not grouped by spectrum_id");
                 current_spectrum = spectrum_id;
             }
             TypedRow values;
@@ -896,8 +896,8 @@ Json correct_spectra_baseline(sdk::PluginProjectAccess &access, const Json &para
         }
     });
     flush();
-    if (baseline_rows.row_count() != 0) baseline_rows.emit(access, "baselineTable");
-    if (corrected_rows.row_count() != 0) corrected_rows.emit(access, "spectraTable");
+    if (baseline_rows.row_count() != 0) baseline_rows.emit(access, "baseline_result");
+    if (corrected_rows.row_count() != 0) corrected_rows.emit(access, "spectra_result");
     if (points != point_count)
         throw std::runtime_error("correct_spectra_baseline emitted a different number of points than it read");
     access.report_progress(1.0, "Baseline-corrected " + std::to_string(spectra) + " Raman/IR spectra.");
@@ -926,7 +926,7 @@ Json filter_spectral_range(sdk::PluginProjectAccess &access, const Json &paramet
     if (mode != "include" && mode != "exclude")
         throw std::invalid_argument("mode must be include or exclude");
 
-    const auto points_table = required_table_name(inputs, "spectraTable");
+    const auto points_table = required_table_name(inputs, "spectra_result");
     const auto expected_points = access.count_rows(points_table);
 
     constexpr std::size_t batch_size = 4096;
@@ -962,14 +962,14 @@ Json filter_spectral_range(sdk::PluginProjectAccess &access, const Json &paramet
             output_rows.append_row(values);
             ++kept_points;
             if (output_rows.row_count() == batch_size) {
-                output_rows.emit(access, "spectraTable");
+                output_rows.emit(access, "spectra_result");
                 output_rows.clear();
             }
         }
     });
     if (input_points != expected_points)
         throw std::runtime_error("filter_spectral_range read an inconsistent number of spectral points");
-    if (output_rows.row_count() != 0) output_rows.emit(access, "spectraTable");
+    if (output_rows.row_count() != 0) output_rows.emit(access, "spectra_result");
 
     access.report_progress(1.0, "Retained " + std::to_string(kept_points) +
         " of " + std::to_string(input_points) + " spectral points.");
@@ -979,7 +979,7 @@ Json filter_spectral_range(sdk::PluginProjectAccess &access, const Json &paramet
 
 Json summarize_spectra(sdk::PluginProjectAccess &access, const Json &parameters) {
     const auto &inputs = parameters.at("_inputs");
-    const auto points_table = required_table_name(inputs, "spectraTable");
+    const auto points_table = required_table_name(inputs, "spectra_result");
     constexpr std::size_t batch_size = 4096;
     sdk::TableBatchBuilder summaries(typed_schema(summary_columns, summary_types));
     std::vector<sdk::TableBatchBuilder::Cell> current_metadata;
@@ -1009,7 +1009,7 @@ Json summarize_spectra(sdk::PluginProjectAccess &access, const Json &parameters)
         ++spectra_count;
         point_count = 0;
         if (summaries.row_count() == batch_size) {
-            summaries.emit(access, "spectraSummaryTable");
+            summaries.emit(access, "spectra_summary_result");
             summaries.clear();
         }
     };
@@ -1022,7 +1022,7 @@ Json summarize_spectra(sdk::PluginProjectAccess &access, const Json &parameters)
         for (std::uint64_t row = 0; row < batch.row_count(); ++row) {
             if (access.is_cancelled()) throw std::runtime_error("summarize_spectra cancelled");
             if (batch.is_null(spectrum_index, row))
-                throw std::invalid_argument("spectraTable contains a null spectrum_id");
+                throw std::invalid_argument("spectra_table contains a null spectrum_id");
             const auto spectrum_id = std::string(batch.text(spectrum_index, row));
             std::vector<sdk::TableBatchBuilder::Cell> metadata;
             metadata.reserve(metadata_indices.size());
@@ -1035,14 +1035,14 @@ Json summarize_spectra(sdk::PluginProjectAccess &access, const Json &parameters)
             } else {
                 for (std::size_t column = 0; column < metadata.size(); ++column) {
                     if (metadata[column] != current_metadata[column])
-                        throw std::runtime_error("spectraTable contains inconsistent per-spectrum metadata");
+                        throw std::runtime_error("spectra_table contains inconsistent per-spectrum metadata");
                 }
             }
             ++point_count;
         }
     });
     emit_current();
-    if (summaries.row_count() != 0) summaries.emit(access, "spectraSummaryTable");
+    if (summaries.row_count() != 0) summaries.emit(access, "spectra_summary_result");
     access.report_progress(1.0, "Summarized " + std::to_string(spectra_count) + " spectra.");
     return {{"spectra", spectra_count}};
 }
@@ -1062,7 +1062,7 @@ Json smooth_spectra(sdk::PluginProjectAccess &access, const Json &parameters) {
     if (window_size < 1 || window_size > 1001 || window_size % 2 == 0)
         throw std::invalid_argument("window_size must be an odd integer between 1 and 1001");
 
-    const auto points_table = required_table_name(inputs, "spectraTable");
+    const auto points_table = required_table_name(inputs, "spectra_result");
     const auto expected_points = access.count_rows(points_table);
     if (expected_points == 0)
         throw std::invalid_argument("smooth_spectra requires non-empty spectral points");
@@ -1102,7 +1102,7 @@ Json smooth_spectra(sdk::PluginProjectAccess &access, const Json &parameters) {
             spectrum_rows[index][intensity_column] = sum / static_cast<double>(end - begin);
             output_rows.append_row(spectrum_rows[index]);
             if (output_rows.row_count() == batch_size) {
-                output_rows.emit(access, "spectraTable");
+                output_rows.emit(access, "spectra_result");
                 output_rows.clear();
             }
         }
@@ -1124,7 +1124,7 @@ Json smooth_spectra(sdk::PluginProjectAccess &access, const Json &parameters) {
             if (spectrum_id != current_spectrum) {
                 flush_spectrum();
                 if (completed_spectra.contains(spectrum_id))
-                    throw std::runtime_error("spectraTable rows are not grouped by spectrum_id");
+                    throw std::runtime_error("spectra_table rows are not grouped by spectrum_id");
                 current_spectrum = spectrum_id;
             }
             TypedRow values;
@@ -1135,7 +1135,7 @@ Json smooth_spectra(sdk::PluginProjectAccess &access, const Json &parameters) {
         }
     });
     flush_spectrum();
-    if (output_rows.row_count() != 0) output_rows.emit(access, "spectraTable");
+    if (output_rows.row_count() != 0) output_rows.emit(access, "spectra_result");
     if (points != expected_points)
         throw std::runtime_error("smooth_spectra emitted a different number of points than it read");
     access.report_progress(1.0, "Smoothed " + std::to_string(spectra) + " Raman/IR spectra.");
@@ -1159,7 +1159,7 @@ Json smooth_spectra_savgol(sdk::PluginProjectAccess &access, const Json &paramet
     if (polynomial_order < 0 || polynomial_order > 6 || polynomial_order >= window_length)
         throw std::invalid_argument("polynomial_order must be between 0 and 6 and less than window_length");
 
-    const auto points_table = required_table_name(inputs, "spectraTable");
+    const auto points_table = required_table_name(inputs, "spectra_result");
     const auto expected_points = access.count_rows(points_table);
     if (expected_points == 0)
         throw std::invalid_argument("smooth_spectra_savgol requires non-empty spectral points");
@@ -1203,7 +1203,7 @@ Json smooth_spectra_savgol(sdk::PluginProjectAccess &access, const Json &paramet
             spectrum_rows[index][intensity_column] = smoothed[index];
             output_rows.append_row(spectrum_rows[index]);
             if (output_rows.row_count() == batch_size) {
-                output_rows.emit(access, "spectraTable");
+                output_rows.emit(access, "spectra_result");
                 output_rows.clear();
             }
         }
@@ -1225,7 +1225,7 @@ Json smooth_spectra_savgol(sdk::PluginProjectAccess &access, const Json &paramet
             if (spectrum_id != current_spectrum) {
                 flush_spectrum();
                 if (completed_spectra.contains(spectrum_id))
-                    throw std::runtime_error("spectraTable rows are not grouped by spectrum_id");
+                    throw std::runtime_error("spectra_table rows are not grouped by spectrum_id");
                 current_spectrum = spectrum_id;
             }
             TypedRow values;
@@ -1236,7 +1236,7 @@ Json smooth_spectra_savgol(sdk::PluginProjectAccess &access, const Json &paramet
         }
     });
     flush_spectrum();
-    if (output_rows.row_count() != 0) output_rows.emit(access, "spectraTable");
+    if (output_rows.row_count() != 0) output_rows.emit(access, "spectra_result");
     if (points != expected_points)
         throw std::runtime_error("smooth_spectra_savgol emitted a different number of points than it read");
     access.report_progress(1.0, "Savitzky-Golay-smoothed " + std::to_string(spectra) + " Raman/IR spectra.");
@@ -1249,14 +1249,14 @@ Json smooth_spectra_savgol(sdk::PluginProjectAccess &access, const Json &paramet
 
 const sdk::CapabilityRegistry &capabilities() {
     static const sdk::CapabilityRegistry registry{
-        {"raman.read_raman_files", sdk::CapabilityKind::Operation, &detail::read_raman_files},
-        {"raman.remove_analyses", sdk::CapabilityKind::Operation, &detail::remove_analyses},
-        {"raman.normalize_spectra", sdk::CapabilityKind::Operation, &detail::normalize_spectra},
-        {"raman.correct_spectra_baseline", sdk::CapabilityKind::Operation, &detail::correct_spectra_baseline},
-        {"raman.filter_spectral_range", sdk::CapabilityKind::Operation, &detail::filter_spectral_range},
-        {"raman.summarize_spectra", sdk::CapabilityKind::Operation, &detail::summarize_spectra},
-        {"raman.smooth_spectra", sdk::CapabilityKind::Operation, &detail::smooth_spectra},
-        {"raman.smooth_spectra_savgol", sdk::CapabilityKind::Operation, &detail::smooth_spectra_savgol},
+        {"raman.base.read_raman_files", sdk::CapabilityKind::Operation, &detail::read_raman_files},
+        {"raman.base.raman_remove_analyses", sdk::CapabilityKind::Operation, &detail::remove_analyses},
+        {"raman.base.normalize_spectra", sdk::CapabilityKind::Operation, &detail::normalize_spectra},
+        {"raman.base.correct_spectra_baseline", sdk::CapabilityKind::Operation, &detail::correct_spectra_baseline},
+        {"raman.base.filter_spectral_range", sdk::CapabilityKind::Operation, &detail::filter_spectral_range},
+        {"raman.base.summarize_spectra", sdk::CapabilityKind::Operation, &detail::summarize_spectra},
+        {"raman.base.smooth_spectra", sdk::CapabilityKind::Operation, &detail::smooth_spectra},
+        {"raman.base.smooth_spectra_savgol", sdk::CapabilityKind::Operation, &detail::smooth_spectra_savgol},
     };
     return registry;
 }

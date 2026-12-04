@@ -24,22 +24,14 @@ describe('workflow model', () => {
 
   it('fingerprints equivalent workflows independently of object key order', () => {
     const first: WorkflowDefinition = {
-      schema_version: 2,
-      metadata: { name: 'Workflow', description: 'Workflow definition.' },
+      metadata: { name: 'Workflow', description: 'Workflow definition.', schema_version: 3, workflow_id: 'workflow', version: 1, definition_revision: 1 },
       operations: [],
       connections: [],
-      workflow_id: 'workflow',
-      version: 1,
-      definition_revision: 1,
     };
     const second: WorkflowDefinition = {
       connections: [],
-      metadata: { name: 'Workflow', description: 'Workflow definition.' },
-      workflow_id: 'workflow',
+      metadata: { name: 'Workflow', description: 'Workflow definition.', schema_version: 3, workflow_id: 'workflow', version: 1, definition_revision: 1 },
       operations: [],
-      schema_version: 2,
-      version: 1,
-      definition_revision: 1,
     };
     expect(workflowFingerprint(first)).toBe(workflowFingerprint(second));
   });
@@ -53,7 +45,7 @@ describe('workflow model', () => {
       } as never,
       3,
     );
-    expect(workflow).toMatchObject({ version: 3, operations: [{ operation: 'sf:run', position: { x: 10, y: 20 } }] });
+    expect(workflow).toMatchObject({ metadata: { version: 3 }, operations: [{ operation: 'sf:run', position: { x: 10, y: 20 } }] });
     expect(workflow.connections).toEqual([
       { source_operation: 1, source_port: 'out', target_operation: 2, target_port: 'in' },
     ]);
@@ -69,19 +61,18 @@ describe('workflow model', () => {
       description: 'Describe the purpose of this workflow.',
       owner: 'web-app',
       purpose: 'metadata update test',
+      schema_version: 3,
+      workflow_id: 'workflow',
+      version: 15,
+      definition_revision: 15,
     });
-    expect(workflow.version).toBe(15);
-    expect(workflow.metadata).not.toHaveProperty('version');
+    expect(workflow.metadata.version).toBe(15);
   });
 
   it('hydrates canvas nodes from a workflow using capability metadata', () => {
     const result = workflowToCanvas(
       {
-        schema_version: 2,
-        metadata: { name: 'Workflow', description: 'Workflow definition.' },
-        workflow_id: 'workflow',
-        version: 1,
-        definition_revision: 1,
+        metadata: { name: 'Workflow', description: 'Workflow definition.', schema_version: 3, workflow_id: 'workflow', version: 1, definition_revision: 1 },
         operations: [{ id: 1, operation: 'sf:run', parameters: { known: 'value' } }],
         connections: [],
       },

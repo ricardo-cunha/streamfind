@@ -2,80 +2,100 @@
 @prefix sfcore: <https://streamfind.dev/catalogue/core#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-# Core project-management capabilities are API commands in commands.ttl.
-
-# Workflow data-processing operations are declared by their owning plugin.
-
-sfcore:selectPaths
-    a sf:Operation ;
-    sf:operationId "streamfind.select_paths" ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:select_paths
+    a sf:operation ;
+    sf:asset_id "streamfind.base.select_paths" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Select files and folders" ;
     skos:definition "Publish a user-provided JSON array of files and vendor directories for connection to a workflow input." ;
     sf:category "workflow-input" ;
     sf:guidance "Provide paths as a JSON array of strings, for example [\"/data/run1.mzML\", \"/data/vendor-directory\"]. Connect selectedPaths to the file-path input of an import operation. This operation only publishes the selected paths; it does not scan directories or read the files." ;
-    sf:hasParameter sfcore:pathsParameter ;
-    sf:hasOutputPort sfcore:selectedPathsResult, sfcore:operationSuccessSignal .
+    sf:has_parameter sfcore:paths_parameter ;
+    sf:has_output_port sfcore:selected_paths_result, sfcore:operation_success_signal_result .
 
-sfcore:writeTableCsv
-    a sf:Operation ;
-    sf:operationId "streamfind.write_table_csv" ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:write_table_csv
+    a sf:operation ;
+    sf:asset_id "streamfind.base.write_table_csv" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Write table to CSV" ;
-    skos:definition "Write any connected published Arrow table result to a CSV file with column headers. The input result is not modified." ;
+    skos:definition "Write a connected published Arrow table result to a CSV file with column headers. The input result is not modified." ;
     sf:category "data-export" ;
-    sf:guidance "Connect any table output to the table input, choose a writable CSV path, and run the operation. The exporter preserves the table columns and values and writes a header row." ;
-    sf:hasInputPort sfcore:anyTable ;
-    sf:hasParameter sfcore:csvPathParameter ;
-    sf:hasOutputPort sfcore:operationSuccessSignal .
+    sf:guidance "Connect a table output to the table input, choose a writable CSV path, and run the operation. The exporter preserves the table columns and values and writes a header row." ;
+    sf:has_input_port sfcore:table_result ;
+    sf:has_parameter sfcore:csv_path_parameter ;
+    sf:has_output_port sfcore:operation_success_signal_result .
 
-sfcore:writeJson
-    a sf:Operation ;
-    sf:operationId "streamfind.write_json" ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:write_json
+    a sf:operation ;
+    sf:asset_id "streamfind.base.write_json" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Write JSON" ;
-    skos:definition "Write any connected JSON artifact to a formatted UTF-8 JSON file without changing the artifact." ;
+    skos:definition "Write a connected JSON artifact to a formatted UTF-8 JSON file without changing the artifact." ;
     sf:category "data-export" ;
     sf:guidance "Connect a JSON result, choose a writable JSON path, and run the operation. The result payload is written with readable indentation." ;
-    sf:hasInputPort sfcore:anyJson ;
-    sf:hasParameter sfcore:jsonPathParameter ;
-    sf:hasOutputPort sfcore:operationSuccessSignal .
+    sf:has_input_port sfcore:json_result ;
+    sf:has_parameter sfcore:json_path_parameter ;
+    sf:has_output_port sfcore:operation_success_signal_result .
 
-sfcore:readCsv
-    a sf:Operation ;
-    sf:operationId "streamfind.read_csv" ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:read_csv
+    a sf:operation ;
+    sf:asset_id "streamfind.base.read_csv" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Read CSV" ;
-    skos:definition "Read a headered UTF-8 CSV file and publish its rows as an Arrow table result with a runtime-resolved AnyTable schema." ;
+    skos:definition "Read a headered UTF-8 CSV file and publish its rows as an Arrow table result with a runtime-resolved generic table schema." ;
     sf:category "data-import" ;
-    sf:guidance "Choose a CSV file with a header row. The reader infers the column names and data types at execution time, and the published table result can connect to any AnyTable input." ;
-    sf:hasParameter sfcore:csvInputPathParameter ;
-    sf:hasOutputPort sfcore:anyTable, sfcore:operationSuccessSignal .
+    sf:guidance "Choose a CSV file with a header row. The reader infers the column names and data types at execution time, and the published table result can connect to a generic table input." ;
+    sf:has_parameter sfcore:csv_input_path_parameter ;
+    sf:has_output_port sfcore:table_result, sfcore:operation_success_signal_result .
 
-sfcore:bindTableRows
-    a sf:Operation ;
-    sf:operationId "streamfind.bind_table_rows" ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:bind_table_rows
+    a sf:operation ;
+    sf:asset_id "streamfind.base.bind_table_rows" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Bind table rows" ;
     skos:definition "Append the rows of two published Arrow table results vertically after runtime validation that their column names and types match exactly." ;
     sf:category "table-binding" ;
     sf:guidance "Connect two Arrow table results with the same runtime schema. The result preserves the left table column order and contains all rows from both inputs." ;
-    sf:hasInputPort sfcore:leftAnyTablePort, sfcore:rightAnyTablePort ;
-    sf:hasOutputPort sfcore:anyTable, sfcore:operationSuccessSignal .
+    sf:has_input_port sfcore:left_table_result, sfcore:right_table_result ;
+    sf:has_output_port sfcore:table_result, sfcore:operation_success_signal_result .
 
-sfcore:bindTableColumns
-    a sf:Operation ;
-    sf:operationId "streamfind.bind_table_columns" ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:bind_table_columns
+    a sf:operation ;
+    sf:asset_id "streamfind.base.bind_table_columns" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Bind table columns" ;
     skos:definition "Concatenate columns from two published Arrow table results by row position after validating equal row counts and unique output column names." ;
     sf:category "table-binding" ;
     sf:guidance "Connect two Arrow table results with the same number of rows. Columns are appended horizontally by row position, preserving each input's row order; output column names must be unique across both inputs." ;
-    sf:hasInputPort sfcore:leftAnyTablePort, sfcore:rightAnyTablePort ;
-    sf:hasOutputPort sfcore:anyTable, sfcore:operationSuccessSignal .
+    sf:has_input_port sfcore:left_table_result, sfcore:right_table_result ;
+    sf:has_output_port sfcore:table_result, sfcore:operation_success_signal_result .
+
+sfcore:filter_table_regex
+    a sf:operation ;
+    sf:asset_id "streamfind.base.filter_table_regex" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:base ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Regex filter table rows" ;
+    skos:definition "Select rows of a published table by matching a string column against inclusion and exclusion patterns. Preserves column types and row order." ;
+    sf:category "table-filtering" ;
+    sf:guidance "Choose a string column, such as analysis. Empty inclusion rules select every non-null value. An exclusion match takes precedence. An empty result retains the original schema." ;
+    sf:has_parameter
+        sfcore:regex_filter_column_parameter,
+        sfcore:include_regex_parameter,
+        sfcore:exclude_regex_parameter,
+        sfcore:regex_ignore_case_parameter ;
+    sf:has_input_port sfcore:table_result ;
+    sf:has_output_port sfcore:table_result, sfcore:operation_success_signal_result .

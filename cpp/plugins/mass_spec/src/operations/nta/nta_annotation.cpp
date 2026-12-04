@@ -3699,7 +3699,7 @@ using Json = nlohmann::json;
         const auto debug_analysis = parameters.contains("debug_analysis") && parameters.at("debug_analysis").is_string()
             ? parameters.at("debug_analysis").get<std::string>() : std::string{};
         auto debug = sdk::DebugSession::open(
-        "", "mass_spec.annotate_components", access.operation_instance(),
+        "", "mass_spec.nta.annotate_components", access.operation_instance(),
             sdk::DebugOptions{debug_analysis, 0.0, -1, !debug_component.empty() && !debug_analysis.empty(), false});
         utils::set_debug_session(&debug);
         try {
@@ -3718,10 +3718,10 @@ using Json = nlohmann::json;
         utils::set_debug_session(nullptr);
         utils::detail::emit_features(access, data);
         if (debug.enabled())
-            access.emit_result("annotateComponentsDebugResult", Json{
-                {"schema", "streamfind.mass_spec.annotate_components_debug/v1"},
+            access.emit_result("annotate_components_debug_result", Json{
+                {"schema", "streamfind.mass_spec.nta.annotate_components_debug/v1"},
                 {"enabled", true},
-                {"operation", "mass_spec.annotate_components"},
+                {"operation", "mass_spec.nta.annotate_components"},
                 {"analysis", debug_analysis},
                 {"component", debug_component},
                 {"log_text", debug.text()}}.dump());

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ResultRecord } from '../../framework/backend/StreamFindApiClient';
-import { artifactContractMatches, artifactSummary, prettyArtifactPayload } from './artifactDisplay';
+import { artifactContractMatches, artifactSummary, displayResultId, prettyArtifactPayload } from './artifactDisplay';
 
 const artifact: ResultRecord = {
   result_id: 'artifact-1',
@@ -16,7 +16,11 @@ const artifact: ResultRecord = {
 
 describe('artifact display model', () => {
   it('summarizes table artifacts without loading payload data', () => {
-    expect(artifactSummary(artifact)).toContain('1 columns · 2 rows');
+    expect(artifactSummary(artifact)).toBe('1 columns · 2 rows');
+    expect(artifactSummary(artifact)).not.toContain('Arrow');
+    expect(artifactSummary({ ...artifact, columns: [{ name: 'mz', type: 'double' }, { name: 'rt', type: 'double' }] }))
+      .not.toContain('mz');
+    expect(artifactSummary({ ...artifact, row_count: 134118 })).toContain('134,118 rows');
   });
 
   it('pretty-prints typed JSON values without parsing JSON-looking strings', () => {
@@ -29,6 +33,11 @@ describe('artifact display model', () => {
     expect(artifactContractMatches('sf:table', 'table')).toBe(true);
   });
 
+  it('shortens the displayed result ID without changing the stored identifier', () => {
+    expect(displayResultId('result.mass_spec.chromatograms.load_chromatograms.2.chromatograms_result.abc-0'))
+      .toBe('mass_spec.chromatograms.load_chromatograms.2.chromatograms_result.abc-0');
+  });
+
   it('summarizes JSON artifacts without exposing their raw payload', () => {
     const payload = JSON.stringify({
       samples_group_a: 3,
@@ -38,7 +47,7 @@ describe('artifact display model', () => {
     });
     const summary: ResultRecord = {
       ...artifact,
-      contract_id: 'sfstat:foldChangeDiagnostics',
+      contract_id: 'sfstat:fold_change_diagnostics_result',
       representation: 'json',
       payload,
     };
@@ -53,7 +62,7 @@ describe('artifact display model', () => {
     const payload = JSON.stringify({ analysis: 'sample', enabled: true, log_path: 'debug.txt', log_text: 'long log' });
     const debug: ResultRecord = {
       ...artifact,
-      contract_id: 'sfmass:findFeaturesDebugResult',
+      contract_id: 'sfmass:find_features_debug_result',
       representation: 'json',
       payload,
     };

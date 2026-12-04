@@ -71,15 +71,19 @@ try {
     Invoke-RestMethod -Uri "$endpoint/projects" -Method Post -ContentType 'application/json' -Body $createBody | Out-Null
 
     $workflow = @{
-        name = 'Non-target analysis short pipeline mode check'
-        schema_version = 2
-        workflow_id = 'non-target-analysis-short-pipeline'
-        version = 1
+        metadata = @{
+            name = 'Non-target analysis short pipeline mode check'
+            description = 'Run the StreamFind development workflow for test pipeline mass spec.'
+            schema_version = 3
+            workflow_id = 'non-target-analysis-short-pipeline'
+            version = 1
+            definition_revision = 1
+        }
         operations = @(
-            @{ id = 1; operation = 'mass_spec.read_mass_spec_files'; parameters = @{ source_paths = $dataFiles }; inputs = @{} }
-            @{ id = 2; operation = 'mass_spec.set_replicate_names'; parameters = @{ replicate_names = @('sample', 'sample', 'sample') }; inputs = @{} }
-            @{ id = 3; operation = 'mass_spec.set_blank_names'; parameters = @{ blank_names = @('no', 'no', 'no') }; inputs = @{} }
-            @{ id = 4; operation = 'mass_spec.find_features'; parameters = @{
+            @{ id = 1; operation = 'mass_spec.base.read_mass_spec_files'; parameters = @{ source_paths = $dataFiles }; inputs = @{} }
+            @{ id = 2; operation = 'mass_spec.base.set_replicate_names'; parameters = @{ replicate_names = @('sample', 'sample', 'sample') }; inputs = @{} }
+            @{ id = 3; operation = 'mass_spec.base.set_blank_names'; parameters = @{ blank_names = @('no', 'no', 'no') }; inputs = @{} }
+            @{ id = 4; operation = 'mass_spec.nta.find_features'; parameters = @{
                     ppm_threshold = 10; noise_threshold = 500; min_snr = 3; min_traces = 3
                     baseline_window = 200; max_feature_width = 100; base_quantile = 0.99
                     debug_analysis = ''; debug_mz = 0; debug_spec_idx = -1
@@ -87,14 +91,14 @@ try {
                 }; inputs = @{} }
         )
         connections = @(
-            @{ source_operation = 1; source_port = 'analysesTable'; target_operation = 2; target_port = 'analysesTable' }
-            @{ source_operation = 2; source_port = 'analysesTable'; target_operation = 3; target_port = 'analysesTable' }
-            @{ source_operation = 3; source_port = 'analysesTable'; target_operation = 4; target_port = 'analysesTable' }
-            @{ source_operation = 1; source_port = 'spectraHeadersTable'; target_operation = 4; target_port = 'spectraHeadersTable' }
+            @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 2; target_port = 'analyses_result' }
+            @{ source_operation = 2; source_port = 'analyses_result'; target_operation = 3; target_port = 'analyses_result' }
+            @{ source_operation = 3; source_port = 'analyses_result'; target_operation = 4; target_port = 'analyses_result' }
+            @{ source_operation = 1; source_port = 'spectra_headers_result'; target_operation = 4; target_port = 'spectra_headers_result' }
         )
     }
     $currentWorkflow = Invoke-RestMethod -Uri "$endpoint/projects/$session/workflow" -Method Get
-    $workflow.definition_revision = [int]$currentWorkflow.workflow.definition_revision
+    $workflow.metadata.definition_revision = [int]$currentWorkflow.workflow.metadata.definition_revision
     $workflowBody = $workflow | ConvertTo-Json -Depth 30
     Invoke-RestMethod -Uri "$endpoint/projects/$session/workflow" -Method Post -ContentType 'application/json' -Body $workflowBody | Out-Null
     if ($KeepProject) {
@@ -129,9 +133,9 @@ try {
     Write-Host ("Published result inventory: " + (($results | ForEach-Object {
         "$($_.producer_instance):$($_.contract_id):$($_.result_id):$($_.status)"
     }) -join '; '))
-    $terminal = @($results | Where-Object { $_.producer_instance -eq '4' -and $_.contract_id -eq 'featuresTable' })
+    $terminal = @($results | Where-Object { $_.producer_instance -eq '4' -and $_.contract_id -eq 'features_result' })
     $intermediate = @($results | Where-Object { $_.producer_instance -in @('1', '2', '3') })
-    if ($terminal.Count -ne 1) { throw "Expected one published featuresTable from operation 4, found $($terminal.Count)." }
+    if ($terminal.Count -ne 1) { throw "Expected one published features_table from operation 4, found $($terminal.Count)." }
     if ($intermediate.Count -eq 0) { throw 'Pipeline mode did not retain any intermediate results for inspection.' }
     $publishedNodes = @($results | Select-Object -ExpandProperty producer_instance -Unique)
     if (@($publishedNodes | Where-Object { $_ -in @('1', '2', '3', '4') }).Count -ne 4) {

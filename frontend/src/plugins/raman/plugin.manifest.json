@@ -8,5 +8,5 @@
   "activation": "optional",
   "source": "src/plugins/raman/index.ts",
   "plugins": ["raman"],
-  "artifactContracts": ["https://streamfind.dev/catalogue/plugins/raman#spectraTable"]
+  "artifactContracts": ["https://streamfind.dev/catalogue/plugins/raman#spectra_table"]
 }

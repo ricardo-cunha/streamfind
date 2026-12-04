@@ -183,7 +183,7 @@ int main() {
             });
 
         const auto handle = sink.begin({
-            {"contract_id", "anyTable"}, {"kind", "table"},
+            {"contract_id", "table"}, {"kind", "table"},
             {"format", "arrow-ipc-file"}, {"extension", "arrow"},
             {"media_type", "application/vnd.apache.arrow.file"},
             {"navigation_columns", {"label", "count"}},
@@ -347,7 +347,7 @@ int main() {
                  std::to_string(returned_size) + ")").c_str());
 
         const auto oversized_handle = sink.begin({
-            {"contract_id", "oversizedRowTable"}, {"output_port", "featuresTable"},
+            {"contract_id", "oversizedRowTable"}, {"output_port", "features_table"},
             {"kind", "table"}, {"format", "arrow-ipc-file"}, {"extension", "arrow"},
             {"media_type", "application/vnd.apache.arrow.file"},
             {"schema", {{{"name", "feature"}, {"type", "string"}},
@@ -364,7 +364,7 @@ int main() {
         const auto oversized_published = sink.finish(oversized_output, streamfind::Json::object());
         const auto oversized_manifest = store.describe_result(
             oversized_published.at("result_id").get<std::string>());
-        require(oversized_manifest.value("output_port", std::string{}) == "featuresTable" &&
+        require(oversized_manifest.value("output_port", std::string{}) == "features_table" &&
                     oversized_manifest.value("producer_instance", std::string{}) == "instance-1",
                 "typed Arrow batch publication did not preserve producer metadata");
 

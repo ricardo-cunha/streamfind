@@ -52,6 +52,19 @@ Json normalized_schema(Json schema) {
     return schema;
 }
 
+Json mcp_schema(Json schema) {
+    if (schema.is_object()) {
+        if (schema.value("type", std::string{}) == "json") schema["type"] = "object";
+        for (auto &[key, value] : schema.items()) {
+            (void)key;
+            value = mcp_schema(std::move(value));
+        }
+    } else if (schema.is_array()) {
+        for (auto &value : schema) value = mcp_schema(std::move(value));
+    }
+    return schema;
+}
+
 std::string route_from_cli_syntax(const std::string &syntax) {
     std::istringstream words(syntax);
     std::string word;
@@ -79,7 +92,7 @@ void run() {
                                           {"method", "tools/list"}});
     const auto &tools = response.at("result").at("tools");
     const auto direct_operation_response = session.handle({{"jsonrpc", "2.0"}, {"id", 90},
-        {"method", "tools/call"}, {"params", {{"name", "streamfind.select_paths"},
+        {"method", "tools/call"}, {"params", {{"name", "streamfind.base.select_paths"},
         {"arguments", Json::object()}}}});
     if (!direct_operation_response.contains("error") ||
         direct_operation_response.at("error").value("code", 0) != -32602)
@@ -106,6 +119,26 @@ void run() {
     const auto semantic_entries = catalogue::entries_json();
     if (!semantic_entries)
         throw std::runtime_error("MCP schema contract: semantic catalogue is unavailable");
+    const auto mrm_plan = std::find_if(semantic_entries->begin(), semantic_entries->end(),
+        [](const Json &entry) {
+            return entry.value("kind", std::string{}) == "operation" &&
+                   entry.value("canonical_id", std::string{}) ==
+                       "mass_spec.chromatograms.set_mrm_quantification_method";
+        });
+    if (mrm_plan == semantic_entries->end())
+        throw std::runtime_error("MCP schema contract: MRM quantification plan operation is missing");
+    const auto parameter = std::find_if(mrm_plan->at("parameters").begin(), mrm_plan->at("parameters").end(),
+        [](const Json &item) { return item.value("name", std::string{}) == "mrm_quantification_method"; });
+    const Json expected_order = {
+        "target_id", "role", "internal_standard_id", "rt", "rt_tolerance", "response_metric",
+        "normalization", "regression_model", "weighting", "intercept_mode", "replicate_mode",
+        "quantifier_polarity", "quantifier_precursor_mz", "quantifier_product_mz",
+        "quantifier_mz_tolerance_ppm", "qualifier_polarity", "qualifier_precursor_mz",
+        "qualifier_product_mz", "qualifier_mz_tolerance_ppm", "expected_ratio", "ratio_tolerance",
+        "enabled"};
+    if (parameter == mrm_plan->at("parameters").end() ||
+        parameter->at("schema").value("x-streamfind-property-order", Json::array()) != expected_order)
+        throw std::runtime_error("MCP schema contract: MRM method table parameter lost its ontology column order");
     const auto registered_ids = api::registered_command_ids();
     for (const auto *name : {"get_result_inventory", "get_current_result_inventory", "request_result"}) {
         const auto &output = tool_named(tools, name).at("outputSchema");
@@ -113,9 +146,11 @@ void run() {
         if (output.at("type") != "object" ||
             output.at("required") != Json::array({"result_count", "results"}) ||
             output.at("properties").at("result_count").at("type") != "integer" ||
-            results != semantic_command_named(*semantic_entries, name).at("result").at("schema") ||
-            results.at("type") != "array" || results.at("items").at("type") != "object")
-            throw std::runtime_error(std::string("Invalid MCP result list schema for ") + name);
+            results != mcp_schema(semantic_command_named(*semantic_entries, name).at("result").at("schema")) ||
+            !results.contains("type") || results.value("type", std::string{}) != "array" ||
+            !results.contains("items") || !results.at("items").contains("type") ||
+            results.at("items").value("type", std::string{}) != "object")
+            throw std::runtime_error(std::string("Invalid MCP result list schema for ") + name + ": " + output.dump());
     }
     const std::set<std::string> registered(registered_ids.begin(), registered_ids.end());
     if (registered.size() != registered_ids.size())
@@ -267,7 +302,7 @@ void run() {
         throw std::runtime_error("MCP schema contract: get_plugins schema must come directly from its semantic definition");
     const auto operation_response = session.handle({{"jsonrpc", "2.0"}, {"id", 3},
         {"method", "tools/call"}, {"params", {{"name", "get_operation"},
-        {"arguments", {{"operation", "streamfind.select_paths"}}}}}});
+        {"arguments", {{"operation", "streamfind.base.select_paths"}}}}}});
     if (operation_response.contains("error") || !operation_response.contains("result") ||
         operation_response.at("result").value("isError", false))
         throw std::runtime_error("MCP schema contract: get_operation must remain the operation schema discovery path");
@@ -276,11 +311,13 @@ void run() {
     if (!operation_documents.is_array() || operation_documents.size() != 1)
         throw std::runtime_error("MCP schema contract: get_operation must return one matching catalogue entry");
     const auto &operation_document = operation_documents.at(0);
-    if (operation_document.value("canonical_id", std::string{}) != "streamfind.select_paths" ||
+    if (operation_document.value("canonical_id", std::string{}) != "streamfind.base.select_paths" ||
+        operation_document.value("asset_id", std::string{}) != "streamfind.base.select_paths" ||
         operation_document.contains("mcp") ||
         std::none_of(operation_document.at("parameters").begin(),
                      operation_document.at("parameters").end(), [](const Json &parameter) {
                          return parameter.value("name", std::string{}) == "paths" &&
+                                parameter.value("asset_id", std::string{}).rfind("streamfind.", 0) == 0 &&
                                 parameter.value("schema", Json::object()).value("type", std::string{}) == "array";
                      }))
         throw std::runtime_error("MCP schema contract: get_operation must return operation parameters without a standalone tool schema");
@@ -404,8 +441,11 @@ void run() {
     const auto &set_workflow = tool_named(tools, "set_workflow").at("inputSchema");
     const auto &submitted_workflow = set_workflow.at("properties").at("workflow");
     if (submitted_workflow.at("required") !=
-            Json::array({"schema_version", "definition_revision", "operations", "connections"}) ||
-        submitted_workflow.at("properties").at("definition_revision").at("type") != "integer") {
+            Json::array({"metadata", "operations", "connections"}) ||
+        submitted_workflow.at("properties").contains("schema_version") ||
+        submitted_workflow.at("properties").at("metadata").at("required") !=
+            Json::array({"name", "description", "schema_version", "workflow_id", "version", "definition_revision"}) ||
+        submitted_workflow.at("properties").at("metadata").at("properties").at("definition_revision").at("type") != "integer") {
         throw std::runtime_error(
             "MCP schema contract: set_workflow must require the latest definition_revision");
     }
@@ -446,6 +486,18 @@ void run() {
         if (connect.at("properties").at(port).at("type") != "string") {
             throw std::runtime_error("MCP schema contract: semantic port IDs must remain strings");
         }
+    }
+    for (const auto *name : {"update_connection", "remove_connection"}) {
+        const auto &required = tool_named(tools, name).at("inputSchema").at("required");
+        if (std::find(required.begin(), required.end(), "definition_revision") == required.end())
+            throw std::runtime_error(std::string("MCP schema contract: revision missing for ") + name);
+    }
+    for (const auto *name : {"update_operation", "remove_operation", "update_connection", "remove_connection"}) {
+        const auto &tool = tool_named(tools, name);
+        if (tool.value("description", std::string{}).empty() ||
+            !tool.contains("inputSchema") ||
+            tool.at("_meta").at("streamfind").value("cli_syntax", std::string{}).empty())
+            throw std::runtime_error(std::string("MCP schema contract: workflow editing command is incomplete: ") + name);
     }
 
 }

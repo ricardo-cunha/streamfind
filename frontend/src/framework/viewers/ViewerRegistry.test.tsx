@@ -45,18 +45,18 @@ describe('viewer registry', () => {
     registry.register({
       id: 'feature.viewer',
       label: 'Feature viewer',
-      accepts: ['https://streamfind.dev/catalogue/plugins/test#featuresTable'],
+      accepts: ['https://streamfind.dev/catalogue/plugins/test#features_table'],
       component: ({ context: viewerContext }) => <div>Feature {viewerContext.resultId}</div>,
     });
     registry.register({
       id: 'alternate.viewer',
       label: 'Alternate viewer',
-      accepts: ['https://streamfind.dev/catalogue/plugins/test#featuresTable'],
+      accepts: ['https://streamfind.dev/catalogue/plugins/test#features_table'],
       component: ({ context: viewerContext }) => <div>Alternate {viewerContext.resultId}</div>,
     });
 
     expect(
-      registry.compatible('https://streamfind.dev/catalogue/plugins/test#featuresTable').map((viewer) => viewer.id),
+      registry.compatible('https://streamfind.dev/catalogue/plugins/test#features_table').map((viewer) => viewer.id),
     ).toEqual([
       'alternate.viewer',
       'feature.viewer',
@@ -65,7 +65,7 @@ describe('viewer registry', () => {
       <ViewerResolver
         registry={registry}
         viewerId="feature.viewer"
-        context={{ ...context, semanticType: 'https://streamfind.dev/catalogue/plugins/test#featuresTable' }}
+        context={{ ...context, semanticType: 'https://streamfind.dev/catalogue/plugins/test#features_table' }}
       />,
     );
     expect(screen.getByText('Feature result-a')).toBeInTheDocument();

@@ -25,15 +25,15 @@ using Cell = sdk::TableBatchBuilder::Cell;
 const Json &required_timeseries_input(const Json &parameters) {
     const auto inputs = parameters.find("_inputs");
     if (inputs == parameters.end() || !inputs->is_object() ||
-        !inputs->contains("sensorTimeseriesTable"))
+        !inputs->contains("sensor_timeseries_result"))
         throw std::invalid_argument(
-            "sensor analysis requires a sensorTimeseriesTable connection");
-    const auto &input = inputs->at("sensorTimeseriesTable");
+            "sensor analysis requires a sensor_timeseries_result connection");
+    const auto &input = inputs->at("sensor_timeseries_result");
     if (!input.is_object() || !input.contains("result_ref") ||
         !input.at("result_ref").is_string() ||
         input.at("result_ref").get<std::string>().empty())
         throw std::invalid_argument(
-            "sensorTimeseriesTable must identify a persisted table");
+            "sensor_timeseries_result must identify a persisted table");
     return input;
 }
 
@@ -365,12 +365,12 @@ nlohmann::json rolling_statistics(sdk::PluginProjectAccess &access,
                 quality, status, observation.event_id + ":rolling:" + statistic));
             ++rows_emitted;
             if (output.row_count() == 1024) {
-                output.emit(access, "sensorTimeseriesTable");
+                output.emit(access, "sensor_timeseries_result");
                 output = make_output_batch();
             }
         }
     }
-    if (output.row_count() > 0) output.emit(access, "sensorTimeseriesTable");
+    if (output.row_count() > 0) output.emit(access, "sensor_timeseries_result");
     access.report_progress(1.0, "Sensor rolling statistics completed");
     return Json{{"contract", "SENSOR_TIMESERIES"},
                 {"input_rows", input_rows},

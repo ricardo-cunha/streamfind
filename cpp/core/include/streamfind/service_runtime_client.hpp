@@ -96,7 +96,8 @@ STREAMFIND_CORE_API data_proxy::Json validate_workflow(
     const ServiceProjectAttachment &attachment, const data_proxy::Json &workflow = nullptr);
 
 STREAMFIND_CORE_API data_proxy::Json save_workflow(
-    const ServiceProjectAttachment &attachment, const data_proxy::Json &workflow);
+    const ServiceProjectAttachment &attachment, const data_proxy::Json &workflow,
+    bool require_connected_inputs = true);
 
 STREAMFIND_CORE_API data_proxy::Json get_project(const ServiceProjectAttachment &attachment);
 STREAMFIND_CORE_API data_proxy::Json get_project_configuration(const ServiceProjectAttachment &attachment);

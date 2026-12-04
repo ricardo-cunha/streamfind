@@ -116,9 +116,11 @@ void run() {
         {"input_ports", Json::array()},
         {"output_ports", Json::array({
             Json{{"id", "first"}, {"semantic_contract", "test.json.first"},
-                 {"cardinality", "one"}, {"data_kind", "json"}, {"representations", {"json"}}},
+                 {"cardinality", "one"}, {"schema", {{"type", "json"}}}, {"representations", {"json"}}},
             Json{{"id", "second"}, {"semantic_contract", "test.json.second"},
-                 {"cardinality", "one"}, {"data_kind", "json"}, {"representations", {"json"}}}
+                 {"cardinality", "one"}, {"schema", {{"type", "json"}}}, {"representations", {"json"}}},
+            Json{{"id", "operation_success_signal"}, {"semantic_contract", "operation_success_signal"},
+                 {"schema", {{"type", "boolean"}}}}
         })}
     }}), methods, operations);
 

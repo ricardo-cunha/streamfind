@@ -3,9 +3,9 @@ import '../../massSpecViewerStyles';
 import { createMassSpecViewerPlugin } from '../../massSpecViewerFactory';
 
 export default createMassSpecViewerPlugin({
-  id: 'native.viewer.mass_spec.quantificationCalibrationModelsTable.quantification_viewer',
-  viewerId: 'mass-spec.quantification-calibration-models-table.quantification-viewer',
+  id: 'native.viewer.mass_spec.quantification_calibration_models_result.quantification_viewer',
+  viewerId: 'mass-spec.quantification-calibration-models-result.quantification-viewer',
   name: 'Quantification calibration models viewer',
-  contract: 'https://streamfind.dev/catalogue/plugins/mass_spec#quantificationCalibrationModelsTable',
+  contract: 'https://streamfind.dev/catalogue/plugins/mass_spec#quantification_calibration_models_result',
   component: QuantifySamplesViewer,
 });

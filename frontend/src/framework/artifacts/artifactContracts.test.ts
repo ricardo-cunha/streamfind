@@ -3,13 +3,13 @@ import { artifactContractMatches, localArtifactContract } from './artifactContra
 
 describe('artifact contracts', () => {
   it('normalizes full semantic IRIs and prefixed names to local contracts', () => {
-    expect(localArtifactContract('https://streamfind.dev/semantic#featuresTable')).toBe('featuresTable');
-    expect(localArtifactContract('sf:featuresTable')).toBe('featuresTable');
+    expect(localArtifactContract('https://streamfind.dev/semantic#features_result')).toBe('features_result');
+    expect(localArtifactContract('sf:features_result')).toBe('features_result');
   });
 
   it('does not match a qualified contract to a local name', () => {
-    expect(artifactContractMatches('sf:featuresTable', 'featuresTable')).toBe(false);
-    expect(artifactContractMatches('sf:featuresTable', 'sf:analysesTable')).toBe(false);
+    expect(artifactContractMatches('sf:features_result', 'features_result')).toBe(false);
+    expect(artifactContractMatches('sf:features_result', 'sf:analyses_result')).toBe(false);
   });
 
   it('requires exact qualified IRIs when local names collide', () => {

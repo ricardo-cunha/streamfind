@@ -39,14 +39,13 @@ vi.mock('../framework/backend/StreamFindApiClient', () => ({
           description: 'A demo workflow.',
           use_case: 'Show the workflow demo picker.',
           workflow: {
-            schema_version: 2 as const,
-            workflow_id: 'demo',
-            name: 'Demo workflow',
-            version: 1,
-            definition_revision: 1,
             metadata: {
               name: 'Demo workflow',
               description: 'A demo workflow.',
+              schema_version: 3 as const,
+              workflow_id: 'demo',
+              version: 1,
+              definition_revision: 1,
               use_case: 'Show the workflow demo picker.',
             },
             operations: [],
@@ -59,10 +58,7 @@ vi.mock('../framework/backend/StreamFindApiClient', () => ({
     async saveWorkflow() {
       return {
         workflow: {
-          schema_version: 2 as const,
-          workflow_id: 'demo',
-          version: 1,
-          definition_revision: 1,
+          metadata: { name: 'Demo workflow', description: 'A demo workflow.', schema_version: 3, workflow_id: 'demo', version: 1, definition_revision: 1 },
           operations: [],
           connections: [],
         },
@@ -73,6 +69,17 @@ vi.mock('../framework/backend/StreamFindApiClient', () => ({
 
     async projects() {
       return [project];
+    }
+
+    async schedulerSettings() {
+      return {
+        configuration_revision: 0,
+        scheduler_settings: {
+          enabled: false,
+          execution_mode: 'detailed' as const,
+          trigger: { type: 'interval' as const, seconds: 60 },
+        },
+      };
     }
 
     async createProject(input: Record<string, unknown>) {
@@ -113,11 +120,11 @@ vi.mock('../framework/backend/StreamFindApiClient', () => ({
       return { session_id: project.session_id, state: 'idle' as const };
     }
 
-    async validateWorkflow() {
+    async validate_workflow() {
       return { session_id: project.session_id, state: 'validated' as const, valid: true };
     }
 
-    async runWorkflow() {
+    async run_workflow() {
       return { session_id: project.session_id, state: 'queued' as const };
     }
 

@@ -2027,7 +2027,7 @@ using Json = nlohmann::json;
 
         // Both MetFrag operations receive candidates through the
         // suspect_targets parameter. They intentionally do not consume a
-        // connected suspectTargetsTable input.
+        // connected suspect_targets_table input.
         const auto suspect_targets = utils::detail::parse_suspect_targets(access, parameters, false);
         if (output_internal_standards && suspect_targets.empty())
             throw Error(ErrorCode::InvalidArgument,
@@ -2135,8 +2135,8 @@ using Json = nlohmann::json;
         if (const auto *project_database_path = std::getenv("STREAMFIND_PROJECT_DATABASE_PATH"))
           p.project_database_path = project_database_path;
         p.operation_id = output_internal_standards
-            ? "mass_spec.find_internal_standards_metfrag"
-            : "mass_spec.metfrag_screening";
+            ? "mass_spec.nta.find_internal_standards_metfrag"
+            : "mass_spec.nta.metfrag_screening";
         p.operation_instance = std::string(access.operation_instance());
         p.run_dir = ::streamfind::mass_spec::nta::metfrag_runner::resolve_run_dir(p);
         p.suspect_targets = std::move(normalized_targets);

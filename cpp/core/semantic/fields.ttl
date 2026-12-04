@@ -2,405 +2,309 @@
 @prefix sf: <https://streamfind.dev/vocabulary#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-sfcore:statusField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:status_field
+    a sf:field ;
+    sf:asset_id "streamfind.status_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation status" ;
     skos:definition "Deterministic operation status." ;
-    sf:propertyName "status" ;
-    sf:type "string" ;
+    sf:property_name "status" ;
+    sf:type sf:string ;
     sf:constraints "finished|failed" .
 
-sfcore:resultFilterColumnField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_filter_column_field
+    a sf:field ;
+    sf:asset_id "streamfind.result_filter_column_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter column" ;
     skos:definition "Exact table column name to evaluate in this result filter." ;
-    sf:propertyName "column" ;
-    sf:type "string" ;
+    sf:property_name "column" ;
+    sf:type sf:string ;
     sf:required true .
 
-sfcore:resultFilterOperatorField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_filter_operator_field
+    a sf:field ;
+    sf:asset_id "streamfind.result_filter_operator_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter operator" ;
     skos:definition "Comparison to apply: eq, neq, gt, gte, lt, lte, between, in, is_null, or is_not_null." ;
-    sf:propertyName "operator" ;
-    sf:type "string" ;
+    sf:property_name "operator" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:constraints "eq|neq|gt|gte|lt|lte|between|in|is_null|is_not_null" .
 
-sfcore:resultFilterValueField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_filter_value_field
+    a sf:field ;
+    sf:asset_id "streamfind.result_filter_value_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter comparison value" ;
     skos:definition "Scalar comparison value for eq, neq, gt, gte, lt, and lte operators." ;
-    sf:propertyName "value" ;
-    sf:type "json" .
+    sf:property_name "value" ;
+    sf:type sf:json .
 
-sfcore:resultFilterMinField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_filter_min_field
+    a sf:field ;
+    sf:asset_id "streamfind.result_filter_min_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter lower bound" ;
     skos:definition "Inclusive lower bound used by the between operator." ;
-    sf:propertyName "min" ;
-    sf:type "json" .
+    sf:property_name "min" ;
+    sf:type sf:json .
 
-sfcore:resultFilterMaxField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_filter_max_field
+    a sf:field ;
+    sf:asset_id "streamfind.result_filter_max_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter upper bound" ;
     skos:definition "Inclusive upper bound used by the between operator." ;
-    sf:propertyName "max" ;
-    sf:type "json" .
+    sf:property_name "max" ;
+    sf:type sf:json .
 
-sfcore:resultFilterValuesField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_filter_values_field
+    a sf:field ;
+    sf:asset_id "streamfind.result_filter_values_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter values" ;
     skos:definition "List of comparison values used by the in operator." ;
-    sf:propertyName "values" ;
-    sf:type "array" ;
-    sf:items sfcore:resultFilterValueItemParameter .
+    sf:property_name "values" ;
+    sf:type sf:array ;
+    sf:items sfcore:result_filter_value_item_parameter .
 
-sfcore:infoField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:info_field
+    a sf:field ;
+    sf:asset_id "streamfind.info_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation information" ;
     skos:definition "Human-readable information about the operation outcome." ;
-    sf:propertyName "info" ;
-    sf:type "string" .
+    sf:property_name "info" ;
+    sf:type sf:string .
 
-sfcore:updatedField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:updated_field
+    a sf:field ;
+    sf:asset_id "streamfind.updated_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Updated state" ;
     skos:definition "Whether the API command updated the persisted workflow state." ;
-    sf:propertyName "updated" ;
-    sf:type "boolean" .
+    sf:property_name "updated" ;
+    sf:type sf:boolean .
 
 
-sfcore:validField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:valid_field
+    a sf:field ;
+    sf:asset_id "streamfind.valid_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Validation status" ;
     skos:definition "Whether validation succeeded." ;
-    sf:propertyName "valid" ;
-    sf:type "boolean" .
+    sf:property_name "valid" ;
+    sf:type sf:boolean .
 
-sfcore:methodField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Workflow method" ;
-    skos:definition "One validated method record in the ordered project workflow." ;
-    sf:propertyName "method" ;
-    sf:type "object" ;
-    sf:hasProperty
-        sfcore:methodIdField,
-        sfcore:methodNameField,
-        sfcore:methodDescriptionField,
-        sfcore:methodPluginField,
-        sfcore:methodParametersField .
-
-sfcore:methodIdField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Method ID" ;
-    skos:definition "Registered method identifier." ;
-    sf:propertyName "id" ;
-    sf:type "string" .
-
-sfcore:methodNameField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Method name" ;
-    skos:definition "Method display name." ;
-    sf:propertyName "name" ;
-    sf:type "string" .
-
-
-sfcore:methodDescriptionField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Method description" ;
-    skos:definition "Method description." ;
-    sf:propertyName "description" ;
-    sf:type "string" .
-
-sfcore:methodPluginField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Method plugin" ;
-    skos:definition "Plugin owning the method." ;
-    sf:propertyName "plugin" ;
-    sf:type "string" .
-
-sfcore:methodParametersField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Configured parameters" ;
-    skos:definition "Validated configured method parameter values." ;
-    sf:propertyName "parameters" ;
-    sf:type "object" .
-
-sfcore:methodSingleOccurrenceField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Single occurrence" ;
-    skos:definition "Whether the method may occur only once in a workflow." ;
-    sf:propertyName "single_occurrence" ;
-    sf:type "boolean" .
-
-sfcore:methodInputSchemaField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Method input schema" ;
-    skos:definition "Complete JSON Schema for an operation-specific parameter object. Use this schema when constructing an operation node." ;
-    sf:propertyName "inputSchema" ;
-    sf:type "object" .
-
-sfcore:methodWritesField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Method written tables" ;
-    skos:definition "Persisted tables written by the method." ;
-    sf:propertyName "writes" ;
-    sf:type "array" ;
-    sf:items sfcore:stringItemParameter .
-
-sfcore:analysisFilePathField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Analysis file path" ;
-    skos:definition "Filesystem path of the analysis file or vendor directory." ;
-    sf:propertyName "path" ;
-    sf:type "string" ;
-    sf:required true ;
-    sf:example "data/sample.mzML" .
-
-sfcore:analysisFileReplicateField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Analysis replicate name" ;
-    skos:definition "Optional replicate label for the analysis." ;
-    sf:propertyName "replicate_name" ;
-    sf:type "string" ;
-    sf:required false ;
-    sf:example "r1" .
-
-sfcore:analysisFileBlankField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Analysis blank name" ;
-    skos:definition "Optional blank label for the analysis." ;
-    sf:propertyName "blank_name" ;
-    sf:type "string" ;
-    sf:required false ;
-    sf:example "blank" .
-
-sfcore:schedulerEnabledField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_enabled_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_enabled_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler enabled" ;
     skos:definition "Whether the service automatically admits scheduled runs for this project's saved workflow. False disables future automatic runs while leaving manual runs available." ;
-    sf:propertyName "enabled" ;
-    sf:type "boolean" ;
+    sf:property_name "enabled" ;
+    sf:type sf:boolean ;
     sf:required true ;
     sf:default "false" ;
     sf:example "true" .
 
-sfcore:schedulerExecutionModeField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_execution_mode_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_execution_mode_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler execution mode" ;
     skos:definition "Result publication mode used for automatic scheduled workflow runs." ;
-    sf:propertyName "execution_mode" ;
-    sf:type "string" ;
+    sf:property_name "execution_mode" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:constraints "detailed|pipeline" ;
     sf:default "detailed" ;
     sf:example "pipeline" .
 
-sfcore:schedulerTriggerField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_trigger_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_trigger_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler trigger" ;
     skos:definition "Exactly one automatic trigger object: interval requires a positive integer seconds; after_completion requires a nonnegative integer delay_seconds. Interval's first run is due after its period. after_completion starts immediately when activated and repeats after a successful run plus its delay." ;
-    sf:propertyName "trigger" ;
-    sf:type "object" ;
+    sf:property_name "trigger" ;
+    sf:type sf:json ;
     sf:required true ;
-    sf:hasProperty
-        sfcore:schedulerTriggerTypeField,
-        sfcore:schedulerIntervalSecondsField,
-        sfcore:schedulerCompletionDelayField .
+    sf:has_property
+        sfcore:scheduler_trigger_type_field,
+        sfcore:scheduler_interval_seconds_field,
+        sfcore:scheduler_completion_delay_field .
 
-sfcore:schedulerTriggerTypeField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_trigger_type_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_trigger_type_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler trigger type" ;
     skos:definition "Selects one trigger variant and determines which timing field is required." ;
-    sf:propertyName "type" ;
-    sf:type "string" ;
+    sf:property_name "type" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:constraints "interval|after_completion" ;
     sf:example "interval" .
 
-sfcore:schedulerIntervalSecondsField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_interval_seconds_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_interval_seconds_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler interval period" ;
     skos:definition "Positive integer interval in seconds; required only when trigger.type is interval." ;
-    sf:propertyName "seconds" ;
-    sf:type "integer" ;
+    sf:property_name "seconds" ;
+    sf:type sf:integer ;
     sf:required false ;
     sf:constraints "integer >= 1" ;
     sf:example "300" .
 
-sfcore:schedulerCompletionDelayField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_completion_delay_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_completion_delay_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler completion delay" ;
     skos:definition "Nonnegative integer delay in seconds after successful completion; required only when trigger.type is after_completion. Zero starts the next run as soon as the prior run completes." ;
-    sf:propertyName "delay_seconds" ;
-    sf:type "integer" ;
+    sf:property_name "delay_seconds" ;
+    sf:type sf:integer ;
     sf:required false ;
     sf:constraints "integer >= 0" ;
     sf:example "30" .
 
-sfcore:schedulerRetryPolicyField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_retry_policy_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_retry_policy_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler retry policy" ;
     skos:definition "Optional policy for retrying failed scheduled runs with either trigger. Cancelled and interrupted runs are not retried and suspend scheduling. After retry exhaustion, after_completion is suspended; interval scheduling remains active for later intervals with a fresh retry budget for each future interval occurrence. Saving settings again reactivates a suspended schedule." ;
-    sf:propertyName "retry_policy" ;
-    sf:type "object" ;
+    sf:property_name "retry_policy" ;
+    sf:type sf:json ;
     sf:required false ;
-    sf:hasProperty
-        sfcore:schedulerMaxRetriesField,
-        sfcore:schedulerRetryDelayField .
+    sf:has_property
+        sfcore:scheduler_max_retries_field,
+        sfcore:scheduler_retry_delay_field .
 
-sfcore:schedulerMaxRetriesField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_max_retries_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_max_retries_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Maximum retries" ;
     skos:definition "Number of additional attempts after the initial scheduled run fails. Zero disables retries." ;
-    sf:propertyName "max_retries" ;
-    sf:type "integer" ;
+    sf:property_name "max_retries" ;
+    sf:type sf:integer ;
     sf:required true ;
     sf:constraints "integer >= 0" ;
     sf:example "3" .
 
-sfcore:schedulerRetryDelayField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_retry_delay_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_retry_delay_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler retry delay" ;
     skos:definition "Positive integer delay in seconds before each additional scheduled attempt." ;
-    sf:propertyName "retry_delay_seconds" ;
-    sf:type "integer" ;
+    sf:property_name "retry_delay_seconds" ;
+    sf:type sf:integer ;
     sf:required true ;
     sf:constraints "integer >= 1" ;
     sf:example "30" .
 
-sfcore:schedulerSettingsField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_settings_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_settings_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler settings result field" ;
     skos:definition "Canonical scheduler settings object returned by scheduler tools and stored under scheduler in the project configuration endpoint." ;
-    sf:propertyName "scheduler_settings" ;
-    sf:type "object" ;
-    sf:hasProperty
-        sfcore:schedulerEnabledField,
-        sfcore:schedulerExecutionModeField,
-        sfcore:schedulerTriggerField,
-        sfcore:schedulerRetryPolicyField .
+    sf:property_name "scheduler_settings" ;
+    sf:type sf:json ;
+    sf:has_property
+        sfcore:scheduler_enabled_field,
+        sfcore:scheduler_execution_mode_field,
+        sfcore:scheduler_trigger_field,
+        sfcore:scheduler_retry_policy_field .
 
-sfcore:configurationRevisionField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:configuration_revision_field
+    a sf:field ;
+    sf:asset_id "streamfind.configuration_revision_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Configuration revision" ;
     skos:definition "Concurrency token returned when scheduler settings are read. Pass it unchanged when saving; stale revisions are rejected." ;
-    sf:propertyName "configuration_revision" ;
-    sf:type "integer" ;
+    sf:property_name "configuration_revision" ;
+    sf:type sf:integer ;
     sf:required true ;
     sf:constraints "integer >= 1" ;
     sf:example "4" .
 
-sfcore:schedulerRuntimeField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_runtime_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_runtime_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler runtime state" ;
     skos:definition "The project's single scheduler runtime record, or null if scheduling has not created one. Includes lifecycle, next due time, active work, retry count and diagnostic." ;
-    sf:propertyName "scheduler" ;
-    sf:type "object" .
+    sf:property_name "scheduler" ;
+    sf:type sf:json .
 
-sfcore:schedulerOccurrencesField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_occurrences_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_occurrences_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler occurrences" ;
     skos:definition "Recent trigger occurrences and their due times, attempts, launch association and status." ;
-    sf:propertyName "occurrences" ;
-    sf:type "array" ;
-    sf:items sfcore:schedulerOccurrenceItemParameter .
+    sf:property_name "occurrences" ;
+    sf:type sf:array ;
+    sf:items sfcore:scheduler_occurrence_item_parameter .
 
-sfcore:schedulerRunHistoryField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_run_history_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_run_history_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler run history" ;
     skos:definition "A page of workflow launches for this project, including manual and scheduler-triggered runs, ordered newest first. Each entry reports its trigger, attempt, execution mode, timestamps, outcome, and redacted error when available." ;
-    sf:propertyName "run_history" ;
-    sf:type "array" ;
-    sf:items sfcore:schedulerRunHistoryItemParameter .
+    sf:property_name "run_history" ;
+    sf:type sf:array ;
+    sf:items sfcore:scheduler_run_history_item_parameter .
 
-sfcore:schedulerHistoryLimitField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_history_limit_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_history_limit_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler history page size result" ;
     skos:definition "Requested maximum number of run-history entries in this response." ;
-    sf:propertyName "history_limit" ;
-    sf:type "integer" .
+    sf:property_name "history_limit" ;
+    sf:type sf:integer .
 
-sfcore:schedulerHistoryOffsetField
-    a sf:Field ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_history_offset_field
+    a sf:field ;
+    sf:asset_id "streamfind.scheduler_history_offset_field" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler history page offset result" ;
     skos:definition "Zero-based offset used for this run-history page." ;
-    sf:propertyName "history_offset" ;
-    sf:type "integer" .
+    sf:property_name "history_offset" ;
+    sf:type sf:integer .

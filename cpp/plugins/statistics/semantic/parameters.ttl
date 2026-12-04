@@ -3,175 +3,205 @@
 @prefix sf: <https://streamfind.dev/vocabulary#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-sfstat:layoutParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:layout_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.layout_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Input layout" ;
+    sf:parameter_name "layout" ;
     skos:definition "Explicit table layout used to construct the sample-by-variable matrix." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "long" ;
     sf:constraints "long|wide" ;
     sf:example "wide" .
 
-sfstat:sampleIdColumnParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:sample_id_column_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.sample_id_column_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Sample ID column" ;
+    sf:parameter_name "sample_id_column" ;
     skos:definition "Column containing a stable identifier for each sample." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "sample_id" ;
     sf:example "sample_id" .
 
-sfstat:variableIdColumnParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:variable_id_column_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.variable_id_column_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Variable ID column" ;
+    sf:parameter_name "variable_id_column" ;
     skos:definition "Long-layout column containing stable variable identifiers." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "variable_id" ;
     sf:example "variable_id" .
 
-sfstat:valueColumnParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:value_column_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.value_column_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Value column" ;
+    sf:parameter_name "value_column" ;
     skos:definition "Long-layout numeric observation column." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "value" ;
     sf:example "intensity" .
 
-sfstat:variableColumnsParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:variable_columns_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.variable_columns_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Variable columns" ;
+    sf:parameter_name "variable_columns" ;
     skos:definition "Explicit wide-layout predictor columns, in desired variable order." ;
-    sf:type "array" ;
+    sf:type sf:array ;
     sf:required false ;
     sf:default "[]" ;
-    sf:items sfcore:stringItemParameter ;
+    sf:items sfcore:string_item_parameter ;
     sf:example "[\"feature_a\",\"feature_b\"]" .
 
-sfstat:groupColumnParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:group_column_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.group_column_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Group column" ;
+    sf:parameter_name "group_column" ;
     skos:definition "Optional sample-level group label column; required for PLS-DA and fold-change analysis." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
     sf:example "condition" .
 
-sfstat:preprocessingParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:preprocessing_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.preprocessing_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Preprocessing" ;
+    sf:parameter_name "preprocessing" ;
     skos:definition "Predictor transformation: none, mean center, or mean center and divide by sample standard deviation." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "center" ;
     sf:constraints "none|center|scale" ;
     sf:example "scale" .
 
-sfstat:nComponentsParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:n_components_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.n_components_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Number of components" ;
+    sf:parameter_name "n_components" ;
     skos:definition "Requested latent component count, bounded at runtime by the smaller sample and predictor dimensions." ;
-    sf:type "integer" ;
+    sf:type sf:integer ;
     sf:required true ;
     sf:default "2" ;
     sf:constraints "{\"minimum\":1}" ;
     sf:example "2" .
 
-sfstat:responseModeParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:response_mode_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.response_mode_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Response mode" ;
+    sf:parameter_name "response_mode" ;
     skos:definition "Numeric regression or categorical PLS-DA." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "regression" ;
     sf:constraints "regression|pls_da" ;
     sf:example "pls_da" .
 
-sfstat:responseColumnsParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:response_columns_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.response_columns_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Response columns" ;
+    sf:parameter_name "response_columns" ;
     skos:definition "Explicit sample-level numeric response columns, separate from the predictor variables." ;
-    sf:type "array" ;
+    sf:type sf:array ;
     sf:required false ;
     sf:default "[]" ;
-    sf:items sfcore:stringItemParameter ;
+    sf:items sfcore:string_item_parameter ;
     sf:example "[\"response\"]" .
 
-sfstat:groupAParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:group_a_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.group_a_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Group A value" ;
+    sf:parameter_name "group_a" ;
     skos:definition "Exact group label used as the log2 fold-change denominator." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "A" ;
     sf:example "control" .
 
-sfstat:groupBParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:group_b_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.group_b_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Group B value" ;
+    sf:parameter_name "group_b" ;
     skos:definition "Exact group label used as the log2 fold-change numerator." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "B" ;
     sf:example "treated" .
 
-sfstat:pseudocountParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:pseudocount_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.pseudocount_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Pseudocount" ;
+    sf:parameter_name "pseudocount" ;
     skos:definition "Positive finite value added to both group means before the log2 fold-change calculation." ;
-    sf:type "real" ;
+    sf:type sf:real ;
     sf:required false ;
     sf:default "1" ;
     sf:constraints "{\"exclusiveMinimum\":0}" ;
     sf:example "1" .
 
-sfstat:duplicateAggregationParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:duplicate_aggregation_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.duplicate_aggregation_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Repeated value aggregation" ;
+    sf:parameter_name "duplicate_aggregation" ;
     skos:definition "How repeated sample-variable values in long-layout input are handled." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "error" ;
     sf:constraints "error|mean" ;
     sf:example "mean" .
 
-sfstat:missingValueImputationParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:missing_value_imputation_parameter
+    a sf:parameter ;
+    sf:asset_id "statistics.missing_value_imputation_parameter" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Missing value imputation" ;
+    sf:parameter_name "missing_value_imputation" ;
     skos:definition "How missing sample-variable combinations are filled before statistical analysis. Mean and median are calculated independently for each variable across observed samples." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "error" ;
     sf:constraints "error|zero|mean|median" ;

@@ -4,25 +4,30 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 sfms:mass_spec
-    a sf:Plugin ;
-    skos:prefLabel "mass_spec" ;
+    a sf:plugin ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:asset_id "mass_spec.mass_spec" ;
+    skos:prefLabel "Mass spectrometry" ;
     skos:definition "Mass spectrometry project plugin." ;
-    sf:guidance "Mass-spectrometry workflow: create or describe the project, discover canonical operations with get_operations(plugin=mass_spec), add configured operation nodes such as mass_spec.read_mass_spec_files, connect typed ports, validate the graph, and run_workflow. Use mass-spectrometry target objects with mz, mass, explicit bounds, and optional retention-time, polarity, level, analysis, or name fields." .
+    sf:guidance "Mass-spectrometry workflow: create or describe the project, discover canonical operations with get_operations(plugin=mass_spec), add configured operation nodes such as mass_spec.base.read_mass_spec_files, connect typed ports, validate the graph, and run_workflow. Use mass-spectrometry target objects with mz, mass, explicit bounds, and optional retention-time, polarity, level, analysis, or name fields." .
 
-sfms:baseModule
-    a sf:PluginModule ;
+sfms:base
+    a sf:plugin_module ;
+    sf:asset_id "mass_spec.base" ;
+    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "MassSpec base module" ;
-    skos:definition "Core mass-spectrometry analyses, spectra, and project operations." ;
-    sf:availableInPlugin sfms:mass_spec .
+    skos:definition "Core mass-spectrometry analyses, spectra, and project operations." .
 
-sfms:chromatogramsModule
-    a sf:PluginModule ;
-    skos:prefLabel "MassSpec chromatograms module" ;
-    skos:definition "Mass-spectrometry chromatogram loading and retention-time operations." ;
-    sf:availableInPlugin sfms:mass_spec .
+sfms:chromatograms
+    a sf:plugin_module ;
+    sf:asset_id "mass_spec.chromatograms" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:prefLabel "MassSpec chromatograms" ;
+    skos:definition "Mass-spectrometry chromatogram loading and retention-time operations." .
 
-sfms:ntaModule
-    a sf:PluginModule ;
+sfms:nta
+    a sf:plugin_module ;
+    sf:asset_id "mass_spec.nta" ;
+    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "MassSpec NTA module" ;
-    skos:definition "Non-target analysis feature, suspect, and transformation-product methods." ;
-    sf:availableInPlugin sfms:mass_spec .
+    skos:definition "Non-target analysis feature, suspect, and transformation-product methods." .

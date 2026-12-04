@@ -19,12 +19,12 @@ operations:
 
 ```text
 mass_spec.set_quantification_plan
-    -> quantificationMethodTable
-    -> quantificationAnalysesTable
+    -> mrm_quantification_method_table
+    -> quantification_analyses_table
 
-mass_spec.quantify
-    -> quantificationTable
-    -> quantificationCalibrationModelsTable
+mass_spec.chromatograms.mrm_calibration_and_quantification
+    -> quantification_table
+    -> quantification_calibration_models_table
 ```
 
 The second operation is the single execution boundary for response extraction,
@@ -60,19 +60,19 @@ normalization choices. Assignment validation covers the supported sample
 types (`blank`, `zero`, `calibrator`, `qc`, `unknown`), required calibrator/QC
 nominal concentrations, positive dilution factors, exclusion flags, and the
 `analysis × target_id` uniqueness key. Assignment analyses are checked against
-`analysesTable`.
+`analyses_table`.
 
 The operation publishes typed method and assignment tables. These tables are
 the persisted, inspectable plan and are the only configuration source consumed
-by `mass_spec.quantify`.
+by `mass_spec.chromatograms.mrm_calibration_and_quantification`.
 
 ### 1.2 Response extraction and peak assignment
 
-`mass_spec.quantify` consumes:
+`mass_spec.chromatograms.mrm_calibration_and_quantification` consumes:
 
-- `quantificationMethodTable`;
-- `quantificationAnalysesTable`;
-- `chromatogramPeaksTable`.
+- `mrm_quantification_method_table`;
+- `quantification_analyses_table`;
+- `chromatogram_peaks_table`.
 
 It reads chromatogram metadata and peak rows, matches configured transitions
 against persisted channel metadata, and selects an eligible peak inside the
@@ -118,11 +118,11 @@ Wagner is deliberately explicit and is not selected automatically when a
 linear fit is poor. Its diagnostics and residuals are in log-response space,
 while reported concentration accuracy remains on the original scale.
 
-The current output intentionally uses one unified `quantificationTable` for
+The current output intentionally uses one unified `quantification_table` for
 per-analysis observations, calibration diagnostics, and final results. A
 separate calibration-points artifact is not emitted. The calibration viewer
 derives its raw calibration-point view from calibrator rows in this table.
-`quantificationCalibrationModelsTable` remains a separate artifact because it
+`quantification_calibration_models_table` remains a separate artifact because it
 has one row per fitted target rather than one row per analysis/target
 observation.
 
@@ -167,20 +167,20 @@ paths are not a supported quantification input.
 
 | Contract | Role |
 | --- | --- |
-| `quantificationMethodTable` | persisted target, transition, normalization, and calibration declarations |
-| `quantificationAnalysesTable` | analysis/sample type/concentration/dilution/exclusion context |
-| `chromatogramPeaksTable` | persisted peak metrics, channel metadata, and EIC arrays |
+| `mrm_quantification_method_table` | persisted target, transition, normalization, and calibration declarations |
+| `quantification_analyses_table` | analysis/sample type/concentration/dilution/exclusion context |
+| `chromatogram_peaks_table` | persisted peak metrics, channel metadata, and EIC arrays |
 
 ### Outputs
 
 | Contract | Role |
 | --- | --- |
-| `quantificationTable` | unified analyte and internal-standard observations, quantifier/qualifier responses, EIC arrays, calibration diagnostics, concentrations, and statuses |
-| `quantificationCalibrationModelsTable` | one fitted model and diagnostic summary per analyte target |
-| `operationSuccessSignal` | operation completion signal |
-| `quantificationDebugResult` | optional debug log for a selected analysis or the complete run |
+| `quantification_table` | unified analyte and internal-standard observations, quantifier/qualifier responses, EIC arrays, calibration diagnostics, concentrations, and statuses |
+| `quantification_calibration_models_table` | one fitted model and diagnostic summary per analyte target |
+| `operation_success_signal` | operation completion signal |
+| `quantification_debug_result` | optional debug log for a selected analysis or the complete run |
 
-Important current columns in `quantificationTable` include:
+Important current columns in `quantification_table` include:
 
 - identity and assignment: `analysis`, `target_id`, `role`, `sample_type`,
   `calibration_level`, `nominal_concentration`, `dilution_factor`,
@@ -660,7 +660,7 @@ Phase D is now implemented and verified through the packaged runtime:
   | sulfamethoxazol | 0.5190621225 | 0.9927003874 | 0.0246244111 | 0.9970603772 | 0.1122126450 | 38 |
 
 During this verification, a packaged-runtime defect was found and fixed:
-`mass_spec.quantify`'s method-table projection omitted `regression_model`,
+`mass_spec.chromatograms.mrm_calibration_and_quantification`'s method-table projection omitted `regression_model`,
 `weighting`, `intercept_mode`, and `concentration_unit`, causing every fit to
 fall back to linear defaults even when the persisted method table said Wagner.
 The clean rerun after that fix completed successfully.
@@ -672,7 +672,7 @@ packaged runtime:
 - sulfamethoxazol uses `linear`;
 - diclofenac-D4 and sulfamethoxazol-D4 are normalization references, not
   calibration targets, so their `regression_model`, `weighting`, and
-  `intercept_mode` are canonicalized to null in `quantificationMethodTable`;
+  `intercept_mode` are canonicalized to null in `mrm_quantification_method_table`;
 - the fresh workflow completed all five operations and published both models
   with `fit_status = ok`:
 
@@ -688,7 +688,7 @@ value and the viewer may render it as “none” or “not applicable”.
 
 ## 10. Unified analyte-row and peak-provenance checkpoint — 2026-11-19
 
-The published `quantificationTable` now uses one row per analyte response. The
+The published `quantification_table` now uses one row per analyte response. The
 assigned internal-standard response is carried on that analyte row instead of
 being published as a separate internal-standard row:
 
@@ -792,7 +792,7 @@ The first auditability slice is now implemented in the quantification contract:
 - qualifier channel selection now reports `channel_mismatch` when no matching
   channel exists, separately from `peak_not_found` when a matching channel has
   no peak inside the configured retention-time window;
-- semantic column definitions and the `quantificationTable` artifact list were
+- semantic column definitions and the `quantification_table` artifact list were
   extended for these provenance fields;
 - quantifier, qualifier, and internal-standard peak boundaries and EIC arrays
   are published on the analyte row;

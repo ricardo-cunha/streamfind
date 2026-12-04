@@ -42,10 +42,10 @@ Builder make_output() {
 
 Json run(sdk::PluginProjectAccess &access, const Json &parameters) {
     const auto inputs = parameters.value("_inputs", Json::object());
-    const auto input = inputs.find("fragmentationTreeTable");
+    const auto input = inputs.find("fragmentation_tree_result");
     if (input == inputs.end() || !input->is_object() ||
         !input->contains("result_ref") || !input->at("result_ref").is_string())
-        throw std::invalid_argument("Connect a fragmentationTreeTable input.");
+        throw std::invalid_argument("Connect a fragmentation_tree_table input.");
 
     const auto table = input->at("result_ref").get<std::string>();
     const auto duplicate_formula_limit = parameters.value("number_duplicate_formulas", Json(2));
@@ -72,7 +72,7 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters) {
     const auto flush = [&]() {
         if (output.row_count() == 0) return;
         emitted_rows += static_cast<std::size_t>(output.row_count());
-        output.emit(access, "suspectTargetsTable");
+        output.emit(access, "suspect_targets_result");
         output.clear();
     };
     const auto process_batch = [&](const sdk::PluginProjectAccess::BatchView &batch) {
@@ -168,15 +168,15 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters) {
 
     access.read_typed_batches(table, {"name", "fragment_id", "SMILES", "formula", "mass"}, process_batch);
     if (access.is_cancelled()) throw std::runtime_error("Operation cancelled");
-    if (source_row_count == 0) throw std::invalid_argument("fragmentationTreeTable contains no fragment rows.");
+    if (source_row_count == 0) throw std::invalid_argument("fragmentation_tree_table contains no fragment rows.");
     flush();
-    if (emitted_rows == 0) throw std::invalid_argument("fragmentationTreeTable has no fragments with SMILES.");
+    if (emitted_rows == 0) throw std::invalid_argument("fragmentation_tree_table has no fragments with SMILES.");
 
     access.report_progress(1.0, "Converted fragmentation rows to suspect targets.");
     return {{"status", "finished"}, {"fragment_rows", source_row_count},
             {"suspect_target_rows", emitted_rows}, {"skipped_without_smiles", skipped},
             {"skipped_duplicate_formulas", skipped_duplicate_formulas},
             {"unique_smiles", unique_smiles.size()}, {"normalized_smiles", normalized_row_count},
-            {"normalization_cache_hits", cache_hit_count}, {"artifact", "suspectTargetsTable"}};
+            {"normalization_cache_hits", cache_hit_count}, {"artifact", "suspect_targets_result"}};
 }
 }  // namespace streamfind::mass_spec::fragmentation::fragmentation_to_suspect_targets

@@ -139,22 +139,39 @@ std::string DataProxyOutputSink::next_request_id() {
 }
 
 std::string DataProxyOutputSink::create_result_id(const Json &descriptor) const {
-    const auto slug = [](std::string value, const std::string &fallback) {
+    const auto component = [](std::string value, const std::string &fallback) {
         std::string result;
         result.reserve(value.size());
         for (const auto character : value) {
-            if (std::isalnum(static_cast<unsigned char>(character))) result.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(character))));
+            if (std::isalnum(static_cast<unsigned char>(character)) || character == '_' || character == '-')
+                result.push_back(character);
             else if (result.empty() || result.back() != '-') result.push_back('-');
         }
         while (!result.empty() && result.back() == '-') result.pop_back();
         if (result.empty()) result = fallback;
-        if (result.size() > 48) result.resize(48);
         return result;
     };
-    const auto operation = slug(operation_id_, "operation");
-    const auto node = slug(operation_instance_, "unknown-node");
-    const auto contract = slug(descriptor.value("contract_id", descriptor.value("output_port", std::string{"output"})), "output");
-    return "result-" + operation + "-node-" + node + "-" + contract + "-" + next_request_id().substr(std::string("output-request-").size());
+    const auto first_separator = operation_id_.find('.');
+    const auto second_separator = first_separator == std::string::npos
+        ? std::string::npos : operation_id_.find('.', first_separator + 1);
+    std::string plugin;
+    std::string module;
+    std::string operation;
+    if (first_separator != std::string::npos && second_separator != std::string::npos) {
+        plugin = operation_id_.substr(0, first_separator);
+        module = operation_id_.substr(first_separator + 1, second_separator - first_separator - 1);
+        operation = operation_id_.substr(second_separator + 1);
+    } else {
+        plugin = "streamfind";
+        module = "base";
+        operation = operation_id_;
+    }
+    const auto node = component(operation_instance_, "unknown-node");
+    const auto data_name = component(
+        descriptor.value("contract_id", descriptor.value("output_port", std::string{"output"})), "output");
+    const auto unique_suffix = next_request_id().substr(std::string("output-request-").size());
+    return "result." + component(plugin, "plugin") + "." + component(module, "module") + "." +
+        component(operation, "operation") + "." + node + "." + data_name + "." + unique_suffix;
 }
 
 Json DataProxyOutputSink::request(const std::string &method,
@@ -183,6 +200,7 @@ Json DataProxyOutputSink::begin(const Json &descriptor) {
         const auto format = payload.value("format", std::string{"binary"});
         payload["extension"] = kind == "table" && format == "arrow-ipc-file" ? "arrow" : format;
     }
+    payload.erase("result_name");
     payload["storage"] = "published";
     const auto contract_id = payload.value("contract_id", std::string{});
     if (!payload.contains("navigation_columns") && navigation_columns_by_contract_.contains(contract_id))
@@ -192,8 +210,6 @@ Json DataProxyOutputSink::begin(const Json &descriptor) {
     const auto schema = payload.value("schema", Json::array());
     const auto navigation_columns = payload.value("navigation_columns", Json::array());
     const auto output_port = payload.value("output_port", std::string{});
-    const auto result_name = payload.value("result_name", operation_id_ + " / node " + operation_instance_);
-    payload["result_name"] = result_name;
     auto descriptor_metadata = payload;
     for (const auto *field : {"result_id", "run_id", "extension", "storage"})
         descriptor_metadata.erase(field);
@@ -217,7 +233,7 @@ Json DataProxyOutputSink::begin(const Json &descriptor) {
         throw;
     }
     Lease lease{lease_id, result_id, kind, format, 0, 0, 0, writer, nullptr, schema,
-                std::move(descriptor_metadata), navigation_columns, contract_id, output_port, result_name};
+                std::move(descriptor_metadata), navigation_columns, contract_id, output_port};
     if (kind == "table")
         lease.arrow_writer = std::make_unique<output_detail::ArrowFileWriter>(writer, schema);
     else
@@ -311,7 +327,7 @@ Json DataProxyOutputSink::finish(const std::string &output_handle, const Json &m
         publish_metadata["contract_id"] = iterator->second.contract_id;
     if (!publish_metadata.contains("output_port") && !iterator->second.output_port.empty())
         publish_metadata["output_port"] = iterator->second.output_port;
-    if (!publish_metadata.contains("result_name")) publish_metadata["result_name"] = iterator->second.result_name;
+    publish_metadata.erase("result_name");
     if (!publish_metadata.contains("row_count")) publish_metadata["row_count"] = iterator->second.row_count;
     if (iterator->second.arrow_writer) iterator->second.arrow_writer.reset();
     else output_detail::close_output_handle(iterator->second.writer);

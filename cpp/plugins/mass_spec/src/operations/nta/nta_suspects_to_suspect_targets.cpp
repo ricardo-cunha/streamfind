@@ -297,9 +297,9 @@ std::string mode(const std::map<std::string, int> &counts, const std::string &fa
 Json run(sdk::PluginProjectAccess &access, const Json &parameters)
 {
     const auto inputs = parameters.value("_inputs", Json::object());
-    const auto input = inputs.find("suspectsTable");
+    const auto input = inputs.find("suspects_result");
     if (input == inputs.end() || !input->is_object() || !input->contains("result_ref"))
-        throw std::invalid_argument("Connect a suspectsTable or internalStandardsTable input.");
+        throw std::invalid_argument("Connect a suspects_table or internal_standards_table input.");
 
     const auto table = input->at("result_ref").get<std::string>();
     const double tolerance = parameters.value("mz_clust", 0.003);
@@ -430,10 +430,10 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
         ++output_rows;
     }
 
-    output.emit(access, "suspectTargetsTable");
+    output.emit(access, "suspect_targets_result");
     access.report_progress(1.0, "Converted and harmonized suspect MS2 spectra.");
     return Json{{"status", "finished"}, {"input_rows", input_rows}, {"validated_rows", accepted_rows},
-                {"suspect_target_rows", output_rows}, {"artifact", "suspectTargetsTable"}};
+                {"suspect_target_rows", output_rows}, {"artifact", "suspect_targets_result"}};
 }
 }
 
@@ -462,9 +462,9 @@ std::vector<sdk::TableBatchBuilder::Column> schema_from_types(
 Json run(sdk::PluginProjectAccess &access, const Json &parameters)
 {
     const auto inputs = parameters.value("_inputs", Json::object());
-    const auto input = inputs.find("internalStandardsTable");
+    const auto input = inputs.find("internal_standards_result");
     if (input == inputs.end() || !input->is_object() || !input->contains("result_ref"))
-        throw std::invalid_argument("Connect an internalStandardsTable input.");
+        throw std::invalid_argument("Connect an internal_standards_table input.");
 
     const auto table = input->at("result_ref").get<std::string>();
     const auto columns = ::streamfind::mass_spec::nta::utils::suspects_columns();
@@ -475,8 +475,8 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
         for (std::uint64_t row = 0; row < batch.row_count(); ++row)
             output.append_row(batch, row);
     });
-    output.emit(access, "suspectsTable");
-    access.report_progress(1.0, "Converted internal standards to the suspectsTable contract.");
-    return Json{{"status", "finished"}, {"rows", rows}, {"artifact", "suspectsTable"}};
+    output.emit(access, "suspects_result");
+    access.report_progress(1.0, "Converted internal standards to the suspects_table contract.");
+    return Json{{"status", "finished"}, {"rows", rows}, {"artifact", "suspects_result"}};
 }
 }

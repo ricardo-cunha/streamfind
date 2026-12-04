@@ -44,6 +44,30 @@ describe('frontend plugin registry', () => {
     expect(registry.providersForArtifact('sf:table')).toEqual(['test.plugin']);
   });
 
+  it('resolves viewers against ontology result contracts', () => {
+    const viewers = new ViewerRegistry();
+    const registry = new FrontendPluginRegistry(viewers, new StreamFindApiClient('http://service'));
+    const contract = 'https://streamfind.dev/catalogue/plugins/mass_spec#chromatograms_result';
+    registry.register(
+      plugin(
+        { id: 'mass_spec.viewer', plugins: ['mass_spec'], artifactContracts: [contract] },
+        (api) => api.registerViewer({
+          id: 'mass_spec.chromatograms_viewer',
+          label: 'Chromatograms viewer',
+          accepts: [contract],
+          component: () => null,
+        }),
+      ),
+    );
+
+    expect(registry.compatibleArtifactViewers('mass_spec', { semanticType: contract, representation: 'table' }))
+      .toHaveLength(1);
+    expect(registry.compatibleArtifactViewers('mass_spec', {
+      semanticType: 'https://streamfind.dev/catalogue/plugins/mass_spec#chromatograms_table',
+      representation: 'table',
+    })).toHaveLength(0);
+  });
+
   it('rejects duplicate plugin IDs and unsupported API versions', () => {
     const registry = new FrontendPluginRegistry(new ViewerRegistry());
     registry.register(plugin());
@@ -59,7 +83,7 @@ describe('frontend plugin registry', () => {
 
     expect(() =>
       registry.register(
-        plugin({ artifactContracts: ['featuresTable'] }, (api) => {
+        plugin({ artifactContracts: ['features_table'] }, (api) => {
           api.registerViewer({
             id: 'test.visualization',
             label: 'Wrong viewer',

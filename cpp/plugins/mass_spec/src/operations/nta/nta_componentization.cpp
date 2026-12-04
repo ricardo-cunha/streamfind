@@ -653,7 +653,7 @@ using Json = nlohmann::json;
             ? parameters.at("debug_analysis").get<std::string>() : std::string{};
         const auto debug_rt = parameters.value("debug_rt", 0.0f);
         auto debug = sdk::DebugSession::open(
-            "", "mass_spec.create_components", access.operation_instance(),
+            "", "mass_spec.nta.create_components", access.operation_instance(),
             sdk::DebugOptions{debug_analysis, 0.0, -1, debug_rt > 0.0f, false});
         utils::set_debug_session(&debug);
         try {
@@ -666,10 +666,10 @@ using Json = nlohmann::json;
         utils::set_debug_session(nullptr);
         utils::detail::emit_features(access, data);
         if (debug.enabled())
-            access.emit_result("createComponentsDebugResult", Json{
-                {"schema", "streamfind.mass_spec.create_components_debug/v1"},
+            access.emit_result("create_components_debug_result", Json{
+                {"schema", "streamfind.mass_spec.nta.create_components_debug/v1"},
                 {"enabled", true},
-                {"operation", "mass_spec.create_components"},
+                {"operation", "mass_spec.nta.create_components"},
                 {"analysis", debug_analysis},
                 {"rt", debug_rt},
                 {"log_text", debug.text()}}.dump());

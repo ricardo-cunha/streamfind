@@ -35,6 +35,17 @@ describe('workflow parameter model', () => {
     expect(parameterInputValue({ ...numberParameter, default: 0 }, 2.5)).toBe('2.5');
   });
 
+  it('uses the json type for structured parameter editing and validation', () => {
+    const parameter: CapabilityParameter = {
+      ...numberParameter,
+      schema: { type: 'json', properties: { label: { type: 'string' } }, required: ['label'] },
+    };
+    expect(defaultParameters({ parameters: [parameter] } as BackendCapability)).toEqual({ threshold: {} });
+    expect(isJsonParameter(parameter)).toBe(true);
+    expect(validateJsonValue({ label: 'sample' }, parameter.schema)).toBeNull();
+    expect(validateJsonValue({}, parameter.schema)).toContain('Invalid json');
+  });
+
   it('formats nested schema labels and identifies path/json parameters', () => {
     expect(schemaTypeLabel({ type: 'array', items: { type: 'string' } })).toBe('array<string>');
     const pathParameter: CapabilityParameter = {
@@ -53,14 +64,14 @@ describe('workflow parameter model', () => {
     expect(isFileListParameter(stringPathListParameter)).toBe(false);
     expect(isPathListParameter(stringPathListParameter)).toBe(true);
     expect(isJsonParameter(stringPathListParameter)).toBe(true);
-    const csvPathParameter: CapabilityParameter = {
+    const csv_path_parameter: CapabilityParameter = {
       ...numberParameter,
       schema: { type: 'string', extensions: ['.csv'] },
       extensions: ['.csv'],
     };
-    expect(isSimplePathParameter(csvPathParameter)).toBe(true);
-    expect(isPathListParameter(csvPathParameter)).toBe(true);
-    expect(isJsonParameter(csvPathParameter)).toBe(false);
+    expect(isSimplePathParameter(csv_path_parameter)).toBe(true);
+    expect(isPathListParameter(csv_path_parameter)).toBe(true);
+    expect(isJsonParameter(csv_path_parameter)).toBe(false);
   });
 
   it('normalizes persisted table values for the workflow editor', () => {

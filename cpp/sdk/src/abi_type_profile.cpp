@@ -10,7 +10,7 @@ namespace detail {
 
 void validate_type(const std::string &type, const std::string &path) {
     static const std::set<std::string> supported = {
-        "array", "binary", "boolean", "decimal", "integer", "object", "real", "string", "table", "timestamp"};
+        "array", "binary", "boolean", "decimal", "integer", "json", "object", "real", "string", "table", "timestamp"};
     if (!supported.contains(type))
         throw std::invalid_argument("ABI type profile: unsupported type '" + type + "' at " + path);
 }
@@ -34,9 +34,9 @@ void validate_schema(const Json &schema, const std::string &path) {
         validate_type(type, path);
         if (type == "array" && schema.contains("items") && !schema.at("items").is_null())
             validate_schema(schema.at("items"), path + ".items");
-        if (type == "object" && schema.contains("properties")) {
+        if ((type == "object" || type == "json") && schema.contains("properties")) {
             if (!schema.at("properties").is_object())
-                throw std::invalid_argument("ABI type profile: object properties are not an object at " + path);
+                throw std::invalid_argument("ABI type profile: JSON properties are not an object at " + path);
             for (const auto &[name, child] : schema.at("properties").items())
                 validate_schema(child, path + ".properties." + name);
         }

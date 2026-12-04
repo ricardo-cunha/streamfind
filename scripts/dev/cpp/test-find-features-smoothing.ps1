@@ -42,17 +42,17 @@ try {
         @{smoothing_enabled=$true;smoothing_window=5;smoothing_sharp_window=3;smoothing_strength=0.5}
     )
     $ops = @(
-        @{id=1;operation='mass_spec.read_mass_spec_files';parameters=@{source_paths=$sourcePaths};inputs=@{}},
-        @{id=2;operation='mass_spec.find_features';parameters=($baseParameters + $parameters[0]);inputs=@{}},
-        @{id=3;operation='mass_spec.find_features';parameters=($baseParameters + $parameters[1]);inputs=@{}},
-        @{id=4;operation='mass_spec.find_features';parameters=($baseParameters + $parameters[2]);inputs=@{}}
+        @{id=1;operation='mass_spec.base.read_mass_spec_files';parameters=@{source_paths=$sourcePaths};inputs=@{}},
+        @{id=2;operation='mass_spec.nta.find_features';parameters=($baseParameters + $parameters[0]);inputs=@{}},
+        @{id=3;operation='mass_spec.nta.find_features';parameters=($baseParameters + $parameters[1]);inputs=@{}},
+        @{id=4;operation='mass_spec.nta.find_features';parameters=($baseParameters + $parameters[2]);inputs=@{}}
     )
     $connections = @()
     foreach ($id in 2..4) {
-        $connections += @{source_operation=1;source_port='analysesTable';target_operation=$id;target_port='analysesTable'}
-        $connections += @{source_operation=1;source_port='spectraHeadersTable';target_operation=$id;target_port='spectraHeadersTable'}
+        $connections += @{source_operation=1;source_port='analyses_result';target_operation=$id;target_port='analyses_result'}
+        $connections += @{source_operation=1;source_port='spectra_headers_result';target_operation=$id;target_port='spectra_headers_result'}
     }
-    $workflow = @{name='ACC1 27166 Find Features Smoothing Comparison';schema_version=2;workflow_id='acc1-27166-find-features-smoothing-comparison';version=1;operations=$ops;connections=$connections}
+    $workflow = @{metadata=@{name='ACC1 27166 Find Features Smoothing Comparison';description='Compare feature detection results across smoothing settings.';schema_version = 3;workflow_id='acc1-27166-find-features-smoothing-comparison';version=1;definition_revision=1};operations=$ops;connections=$connections}
     $workflowJson = $workflow | ConvertTo-Json -Depth 40
     Invoke-RestMethod -Uri "$endpoint/projects/$session/workflow" -Method Post -ContentType 'application/json' -Body $workflowJson | Out-Null
     New-Item -ItemType Directory -Force -Path (Split-Path $workflowPath) | Out-Null
@@ -72,7 +72,7 @@ try {
     $results = (Invoke-RestMethod -Uri "$endpoint/projects/$session/results").results
     $inventoryPath = Join-Path $repoRoot 'tmp\scratch\ACC1_27166_find_features_smoothing_comparison.inventory.json'
     $results | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath $inventoryPath -Encoding UTF8
-    $featureResults = @($results | Where-Object {$_.contract_id -eq 'featuresTable' -and $_.status -eq 'published' -and $_.result_id} | Sort-Object producer_instance)
+    $featureResults = @($results | Where-Object {$_.contract_id -eq 'features_result' -and $_.status -eq 'published' -and $_.result_id} | Sort-Object producer_instance)
     $summary = @()
     foreach ($result in $featureResults) {
         $data = Invoke-JsonPost "$endpoint/projects/$session/results/query" @{result_id=$result.result_id;mode='detail';offset=0;limit=65536}

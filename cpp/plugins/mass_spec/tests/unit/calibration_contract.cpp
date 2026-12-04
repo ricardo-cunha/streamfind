@@ -25,12 +25,18 @@ int main()
 {
     using streamfind::mass_spec::quantification::calibration::LinearPoint;
     using streamfind::mass_spec::quantification::calibration::LinearFitOptions;
+    using streamfind::mass_spec::quantification::calibration::HillFit;
     using streamfind::mass_spec::quantification::calibration::QuadraticFit;
     using streamfind::mass_spec::quantification::calibration::WagnerFit;
+    using streamfind::mass_spec::quantification::calibration::fit_hill;
     using streamfind::mass_spec::quantification::calibration::fit_linear;
+    using streamfind::mass_spec::quantification::calibration::fit_mean_response_factor;
+    using streamfind::mass_spec::quantification::calibration::fit_power;
     using streamfind::mass_spec::quantification::calibration::fit_quadratic;
     using streamfind::mass_spec::quantification::calibration::fit_wagner;
+    using streamfind::mass_spec::quantification::calibration::inverse_hill;
     using streamfind::mass_spec::quantification::calibration::inverse_linear;
+    using streamfind::mass_spec::quantification::calibration::inverse_power;
     using streamfind::mass_spec::quantification::calibration::inverse_quadratic;
     using streamfind::mass_spec::quantification::calibration::inverse_wagner;
     using streamfind::mass_spec::quantification::calibration::predict_wagner;
@@ -246,6 +252,64 @@ int main()
     require(invalid_wagner.status == "insufficient_data", "Wagner accepted a non-positive concentration.");
     require(invalid_wagner.plugin_status == "excluded_nonpositive",
             "Wagner invalid-plugin exclusion was not reported.");
+
+    const auto mean_factor = fit_mean_response_factor(
+        {{0.0, 0.0}, {1.0, 2.0}, {2.0, 4.0}, {4.0, 8.0}}, 3, LinearFitOptions{});
+    require(mean_factor.status == "ok", "Mean response-factor calibration did not fit.");
+    require(mean_factor.n_points == 3, "Mean response-factor fit did not ignore the zero level.");
+    require_near(mean_factor.slope, 2.0, 1.0e-12,
+                 "Mean response-factor calibration returned an incorrect factor.");
+    require_near(mean_factor.intercept, 0.0, 1.0e-12,
+                 "Mean response-factor calibration returned a nonzero intercept.");
+    require_near(inverse_linear(mean_factor, 8.0).concentration, 4.0, 1.0e-12,
+                 "Mean response-factor inverse returned an incorrect concentration.");
+
+    const std::vector<LinearPoint> power_points{
+        {1.0, 2.0}, {2.0, 2.0 * std::pow(2.0, 1.3)},
+        {4.0, 2.0 * std::pow(4.0, 1.3)}, {8.0, 2.0 * std::pow(8.0, 1.3)}};
+    const auto power = fit_power(power_points, 3, LinearFitOptions{});
+    require(power.status == "ok", "Exact power calibration did not fit successfully.");
+    require_near(power.coefficient_0, 2.0, 1.0e-10, "Power coefficient is incorrect.");
+    require_near(power.coefficient_1, 1.3, 1.0e-10, "Power exponent is incorrect.");
+    require_near(streamfind::mass_spec::quantification::calibration::predict_power(power, 4.0),
+                 power_points[2].response, 1.0e-9, "Power prediction is incorrect.");
+    const auto power_inverse = inverse_power(power, power_points[2].response);
+    require(power_inverse.status == "ok", "Power inverse was not accepted.");
+    require_near(power_inverse.concentration, 4.0, 1.0e-9, "Power inverse is incorrect.");
+    require(fit_power({{0.0, 1.0}, {1.0, 2.0}, {2.0, 4.0}}, 3, LinearFitOptions{}).status ==
+                "insufficient_data",
+            "Power model accepted a non-positive calibration concentration.");
+
+    const auto hill_response = [](const double x) {
+        const double xn = std::pow(x, 1.5);
+        return (1.0 + 10.0 * xn) / (2.0 + xn);
+    };
+    const std::vector<LinearPoint> hill_points{
+        {0.1, hill_response(0.1)}, {0.25, hill_response(0.25)},
+        {0.5, hill_response(0.5)}, {1.0, hill_response(1.0)},
+        {2.0, hill_response(2.0)}, {4.0, hill_response(4.0)},
+        {8.0, hill_response(8.0)}, {16.0, hill_response(16.0)}};
+    const auto hill = fit_hill(hill_points, 4, LinearFitOptions{});
+    require(hill.status == "ok", "Exact Hill calibration did not fit successfully.");
+    require_near(hill.coefficient_0, 1.0, 1.0e-5, "Hill lower asymptote is incorrect.");
+    require_near(hill.coefficient_1, 10.0, 1.0e-4, "Hill upper asymptote is incorrect.");
+    require_near(hill.coefficient_2, 2.0, 1.0e-4, "Hill half-response coefficient is incorrect.");
+    require_near(hill.coefficient_3, 1.5, 1.0e-4, "Hill exponent is incorrect.");
+    require_near(streamfind::mass_spec::quantification::calibration::predict_hill(hill, 2.0),
+                 hill_points[4].response, 1.0e-5, "Hill prediction is incorrect.");
+    const auto hill_inverse = inverse_hill(hill, hill_points[4].response);
+    require(hill_inverse.status == "ok", "Hill inverse was not accepted.");
+    require_near(hill_inverse.concentration, 2.0, 1.0e-4, "Hill inverse is incorrect.");
+    HillFit unbounded_hill;
+    unbounded_hill.coefficient_0 = 0.0;
+    unbounded_hill.coefficient_1 = 1.0;
+    unbounded_hill.coefficient_2 = 1.0;
+    unbounded_hill.coefficient_3 = 1.0;
+    unbounded_hill.range_min = 1.0;
+    unbounded_hill.range_max = 4.0;
+    unbounded_hill.status = "ok";
+    require(inverse_hill(unbounded_hill, 1.0).status == "above_calibration_range",
+            "Hill inverse did not flag a response at its asymptote as above range.");
 
     std::cout << "mass-spec calibration contract passed\n";
     return 0;

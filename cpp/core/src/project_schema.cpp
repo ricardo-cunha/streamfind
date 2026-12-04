@@ -100,7 +100,7 @@ void require_columns(duckdb_connection connection,
 
 } // namespace project_schema_detail
 
-void validate_project_schema(duckdb_connection connection, bool require_scheduler_tables) {
+void validate_project_schema(duckdb_connection connection) {
     using namespace project_schema_detail;
     if (!has_table(connection, "PROJECT"))
         throw Error(ErrorCode::SchemaMismatch,
@@ -128,20 +128,18 @@ void validate_project_schema(duckdb_connection connection, bool require_schedule
         {"RESULT_CACHE", {"fingerprint", "operation_id", "status", "created_at", "last_used_at"}},
         {"RESULT_CACHE_OUTPUT", {"fingerprint", "output_port_id", "ordinal", "result_id"}},
     };
-    if (require_scheduler_tables) {
-        required.emplace_back("PROJECT_CONFIGURATION", std::vector<std::string>{
-            "singleton", "configuration_schema_version", "configuration_revision", "settings"});
-        required.emplace_back("PROJECT_SCHEDULE_STATE", std::vector<std::string>{
-            "schedule_id", "generation", "definition", "lifecycle", "interval_anchor", "next_due",
-            "retry_count", "active_occurrence_id", "last_diagnostic", "updated_at"});
-        required.emplace_back("PROJECT_SCHEDULE_OCCURRENCE", std::vector<std::string>{
-            "schedule_id", "generation", "occurrence_key", "due_at", "status", "attempt",
-            "active_launch_id", "created_at", "updated_at"});
-        required.emplace_back("PROJECT_RUN_HISTORY", std::vector<std::string>{
-            "launch_id", "schedule_id", "generation", "occurrence_key", "attempt", "workflow_id",
-            "workflow_revision", "trigger_kind", "execution_mode", "started_at", "finished_at",
-            "outcome", "redacted_error", "created_at"});
-    }
+    required.emplace_back("PROJECT_CONFIGURATION", std::vector<std::string>{
+        "singleton", "configuration_schema_version", "configuration_revision", "settings"});
+    required.emplace_back("PROJECT_SCHEDULE_STATE", std::vector<std::string>{
+        "schedule_id", "generation", "definition", "lifecycle", "interval_anchor", "next_due",
+        "retry_count", "active_occurrence_id", "last_diagnostic", "updated_at"});
+    required.emplace_back("PROJECT_SCHEDULE_OCCURRENCE", std::vector<std::string>{
+        "schedule_id", "generation", "occurrence_key", "due_at", "status", "attempt",
+        "active_launch_id", "created_at", "updated_at"});
+    required.emplace_back("PROJECT_RUN_HISTORY", std::vector<std::string>{
+        "launch_id", "schedule_id", "generation", "occurrence_key", "attempt", "workflow_id",
+        "workflow_revision", "trigger_kind", "execution_mode", "started_at", "finished_at",
+        "outcome", "redacted_error", "created_at"});
     require_columns(connection, required);
 }
 

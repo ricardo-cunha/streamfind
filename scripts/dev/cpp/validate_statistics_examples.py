@@ -13,9 +13,9 @@ WORKFLOW_DIR = ROOT / "cpp" / "plugins" / "statistics" / "resources" / "workflow
 CSV_PATH = WORKFLOW_DIR / "statistics-example.csv"
 EXPECTED = {
     "statistics-example.json": {
-        "statistics.pca",
-        "statistics.pls",
-        "statistics.fold_change",
+        "statistics.analysis.pca",
+        "statistics.analysis.pls",
+        "statistics.analysis.fold_change",
     },
 }
 
@@ -24,23 +24,24 @@ def load_workflows() -> list[tuple[str, dict]]:
     loaded = []
     for file_name, expected_operations in EXPECTED.items():
         path = WORKFLOW_DIR / file_name
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        workflow = payload["workflow"]
+        workflow = json.loads(path.read_text(encoding="utf-8"))
+        if workflow["metadata"]["schema_version"] != 3:
+            raise ValueError(f"{file_name} must use workflow schema version 3")
         operations = {entry["id"]: entry for entry in workflow["operations"]}
-        import_nodes = [entry for entry in operations.values() if entry["operation"] == "streamfind.read_csv"]
+        import_nodes = [entry for entry in operations.values() if entry["operation"] == "streamfind.base.read_csv"]
         analysis_nodes = [entry for entry in operations.values() if entry["operation"] in expected_operations]
         if len(import_nodes) != 1 or {entry["operation"] for entry in analysis_nodes} != expected_operations:
             raise ValueError(f"{file_name} must contain one CSV import and all three statistics operations")
         for analysis_node in analysis_nodes:
             connection = {
                 "source_operation": import_nodes[0]["id"],
-                "source_port": "anyTable",
+                "source_port": "table",
                 "target_operation": analysis_node["id"],
-                "target_port": "tableInput",
+                "target_port": "table_input",
             }
             if connection not in workflow["connections"]:
                 raise ValueError(f"{file_name} does not connect read_csv to {analysis_node['operation']}")
-        if Path(import_nodes[0]["parameters"]["csv_input_path"]).name != CSV_PATH.name:
+        if import_nodes[0]["parameters"]["csv_input_path"] != f"demo-resource:{CSV_PATH.name}":
             raise ValueError(f"{file_name} does not reference the bundled statistics example CSV")
         loaded.extend((entry["operation"], entry["parameters"]) for entry in analysis_nodes)
     return loaded
@@ -74,10 +75,10 @@ def main() -> None:
     count = validate_csv()
     workflows = load_workflows()
     by_operation = dict(workflows)
-    pca_predictors = by_operation["statistics.pca"]["variable_columns"]
-    pls_predictors = by_operation["statistics.pls"]["variable_columns"]
-    pls_responses = by_operation["statistics.pls"]["response_columns"]
-    fold_predictors = by_operation["statistics.fold_change"]["variable_columns"]
+    pca_predictors = by_operation["statistics.analysis.pca"]["variable_columns"]
+    pls_predictors = by_operation["statistics.analysis.pls"]["variable_columns"]
+    pls_responses = by_operation["statistics.analysis.pls"]["response_columns"]
+    fold_predictors = by_operation["statistics.analysis.fold_change"]["variable_columns"]
     if not pca_predictors or pls_predictors != fold_predictors:
         raise ValueError("PCA, PLS, and fold-change examples must select explicit wide predictor columns")
     if set(pls_predictors) & set(pls_responses):

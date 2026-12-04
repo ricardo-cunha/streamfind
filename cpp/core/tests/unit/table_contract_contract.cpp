@@ -69,8 +69,8 @@ void require_binding_rejected(const streamfind::Operation &binding,
     std::string diagnostic;
     try {
         binding.run_context(context, streamfind::Json::object(), "3", {
-            {"leftTable", {{"result_id", "left"}, {"output_port_id", "anyTable"}}},
-            {"rightTable", {{"result_id", "right"}, {"output_port_id", "anyTable"}}}
+            {"left_table", {{"result_id", "left"}, {"output_port_id", "table"}}},
+            {"right_table", {{"result_id", "right"}, {"output_port_id", "table"}}}
         });
     } catch (const std::exception &error) {
         diagnostic = error.what();
@@ -107,9 +107,10 @@ int main()
         if (!optional_table_schema.resolve_and_validate(streamfind::Json::object()).empty())
             throw std::runtime_error("omitted optional table parameter was materialized as a default value");
 
-        if (!streamfind::table_contracts_compatible("featuresTable", "anyTable", "table", "table") ||
-            !streamfind::table_contracts_compatible("anyTable", "featuresTable", "table", "table") ||
-            streamfind::table_contracts_compatible("featuresTable", "anyTable", "json", "table"))
+        if (!streamfind::table_contracts_compatible("features_table", "table", "table", "table") ||
+            !streamfind::table_contracts_compatible("table", "features_table", "table", "table") ||
+            !streamfind::table_contracts_compatible("features_table", "anotherTable", "table", "table") ||
+            streamfind::table_contracts_compatible("features_table", "table", "json", "table"))
             throw std::runtime_error("central compatibility rule is incorrect");
 
         const auto entries = streamfind::catalogue::load(STREAMFIND_CATALOGUE_PATH);
@@ -117,20 +118,20 @@ int main()
             throw std::runtime_error("runtime catalogue could not be loaded");
         streamfind::OperationRegistry operations;
         streamfind::core_operations::register_operations(*entries, operations);
-        const auto *writer = operations.find("streamfind.write_table_csv");
+        const auto *writer = operations.find("streamfind.base.write_table_csv");
         if (!writer || writer->definition().input_ports.size() != 1 ||
-            writer->definition().input_ports.front().semantic_contract != "anyTable")
-            throw std::runtime_error("CSV writer does not expose the AnyTable contract");
-        const auto *reader = operations.find("streamfind.read_csv");
+            writer->definition().input_ports.front().semantic_contract != "table")
+            throw std::runtime_error("CSV writer does not expose the generic table contract");
+        const auto *reader = operations.find("streamfind.base.read_csv");
         if (!reader || reader->definition().output_ports.empty() ||
-            reader->definition().output_ports.front().data_kind != "table")
-            throw std::runtime_error("CSV reader does not expose an AnyTable output");
-        const auto *row_binding = operations.find("streamfind.bind_table_rows");
-        const auto *column_binding = operations.find("streamfind.bind_table_columns");
+            reader->definition().output_ports.front().schema.value("type", "") != "table")
+            throw std::runtime_error("CSV reader does not expose an generic table output");
+        const auto *row_binding = operations.find("streamfind.base.bind_table_rows");
+        const auto *column_binding = operations.find("streamfind.base.bind_table_columns");
         if (!row_binding || !column_binding || row_binding->definition().input_ports.size() != 2 ||
             column_binding->definition().input_ports.size() != 2 ||
-            row_binding->definition().input_ports.at(0).semantic_contract != "anyTable" ||
-            column_binding->definition().input_ports.at(0).semantic_contract != "anyTable" ||
+            row_binding->definition().input_ports.at(0).semantic_contract != "table" ||
+            column_binding->definition().input_ports.at(0).semantic_contract != "table" ||
             !row_binding->definition().parameters.definitions.empty() ||
             !column_binding->definition().parameters.definitions.empty())
             throw std::runtime_error("generic table binding operations are not registered correctly");

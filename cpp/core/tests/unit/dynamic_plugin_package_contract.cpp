@@ -48,11 +48,18 @@ int main() {
             {"definition", "A dynamic plugin ping operation."},
             {"plugin", "stage9"},
             {"executable", true},
+            {"operation_version", "2"},
+            {"cacheable", false},
             {"parameters", streamfind::Json::array()},
+            {"output_ports", streamfind::Json::array({
+                {{"id", "operation_success_signal"}, {"semantic_contract", "operation_success_signal"},
+                 {"schema", {{"type", "boolean"}}}}
+            })},
             {"effects", streamfind::Json{{"reads", streamfind::Json::array()},
                                            {"writes", streamfind::Json::array()}}}}}),
         methods, operations);
-    if (operations.find("stage9.ping") == nullptr) {
+    const auto *ping = operations.find("stage9.ping");
+    if (ping == nullptr || ping->definition().version != "2" || ping->definition().cacheable) {
         return 3;
     }
     if (plugin.plugin.invoke == nullptr || plugin.plugin.release_buffer == nullptr) {

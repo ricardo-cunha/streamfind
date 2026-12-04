@@ -400,7 +400,7 @@ nlohmann::json capture_mqtt_timeseries(sdk::PluginProjectAccess &access,
     auto flush = [&]() {
         if (output.row_count() == 0) return;
         rows_emitted += output.row_count();
-        output.emit(access, "sensorTimeseriesTable");
+        output.emit(access, "sensor_timeseries_result");
         output = make_output_batch();
         buffered_bytes = 0;
     };

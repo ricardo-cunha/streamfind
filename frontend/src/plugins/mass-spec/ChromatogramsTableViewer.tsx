@@ -328,7 +328,6 @@ export function ChromatogramsTableViewer({ context }: ViewerComponentProps) {
   );
 
   if (!artifact || !client) return <div role="alert">Chromatogram result data is unavailable.</div>;
-  if (loading) return <LoadingLogo label="Loading chromatograms…" />;
   return (
     <div className="sf-chromatograms-table-viewer">
       <MassSpecFilterToolbar
@@ -349,7 +348,9 @@ export function ChromatogramsTableViewer({ context }: ViewerComponentProps) {
           </>
         }
       />
-      {error ? (
+      {loading ? (
+        <LoadingLogo label="Loading chromatograms…" />
+      ) : error ? (
         <div className="sf-chromatograms-table-viewer-state" role="alert">
           {error}
         </div>

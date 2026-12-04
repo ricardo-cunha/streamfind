@@ -22,6 +22,6 @@ describe('workflow ontology model', () => {
   });
 
   it('describes a port using its semantic table identity', () => {
-    expect(portOntologyDetails({ schema: { type: 'string' }, dataKind: 'value' } as never)).toEqual(['type: string']);
+    expect(portOntologyDetails({ schema: { type: 'string' } } as never)).toEqual(['type: string']);
   });
 });

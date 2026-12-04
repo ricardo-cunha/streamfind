@@ -7,9 +7,9 @@ import re
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CPP_ROOT = REPO_ROOT / "cpp"
 LIST_PREDICATES = {
-    "sf:hasColumn",
-    "sf:hasParameter",
-    "sf:hasProperty",
+    "sf:has_column",
+    "sf:has_parameter",
+    "sf:has_property",
 }
 
 

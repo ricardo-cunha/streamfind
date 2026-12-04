@@ -100,21 +100,28 @@ try {
     $database = Join-Path $repoRoot ("tmp\projects\agilent-qtof-profile-{0}-{1}.sf" -f $stem,[Guid]::NewGuid().ToString('N'))
     Invoke-ReaderTool 'create' @{ project_path = $database; plugin = 'mass_spec' } | Out-Null
     $workflow = @{
-        schema_version = 2
+        metadata = @{
+            name = 'Verify agilent qtof profile'
+            description = 'Run the StreamFind development workflow for verify agilent qtof profile.'
+            schema_version = 3
+            workflow_id = 'verify-agilent-qtof-profile'
+            version = 1
+            definition_revision = 1
+        }
         operations = @(
-            @{ id = 1; operation = 'mass_spec.read_mass_spec_files'; parameters = @{ source_paths = @($inputFile) }; inputs = @{}; position = @{} },
-            @{ id = 2; operation = 'mass_spec.get_spectra_headers'; parameters = @{ analysis_names = @(); indices = $selectedIndices }; inputs = @{}; position = @{} },
-            @{ id = 3; operation = 'mass_spec.get_raw_spectra'; parameters = @{ analysis_names = @(); indices = $selectedIndices; polarity = $Polarity; min_intensity_ms1 = 0; min_intensity_ms2 = 0 }; inputs = @{}; position = @{} }
+            @{ id = 1; operation = 'mass_spec.base.read_mass_spec_files'; parameters = @{ source_paths = @($inputFile) }; inputs = @{}; position = @{} },
+            @{ id = 2; operation = 'mass_spec.base.get_spectra_headers'; parameters = @{ analysis_names = @(); indices = $selectedIndices }; inputs = @{}; position = @{} },
+            @{ id = 3; operation = 'mass_spec.base.get_raw_spectra'; parameters = @{ analysis_names = @(); indices = $selectedIndices; polarity = $Polarity; min_intensity_ms1 = 0; min_intensity_ms2 = 0 }; inputs = @{}; position = @{} }
         )
         connections = @(
-            @{ source_operation = 1; source_port = 'analysesTable'; target_operation = 2; target_port = 'analysesTable' },
-            @{ source_operation = 1; source_port = 'spectraHeadersTable'; target_operation = 2; target_port = 'spectraHeadersTable' },
-            @{ source_operation = 1; source_port = 'analysesTable'; target_operation = 3; target_port = 'analysesTable' },
-            @{ source_operation = 2; source_port = 'spectraHeadersTable'; target_operation = 3; target_port = 'spectraHeadersTable' }
+            @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 2; target_port = 'analyses_result' },
+            @{ source_operation = 1; source_port = 'spectra_headers_result'; target_operation = 2; target_port = 'spectra_headers_result' },
+            @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 3; target_port = 'analyses_result' },
+            @{ source_operation = 2; source_port = 'spectra_headers_result'; target_operation = 3; target_port = 'spectra_headers_result' }
         )
     }
-    $revision = (Invoke-ReaderTool 'get_workflow' @{ project_path = $database }).definition_revision
-    $workflow.definition_revision = [int]$revision
+    $revision = (Invoke-ReaderTool 'get_workflow' @{ project_path = $database }).metadata.definition_revision
+    $workflow.metadata.definition_revision = [int]$revision
     Invoke-ReaderTool 'set_workflow' @{ project_path = $database; workflow = $workflow } | Out-Null
     $validation = Invoke-ReaderTool 'validate_workflow' @{ project_path = $database; workflow = $workflow }
     if (-not $validation.valid) { throw "Invalid QTOF profile workflow: $($validation | ConvertTo-Json -Compress -Depth 8)" }
@@ -132,9 +139,9 @@ try {
     $inventory = @(Invoke-ReaderTool 'get_result_inventory' @{ project_path = $database })
     Invoke-ReaderTool 'close' @{ project_path = $database } | Out-Null
     $inventory = @(Invoke-ReaderTool 'get_result_inventory' @{ project_path = $database })
-    $summary = @(Get-PublishedRows $database $inventory '1' 'analysesTable' @('analysis', 'file_path', 'format', 'number_spectra', 'number_chromatograms') 1000)
+    $summary = @(Get-PublishedRows $database $inventory '1' 'analyses_result' @('analysis', 'file_path', 'format', 'number_spectra', 'number_chromatograms') 1000)
     if ($summary.Count -ne 1) { throw "Expected exactly one analysis summary row; got $($summary.Count)." }
-    $headers = @(Get-PublishedRows $database $inventory '2' 'spectraHeadersTable' @(
+    $headers = @(Get-PublishedRows $database $inventory '2' 'spectra_headers_result' @(
             'analysis', 'index', 'scan', 'array_length', 'polarity', 'level', 'mode', 'lowmz', 'highmz', 'rt', 'mobility',
             'tic', 'bpmz', 'bpint', 'precursor_mz', 'precursor_intensity', 'window_mz', 'window_mzlow', 'window_mzhigh', 'activation_ce'
         ) 1000 | Sort-Object { [int]$_.index })
@@ -143,7 +150,7 @@ try {
     if ($headers.Count -ne $expectedIndices.Count -or ($actualIndices -join ',') -cne ($expectedIndices -join ',')) {
         throw "Public spectrum header indices differ. Expected $($expectedIndices -join ','); got $($actualIndices -join ',')."
     }
-    $points = @(Get-PublishedRows $database $inventory '3' 'spectraTable' @('rt', 'mz', 'intensity'))
+    $points = @(Get-PublishedRows $database $inventory '3' 'spectra_result' @('rt', 'mz', 'intensity'))
     $expectedPointCount = [int64](($headers | Measure-Object -Property array_length -Sum).Sum)
     if ($points.Count -ne $expectedPointCount) { throw "Public array export has $($points.Count) rows, header lengths total $expectedPointCount." }
     $arrays = [ordered]@{}

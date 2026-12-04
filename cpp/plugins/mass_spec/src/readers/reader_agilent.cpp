@@ -511,7 +511,7 @@ std::vector<MASS_SPEC_ANALYSIS> read_analysis_catalog(const std::string &path)
       const auto parsed = document.load_buffer(bytes.data(), bytes.size());
       if (parsed)
       {
-        for (const auto field : document.child("SampleInfo").children("Field"))
+        for (const auto field : document.child("SampleInfo").children("field"))
         {
           if (std::string(field.child("Name").text().as_string()) != "Sample Name")
             continue;
@@ -567,7 +567,7 @@ std::string read_acquisition_timestamp(const std::string &path)
     const auto bytes = detail::read_file(acq / "sample_info.xml");
     pugi::xml_document document;
     if (document.load_buffer(bytes.data(), bytes.size()))
-      for (const auto field : document.child("SampleInfo").children("Field"))
+      for (const auto field : document.child("SampleInfo").children("field"))
         if (std::string(field.child("Name").text().as_string()) == "AcqTime")
           return trim(field.child("Value").text().as_string());
   }

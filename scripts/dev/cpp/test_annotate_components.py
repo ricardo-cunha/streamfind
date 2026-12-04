@@ -56,8 +56,8 @@ def _load_annotated_table(project_path: Path):
             """
             SELECT result_id
             FROM RESULT_REGISTRY
-            WHERE producer_operation = 'mass_spec.annotate_components'
-              AND contract_id = 'featuresTable'
+            WHERE producer_operation = 'mass_spec.nta.annotate_components'
+              AND contract_id = 'features_table'
               AND status = 'published'
             ORDER BY created_at DESC, result_id DESC
             LIMIT 1
@@ -119,7 +119,7 @@ class AnnotationContractTests(unittest.TestCase):
 
     def test_semantic_default_matches_cpp_defaults(self):
         parameter = re.search(
-            r"sfms:annotationModificationsParameter(.*?)(?=\nsfms:|\Z)",
+            r"sfms:annotation_modifications_parameter(.*?)(?=\nsfms:|\Z)",
             self.ttl,
             re.DOTALL,
         )

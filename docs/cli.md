@@ -35,6 +35,37 @@ streamfind service start --help
 Group help lists the available commands under that group. Leaf help shows its
 usage, description, and command guidance from the semantic command catalogue.
 
+## Editing workflow graphs
+
+Build a graph with `workflow operation add` and `workflow connection add`. The
+service assigns node IDs. These edits are saved incrementally, so required ports
+may remain unconnected while the graph is being assembled. Call
+`workflow validate` before running it. For connection updates and removals, pass
+the zero-based connection index and `metadata.definition_revision` from the same
+workflow snapshot. Refresh both after each edit. Edit operation fields with a
+partial JSON patch. Removing an operation also removes its connections.
+
+```powershell
+.\bin\streamfind.exe workflow operation add --project-path C:\data\analysis.sf `
+  --operation mass_spec.base.read_mass_spec_files --parameters-file C:\data\reader-parameters.json
+.\bin\streamfind.exe workflow operation update --project-path C:\data\analysis.sf `
+  --operation-id 2 --patch-file C:\data\operation-patch.json
+$revision = (.\bin\streamfind.exe workflow get --project-path C:\data\analysis.sf | ConvertFrom-Json).metadata.definition_revision
+.\bin\streamfind.exe workflow connection update --project-path C:\data\analysis.sf `
+  --connection-index 0 --definition-revision $revision --source-operation 1 --source-port analyses_result `
+  --target-operation 2 --target-port analyses_result
+$revision = (.\bin\streamfind.exe workflow get --project-path C:\data\analysis.sf | ConvertFrom-Json).metadata.definition_revision
+.\bin\streamfind.exe workflow connection remove --project-path C:\data\analysis.sf --connection-index 0 --definition-revision $revision
+.\bin\streamfind.exe workflow operation remove --project-path C:\data\analysis.sf --operation-id 2
+```
+
+The operation patch JSON may contain any subset of `operation`, `parameters`,
+`inputs`, and `position`. Workflow definitions keep their display name only in
+`metadata.name`; the canonical object contains only `metadata`, `operations`, and
+`connections` at the root. The required `schema_version`, `workflow_id`, `version`,
+and `definition_revision` fields are inside `metadata`. MCP exposes the
+same add, edit, remove, and connection commands with the same argument names.
+
 Run the CLI from the extracted package directory:
 
 ```powershell
@@ -150,7 +181,7 @@ result-query filter schema. Table responses are bounded to 1–10,000 rows
 ```powershell
 .\bin\streamfind.exe result list --project-path C:\data\analysis.sf
 .\bin\streamfind.exe result get --project-path C:\data\analysis.sf `
-  --operation-instance 5 --output-port sfms:chromatogramsTable
+  --operation-instance 5 --output-port sfms:chromatograms_result
 .\bin\streamfind.exe result get --project-path C:\data\analysis.sf `
   --result-id result-0001 --include-data --columns-file C:\data\columns.json `
   --filters-file C:\data\filters.json --limit 500 --offset 0
@@ -171,7 +202,7 @@ requires an IDs JSON array and the explicit `--allow-network` flag:
 streamfind catalogue plugins
 streamfind catalogue modules --plugin mass_spec
 streamfind catalogue operations --plugin mass_spec --search chromatogram
-streamfind catalogue operation --operation mass_spec.load_chromatograms
+streamfind catalogue operation --operation mass_spec.chromatograms.load_chromatograms
 streamfind workflow demos
 streamfind dependency list
 streamfind dependency install --dependency-ids-file dependencies.json --allow-network

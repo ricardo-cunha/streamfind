@@ -3,110 +3,110 @@
 @prefix sf: <https://streamfind.dev/vocabulary#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-sfram:readRamanFiles
-    a sf:Operation ;
-    sf:operationId "raman.read_raman_files" ;
-    sf:availableInPlugin sfram:raman ;
-    sf:providedByModule sfram:baseModule ;
-    sf:projectEntry true ;
+sfram:read_raman_files
+    a sf:operation ;
+    sf:asset_id "raman.base.read_raman_files" ;
+    sf:from_plugin sfram:raman ;
+    sf:from_module sfram:base ;
+    sf:project_entry true ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Read Raman files" ;
-    skos:definition "Read supported Raman or infrared ASC, SIF, WIP, SMF, and WiTec text files. Detect technique and spectral-axis metadata from each file, apply standard units for recognized axes, and retain unknown where the source is inconclusive. Emit one analysis row per file, one spectraTable row per spectral coordinate with spectrum and acquisition-time metadata repeated on its points, and parsed source metadata." ;
-    sf:hasParameter sfram:sourcePathsParameter ;
-    sf:hasOutputPort sfram:analysesTable, sfram:spectraTable, sfram:sourceMetadataTable, sfcore:operationSuccessSignal .
+    skos:definition "Read supported Raman or infrared ASC, SIF, WIP, SMF, and WiTec text files. Detect technique and spectral-axis metadata from each file, apply standard units for recognized axes, and retain unknown where the source is inconclusive. Emit one analysis row per file, one spectra_table row per spectral coordinate with spectrum and acquisition-time metadata repeated on its points, and parsed source metadata." ;
+    sf:has_parameter sfram:source_paths_parameter ;
+    sf:has_output_port sfram:analyses_result, sfram:spectra_result, sfram:source_metadata_result, sfcore:operation_success_signal_result .
 
-sfram:ramanRemoveAnalyses
-    a sf:Operation ;
-    sf:operationId "raman.remove_analyses" ;
-    sf:availableInPlugin sfram:raman ;
-    sf:providedByModule sfram:baseModule ;
+sfram:raman_remove_analyses
+    a sf:operation ;
+    sf:asset_id "raman.base.raman_remove_analyses" ;
+    sf:from_plugin sfram:raman ;
+    sf:from_module sfram:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Remove Raman analyses" ;
     skos:definition "Remove source analyses whose names exactly match a requested name or match a regular expression, filtering the corresponding rows from every supplied Raman table." ;
-    sf:hasParameter sfcore:analysisNamesParameter ;
-    sf:hasInputPort sfram:analysesTable, sfram:spectraTable, sfram:sourceMetadataTable ;
-    sf:hasOutputPort sfram:analysesTable, sfram:spectraTable, sfram:sourceMetadataTable, sfcore:operationSuccessSignal .
+    sf:has_parameter sfcore:analysis_names_parameter ;
+    sf:has_input_port sfram:analyses_result, sfram:spectra_result, sfram:source_metadata_result ;
+    sf:has_output_port sfram:analyses_result, sfram:spectra_result, sfram:source_metadata_result, sfcore:operation_success_signal_result .
 
-sfram:normalizeSpectra
-    a sf:Operation ;
-    sf:operationId "raman.normalize_spectra" ;
-    sf:availableInPlugin sfram:raman ;
-    sf:providedByModule sfram:baseModule ;
+sfram:normalize_spectra
+    a sf:operation ;
+    sf:asset_id "raman.base.normalize_spectra" ;
+    sf:from_plugin sfram:raman ;
+    sf:from_module sfram:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Normalize spectra" ;
-    skos:definition "Transform each spectrum independently in point order using min-max scaling, standard normal variate (SNV), standard-deviation scaling, length block weighting, or mean centering. The operation reads and emits only spectraTable and leaves repeated per-spectrum metadata unchanged." ;
-    sf:hasParameter
-        sfram:normalizationAlgorithmParameter,
-        sfram:liftToZeroParameter ;
-    sf:hasInputPort sfram:spectraTable ;
-    sf:hasOutputPort sfram:spectraTable, sfcore:operationSuccessSignal .
+    skos:definition "Transform each spectrum independently in point order using min-max scaling, standard normal variate (SNV), standard-deviation scaling, length block weighting, or mean centering. The operation reads and emits only spectra_table and leaves repeated per-spectrum metadata unchanged." ;
+    sf:has_parameter
+        sfram:normalization_algorithm_parameter,
+        sfram:lift_to_zero_parameter ;
+    sf:has_input_port sfram:spectra_result ;
+    sf:has_output_port sfram:spectra_result, sfcore:operation_success_signal_result .
 
-sfram:correctSpectraBaseline
-    a sf:Operation ;
-    sf:operationId "raman.correct_spectra_baseline" ;
-    sf:availableInPlugin sfram:raman ;
-    sf:providedByModule sfram:baseModule ;
+sfram:correct_spectra_baseline
+    a sf:operation ;
+    sf:asset_id "raman.base.correct_spectra_baseline" ;
+    sf:from_plugin sfram:raman ;
+    sf:from_module sfram:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Correct spectra baseline" ;
-    skos:definition "Estimate an adaptive iteratively reweighted penalized least-squares (airPLS) baseline independently for each spectrum in spectraTable, subtract it from the signal, and emit the estimated baseline aligned to source spectral points. Repeated per-spectrum metadata is unchanged." ;
-    sf:hasParameter
-        sfram:baselineAlgorithmParameter,
-        sfram:baselineLambdaParameter,
-        sfram:baselineDifferencesParameter,
-        sfram:baselineItermaxParameter ;
-    sf:hasInputPort sfram:spectraTable ;
-    sf:hasOutputPort sfram:spectraTable, sfram:baselineTable, sfcore:operationSuccessSignal .
+    skos:definition "Estimate an adaptive iteratively reweighted penalized least-squares (airPLS) baseline independently for each spectrum in spectra_table, subtract it from the signal, and emit the estimated baseline aligned to source spectral points. Repeated per-spectrum metadata is unchanged." ;
+    sf:has_parameter
+        sfram:baseline_algorithm_parameter,
+        sfram:baseline_lambda_parameter,
+        sfram:baseline_differences_parameter,
+        sfram:baseline_itermax_parameter ;
+    sf:has_input_port sfram:spectra_result ;
+    sf:has_output_port sfram:spectra_result, sfram:baseline_result, sfcore:operation_success_signal_result .
 
-sfram:filterSpectralRange
-    a sf:Operation ;
-    sf:operationId "raman.filter_spectral_range" ;
-    sf:availableInPlugin sfram:raman ;
-    sf:providedByModule sfram:baseModule ;
+sfram:filter_spectral_range
+    a sf:operation ;
+    sf:asset_id "raman.base.filter_spectral_range" ;
+    sf:from_plugin sfram:raman ;
+    sf:from_module sfram:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter spectral range" ;
-    skos:definition "Retain or remove points inside an inclusive spectral-coordinate interval using spectral coordinates and spectrum identifiers in spectraTable. Per-spectrum metadata on retained points is preserved." ;
-    sf:hasParameter
-        sfram:minimumSpectralCoordinateParameter,
-        sfram:maximumSpectralCoordinateParameter,
-        sfram:spectralRangeModeParameter ;
-    sf:hasInputPort sfram:spectraTable ;
-    sf:hasOutputPort sfram:spectraTable, sfcore:operationSuccessSignal .
+    skos:definition "Retain or remove points inside an inclusive spectral-coordinate interval using spectral coordinates and spectrum identifiers in spectra_table. Per-spectrum metadata on retained points is preserved." ;
+    sf:has_parameter
+        sfram:minimum_spectral_coordinate_parameter,
+        sfram:maximum_spectral_coordinate_parameter,
+        sfram:spectral_range_mode_parameter ;
+    sf:has_input_port sfram:spectra_result ;
+    sf:has_output_port sfram:spectra_result, sfcore:operation_success_signal_result .
 
-sfram:summarizeSpectra
-    a sf:Operation ;
-    sf:operationId "raman.summarize_spectra" ;
-    sf:availableInPlugin sfram:raman ;
-    sf:providedByModule sfram:baseModule ;
+sfram:summarize_spectra
+    a sf:operation ;
+    sf:asset_id "raman.base.summarize_spectra" ;
+    sf:from_plugin sfram:raman ;
+    sf:from_module sfram:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Summarize spectra" ;
-    skos:definition "Group spectraTable points by spectrum_id and produce one summary row per spectrum, including frame metadata and the current point count." ;
-    sf:hasInputPort sfram:spectraTable ;
-    sf:hasOutputPort sfram:spectraSummaryTable, sfcore:operationSuccessSignal .
+    skos:definition "Group spectra_table points by spectrum_id and produce one summary row per spectrum, including frame metadata and the current point count." ;
+    sf:has_input_port sfram:spectra_result ;
+    sf:has_output_port sfram:spectra_summary_result, sfcore:operation_success_signal_result .
 
-sfram:smoothSpectra
-    a sf:Operation ;
-    sf:operationId "raman.smooth_spectra" ;
-    sf:availableInPlugin sfram:raman ;
-    sf:providedByModule sfram:baseModule ;
+sfram:smooth_spectra
+    a sf:operation ;
+    sf:asset_id "raman.base.smooth_spectra" ;
+    sf:from_plugin sfram:raman ;
+    sf:from_module sfram:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Smooth spectra" ;
-    skos:definition "Apply a centered moving average to each spectrum in spectraTable point order. The window length is odd and edge windows are truncated to the available points. Per-spectrum metadata is preserved." ;
-    sf:hasParameter
-        sfram:smoothingAlgorithmParameter,
-        sfram:smoothingWindowSizeParameter ;
-    sf:hasInputPort sfram:spectraTable ;
-    sf:hasOutputPort sfram:spectraTable, sfcore:operationSuccessSignal .
+    skos:definition "Apply a centered moving average to each spectrum in spectra_table point order. The window length is odd and edge windows are truncated to the available points. Per-spectrum metadata is preserved." ;
+    sf:has_parameter
+        sfram:smoothing_algorithm_parameter,
+        sfram:smoothing_window_size_parameter ;
+    sf:has_input_port sfram:spectra_result ;
+    sf:has_output_port sfram:spectra_result, sfcore:operation_success_signal_result .
 
-sfram:smoothSpectraSavitzkyGolay
-    a sf:Operation ;
-    sf:operationId "raman.smooth_spectra_savgol" ;
-    sf:availableInPlugin sfram:raman ;
-    sf:providedByModule sfram:baseModule ;
+sfram:smooth_spectra_savitzky_golay
+    a sf:operation ;
+    sf:asset_id "raman.base.smooth_spectra_savitzky_golay" ;
+    sf:from_plugin sfram:raman ;
+    sf:from_module sfram:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Smooth spectra (Savitzky-Golay)" ;
-    skos:definition "Smooth each spectrum in spectraTable with a native local-polynomial Savitzky-Golay fit. Requires finite intensities and a strictly monotonic, evenly spaced spectral axis; edge windows shift inward to retain the full window length. This operation currently computes smoothing only (derivative order zero) and preserves per-spectrum metadata." ;
-    sf:hasParameter
-        sfram:savitzkyGolayWindowLengthParameter,
-        sfram:savitzkyGolayPolynomialOrderParameter ;
-    sf:hasInputPort sfram:spectraTable ;
-    sf:hasOutputPort sfram:spectraTable, sfcore:operationSuccessSignal .
+    skos:definition "Smooth each spectrum in spectra_table with a native local-polynomial Savitzky-Golay fit. Requires finite intensities and a strictly monotonic, evenly spaced spectral axis; edge windows shift inward to retain the full window length. This operation currently computes smoothing only (derivative order zero) and preserves per-spectrum metadata." ;
+    sf:has_parameter
+        sfram:savitzky_golay_window_length_parameter,
+        sfram:savitzky_golay_polynomial_order_parameter ;
+    sf:has_input_port sfram:spectra_result ;
+    sf:has_output_port sfram:spectra_result, sfcore:operation_success_signal_result .

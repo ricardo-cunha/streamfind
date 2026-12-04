@@ -85,7 +85,8 @@ public:
     Json resolve_workflow_inputs(const std::string &session_id, const std::string &operation_id,
                                  const Json &current_results = Json::object()) const;
     Json validate_workflow(const std::string &session_id, const Json &definition) const;
-    Json save_workflow(const std::string &session_id, const Json &definition);
+    Json save_workflow(const std::string &session_id, const Json &definition,
+                       bool require_connected_inputs = true);
     Json clear_workflow_history(const std::string &session_id);
     Json clear_result_cache(const std::string &session_id);
     Json clear_all_results(const std::string &session_id);

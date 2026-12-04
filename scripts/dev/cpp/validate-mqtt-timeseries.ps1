@@ -40,15 +40,18 @@ try {
     } | Out-Null
     $current = Invoke-RestMethod -Uri "$ServiceEndpoint/projects/$session/workflow"
     $workflow = [ordered]@{
-        name = 'MQTT sensor time-series dev check'
-        schema_version = 2
-        definition_revision = [int]$current.workflow.definition_revision
-        workflow_id = 'mqtt-sensor-timeseries-dev-check'
-        version = 1
+        metadata = @{
+            name = 'MQTT sensor time-series dev check'
+            description = 'Run the StreamFind development workflow for validate mqtt timeseries.'
+            schema_version = 3
+            definition_revision = [int]$current.workflow.metadata.definition_revision
+            workflow_id = 'mqtt-sensor-timeseries-dev-check'
+            version = 1
+        }
         operations = @(
             [ordered]@{
                 id = 1
-                operation = 'sensors.capture_mqtt_timeseries'
+                operation = 'sensors.base.capture_mqtt_timeseries'
                 parameters = [ordered]@{
                     broker_endpoint = "tcp://$BrokerHost`:$BrokerPort"
                     topics = [ordered]@{
@@ -95,9 +98,9 @@ try {
 
     $results = (Invoke-RestMethod -Uri "$ServiceEndpoint/projects/$session/results").results
     $result = @($results | Where-Object {
-        $_.contract_id -eq 'sensorTimeseriesTable' -and $_.status -eq 'published'
+        $_.contract_id -eq 'sensor_timeseries_result' -and $_.status -eq 'published'
     } | Select-Object -Last 1)
-    if ($result.Count -ne 1) { throw 'MQTT workflow did not publish one sensorTimeseriesTable result' }
+    if ($result.Count -ne 1) { throw 'MQTT workflow did not publish one sensor_timeseries_table result' }
     $data = Invoke-JsonPost "$ServiceEndpoint/projects/$session/results/query" @{
         result_id = $result[0].result_id; mode = 'detail'; offset = 0; limit = 100
     }

@@ -236,9 +236,9 @@ Initial matched-polarity references were generated on 2026-11-27:
   data. The public workflow checks summary counts, selected spectrum headers
   and points, every chromatogram header, and all chromatogram point counts and
   transition arrays.
-- Integration exposed that `mass_spec.get_raw_chromatograms` accumulated JSON
+- Integration exposed that `mass_spec.base.get_raw_chromatograms` accumulated JSON
   rows without emitting its declared Arrow table. It now publishes typed
-  `chromatogramsTable` batches with nullable transition metadata.
+  `chromatograms_table` batches with nullable transition metadata.
 - Reference exports and decoded `reference.json` files remain under
   `tmp/reader-parity/agilent-qqq/`; the supplied raw acquisitions were not
   modified.
@@ -502,7 +502,7 @@ been compared against a reference.
 | Summary identity: `file_name`, `file_path`, `file_dir`, `file_extension`, `format`, `type` | Strings; single-analysis readers currently fill identity, and `type` comes from `get_type()`. | Values are emitted as strings. Empty strings remain empty strings; they are not converted to null. Extension is lowercased. | Check availability per format and decide whether an empty identity string means unavailable. Public identity checks cover ChemStation, QQQ, and all SCIEX catalogue rows. |
 | Summary timestamp: `time_stamp` | String; some readers return empty when acquisition time is unavailable. | Empty timestamp alone maps to SQL null. Non-empty timestamp text is preserved as supplied. | Timestamp formats are source-specific. MassHunter `.d` now reads `AcquiredTime` from `Contents.xml`, falling back to `sample_info.xml` `AcqTime`, and preserves the ISO 8601 offset. Public checks cover QQQ, QTOF, IMS, and ChemStation timestamps; unavailable values remain null. |
 | Summary counts, ranges, mobility, concentration, replicate, blank | Counts and mobility flag are scalar values; ranges are floats. Concentration is unavailable in this importer; replicate and blank are empty strings. | Counts and boolean are emitted directly; non-finite range values become SQL null; `concentration` is null; replicate/blank remain empty strings. | Confirm each reader's units and whether zero range values can be measured. |
-| Summary per-spectrum vectors: `polarity`, `mode`, `level`, `configuration` | `MASS_SPEC_SUMMARY` stores integer vectors, one value per spectrum. | Not stored in `analysesTable`; equivalent fields are read into `spectraHeadersTable`. | No public summary-vector artifact exists. Confirm whether the separate header rows satisfy downstream consumers or whether these vectors need a public table representation. |
+| Summary per-spectrum vectors: `polarity`, `mode`, `level`, `configuration` | `MASS_SPEC_SUMMARY` stores integer vectors, one value per spectrum. | Not stored in `analyses_table`; equivalent fields are read into `spectra_headers_table`. | No public summary-vector artifact exists. Confirm whether the separate header rows satisfy downstream consumers or whether these vectors need a public table representation. |
 | Analysis catalogue: `analysis_index`, `source_analysis_number`, `analysis` | Index is zero-based. SCIEX exposes its source sample number and embedded sample label. Agilent MassHunter uses `AcqData/sample_info.xml` `Sample Name` as an optional suffix to the raw filename stem. | Source number is nullable and becomes SQL null when absent. Index and analysis name are emitted as integer/string. An absent or filename-equal MassHunter sample label leaves the filename stem unchanged. | SCIEX ordering/selection and MassHunter sample-derived names are checked after project reopen; only mzXML has a public null-source-number assertion after reopen. |
 | Spectrum header integers: `index`, `scan`, `level`, `mode`, `polarity`, `configuration` | Integer vectors; `resize_all` defaults them to zero, and availability varies by reader. | Emitted as integers, including zero. There is no generic unavailable-integer-to-null mapping for these fields. | Zero can be a real identifier/value for some fields. Reader-specific availability must be established before changing defaults or nullability. |
 | Spectrum header precursor charge | Integer vector; `resize_all` initializes it to `MASS_SPEC_MISSING_PRECURSOR_CHARGE` (`INT_MIN`). | The sentinel maps to SQL null; supplied positive or negative charge values are retained. BAF and TSF map source NULL/zero placeholders to the sentinel. | Charge validity is field-specific: zero is not a valid precursor charge. Other readers still need source-specific checks for values they explicitly assign. |
@@ -513,7 +513,7 @@ been compared against a reference.
 | Chromatogram header point count: `array_length` | Negative value means unknown lazy length. | Negative length maps to SQL null. | Known lengths are checked against decoded arrays by the public loader; per-format source counts still need coverage. |
 | Chromatogram header reals: precursor/product m/z, activation energy, wavelength, interval, start/end time, multiplier | Optional float vectors initialize to NaN; intensity multiplier initializes to 1.0. Readers may replace values. | Non-finite values become SQL null. Finite precursor/product m/z values are rounded to two decimals. Multiplier remains 1 when not supplied. | Verify units and whether the default multiplier is valid for every source. |
 | Chromatogram points: time, raw intensity, baseline, intensity | Reader API returns time/intensity float arrays. | Non-finite optional metadata and transition m/z become null. Time and source intensity are emitted directly; raw and final intensity are equal, baseline is zero. | Point-array non-finite time/intensity handling and detector units are not normalized by this importer. Validate arrays and units per reader. |
-| Reader-only metadata: software, hardware, calibration provenance | Reader accessors return these separately from the five principal output surfaces. | Software/hardware are omitted. Calibration provenance is returned in the operation result when non-empty, but is not persisted in `analysesTable`. | Persistence and public schema design remain open; calibration provenance also needs an explicit source/state meaning. |
+| Reader-only metadata: software, hardware, calibration provenance | Reader accessors return these separately from the five principal output surfaces. | Software/hardware are omitted. Calibration provenance is returned in the operation result when non-empty, but is not persisted in `analyses_table`. | Persistence and public schema design remain open; calibration provenance also needs an explicit source/state meaning. |
 
 The common time-unit target is seconds for spectrum RT and chromatogram time.
 Unit conversion occurs inside format readers; the publication operation passes
@@ -730,7 +730,7 @@ ChemStation, Thermo, and Shimadzu LCD; the public ChemStation and QQQ checks
 verify source identity after project reopen. The QQQ summary includes format,
 type, timestamp, per-spectrum metadata vectors, counts, ranges, and mobility.
 Summary polarity, mode, level, and configuration vectors remain omitted from
-`analysesTable`; this persistence gap is not resolved by the identity checks.
+`analyses_table`; this persistence gap is not resolved by the identity checks.
 
 The chromatogram-only case passed through the public MCP workflow using
 `E:/example_files/raw_vendor_files/shimadzu/karl.txt`: after project close and
@@ -854,7 +854,7 @@ stopped after verification.
   identity fields from the summary, along with format, counts, ranges, and
   timestamp; analysis type continues to come from `get_type()`. Empty
   timestamps persist as null. Per-spectrum summary vectors are available from
-  the reader API but are still not stored in `analysesTable`.
+  the reader API but are still not stored in `analyses_table`.
 - `read_mass_spec_files` emits typed spectrum-header and chromatogram-header
   tables even when a selected analysis has no rows for one of those surfaces.
   This keeps the public output inventory valid for chromatogram-only inputs.
@@ -924,7 +924,7 @@ window count, so each product scan is assigned to its matching method range.
 For legacy TOF DDA headers, the repeated 1.0 Da method width is converted to
 0.5 Da lower/upper offsets around the precursor m/z. The public development
 check is `scripts/dev/cpp/verify-sciex-tof-isolation.ps1`; it reads the WIFF and
-mzML files through `mass_spec.read_mass_spec_files` and compares public header
+mzML files through `mass_spec.base.read_mass_spec_files` and compares public header
 results in scan order, aligning any omitted converted scans by retention time
 and window.
 
@@ -1042,7 +1042,7 @@ native channel. The final worktree package was built with `sfdev package`; all
 
 Added `scripts/dev/cpp/verify-bruker-reader-parity.ps1` and its independent
 raw/mzML comparator `scripts/dev/cpp/compare_bruker_reader_parity.py`. The
-check runs `mass_spec.read_mass_spec_files`, spectrum-header/array operations,
+check runs `mass_spec.base.read_mass_spec_files`, spectrum-header/array operations,
 and chromatogram-header/array operations through the public MCP workflow. It
 captures chromatogram points in filtered pages under the worktree's `tmp/` so
 large detector channels do not accumulate in PowerShell memory. The comparator

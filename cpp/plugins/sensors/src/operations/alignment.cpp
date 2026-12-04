@@ -25,15 +25,15 @@ using Cell = sdk::TableBatchBuilder::Cell;
 const Json &required_timeseries_input(const Json &parameters) {
     const auto inputs = parameters.find("_inputs");
     if (inputs == parameters.end() || !inputs->is_object() ||
-        !inputs->contains("sensorTimeseriesTable"))
+        !inputs->contains("sensor_timeseries_result"))
         throw std::invalid_argument(
-            "align_timeseries requires a sensorTimeseriesTable connection");
-    const auto &input = inputs->at("sensorTimeseriesTable");
+            "align_timeseries requires a sensor_timeseries_result connection");
+    const auto &input = inputs->at("sensor_timeseries_result");
     if (!input.is_object() || !input.contains("result_ref") ||
         !input.at("result_ref").is_string() ||
         input.at("result_ref").get<std::string>().empty())
         throw std::invalid_argument(
-            "sensorTimeseriesTable must identify a persisted table");
+            "sensor_timeseries_result must identify a persisted table");
     return input;
 }
 
@@ -331,14 +331,14 @@ nlohmann::json align_timeseries(sdk::PluginProjectAccess &access,
                 else
                     ++matched_rows;
                 if (output.row_count() == 1024) {
-                    output.emit(access, "sensorAlignedTable");
+                    output.emit(access, "sensor_aligned_result");
                     output = make_output_batch();
                 }
             }
         }
     }
     if (output.row_count() > 0)
-        output.emit(access, "sensorAlignedTable");
+        output.emit(access, "sensor_aligned_result");
     access.report_progress(1.0, "Sensor time-series alignment completed");
     return Json{{"contract", "SENSOR_ALIGNED_V1"},
                 {"input_rows", input_rows},

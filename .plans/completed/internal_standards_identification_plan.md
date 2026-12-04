@@ -1,7 +1,7 @@
 # Unified Suspect and Internal-Standard Identification
 
 **Owner:** `cpp/plugins/mass_spec`
-**Operations:** `mass_spec.suspect_screening`, `mass_spec.find_internal_standards`
+**Operations:** `mass_spec.nta.suspect_screening`, `mass_spec.nta.find_internal_standards`
 **Status:** Complete — native/catalogue/frontend/regression validation and disposable DB workflow validation passed.
 
 ## Progress track
@@ -13,18 +13,18 @@
 - [x] Make target selection deterministic instead of allowing the last compatible
       suspect to overwrite the assignment.
 - [x] Publish the shared identification evidence through the independent
-      `internalStandardsTable` contract without emitting a suspect-table side
+      `internal_standards_table` contract without emitting a suspect-table side
       effect.
 - [x] Preserve isotope evidence and feature component/adduct context through
       reload and filtering.
 - [x] Update ontology, operation guidance, and table contracts.
-- [x] Keep `internalStandardsTable` as an independent contract while documenting
+- [x] Keep `internal_standards_table` as an independent contract while documenting
       its shared suspect-identification vocabulary and reusable explorer view.
-- [x] Make `find_internal_standards` consume only `featuresTable`, process all
-      analyses, and emit only `internalStandardsTable` plus success.
+- [x] Make `find_internal_standards` consume only `features_table`, process all
+      analyses, and emit only `internal_standards_table` plus success.
 - [x] Add `enrich_internal_standards` to fill feature group/component/adduct
       context after grouping or component creation.
-- [x] Allow the suspects explorer viewer to accept `internalStandardsTable`.
+- [x] Allow the suspects explorer viewer to accept `internal_standards_table`.
 - [x] Pass MinGW plugin build, catalogue generation, plugin contract tests, and
       Python regression tests.
 - [x] Run a dedicated `find_internal_standards` workflow on disposable copies of
@@ -33,9 +33,9 @@
 ## Objective
 
 Make suspect screening and internal-standard finding use one identification
-engine and one canonical result model. `internalStandardsTable` remains the
+engine and one canonical result model. `internal_standards_table` remains the
 authoritative output for alignment and correction, but gains the identification
-evidence currently available in `suspectsTable`.
+evidence currently available in `suspects_table`.
 
 The two tables share the same matched-feature evidence vocabulary and screening
 engine. The internal-standard table remains an independent schema, specialized
@@ -73,17 +73,17 @@ Define one canonical matched-feature result containing:
 - formula, SMILES, InChI, InChIKey, and xLogP;
 - EIC and MS1/MS2 feature context where available.
 
-Extend `suspectsTable` with every field currently unique to
-`internalStandardsTable`, specifically:
+Extend `suspects_table` with every field currently unique to
+`internal_standards_table`, specifically:
 
 - `feature_component`;
 - `adduct`.
 
-The independent `internalStandardsTable` retains the identification evidence
+The independent `internal_standards_table` retains the identification evidence
 needed for QC and the reusable explorer. It remains an independent schema
 with its own lifecycle: feature groups/components may be absent at creation
-time, and later enrichment joins it to `featuresTable`. The semantic relation
-to `suspectsTable` is hierarchical vocabulary reuse, not physical-table
+time, and later enrichment joins it to `features_table`. The semantic relation
+to `suspects_table` is hierarchical vocabulary reuse, not physical-table
 identity.
 
 ## Execution design
@@ -95,8 +95,8 @@ identity.
    validation as `suspect_screening`.
 4. Keep `filtered` as the feature-input selection control, defaulting to
    `true` for both operations.
-5. Project canonical rows into the independent `internalStandardsTable`
-   without emitting a `suspectsTable` side effect from
+5. Project canonical rows into the independent `internal_standards_table`
+   without emitting a `suspects_table` side effect from
    `find_internal_standards`.
 6. Keep correction and alignment consumers reading the existing internal
    standard columns; additional columns enrich the table without changing
@@ -108,23 +108,23 @@ identity.
 
 - Extend the suspect-result column catalogue with the fields needed by the
   canonical result model.
-- Add `feature_component` and `adduct` to `suspectsTable`, because they are
+- Add `feature_component` and `adduct` to `suspects_table`, because they are
   currently internal-standard-only fields.
-- Retain the identification columns already present in `internalStandardsTable`
+- Retain the identification columns already present in `internal_standards_table`
   while preserving its correction-specific columns and lifecycle.
-- Document `internalStandardsTable` as the internal-standard specialization of
+- Document `internal_standards_table` as the internal-standard specialization of
   the shared suspect-result vocabulary, not as a physical copy of the suspect
   table.
 - Add `isotope_ppm` to the Find Internal Standards operation parameters.
-- Keep `featuresTable` as the output used by feature-domain operations such as
+- Keep `features_table` as the output used by feature-domain operations such as
   grouping; do not make suspect rows a substitute for feature rows.
-- Keep `internalStandardsTable` as the input to RT alignment, filtering, and
+- Keep `internal_standards_table` as the input to RT alignment, filtering, and
   matrix/suppression correction.
-- Keep `internalStandardsTable` physically independent from `suspectsTable`.
+- Keep `internal_standards_table` physically independent from `suspects_table`.
   Reuse the shared identification vocabulary and explorer view through the
   semantic hierarchy rather than requiring identical columns or lifecycle.
 - Add `enrich_internal_standards` as a mutation-style projection operation. It
-  joins rows to `featuresTable` within each analysis by feature identity and
+  joins rows to `features_table` within each analysis by feature identity and
   fills feature group/component/adduct fields when those become available.
 
 ## Validation
@@ -150,7 +150,7 @@ identity.
 
 ## Non-goals
 
-- Do not remove or rename `internalStandardsTable`.
+- Do not remove or rename `internal_standards_table`.
 - Do not change the correction or alignment mathematical models in this phase.
 - Do not create a second identification engine for internal standards.
-- Do not make `suspectsTable` replace `featuresTable` for grouping operations.
+- Do not make `suspects_table` replace `features_table` for grouping operations.

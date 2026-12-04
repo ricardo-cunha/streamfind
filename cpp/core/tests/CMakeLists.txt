@@ -256,13 +256,10 @@ set_tests_properties(streamfind_project_runtime_scheduler_coordinator_contract P
     LABELS "framework" TIMEOUT 60)
 
 
-add_executable(streamfind_project_table_store_manifest_contract unit/project_table_store_manifest_contract.cpp)
-target_link_libraries(streamfind_project_table_store_manifest_contract PRIVATE streamfind::cpp_core)
-target_compile_definitions(streamfind_project_table_store_manifest_contract PRIVATE
-    STREAMFIND_CATALOGUE_PATH="${STREAMFIND_SEMANTIC_DIR}/catalogue.duckdb"
-)
-add_test(NAME streamfind_project_table_store_manifest_contract COMMAND streamfind_project_table_store_manifest_contract)
-set_tests_properties(streamfind_project_table_store_manifest_contract PROPERTIES
+add_executable(streamfind_workflow_result_table_contract unit/workflow_result_table_contract.cpp)
+target_link_libraries(streamfind_workflow_result_table_contract PRIVATE streamfind::cpp_core)
+add_test(NAME streamfind_workflow_result_table_contract COMMAND streamfind_workflow_result_table_contract)
+set_tests_properties(streamfind_workflow_result_table_contract PROPERTIES
     LABELS "framework"
     ENVIRONMENT "STREAMFIND_CATALOGUE=${STREAMFIND_SEMANTIC_DIR}/catalogue.duckdb")
 
@@ -323,7 +320,7 @@ foreach(_test_target IN ITEMS
     streamfind_plugin_loader_failure_contract
     streamfind_plugin_configuration_validation
     streamfind_dynamic_schema_contract
-    streamfind_project_table_store_manifest_contract
+    streamfind_workflow_result_table_contract
     streamfind_execution_lifecycle_contract
     streamfind_mixed_plugin_workflow_artifact_contract
     streamfind_project_runtime_store_recovery_contract

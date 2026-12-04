@@ -11,14 +11,14 @@ export const sensorsFrontendPlugin: FrontendPlugin = {
     version: '1.0.0',
     apiVersion: FRONTEND_PLUGIN_API_VERSION,
     plugins: ['sensors'],
-    artifactContracts: ['https://streamfind.dev/catalogue/plugins/sensors#opcuaExploration'],
+    artifactContracts: ['https://streamfind.dev/catalogue/plugins/sensors#opcua_exploration'],
     capabilities: ['opcua-node-explorer'],
   },
   setup(api) {
     api.registerViewer({
       id: 'sensors.opcua-explorer',
       label: 'OPC UA network explorer',
-      accepts: ['https://streamfind.dev/catalogue/plugins/sensors#opcuaExploration'],
+      accepts: ['https://streamfind.dev/catalogue/plugins/sensors#opcua_exploration'],
       component: OpcuaExplorerViewer,
     });
   },

@@ -66,11 +66,18 @@ function Get-ReaderHeaders {
     $script:requestId++
 
     $workflow = @{
-        schema_version = 2
+        metadata = @{
+            name = 'Verify sciex tof isolation'
+            description = 'Run the StreamFind development workflow for verify sciex tof isolation.'
+            schema_version = 3
+            workflow_id = 'verify-sciex-tof-isolation'
+            version = 1
+            definition_revision = 1
+        }
         operations = @(
             @{
                 id = 1
-                operation = 'mass_spec.read_mass_spec_files'
+                operation = 'mass_spec.base.read_mass_spec_files'
                 parameters = @{ source_paths = @($Path) }
                 inputs = @{}
                 position = @{}
@@ -82,7 +89,7 @@ function Get-ReaderHeaders {
         project_path = $script:openProject
     }
     $script:requestId++
-    $workflow.definition_revision = [int]$workflowInfo.definition_revision
+    $workflow.metadata.definition_revision = [int]$workflowInfo.metadata.definition_revision
     Invoke-McpTool $Process $script:requestId 'set_workflow' @{
         project_path = $script:openProject
         workflow = $workflow
@@ -122,7 +129,7 @@ function Get-ReaderHeaders {
     $script:requestId++
     $published = @($inventory | Where-Object {
             [string]$_.producer_instance -eq '1' -and
-            [string]$_.contract_id -eq 'spectraHeadersTable' -and
+            [string]$_.contract_id -eq 'spectra_headers_result' -and
             [string]$_.status -eq 'published'
         })
     if ($published.Count -ne 1) {

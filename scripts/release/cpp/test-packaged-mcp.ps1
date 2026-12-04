@@ -43,8 +43,8 @@ try {
         plugin = 'mass_spec'
         search = 'read_mass_spec_files'
     }
-    if (-not @($massSpecOperations | Where-Object { $_.canonical_id -eq 'mass_spec.read_mass_spec_files' })) {
-        throw 'Packaged MCP did not expose mass_spec.read_mass_spec_files through operation discovery'
+    if (-not @($massSpecOperations | Where-Object { $_.canonical_id -eq 'mass_spec.base.read_mass_spec_files' })) {
+        throw 'Packaged MCP did not expose mass_spec.base.read_mass_spec_files through operation discovery'
     }
 
     Write-Host ("Packaged MCP smoke passed: direct startup, tools/list, and mass-spec discovery ({0} tools)." -f $toolNames.Count)

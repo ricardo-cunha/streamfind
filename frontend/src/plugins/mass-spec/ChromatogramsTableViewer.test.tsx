@@ -14,9 +14,9 @@ vi.mock('../../framework/visualization/VisualizationRenderer', () => ({
 
 const artifact: ResultRecord = {
   result_id: 'chromatograms-1',
-  contract_id: 'chromatogramsTable',
+  contract_id: 'chromatograms_table',
   representation: 'table',
-  producer_operation: 'mass_spec.load_chromatograms',
+  producer_operation: 'mass_spec.chromatograms.load_chromatograms',
   producer_instance: 'node-2',
   workflow_revision: 1,
   status: 'published',
@@ -74,7 +74,7 @@ describe('ChromatogramsTableViewer', () => {
     const context: ViewerContext = {
       sessionId: 'session-1',
       resultId: 'chromatograms-1',
-      semanticType: 'chromatogramsTable',
+      semanticType: 'chromatograms_table',
       artifact,
       pluginApi: { client } as FrontendPluginApi,
     };
@@ -125,7 +125,7 @@ describe('ChromatogramsTableViewer', () => {
     const context: ViewerContext = {
       sessionId: 'session-1',
       resultId: 'chromatograms-1',
-      semanticType: 'chromatogramsTable',
+      semanticType: 'chromatograms_table',
       artifact,
       pluginApi: { client } as FrontendPluginApi,
     };

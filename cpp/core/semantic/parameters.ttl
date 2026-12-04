@@ -2,957 +2,1096 @@
 @prefix sf: <https://streamfind.dev/vocabulary#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-sfcore:projectPathParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:regex_filter_column_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.regex_filter_column_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "String column" ;
+    skos:definition "Column whose values are matched against the regex rules." ;
+    sf:parameter_name "column_name" ;
+    sf:type sf:string ;
+    sf:required true ;
+    sf:default "" ;
+    sf:example "analysis" .
+
+sfcore:include_regex_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.include_regex_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Include patterns" ;
+    skos:definition "Keep non-null values matching any of these ECMAScript regular expressions. An empty array imposes no inclusion restriction." ;
+    sf:parameter_name "include_patterns" ;
+    sf:type sf:array ;
+    sf:items sfcore:string_item_parameter ;
+    sf:required false ;
+    sf:default "[]" ;
+    sf:example "[\"^cal_\"]" .
+
+sfcore:exclude_regex_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.exclude_regex_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Exclude patterns" ;
+    skos:definition "Drop values matching any of these ECMAScript regular expressions." ;
+    sf:parameter_name "exclude_patterns" ;
+    sf:type sf:array ;
+    sf:items sfcore:string_item_parameter ;
+    sf:required false ;
+    sf:default "[]" ;
+    sf:example "[\"wash\"]" .
+
+sfcore:regex_ignore_case_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.regex_ignore_case_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Ignore case" ;
+    skos:definition "Use case-insensitive regular expression matching." ;
+    sf:parameter_name "ignore_case" ;
+    sf:type sf:boolean ;
+    sf:required false ;
+    sf:default "false" ;
+    sf:example "true" .
+
+sfcore:project_path_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.project_path_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project folder path" ;
     skos:definition "Filesystem path of a StreamFind .sf project folder containing project.duckdb and data/." ;
-    sf:type "string" ;
+    sf:parameter_name "project_path" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
     sf:example "/data/project.sf" .
 
-sfcore:workerIdParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Worker ID" ;
-    skos:definition "External worker identity used to claim and release one project workflow execution." ;
-    sf:type "string" ;
-    sf:required false ;
-    sf:default "" ;
-    sf:example "frontend-worker-1" .
-
-sfcore:executionModeParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:execution_mode_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.execution_mode_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow execution mode" ;
+    sf:parameter_name "execution_mode" ;
     skos:definition "Controls when workflow node results become published and inspectable. Both modes retain every completed node result on disk and in the project result inventory. detailed publishes each node result immediately; pipeline publishes the retained results together when the workflow reaches a terminal state." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "detailed" ;
     sf:constraints "detailed|pipeline" ;
     sf:example "pipeline" .
 
-sfcore:executionStatusParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:execution_status_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.execution_status_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow execution status" ;
-    sf:parameterName "status" ;
+    sf:parameter_name "status" ;
     skos:definition "Requested lifecycle transition for a workflow execution. The running transition starts the saved workflow and may include execution_mode; cancelling or cancelled requests cancellation." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
     sf:constraints "running|cancelling|cancelled" ;
     sf:example "running" .
 
 
-sfcore:pluginParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:plugin_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.plugin_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project plugin" ;
     skos:definition "Plugin identifier used to discover canonical workflow operations and capabilities; it is not a project-level assignment." ;
-    sf:type "string" ;
+    sf:parameter_name "plugin" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
     sf:constraints "mass_spec|raman|sensors|streamfind" ;
     sf:example "mass_spec" .
 
-sfcore:schedulerSettingsParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_settings_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.scheduler_settings_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler settings" ;
+    sf:parameter_name "scheduler_settings" ;
     skos:definition "The complete canonical scheduler settings object accepted by the app, CLI, and MCP setter. Required keys are enabled (boolean, default false), execution_mode (detailed or pipeline), and trigger (exactly one interval or after_completion object). Optional retry_policy applies to failed scheduled runs for either trigger; max_retries counts additional attempts and zero disables retries. Cancelled and interrupted runs are not retried and suspend scheduling. Settings may be changed during an active scheduled occurrence; that occurrence and its bounded retries retain their original definition, and the replacement applies after the occurrence reaches a final outcome. Disabling prevents future admissions while the active run finishes. Interval deadlines missed during an active run coalesce into one run after completion, and runs for one project never overlap. Workflow and schedule identifiers are service-managed and must not be supplied." ;
-    sf:type "object" ;
+    sf:type sf:json ;
     sf:required true ;
     sf:default "{\"enabled\":false,\"execution_mode\":\"detailed\",\"trigger\":{\"type\":\"interval\",\"seconds\":300}}" ;
     sf:example "{\"enabled\":true,\"execution_mode\":\"detailed\",\"trigger\":{\"type\":\"interval\",\"seconds\":300},\"retry_policy\":{\"max_retries\":3,\"retry_delay_seconds\":30}}" ;
-    sf:hasProperty
-        sfcore:schedulerEnabledField,
-        sfcore:schedulerExecutionModeField,
-        sfcore:schedulerTriggerField,
-        sfcore:schedulerRetryPolicyField .
+    sf:has_property
+        sfcore:scheduler_enabled_field,
+        sfcore:scheduler_execution_mode_field,
+        sfcore:scheduler_trigger_field,
+        sfcore:scheduler_retry_policy_field .
 
-sfcore:schedulerSettingsRevisionParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_settings_revision_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.scheduler_settings_revision_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler settings revision" ;
-    sf:parameterName "configuration_revision" ;
+    sf:parameter_name "configuration_revision" ;
     skos:definition "Current configuration_revision returned by get_scheduler_settings or scheduler get. Pass it unchanged to set_scheduler_settings or scheduler set so concurrent edits do not silently overwrite one another; stale revisions are rejected." ;
-    sf:type "integer" ;
+    sf:type sf:integer ;
     sf:required true ;
     sf:default "" ;
     sf:constraints "integer >= 1" ;
     sf:example "1" .
 
-sfcore:schedulerHistoryLimitParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_history_limit_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.scheduler_history_limit_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler history page size" ;
-    sf:parameterName "history_limit" ;
+    sf:parameter_name "history_limit" ;
     skos:definition "Maximum number of newest run-history entries returned by get_scheduler_state. Values are bounded to keep status responses manageable." ;
-    sf:type "integer" ;
+    sf:type sf:integer ;
     sf:required false ;
     sf:default "100" ;
     sf:constraints "integer >= 1 and <= 1000" ;
     sf:example "100" .
 
-sfcore:schedulerHistoryOffsetParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_history_offset_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.scheduler_history_offset_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler history offset" ;
-    sf:parameterName "history_offset" ;
+    sf:parameter_name "history_offset" ;
     skos:definition "Zero-based offset into run history ordered newest first. Add the page size to the previous offset to request the next older page." ;
-    sf:type "integer" ;
+    sf:type sf:integer ;
     sf:required false ;
     sf:default "0" ;
     sf:constraints "integer >= 0" ;
     sf:example "100" .
 
-sfcore:schedulerOccurrenceItemParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_occurrence_item_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.scheduler_occurrence_item_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler occurrence item" ;
     skos:definition "One persisted trigger occurrence, including its key, due time, status, attempt and associated launch when admitted." ;
-    sf:type "object" ;
+    sf:type sf:json ;
     sf:required true ;
     sf:default "{}" ;
     sf:example "{\"status\":\"completed\",\"attempt\":1}" .
 
-sfcore:schedulerRunHistoryItemParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:scheduler_run_history_item_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.scheduler_run_history_item_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler run history item" ;
     skos:definition "One workflow launch record with trigger, attempt, execution mode, timestamps, outcome and redacted error." ;
-    sf:type "object" ;
+    sf:type sf:json ;
     sf:required true ;
     sf:default "{}" ;
     sf:example "{\"trigger_kind\":\"interval\",\"outcome\":\"completed\"}" .
 
-sfcore:workflowMetadataParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:workflow_metadata_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.workflow_metadata_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow metadata" ;
+    sf:parameter_name "workflow_metadata" ;
     skos:definition "Descriptive JSON metadata attached to the saved workflow definition, including its required name and description. Replacing it does not modify operations or connections." ;
-    sf:type "object" ;
+    sf:type sf:json ;
     sf:required false ;
     sf:default "{}" ;
     sf:constraints "{\"required\":[\"name\",\"description\"],\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1},\"description\":{\"type\":\"string\",\"minLength\":1}},\"additionalProperties\":true}" ;
     sf:example "{\"name\":\"Peak review\",\"description\":\"Review chromatographic peaks\"}" .
 
-sfcore:workflowMetadataReplacementParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:workflow_metadata_replacement_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.workflow_metadata_replacement_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Replacement workflow metadata" ;
-    sf:parameterName "workflow_metadata" ;
+    sf:parameter_name "workflow_metadata" ;
     skos:definition "Complete replacement object for workflow.metadata. Must contain a non-empty name and description; additional descriptive keys are allowed. Does not include operations or connections." ;
-    sf:type "object" ;
+    sf:type sf:json ;
     sf:required true ;
     sf:default "{\"name\":\"Untitled workflow\",\"description\":\"Describe the purpose of this workflow.\"}" ;
     sf:constraints "{\"required\":[\"name\",\"description\"],\"properties\":{\"name\":{\"type\":\"string\",\"minLength\":1},\"description\":{\"type\":\"string\",\"minLength\":1}},\"additionalProperties\":true}" ;
     sf:example "{\"name\":\"Peak review\",\"description\":\"Review chromatographic peaks\"}" .
 
-sfcore:workflowDefinitionRevisionParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:workflow_definition_revision_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.workflow_definition_revision_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow definition revision" ;
-    sf:parameterName "definition_revision" ;
-    skos:definition "Current concurrency revision returned by get_workflow. Always read and pass the current value to set_workflow_metadata; the initial value 1 is not a safe default for an existing project." ;
-    sf:type "integer" ;
+    sf:parameter_name "definition_revision" ;
+    skos:definition "Current concurrency revision returned by get_workflow. Read metadata.definition_revision from the same workflow snapshot used to select the edit." ;
+    sf:type sf:integer ;
     sf:required true ;
-    sf:default 1 ;
-    sf:constraints "minimum:1" ;
+    sf:default_required false ;
+    sf:constraints "{\"minimum\":1}" ;
     sf:example "3" .
 
-sfcore:workflowParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:workflow_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.workflow_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow" ;
-    skos:definition "Persisted operation graph containing configured operation nodes, explicit typed connections, and the definition_revision returned by get_workflow. Preserve that revision when saving so concurrent edits are detected." ;
-    sf:type "object" ;
+    sf:parameter_name "workflow" ;
+    skos:definition "Versioned workflow graph with required metadata.name, metadata.description, metadata.schema_version, metadata.workflow_id, metadata.version, and metadata.definition_revision fields, followed by operation nodes and explicit typed connections. Preserve the metadata identity and revision fields returned by get_workflow when saving." ;
+    sf:type sf:json ;
     sf:required true ;
     sf:default "{}" ;
-    sf:constraints "{\"required\":[\"schema_version\",\"definition_revision\",\"operations\",\"connections\"],\"properties\":{\"definition_revision\":{\"type\":\"integer\",\"minimum\":1}},\"additionalProperties\":true}" ;
-    sf:example "{\"operations\":[],\"connections\":[]}" .
+    sf:constraints "{\"required\":[\"metadata\",\"operations\",\"connections\"],\"properties\":{\"metadata\":{\"type\":\"object\",\"required\":[\"name\",\"description\",\"schema_version\",\"workflow_id\",\"version\",\"definition_revision\"],\"properties\":{\"schema_version\":{\"const\":3},\"workflow_id\":{\"type\":\"string\",\"minLength\":1},\"version\":{\"type\":\"integer\",\"minimum\":1},\"definition_revision\":{\"type\":\"integer\",\"minimum\":1}}},\"operations\":{\"type\":\"array\"},\"connections\":{\"type\":\"array\"}},\"additionalProperties\":false}" ;
+    sf:example "{\"metadata\":{\"name\":\"Peak review\",\"description\":\"Review chromatographic peaks\",\"schema_version\":3,\"workflow_id\":\"peak-review\",\"version\":1,\"definition_revision\":1},\"operations\":[],\"connections\":[]}" .
 
-sfcore:optionalWorkflowParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:optional_workflow_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.optional_workflow_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Candidate workflow" ;
-    sf:parameterName "workflow" ;
+    sf:parameter_name "workflow" ;
     skos:definition "Optional candidate workflow graph to validate. When omitted, validate the project's saved workflow; when supplied, validate this candidate without saving it." ;
-    sf:type "object" ;
+    sf:type sf:json ;
     sf:required false ;
-    sf:defaultRequired false ;
+    sf:default_required false ;
+    sf:constraints "{\"required\":[\"metadata\",\"operations\",\"connections\"],\"properties\":{\"metadata\":{\"type\":\"object\",\"required\":[\"name\",\"description\",\"schema_version\",\"workflow_id\",\"version\",\"definition_revision\"],\"properties\":{\"schema_version\":{\"const\":3},\"workflow_id\":{\"type\":\"string\",\"minLength\":1},\"version\":{\"type\":\"integer\",\"minimum\":1},\"definition_revision\":{\"type\":\"integer\",\"minimum\":1}}},\"operations\":{\"type\":\"array\"},\"connections\":{\"type\":\"array\"}},\"additionalProperties\":false}" ;
     sf:example "{\"operations\":[],\"connections\":[]}" .
 
-sfcore:methodParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Method identifier" ;
-    skos:definition "Stable canonical identifier of a workflow operation, for example mass_spec.find_features. Obtain valid operation identifiers and their schemas from get_operations(plugin) and get_operation(operation)." ;
-    sf:type "string" ;
-    sf:required true ;
-    sf:default "" ;
-    sf:example "mass_spec.get_raw_spectra" .
-
-sfcore:parametersParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:parameters_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.parameters_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Method parameters" ;
+    sf:parameter_name "parameters" ;
     skos:definition "JSON object containing operation-specific parameter values. Use the selected operation's schema from get_operation; unknown keys are rejected." ;
-    sf:type "object" ;
+    sf:type sf:json ;
     sf:required false ;
     sf:default "{}" ;
     sf:example "{}" .
 
-sfcore:pathsParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:paths_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.paths_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Paths" ;
     skos:definition "Files and vendor directories selected for a workflow input." ;
-    sf:type "array" ;
+    sf:parameter_name "paths" ;
+    sf:type sf:array ;
     sf:required true ;
     sf:default "[]" ;
-    sf:items sfcore:filePathColumn ;
+    sf:items sfcore:file_path_column ;
     sf:example "[\"data/sample.wiff\",\"data/batch.d\"]" .
 
-sfcore:csvPathParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:csv_path_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.csv_path_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "CSV output path" ;
+    sf:parameter_name "csv_path" ;
     skos:definition "Filesystem path where a connected table is written as a UTF-8 CSV file, including a header row." ;
-    sf:type "string" ;
-    sf:pathKind "file-output" ;
+    sf:type sf:string ;
+    sf:path_kind "file-output" ;
     sf:required true ;
     sf:default "" ;
     sf:example "results/features.csv" .
 
-sfcore:jsonPathParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:json_path_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.json_path_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "JSON output path" ;
+    sf:parameter_name "json_path" ;
     skos:definition "Filesystem path where a connected JSON artifact is written as formatted UTF-8 JSON." ;
-    sf:type "string" ;
-    sf:pathKind "file-output" ;
+    sf:type sf:string ;
+    sf:path_kind "file-output" ;
     sf:required true ;
     sf:default "" ;
     sf:example "results/debug.json" .
 
-sfcore:csvInputPathParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:csv_input_path_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.csv_input_path_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "CSV input path" ;
-    skos:definition "Filesystem path of a UTF-8 CSV file with a header row to import as a runtime AnyTable." ;
-    sf:type "string" ;
-    sf:pathKind "file" ;
+    sf:parameter_name "csv_input_path" ;
+    skos:definition "Filesystem path of a UTF-8 CSV file with a header row to import as a runtime generic table." ;
+    sf:type sf:string ;
+    sf:path_kind "file" ;
     sf:required true ;
     sf:default "" ;
     sf:example "data/features.csv" .
 
-sfcore:destinationProjectPathParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:destination_project_path_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.destination_project_path_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Destination project folder path" ;
+    sf:parameter_name "destination_project_path" ;
     skos:definition "Filesystem path for the copied StreamFind .sf project folder." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
     sf:example "/data/copied.sf" .
 
-sfcore:operationIdParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:operation_id_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.operation_id_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow operation node ID" ;
+    sf:parameter_name "operation_id" ;
     skos:definition "Integer identifier assigned to a workflow operation node." ;
-    sf:type "integer" ;
+    sf:type sf:integer ;
     sf:required true ;
     sf:default "" ;
     sf:example "1" .
 
-sfcore:operationParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:operation_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.operation_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation identifier" ;
+    sf:parameter_name "operation" ;
     skos:definition "Canonical catalogue identifier of the operation to add to the workflow." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
-    sf:example "mass_spec.read_mass_spec_files" .
+    sf:example "mass_spec.base.read_mass_spec_files" .
 
-sfcore:sourceOperationParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:operation_patch_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.operation_patch_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Workflow operation changes" ;
+    sf:parameter_name "patch" ;
+    skos:definition "Partial operation-node changes. Supported keys are operation, parameters, inputs, and position." ;
+    sf:type sf:json ;
+    sf:required true ;
+    sf:default "{}" ;
+    sf:example "{\"parameters\":{\"threshold\":0.8},\"position\":{\"x\":400,\"y\":220}}" .
+
+sfcore:connection_index_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.connection_index_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Workflow connection index" ;
+    sf:parameter_name "connection_index" ;
+    skos:definition "Zero-based index of a connection in the current workflow definition." ;
+    sf:type sf:integer ;
+    sf:required true ;
+    sf:default "0" ;
+    sf:example "0" .
+
+sfcore:source_operation_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.source_operation_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Source operation node ID" ;
+    sf:parameter_name "source_operation" ;
     skos:definition "Integer identifier of the workflow node that publishes the connected output." ;
-    sf:type "integer" ;
+    sf:type sf:integer ;
     sf:required true ;
     sf:default "" ;
     sf:example "1" .
 
-sfcore:sourcePortParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:source_port_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.source_port_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Source output port" ;
+    sf:parameter_name "source_port" ;
     skos:definition "Semantic output contract published by the source operation." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
-    sf:example "sfms:analysesTable" .
+    sf:example "sfms:analyses_result" .
 
-sfcore:targetOperationParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:target_operation_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.target_operation_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Target operation node ID" ;
+    sf:parameter_name "target_operation" ;
     skos:definition "Integer identifier of the workflow node that consumes the connected input." ;
-    sf:type "integer" ;
+    sf:type sf:integer ;
     sf:required true ;
     sf:default "" ;
     sf:example "2" .
 
-sfcore:targetPortParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:target_port_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.target_port_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Target input port" ;
+    sf:parameter_name "target_port" ;
     skos:definition "Semantic input contract consumed by the target operation." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
-    sf:example "sfms:analysesTable" .
+    sf:example "sfms:analyses_result" .
 
-sfcore:outputPortParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:output_port_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.output_port_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Output contract" ;
+    sf:parameter_name "output_port" ;
     skos:definition "Semantic output contract to locate in the artifact inventory." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
-    sf:example "sfms:analysesTable" .
+    sf:example "sfms:analyses_result" .
 
-sfcore:resultIdParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_id_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.result_id_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result identifier" ;
+    sf:parameter_name "result_id" ;
     skos:definition "Exact immutable result identifier returned by the result inventory." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
     sf:example "result-0001" .
 
-sfcore:resultProducerOperationParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_producer_operation_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.result_producer_operation_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result producer operation" ;
-    sf:parameterName "operation" ;
+    sf:parameter_name "operation" ;
     skos:definition "Canonical operation identifier that produced a candidate result artifact." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
-    sf:example "mass_spec.load_chromatograms" .
+    sf:example "mass_spec.chromatograms.load_chromatograms" .
 
-sfcore:resultWorkflowRevisionParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_workflow_revision_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.result_workflow_revision_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result workflow revision" ;
-    sf:parameterName "workflow_revision" ;
+    sf:parameter_name "workflow_revision" ;
     skos:definition "Workflow revision that published the candidate result artifact." ;
-    sf:type "integer" ;
+    sf:type sf:integer ;
     sf:required false ;
     sf:default "" ;
     sf:constraints "minimum:1" ;
     sf:example "2" .
 
-sfcore:operationInstanceParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:operation_instance_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.operation_instance_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation node ID" ;
-    sf:parameterName "operation_instance" ;
+    sf:parameter_name "operation_instance" ;
     skos:definition "Integer workflow node identifier that produced or consumes a result." ;
-    sf:type "integer" ;
+    sf:type sf:integer ;
     sf:required false ;
     sf:default "" ;
     sf:example "1" .
 
-sfcore:includeDataParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:include_data_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.include_data_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Include artifact data" ;
+    sf:parameter_name "include_data" ;
     skos:definition "When true, fetch the selected artifact's data. In MCP, read the native JSON value from structuredContent.results[0].data; table data is an array of row objects, while JSON artifacts contain their published JSON payload. Use columns, filters, limit, and offset to keep table responses focused and bounded." ;
-    sf:type "boolean" ;
+    sf:type sf:boolean ;
     sf:required false ;
     sf:default "false" ;
     sf:example false .
 
-sfcore:resultLimitParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_limit_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.result_limit_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result row limit" ;
-    sf:parameterName "limit" ;
+    sf:parameter_name "limit" ;
     skos:definition "Maximum number of table rows returned when result data is requested. For MCP, choose a small limit when inspecting examples or matching rows; request further pages with offset only when needed." ;
-    sf:type "integer" ;
+    sf:type sf:integer ;
     sf:required false ;
     sf:default "1000" ;
     sf:constraints "{\"minimum\":1,\"maximum\":10000}" ;
     sf:example 1000 .
 
-sfcore:resultOffsetParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_offset_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.result_offset_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result row offset" ;
-    sf:parameterName "offset" ;
+    sf:parameter_name "offset" ;
     skos:definition "Number of table rows to skip when result data is requested." ;
-    sf:type "integer" ;
+    sf:type sf:integer ;
     sf:required false ;
     sf:default "0" ;
     sf:constraints "minimum:0" ;
     sf:example 0 .
 
-sfcore:resultColumnsParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_columns_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.result_columns_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result table columns" ;
-    sf:parameterName "columns" ;
+    sf:parameter_name "columns" ;
     skos:definition "Non-empty list of Arrow table column names to return when include_data is true for a table result. Choose exact names from that result's published schema and request only columns needed for the task; the MCP response provides these values as structured JSON row objects." ;
-    sf:type "array" ;
-    sf:items sfcore:resultColumnParameter ;
+    sf:type sf:array ;
+    sf:items sfcore:result_column_parameter ;
     sf:required false ;
     sf:default "[]" ;
     sf:constraints "{\"minItems\":1}" ;
     sf:example "[\"analysis\",\"retention_time\"]" .
 
-sfcore:resultColumnParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_column_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.result_column_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result table column" ;
+    sf:parameter_name "result_column" ;
     skos:definition "Exact name of a column in the selected Arrow table result." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
     sf:constraints "{\"minLength\":1}" ;
     sf:example "retention_time" .
 
-sfcore:resultFiltersParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_filters_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.result_filters_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result table filters" ;
-    sf:parameterName "filters" ;
+    sf:parameter_name "filters" ;
     skos:definition "Optional array of filters applied by the shared result query service before pagination. Each filter names a column and an operator: eq, neq, gt, gte, lt, lte, between, in, is_null, or is_not_null. Scalar comparisons use value; between uses min and max; in uses values. Null operators need no value. Column names must exist in the table schema." ;
-    sf:type "array" ;
-    sf:items sfcore:resultFilterParameter ;
+    sf:type sf:array ;
+    sf:items sfcore:result_filter_parameter ;
     sf:required false ;
     sf:default "[]" ;
     sf:example "[{\"column\":\"analysis\",\"operator\":\"eq\",\"value\":\"sample-01\"}]" .
 
-sfcore:resultFilterParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_filter_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.result_filter_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result table filter" ;
+    sf:parameter_name "result_filter" ;
     skos:definition "One predicate in a result table query. The operator selects which value fields apply; value, min, max, and values are optional because their use depends on the chosen operator." ;
-    sf:type "object" ;
+    sf:type sf:json ;
     sf:required true ;
     sf:default "{}" ;
-    sf:hasProperty
-        sfcore:resultFilterColumnField,
-        sfcore:resultFilterOperatorField,
-        sfcore:resultFilterValueField,
-        sfcore:resultFilterMinField,
-        sfcore:resultFilterMaxField,
-        sfcore:resultFilterValuesField ;
+    sf:has_property
+        sfcore:result_filter_column_field,
+        sfcore:result_filter_operator_field,
+        sfcore:result_filter_value_field,
+        sfcore:result_filter_min_field,
+        sfcore:result_filter_max_field,
+        sfcore:result_filter_values_field ;
     sf:example "{\"column\":\"analysis\",\"operator\":\"eq\",\"value\":\"sample-01\"}" .
 
-sfcore:resultFilterValueItemParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:result_filter_value_item_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.result_filter_value_item_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result filter value item" ;
     skos:definition "One JSON value compared by the in operator." ;
-    sf:type "json" ;
+    sf:type sf:json ;
     sf:required true ;
     sf:default "null" ;
     sf:example "1" .
 
-sfcore:moduleFilterParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:module_filter_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.module_filter_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation module filter" ;
-    sf:parameterName "module" ;
+    sf:parameter_name "module" ;
     skos:definition "Optional exact module identifier used to narrow operation catalogue search." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
     sf:example "mass_spec.chromatograms" .
 
-sfcore:operationIdentifierParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:operation_identifier_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.operation_identifier_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation identifier" ;
-    sf:parameterName "operation" ;
-    skos:definition "Canonical executable operation ID returned by get_operations, for example mass_spec.load_chromatograms." ;
-    sf:type "string" ;
+    sf:parameter_name "operation" ;
+    skos:definition "Canonical executable operation ID returned by get_operations, for example mass_spec.chromatograms.load_chromatograms." ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
-    sf:example "mass_spec.load_chromatograms" .
+    sf:example "mass_spec.chromatograms.load_chromatograms" .
 
-sfcore:operationArgumentsParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:operation_arguments_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.operation_arguments_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation arguments" ;
-    sf:parameterName "arguments" ;
+    sf:parameter_name "arguments" ;
     skos:definition "Operation-specific parameter object. Its accepted fields are defined by the selected operation's catalogue schema." ;
-    sf:type "object" ;
+    sf:type sf:json ;
     sf:required false ;
     sf:default "{}" ;
     sf:example "{}" .
 
-sfcore:searchTextParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:search_text_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.search_text_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Catalogue search text" ;
-    sf:parameterName "search" ;
+    sf:parameter_name "search" ;
     skos:definition "Optional case-insensitive text used to search exposed operation identifiers and descriptions." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
     sf:example "chromatogram" .
 
-sfcore:operationInputsParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:operation_inputs_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.operation_inputs_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation input artifacts" ;
-    sf:parameterName "inputs" ;
+    sf:parameter_name "inputs" ;
     skos:definition "Explicit operation input values keyed by the operation's declared input port names. Use only when inputs are not resolved from a unique saved workflow node." ;
-    sf:type "object" ;
+    sf:type sf:json ;
     sf:required false ;
     sf:default "{}" ;
     sf:example "{}" .
 
-sfcore:operationPositionParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:operation_position_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.operation_position_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow node position" ;
-    sf:parameterName "position" ;
+    sf:parameter_name "position" ;
     skos:definition "Optional workflow canvas position for the new node, expressed as an object with numeric x and y coordinates." ;
-    sf:type "object" ;
+    sf:type sf:json ;
     sf:required false ;
-    sf:defaultRequired false ;
+    sf:default_required false ;
     sf:example "{\"x\":100,\"y\":100}" .
 
-sfcore:dependencyIdsParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dependency_ids_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dependency_ids_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Dependency identifiers" ;
+    sf:parameter_name "dependency_ids" ;
     skos:definition "Dependency IDs returned by get_dependencies. Install only after reviewing the declared source, license, and network requirements." ;
-    sf:type "array" ;
-    sf:items sfcore:stringItemParameter ;
+    sf:type sf:array ;
+    sf:items sfcore:string_item_parameter ;
     sf:required true ;
     sf:default "[]" ;
     sf:example "[\"vendor-sdk\"]" .
 
-sfcore:allowNetworkParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:allow_network_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.allow_network_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Allow network access" ;
+    sf:parameter_name "allow_network" ;
     skos:definition "Required explicit consent for dependency installation through the service. Set true to authorize provider network access; false is rejected." ;
-    sf:type "boolean" ;
+    sf:type sf:boolean ;
     sf:required true ;
-    sf:defaultRequired false ;
+    sf:default_required false ;
     sf:const true ;
     sf:example true .
 
-sfcore:devManagedHomeParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_managed_home_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_managed_home_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Managed development home" ;
     skos:definition "Optional root directory used by streamfind-dev for installed plugins and viewers. Omit to use the package's configured managed home." ;
-    sf:parameterName "managed_home" ;
-    sf:type "path" ;
+    sf:parameter_name "managed_home" ;
+    sf:type sf:path ;
     sf:required false ;
     sf:default "" ;
     sf:example "C:/Users/user/.streamfind" .
 
-sfcore:devWorkspaceParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_workspace_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_workspace_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Development workspace" ;
     skos:definition "Directory where streamfind-dev creates or locates an external plugin or viewer source project." ;
-    sf:parameterName "workspace" ;
-    sf:type "path" ;
+    sf:parameter_name "workspace" ;
+    sf:type sf:path ;
     sf:required false ;
     sf:default "" ;
     sf:example "D:/plugins" .
 
-sfcore:devSdkParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_sdk_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_sdk_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Developer SDK path" ;
     skos:definition "Path to the installed streamfind SDK used to build or validate an external native plugin." ;
-    sf:parameterName "sdk" ;
-    sf:type "path" ;
+    sf:parameter_name "sdk" ;
+    sf:type sf:path ;
     sf:required true ;
     sf:default "" ;
     sf:example "C:/streamfind/sdk" .
 
-sfcore:devSdkOptionalParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_sdk_optional_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_sdk_optional_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Developer SDK path" ;
     skos:definition "Optional installed SDK path used to inspect developer setup." ;
-    sf:parameterName "sdk" ;
-    sf:type "path" ;
+    sf:parameter_name "sdk" ;
+    sf:type sf:path ;
     sf:required false ;
     sf:default "" ;
     sf:example "C:/streamfind/sdk" .
 
-sfcore:devPackageParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_package_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_package_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Package path" ;
     skos:definition "Path to a validated external plugin or viewer package to inspect or install." ;
-    sf:parameterName "package" ;
-    sf:type "path" ;
+    sf:parameter_name "package" ;
+    sf:type sf:path ;
     sf:required true ;
     sf:default "" ;
     sf:example "dist/example.sfplugin" .
 
-sfcore:devPackageOptionalParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_package_optional_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_package_optional_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Package path" ;
     skos:definition "Optional package path used to inspect developer setup." ;
-    sf:parameterName "package" ;
-    sf:type "path" ;
+    sf:parameter_name "package" ;
+    sf:type sf:path ;
     sf:required false ;
     sf:default "" ;
     sf:example "dist/example.sfplugin" .
 
-sfcore:devTargetParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_target_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_target_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Development target kind" ;
     skos:definition "Installed target category to list or inspect." ;
-    sf:parameterName "target" ;
-    sf:type "string" ;
+    sf:parameter_name "target" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "all" ;
     sf:constraints "native|viewer|all" ;
     sf:example "native" .
 
-sfcore:devInspectTargetParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_inspect_target_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_inspect_target_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Inspection target kind" ;
     skos:definition "Whether the package path refers to a native plugin or viewer package." ;
-    sf:parameterName "target" ;
-    sf:type "string" ;
+    sf:parameter_name "target" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "native" ;
     sf:constraints "native|viewer" ;
     sf:example "viewer" .
 
-sfcore:devTaskIdParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_task_id_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_task_id_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Developer task ID" ;
     skos:definition "Task ID returned by an asynchronous streamfind-dev action, scoped to the originating MCP process." ;
-    sf:parameterName "task_id" ;
-    sf:type "string" ;
+    sf:parameter_name "task_id" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
     sf:example "task-123" .
 
-sfcore:devNameParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_name_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_name_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project name" ;
     skos:definition "Name for a newly scaffolded external plugin or viewer project." ;
-    sf:parameterName "name" ;
-    sf:type "string" ;
+    sf:parameter_name "name" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
     sf:example "example_plugin" .
 
-sfcore:devPluginIdParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_plugin_id_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_plugin_id_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Native plugin project" ;
     skos:definition "Path or registered identifier of the external native plugin source project for a streamfind-dev action." ;
-    sf:parameterName "plugin" ;
-    sf:type "string" ;
+    sf:parameter_name "plugin" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
     sf:example "plugins/example" .
 
-sfcore:devViewerIdParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_viewer_id_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_viewer_id_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Viewer project" ;
     skos:definition "Path or registered identifier of the external viewer source project for a streamfind-dev action." ;
-    sf:parameterName "viewer" ;
-    sf:type "string" ;
+    sf:parameter_name "viewer" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
     sf:example "viewers/example" .
 
-sfcore:devBuildPathParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_build_path_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_build_path_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Build directory" ;
     skos:definition "Optional build output directory for the external native plugin action." ;
-    sf:parameterName "build" ;
-    sf:type "path" ;
+    sf:parameter_name "build" ;
+    sf:type sf:path ;
     sf:required false ;
     sf:default "" ;
     sf:example "build" .
 
-sfcore:devAsyncParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_async_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_async_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Run asynchronously" ;
     skos:definition "When true for a supported build or test action, return a task ID immediately; poll with dev_task_status or request cancellation with dev_task_cancel." ;
-    sf:parameterName "async" ;
-    sf:type "boolean" ;
+    sf:parameter_name "async" ;
+    sf:type sf:boolean ;
     sf:required false ;
     sf:default "false" ;
     sf:example true .
 
-sfcore:devContractParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_contract_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_contract_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Viewer artifact contract" ;
     skos:definition "Semantic artifact contract identifier that the new viewer consumes." ;
-    sf:parameterName "contract" ;
-    sf:type "string" ;
+    sf:parameter_name "contract" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
-    sf:example "sfms:chromatogramsTable" .
+    sf:example "sfms:chromatograms_result" .
 
-sfcore:devIdentityParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_identity_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_identity_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Installed package ID" ;
     skos:definition "Stable package ID of an installed plugin or viewer to activate." ;
-    sf:parameterName "id" ;
-    sf:type "string" ;
+    sf:parameter_name "id" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
     sf:example "example.plugin" .
 
-sfcore:devVersionParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:dev_version_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.dev_version_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Package version" ;
     skos:definition "Optional exact installed version to activate; omit to use the framework's default selection." ;
-    sf:parameterName "version" ;
-    sf:type "string" ;
+    sf:parameter_name "version" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
     sf:example "1.2.0" .
 
 
-sfcore:analysesParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Analyses" ;
-    skos:definition "Array of analysis file records." ;
-    sf:type "array" ;
-    sf:required true ;
-    sf:default "[]" ;
-    sf:example "[{\"path\":\"data/sample.mzML\",\"replicate_name\":\"r1\"}]" ;
-    sf:items sfcore:analysisFileParameter .
-
-sfcore:analysisFileParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Analysis file" ;
-    skos:definition "One analysis file and optional replicate and blank labels." ;
-    sf:type "object" ;
-    sf:required true ;
-    sf:default "{}" ;
-    sf:example "{\"path\":\"data/sample.mzML\",\"replicate_name\":\"r1\"}" ;
-    sf:hasProperty
-        sfcore:analysisFilePathField,
-        sfcore:analysisFileReplicateField,
-        sfcore:analysisFileBlankField .
-
-sfcore:analysisNamesParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:analysis_names_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.analysis_names_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Analysis names" ;
+    sf:parameter_name "analysis_names" ;
     skos:definition "Array of analysis file names without filename extensions." ;
-    sf:type "array" ;
+    sf:type sf:array ;
     sf:required true ;
-    sf:defaultRequired true ;
+    sf:default_required true ;
     sf:default "[]" ;
-    sf:items sfcore:stringItemParameter ;
+    sf:items sfcore:string_item_parameter ;
     sf:example "[\"sample\",\"blank\"]" .
 
-sfcore:replicateNamesParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:replicate_names_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.replicate_names_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Replicate names" ;
+    sf:parameter_name "replicate_names" ;
     skos:definition "Replicate labels ordered by analysis name." ;
-    sf:type "array" ;
+    sf:type sf:array ;
     sf:required true ;
     sf:default "[]" ;
-    sf:items sfcore:stringItemParameter ;
+    sf:items sfcore:string_item_parameter ;
     sf:example "[\"r1\",\"r2\"]" .
 
-sfcore:blankNamesParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:blank_names_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.blank_names_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Blank names" ;
+    sf:parameter_name "blank_names" ;
     skos:definition "Blank labels ordered by analysis name." ;
-    sf:type "array" ;
+    sf:type sf:array ;
     sf:required true ;
     sf:default "[]" ;
-    sf:items sfcore:stringItemParameter ;
+    sf:items sfcore:string_item_parameter ;
     sf:example "[\"blank\",\"blank\"]" .
 
-sfcore:concentrationsParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:concentrations_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.concentrations_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Concentrations" ;
+    sf:parameter_name "concentrations" ;
     skos:definition "Analysis concentrations ordered by analysis name." ;
-    sf:type "array" ;
+    sf:type sf:array ;
     sf:required true ;
     sf:default "[]" ;
-    sf:items sfcore:realItemParameter ;
+    sf:items sfcore:real_item_parameter ;
     sf:example "[1.0,2.0]" .
 
-sfcore:stringItemParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:string_item_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.string_item_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "String array item" ;
     skos:definition "One string value in a string array parameter." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
     sf:example "sample" .
 
-sfcore:integerItemParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:integer_item_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.integer_item_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Integer array item" ;
     skos:definition "One integer value in an integer array parameter." ;
-    sf:type "integer" ;
+    sf:type sf:integer ;
     sf:required true ;
     sf:default 0 ;
     sf:example 1 .
 
-sfcore:realItemParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:real_item_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.real_item_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Real array item" ;
     skos:definition "One real value in a real array parameter." ;
-    sf:type "real" ;
+    sf:type sf:real ;
     sf:required true ;
     sf:default 0.0 ;
     sf:example 1.0 .
 
-sfcore:debugAnalysisParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:debug_analysis_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.debug_analysis_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Debug analysis" ;
+    sf:parameter_name "debug_analysis" ;
     skos:definition "Optional analysis name to include in plugin diagnostic logging. Empty disables the analysis selector." ;
-    sf:type "string" ;
+    sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
     sf:example "sample_1" .
 
-sfcore:debugMzParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:debug_mz_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.debug_mz_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Debug m/z" ;
+    sf:parameter_name "debug_mz" ;
     skos:definition "Optional m/z value to include in plugin diagnostic logging. Zero disables the m/z selector." ;
-    sf:type "real" ;
+    sf:type sf:real ;
     sf:required false ;
     sf:default 0.0 ;
     sf:example 500.2 .
 
-sfcore:debugSpecIdxParameter
-    a sf:Parameter ;
-    sf:availableInPlugin sfcore:streamfind ;
+sfcore:debug_spec_idx_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.debug_spec_idx_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Debug spectrum index" ;
+    sf:parameter_name "debug_spec_idx" ;
     skos:definition "Optional zero-based spectrum index to include in plugin diagnostic logging. -1 disables the spectrum selector." ;
-    sf:type "integer" ;
+    sf:type sf:integer ;
     sf:required false ;
     sf:default -1 ;
     sf:example 42 .

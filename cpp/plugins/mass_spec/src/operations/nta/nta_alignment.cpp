@@ -864,7 +864,7 @@ using Json = nlohmann::json;
             utils::detail::load_internal_standards(access, data, parameters);
         }
         auto debug = sdk::DebugSession::open(
-            "", "mass_spec.group_features", access.operation_instance(),
+            "", "mass_spec.nta.group_features", access.operation_instance(),
             sdk::DebugOptions{debug_analysis, 0.0, -1, debug_rt > 0.0f, false});
         const auto debug_text = ::streamfind::mass_spec::nta::alignment::group_features_impl(
             data, method, rt_deviation, ppm, min_samples, bin_size, debug_rt > 0.0f, debug_rt);
@@ -872,10 +872,10 @@ using Json = nlohmann::json;
             debug.write_line(debug_text);
         utils::detail::emit_features(access, data);
         if (debug.enabled())
-            access.emit_result("groupFeaturesDebugResult", Json{
-                {"schema", "streamfind.mass_spec.group_features_debug/v1"},
+            access.emit_result("group_features_debug_result", Json{
+                {"schema", "streamfind.mass_spec.nta.group_features_debug/v1"},
                 {"enabled", true},
-                {"operation", "mass_spec.group_features"},
+                {"operation", "mass_spec.nta.group_features"},
                 {"analysis", debug_analysis},
                 {"rt", debug_rt},
                 {"log_text", debug.text()}}.dump());

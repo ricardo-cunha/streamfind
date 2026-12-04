@@ -34,20 +34,20 @@ try {
 
     $baseParameters = @{ppm_threshold=15;noise_threshold=10;min_snr=2;min_traces=3;baseline_window=300;max_feature_width=200;base_quantile=0.1;rt_windows=@(@{rtmin=300;rtmax=3400});debug_analysis='';debug_spec_idx=-1;smoothing_enabled=$false;smoothing_window=7;smoothing_sharp_window=3;smoothing_strength=1.0}
     $expected = @(Import-Csv -LiteralPath $expectedPath)
-    $ops = @(@{id=1;operation='mass_spec.read_mass_spec_files';parameters=@{source_paths=$sourcePaths};inputs=@{}})
+    $ops = @(@{id=1;operation='mass_spec.base.read_mass_spec_files';parameters=@{source_paths=$sourcePaths};inputs=@{}})
     $connections = @()
     $debugOperationIds = @()
     $id = 2
     foreach ($target in $expected) {
         $parameters = $baseParameters.Clone()
         $parameters.debug_mz = [double]$target.mz
-        $ops += @{id=$id;operation='mass_spec.find_features';parameters=$parameters;inputs=@{}}
-        $connections += @{source_operation=1;source_port='analysesTable';target_operation=$id;target_port='analysesTable'}
-        $connections += @{source_operation=1;source_port='spectraHeadersTable';target_operation=$id;target_port='spectraHeadersTable'}
+        $ops += @{id=$id;operation='mass_spec.nta.find_features';parameters=$parameters;inputs=@{}}
+        $connections += @{source_operation=1;source_port='analyses_result';target_operation=$id;target_port='analyses_result'}
+        $connections += @{source_operation=1;source_port='spectra_headers_result';target_operation=$id;target_port='spectra_headers_result'}
         $debugOperationIds += $id
         $id++
     }
-    $workflow = @{name='ACC1 27166 Find Features Debug Peaks';schema_version=2;workflow_id='acc1-27166-find-features-debug';version=1;operations=$ops;connections=$connections}
+    $workflow = @{metadata=@{name='ACC1 27166 Find Features Debug Peaks';description='Inspect mass spectrometry feature detection at selected m/z targets.';schema_version = 3;workflow_id='acc1-27166-find-features-debug';version=1;definition_revision=1};operations=$ops;connections=$connections}
     $workflowJson = $workflow | ConvertTo-Json -Depth 50
     Invoke-RestMethod -Uri "$endpoint/projects/$session/workflow" -Method Post -ContentType 'application/json' -Body $workflowJson | Out-Null
     New-Item -ItemType Directory -Force -Path (Split-Path $workflowPath) | Out-Null
@@ -68,7 +68,7 @@ try {
         $target = $expected[$operationId - 2]
         $manifest = Get-ChildItem -LiteralPath $resultRoot -Filter manifest.json -Recurse |
             ForEach-Object { Get-Content -LiteralPath $_.FullName | ConvertFrom-Json } |
-            Where-Object {$_.producer_instance -eq [string]$operationId -and $_.contract_id -like '*findFeaturesDebugResult'} |
+            Where-Object {$_.producer_instance -eq [string]$operationId -and $_.contract_id -like '*find_features_debug_result'} |
             Select-Object -First 1
         $log = ''
         if ($manifest) {

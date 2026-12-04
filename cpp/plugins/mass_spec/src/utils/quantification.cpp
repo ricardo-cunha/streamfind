@@ -137,16 +137,6 @@ std::vector<ValidationError> validate_method(const nlohmann::json &targets)
             errors.push_back({path + ".replicate_mode", "must be individual or average_by_level"});
         if (role == "internal_standard" && row.contains("replicate_mode") && !row.at("replicate_mode").is_null())
             errors.push_back({path + ".replicate_mode", "must be absent for an internal standard"});
-        const bool has_lower = detail::nonnegative_number(row, "calibration_lower_limit", path, errors);
-        const bool has_upper = detail::positive_number(row, "calibration_upper_limit", path, errors, false);
-        if (role == "internal_standard" && ((row.contains("calibration_lower_limit") && !row.at("calibration_lower_limit").is_null()) ||
-                                             (row.contains("calibration_upper_limit") && !row.at("calibration_upper_limit").is_null())))
-            errors.push_back({path + ".calibration_lower_limit", "calibration limits are only valid for analytes"});
-        if (role != "internal_standard" && has_lower && has_upper &&
-            row.contains("calibration_lower_limit") && row.contains("calibration_upper_limit") &&
-            !row.at("calibration_lower_limit").is_null() && !row.at("calibration_upper_limit").is_null() &&
-            row.at("calibration_lower_limit").get<double>() >= row.at("calibration_upper_limit").get<double>())
-            errors.push_back({path + ".calibration_lower_limit", "must be less than calibration_upper_limit"});
         if (row.contains("rt") && !row.at("rt").is_null())
             detail::positive_number(row, "rt", path, errors, false);
         if (row.contains("rt_tolerance") && !row.at("rt_tolerance").is_null())
@@ -186,28 +176,16 @@ void validate_transition(const nlohmann::json &row, const std::string &path,
                          const std::string &prefix, bool required,
                          std::vector<ValidationError> &errors)
 {
-    const auto signal_field = prefix + "_signal_type";
-    const auto signal = detail::value_or_empty(row, signal_field.c_str());
-    const std::set<std::string> signals{"MS", "UV"};
     const auto configured = [&row](const std::string &field) {
         return row.contains(field) && !row.at(field).is_null();
     };
-    const bool any_value = configured(signal_field) || configured(prefix + "_precursor_mz") ||
-                           configured(prefix + "_product_mz") || configured(prefix + "_wavelength_nm");
+    const auto precursor_field = prefix + "_precursor_mz";
+    const auto product_field = prefix + "_product_mz";
+    const bool any_value = configured(precursor_field) || configured(product_field);
     if (!required && !any_value)
         return;
-    if (!detail::contains(signals, signal))
-    {
-        errors.push_back({path + "." + signal_field, "must be MS or UV"});
-        return;
-    }
-    if (signal == "MS")
-    {
-        detail::positive_number(row, (prefix + "_precursor_mz").c_str(), path, errors, true);
-        detail::positive_number(row, (prefix + "_product_mz").c_str(), path, errors, true);
-    }
-    else
-        detail::positive_number(row, (prefix + "_wavelength_nm").c_str(), path, errors, true);
+    detail::positive_number(row, precursor_field.c_str(), path, errors, true);
+    detail::positive_number(row, product_field.c_str(), path, errors, true);
     const auto polarity_field = prefix + "_polarity";
     if (configured(polarity_field) && (!row.at(polarity_field).is_number_integer() ||
                                          (row.at(polarity_field) != 1 && row.at(polarity_field) != -1)))
@@ -252,6 +230,45 @@ std::vector<ValidationError> validate_assignments(const nlohmann::json &assignme
             if (!keys.insert(key).second)
                 errors.push_back({path, "analysis and target_id must form a unique key"});
         }
+    }
+    return errors;
+}
+
+std::vector<ValidationError> validate_assignment_analyses(const nlohmann::json &assignments,
+                                                           const nlohmann::json &analysis_rows)
+{
+    using Json = nlohmann::json;
+    std::vector<ValidationError> errors;
+    detail::require_array(assignments, "assignments", errors);
+    detail::require_array(analysis_rows, "analyses", errors);
+    if (!assignments.is_array() || !analysis_rows.is_array())
+        return errors;
+
+    std::map<std::string, std::size_t> analysis_name_counts;
+    for (const auto &row : analysis_rows)
+    {
+        if (!row.is_object() || !row.contains("analysis") || !row.at("analysis").is_string())
+        {
+            errors.push_back({"analyses", "each row must contain a string analysis name"});
+            continue;
+        }
+        const auto name = row.at("analysis").get<std::string>();
+        if (!name.empty())
+            ++analysis_name_counts[name];
+    }
+
+    for (std::size_t i = 0; i < assignments.size(); ++i)
+    {
+        const auto &row = assignments.at(i);
+        const auto path = "assignments[" + std::to_string(i) + "].analysis";
+        if (!row.is_object() || !row.contains("analysis") || !row.at("analysis").is_string())
+            continue;
+        const auto name = row.at("analysis").get<std::string>();
+        const auto found = analysis_name_counts.find(name);
+        if (found == analysis_name_counts.end())
+            errors.push_back({path, "references unknown analysis: " + name});
+        else if (found->second != 1)
+            errors.push_back({path, "analysis name is ambiguous: " + name});
     }
     return errors;
 }

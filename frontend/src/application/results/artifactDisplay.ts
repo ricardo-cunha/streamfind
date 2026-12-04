@@ -4,14 +4,14 @@ import type { JsonValue } from '../../framework/backend/protocol';
 export function artifactSummary(artifact: ResultRecord): string {
   if (artifact.representation === 'table') {
     const columns = Array.isArray(artifact.columns) ? artifact.columns : [];
-    const names = columns
-      .slice(0, 6)
-      .map((column) => column.name)
-      .join(', ');
-    return `Arrow table result\n${columns.length} columns · ${artifact.row_count ?? 0} rows\n${names}${columns.length > 6 ? ', …' : ''}`;
+    return `${columns.length} columns · ${(artifact.row_count ?? 0).toLocaleString('en-US')} rows`;
   }
   if (artifact.payload === undefined) return 'JSON result · open to view';
   return `JSON\n${summarizeJsonPayload(artifact.payload)}`;
+}
+
+export function displayResultId(resultId: string): string {
+  return resultId.replace(/^result[.-]/, '');
 }
 
 function parseJsonPayload(payload: ResultRecord['payload']): JsonValue | null {

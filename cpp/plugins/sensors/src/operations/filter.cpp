@@ -17,15 +17,15 @@ using Json = nlohmann::json;
 const Json &required_timeseries_input(const Json &parameters) {
     const auto inputs = parameters.find("_inputs");
     if (inputs == parameters.end() || !inputs->is_object() ||
-        !inputs->contains("sensorTimeseriesTable"))
+        !inputs->contains("sensor_timeseries_result"))
         throw std::invalid_argument(
-            "filter_timeseries requires a sensorTimeseriesTable connection");
-    const auto &input = inputs->at("sensorTimeseriesTable");
+            "filter_timeseries requires a sensor_timeseries_result connection");
+    const auto &input = inputs->at("sensor_timeseries_result");
     if (!input.is_object() || !input.contains("result_ref") ||
         !input.at("result_ref").is_string() ||
         input.at("result_ref").get<std::string>().empty())
         throw std::invalid_argument(
-            "sensorTimeseriesTable must identify a persisted table");
+            "sensor_timeseries_result must identify a persisted table");
     return input;
 }
 
@@ -116,7 +116,7 @@ nlohmann::json filter_timeseries(sdk::PluginProjectAccess &access,
     std::uint64_t rows_seen = 0;
     auto flush = [&]() {
         if (output.row_count() == 0) return;
-        output.emit(access, "sensorTimeseriesTable");
+        output.emit(access, "sensor_timeseries_result");
         output = make_output_batch();
     };
 

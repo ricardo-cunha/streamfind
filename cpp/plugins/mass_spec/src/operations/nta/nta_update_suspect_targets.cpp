@@ -343,12 +343,12 @@ void merge_spectrum(TargetRow &target, const Evidence &evidence, int polarity, d
 Json run(sdk::PluginProjectAccess &access, const Json &parameters)
 {
     const auto inputs = parameters.value("_inputs", Json::object());
-    const auto target_input = inputs.find("suspectTargetsTable");
-    const auto suspects_input = inputs.find("suspectsTable");
+    const auto target_input = inputs.find("suspect_targets_result");
+    const auto suspects_input = inputs.find("suspects_result");
     if (target_input == inputs.end() || !target_input->is_object() || !target_input->contains("result_ref"))
-        throw std::invalid_argument("Connect a suspectTargetsTable input.");
+        throw std::invalid_argument("Connect a suspect_targets_table input.");
     if (suspects_input == inputs.end() || !suspects_input->is_object() || !suspects_input->contains("result_ref"))
-        throw std::invalid_argument("Connect a suspectsTable input.");
+        throw std::invalid_argument("Connect a suspects_table input.");
 
     const double tolerance = parameters.value("mz_clust", 0.003);
     const double minimum_cosine = parameters.value("min_cosine_similarity", 0.7);
@@ -395,7 +395,7 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
     const auto real=[](double v,bool has)->Cell{return has&&std::isfinite(v)?Cell{v}:Cell{std::monostate{}};};
     const auto list=[](const std::vector<double>&v,bool has)->Cell{if(!has)return std::monostate{};List out;out.reserve(v.size());for(double x:v)out.emplace_back(std::isfinite(x)?sdk::TableBatchBuilder::ListCell{x}:sdk::TableBatchBuilder::ListCell{std::monostate{}});return out;};
     for(const auto &[key,r]:targets){(void)key;output.append_row({tx(r.name,r.has_name),real(r.mass,r.has_mass),r.has_polarity?Cell{static_cast<std::int64_t>(r.polarity)}:Cell{std::monostate{}},real(r.mz,r.has_mz),real(r.rt,r.has_rt),tx(r.formula,r.has_formula),tx(r.smiles,r.has_smiles),tx(r.inchi,r.has_inchi),tx(r.inchikey,r.has_inchikey),real(r.xlogp,r.has_xlogp),list(r.fragments_mz_pos,r.has_fragments_mz_pos),list(r.fragments_intensity_pos,r.has_fragments_intensity_pos),list(r.fragments_mz_neg,r.has_fragments_mz_neg),list(r.fragments_intensity_neg,r.has_fragments_intensity_neg)});}
-    output.emit(access,"suspectTargetsTable"); access.report_progress(1.0,"Updated suspect targets with connected suspect evidence.");
+    output.emit(access,"suspect_targets_result"); access.report_progress(1.0,"Updated suspect targets with connected suspect evidence.");
     return Json{{"status","finished"},{"target_rows_before",target_count},{"suspect_rows",suspect_count},{"validated_suspect_rows",representatives.size()},{"matched_targets",matched},{"added_targets",added},{"target_rows",targets.size()}};
 }
 }

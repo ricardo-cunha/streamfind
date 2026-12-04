@@ -9,12 +9,12 @@ int main() {
             {"canonical_id", "example.operation"},
             {"input_ports", streamfind::Json::array({streamfind::Json{
                 {"representations", streamfind::Json::array({"table"})},
-                {"schema", streamfind::Json{{"type", "object"}, {"properties", streamfind::Json{
+                {"schema", streamfind::Json{{"type", "json"}, {"properties", streamfind::Json{
                     {"score", streamfind::Json{{"type", "real"}}},
                     {"labels", streamfind::Json{{"type", "array"}, {"items", streamfind::Json{{"type", "string"}}}}}
                 }}}}
             }})},
-            {"result", streamfind::Json{{"schema", streamfind::Json{{"type", "object"}}}}}
+            {"result", streamfind::Json{{"schema", streamfind::Json{{"type", "json"}}}}}
         }});
         streamfind::sdk::validate_abi_type_profile(valid);
 

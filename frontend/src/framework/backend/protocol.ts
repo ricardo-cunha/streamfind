@@ -128,11 +128,6 @@ export type WorkflowConnectionDefinition = {
 
 /** Portable workflow definition. Runtime execution data is persisted separately by the service. */
 export type WorkflowDefinition = {
-  schema_version: 2;
-  workflow_id?: string;
-  name?: string;
-  version: number;
-  definition_revision: number;
   metadata: WorkflowMetadata;
   operations: WorkflowOperationDefinition[];
   connections: WorkflowConnectionDefinition[];
@@ -149,7 +144,14 @@ export type WorkflowDemoMetadata = {
   [key: string]: JsonValue | WorkflowDefinition | undefined;
 };
 
-export type WorkflowMetadata = Record<string, JsonValue>;
+export type WorkflowMetadata = Record<string, JsonValue> & {
+  name: string;
+  description: string;
+  schema_version: 3;
+  workflow_id: string;
+  version: number;
+  definition_revision: number;
+};
 
 export type WorkflowDiagnostic = { message: string };
 
@@ -204,18 +206,23 @@ export type DuckDbPrimitiveType =
 
 /** A column contract is the connection vocabulary for native extraction and plot nodes. */
 export type TableColumnContract = {
+  asset_id?: string;
   name: string;
+  label?: string;
   type?: string;
   primitive_type: DuckDbPrimitiveType;
   duckdb_type?: string;
   nullable?: boolean;
   description?: string;
+  items?: JsonSchema;
   element?: TableColumnContract;
   fields?: TableColumnContract[];
 };
 
 export type TableContract = {
+  asset_id?: string;
   table_contract_name: string;
+  label?: string;
   resource_id?: string;
   module_id?: string;
   plugin?: string;
@@ -226,6 +233,7 @@ export type TableContract = {
 };
 
 export type CapabilityParameter = {
+  asset_id?: string;
   name: string;
   label?: string;
   description?: string;
@@ -264,7 +272,6 @@ export type CapabilityPort = {
   table?: TableContract;
   schema?: JsonSchema;
   semantic_contract?: string;
-  data_kind?: 'table' | 'structured_value' | 'signal';
   representations?: string[];
   optional?: boolean;
 };
@@ -292,8 +299,10 @@ export type MethodWorkflowCapability = {
 export type CanvasCapability = OperationCanvasCapability | MethodWorkflowCapability;
 
 export type BackendCapabilityBase = {
+  asset_id: string;
   canonical_id: string;
   plugin: string;
+  plugin_label?: string;
   label: string;
   definition: string;
   interface: CapabilityInterface;
@@ -304,6 +313,7 @@ export type BackendCapabilityBase = {
   result: { id?: string; schema?: JsonSchema };
   effects: CapabilityEffects;
   module_id?: string;
+  module_label?: string;
   canvas?: CanvasCapability;
   /** Native catalogue port names returned by the service capability endpoint. */
   inputs?: CapabilityPort[];
@@ -378,7 +388,7 @@ export type CapabilityModulesResponse = {
 /** Lightweight operation metadata returned by filtered discovery. */
 export type CapabilityOperationSummary = Pick<
   BackendCapabilityBase,
-  'canonical_id' | 'label' | 'plugin' | 'module_id' | 'definition'
+  'canonical_id' | 'label' | 'plugin' | 'plugin_label' | 'module_id' | 'module_label' | 'definition'
 >;
 
 export type CapabilityOperationsRequest = {

@@ -539,24 +539,24 @@ export function SuspectTargetsViewer({ context }: ViewerComponentProps): ReactNo
     const available = new Set((context.artifact?.columns ?? []).map((column) => column.name));
     return ['name', 'mass', 'formula', 'SMILES', 'InChIKey'].filter((column) => available.has(column));
   }, [context.artifact]);
-  const massColumn = useMemo(() => {
+  const mass_column = useMemo(() => {
     const available = new Set((context.artifact?.columns ?? []).map((column) => column.name));
     return available.has('mass') ? 'mass' : available.has('exact_mass') ? 'exact_mass' : null;
   }, [context.artifact]);
   const massFilters = useMemo(() => {
-    if (!massColumn) return undefined;
+    if (!mass_column) return undefined;
     if (massMin !== '' && massMax !== '') {
       const min = Number(massMin);
       const max = Number(massMax);
       if (Number.isFinite(min) && Number.isFinite(max) && min <= max)
-        return [{ column: massColumn, operator: 'between' as const, min, max }];
+        return [{ column: mass_column, operator: 'between' as const, min, max }];
     }
     if (massMin !== '' && Number.isFinite(Number(massMin)))
-      return [{ column: massColumn, operator: 'gte' as const, value: Number(massMin) }];
+      return [{ column: mass_column, operator: 'gte' as const, value: Number(massMin) }];
     if (massMax !== '' && Number.isFinite(Number(massMax)))
-      return [{ column: massColumn, operator: 'lte' as const, value: Number(massMax) }];
+      return [{ column: mass_column, operator: 'lte' as const, value: Number(massMax) }];
     return undefined;
-  }, [massColumn, massMax, massMin]);
+  }, [mass_column, massMax, massMin]);
   const detailColumns = useMemo(() => context.artifact?.columns?.map((column) => column.name), [context.artifact]);
   const rememberStructure = useCallback((key: string, structure: RenderedStructure) => {
     setStructureCache((current) => (current[key] ? current : { ...current, [key]: structure }));
@@ -707,7 +707,7 @@ export function SuspectTargetsViewer({ context }: ViewerComponentProps): ReactNo
         ))}
       </div>
       <div className="sf-suspect-toolbar">
-        {massColumn ? (
+        {mass_column ? (
           <form
             className="sf-suspect-mass-range"
             onSubmit={(event) => {

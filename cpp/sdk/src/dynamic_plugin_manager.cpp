@@ -17,6 +17,7 @@
 #include <unordered_map>
 
 #include "streamfind/catalogue.hpp"
+#include "streamfind/catalogue_binding.hpp"
 #include "streamfind/sdk/plugin_data_service.hpp"
 
 #include <arrow/c/bridge.h>
@@ -237,11 +238,15 @@ Json invoke_dynamic(
             if (!port.is_object()) continue;
             const auto contract = port.value("semantic_contract", std::string{});
             const auto representations = port.value("representations", Json::array());
+            const auto schema = port.value("schema", Json::object());
+            const auto asset_id = schema.value("x-streamfind-asset-id", std::string{});
             if (contract.empty() || !representations.is_array() ||
-                std::find(representations.begin(), representations.end(), "table") == representations.end() || !manifest)
+                std::find(representations.begin(), representations.end(), "table") == representations.end() ||
+                asset_id.empty() || !manifest)
                 continue;
+            bool allocated = false;
             for (const auto &table : *manifest) {
-                if (table.value("resource_id", std::string{}) != contract) continue;
+                if (table.value("asset_id", std::string{}) != asset_id) continue;
                 const auto columns = table.value("columns", Json::array());
                 if (operation_output_sink) {
                     const auto allocation = operation_output_sink->begin(Json{
@@ -260,8 +265,12 @@ Json invoke_dynamic(
                     table_output_handles[contract] = handle;
                     table_output_sequences[contract] = 0;
                 }
+                allocated = true;
                 break;
             }
+            if (!allocated)
+                throw Error(ErrorCode::SchemaMismatch,
+                    "table output asset is absent from the plugin semantic catalogue: " + asset_id);
         }
         context.emit_table_batch = [&context, &table_output_handles, &table_output_sequences,
                                     operation_output_sink](
@@ -612,22 +621,6 @@ void register_dynamic_plugin_capabilities(
                     "dynamic plugin registration requires a loaded plugin and catalogue entries");
     }
 
-    const auto parameter_schema = [](const Json &entry) {
-        Json parameters = Json::array();
-        const auto source = entry.contains("parameters") && entry.at("parameters").is_array()
-                                ? entry.at("parameters")
-                                : Json::array();
-        for (const auto &item : source) {
-            if (!item.is_object()) continue;
-            auto definition = item;
-            if (definition.contains("schema")) {
-                definition["type"] = definition.at("schema");
-                definition.erase("schema");
-            }
-            parameters.push_back(std::move(definition));
-        }
-        return parameters;
-    };
     for (const auto &entry : catalogue_entries) {
         if (!entry.is_object() || !entry.value("executable", false)) {
             continue;
@@ -637,20 +630,7 @@ void register_dynamic_plugin_capabilities(
             throw Error(ErrorCode::InvalidArgument, "dynamic catalogue entry has no canonical_id");
         }
         if (entry.value("kind", std::string{}) == "operation") {
-            OperationDefinition definition;
-            definition.id = id;
-            definition.name = entry.value("label", id);
-            definition.description = entry.value("definition", "");
-            definition.plugin = entry.value("plugin", "");
-            definition.version = entry.value("operation_version", "1");
-            definition.project_entry = entry.value("project_entry", false);
-
-            definition.parameters = ParameterSchema::from_json(
-                parameter_schema(entry));
-            for (const auto &port : entry.value("input_ports", Json::array()))
-                definition.input_ports.push_back(OperationDefinition::Port::from_json(port));
-            for (const auto &port : entry.value("output_ports", Json::array()))
-                definition.output_ports.push_back(OperationDefinition::Port::from_json(port));
+            auto definition = catalogue::operation_definition(entry);
             operations.register_operation(Operation(
                 std::move(definition),
                 [&plugin, id, output_ports = entry.value("output_ports", Json::array())](

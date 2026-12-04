@@ -674,14 +674,14 @@ namespace streamfind::mass_spec::nta::utils::detail
             std::unordered_map<std::string, ::mass_spec::reader::MASS_SPEC_SPECTRA_HEADERS> persisted_headers;
             const auto wanted = parameters.value("analysis_names", Json::array());
             const auto inputs = parameters.value("_inputs", Json::object());
-            const auto spectra_input = inputs.find("spectraHeadersTable");
+            const auto spectra_input = inputs.find("spectra_headers_result");
             if (spectra_input != inputs.end() && spectra_input->is_object())
             {
                 persisted_headers = persisted_spectra_headers(
                     access, spectra_input->at("result_ref").get<std::string>());
             }
             const bool has_analysis_input = parameters.contains("_inputs") &&
-                parameters.at("_inputs").contains("analysesTable");
+                parameters.at("_inputs").contains("analyses_result");
             const auto selected_name = [&](const std::string &name, const int index)
             {
                 if (wanted.empty()) return true;
@@ -695,7 +695,7 @@ namespace streamfind::mass_spec::nta::utils::detail
             if (has_analysis_input)
             {
                 const std::vector<std::string> columns{"analysis", "file_path", "analysis_index", "blank", "replicate"};
-                access.read_typed_batches(input_table(parameters, "analysesTable"), columns,
+                access.read_typed_batches(input_table(parameters, "analyses_result"), columns,
                     [&](const ::streamfind::sdk::PluginProjectAccess::BatchView &batch) {
                         const auto analysis_col = batch.column_index("analysis");
                         const auto path_col = batch.column_index("file_path");
@@ -724,11 +724,11 @@ namespace streamfind::mass_spec::nta::utils::detail
             }
             else
             {
-                // Components and annotation consume only featuresTable.
+                // Components and annotation consume only features_table.
                 // Derive their analysis context from that bound artifact.
                 std::set<std::string> seen_names;
                 int feature_analysis_index = 0;
-                access.read_typed_batches(input_table(parameters, "featuresTable"), {"analysis"},
+                access.read_typed_batches(input_table(parameters, "features_result"), {"analysis"},
                     [&](const ::streamfind::sdk::PluginProjectAccess::BatchView &batch) {
                         const auto analysis_col = batch.column_index("analysis");
                         for (std::uint64_t row = 0; row < batch.row_count(); ++row)
@@ -762,7 +762,7 @@ namespace streamfind::mass_spec::nta::utils::detail
                 buffers[i].analysis = data.analysis_names()[i];
             std::vector<std::string> feature_replicates(data.analysis_names().size());
             std::vector<std::string> feature_blanks(data.analysis_names().size());
-            access.read_typed_batches(input_table(parameters, "featuresTable"), feature_columns(),
+            access.read_typed_batches(input_table(parameters, "features_result"), feature_columns(),
                 [&](const ::streamfind::sdk::PluginProjectAccess::BatchView &batch) {
                 const auto col = [&](const char *name) { return batch.column_index(name); };
                 const auto s = [&](std::uint64_t row, const char *name) {
@@ -912,7 +912,7 @@ namespace streamfind::mass_spec::nta::utils::detail
         {
             std::vector<std::string> names;
             std::unordered_set<std::string> seen_names;
-            access.read_typed_batches(input_table(parameters, "internalStandardsTable"), {"analysis"},
+            access.read_typed_batches(input_table(parameters, "internal_standards_result"), {"analysis"},
                 [&](const ::streamfind::sdk::PluginProjectAccess::BatchView &batch) {
                     const auto analysis_col = batch.column_index("analysis");
                     for (std::uint64_t row = 0; row < batch.row_count(); ++row)
@@ -997,7 +997,7 @@ namespace streamfind::mass_spec::nta::utils::detail
                 return read_table_targets("result:" + result_id);
             }
             const auto inputs = parameters.value("_inputs", Json::object());
-            const auto input_it = allow_table_input ? inputs.find("suspectTargetsTable") : inputs.end();
+            const auto input_it = allow_table_input ? inputs.find("suspect_targets_result") : inputs.end();
             if (input_it != inputs.end())
             {
                 const auto table = input_it->at("result_ref").get<std::string>();
@@ -1127,11 +1127,11 @@ namespace streamfind::mass_spec::nta::utils::detail
                     ::streamfind::mass_spec::nta::utils::append_feature_batch_row(output, buffer.get_feature(fi));
                     if (output.row_count() >= 512) {
                         emitted += static_cast<std::size_t>(output.row_count());
-                        output.emit(access, "featuresTable");
+                        output.emit(access, "features_result");
                         output.clear();
                     }
                 }
-            if (output.row_count() > 0 || emitted == 0) output.emit(access, "featuresTable");
+            if (output.row_count() > 0 || emitted == 0) output.emit(access, "features_result");
         }
 
         ::streamfind::sdk::TableBatchBuilder make_suspects_batch_builder()
@@ -1241,10 +1241,10 @@ namespace streamfind::mass_spec::nta::utils::detail
                         if (feature.feature == suspect.feature) { feature_match = feature; break; }
                     }
                     output.append_row(suspect_cells(suspect, feature_match ? &*feature_match : nullptr));
-                    if (output.row_count() >= 512) { emitted += static_cast<std::size_t>(output.row_count()); output.emit(access, "suspectsTable"); output.clear(); }
+                    if (output.row_count() >= 512) { emitted += static_cast<std::size_t>(output.row_count()); output.emit(access, "suspects_result"); output.clear(); }
                 }
             }
-            if (output.row_count() > 0 || emitted == 0) output.emit(access, "suspectsTable");
+            if (output.row_count() > 0 || emitted == 0) output.emit(access, "suspects_result");
         }
 
         void emit_internal_standards(streamfind::sdk::PluginProjectAccess &access, ::streamfind::mass_spec::nta::NtaProjectData &data)
@@ -1278,10 +1278,10 @@ namespace streamfind::mass_spec::nta::utils::detail
                         if (feature.feature == standard.feature) { feature_match = feature; break; }
                     }
                     output.append_row(suspect_cells(suspect, feature_match ? &*feature_match : nullptr, &standard));
-                    if (output.row_count() >= 512) { emitted += static_cast<std::size_t>(output.row_count()); output.emit(access, "internalStandardsTable"); output.clear(); }
+                    if (output.row_count() >= 512) { emitted += static_cast<std::size_t>(output.row_count()); output.emit(access, "internal_standards_result"); output.clear(); }
                 }
             }
-            if (output.row_count() > 0 || emitted == 0) output.emit(access, "internalStandardsTable");
+            if (output.row_count() > 0 || emitted == 0) output.emit(access, "internal_standards_result");
         }
 
         static std::string batch_text(const ::streamfind::sdk::PluginProjectAccess::BatchView &batch,
@@ -1357,7 +1357,7 @@ namespace streamfind::mass_spec::nta::utils::detail
                 "xLogP", "db_ms2_size", "db_ms2_mz", "db_ms2_intensity", "db_ms2_formula", "db_ms2_smiles",
                 "ms2_size", "ms2_mz", "ms2_intensity", "isotope_theoretical_peaks", "isotope_matched_peaks",
                 "isotope_similarity", "isotope_match"};
-            access.read_typed_batches(input_table(parameters, "suspectsTable"), columns,
+            access.read_typed_batches(input_table(parameters, "suspects_result"), columns,
                 [&](const ::streamfind::sdk::PluginProjectAccess::BatchView &batch) {
                     for (std::uint64_t row = 0; row < batch.row_count(); ++row) {
                         const auto analysis = batch_text(batch, "analysis", row);
@@ -1550,7 +1550,7 @@ namespace streamfind::mass_spec::nta::utils::detail
                 "eic_size", "eic_rt", "eic_mz", "eic_intensity", "eic_baseline", "eic_smoothed", "ms1_size", "ms1_mz",
                 "ms1_intensity", "ms2_size", "ms2_mz", "ms2_intensity", "isotope_theoretical_peaks", "isotope_matched_peaks",
                 "isotope_similarity", "isotope_match"};
-            access.read_typed_batches(input_table(parameters, "internalStandardsTable"), columns,
+            access.read_typed_batches(input_table(parameters, "internal_standards_result"), columns,
                 [&](const ::streamfind::sdk::PluginProjectAccess::BatchView &batch) {
                     for (std::uint64_t row = 0; row < batch.row_count(); ++row) {
                         const auto analysis_name = batch_text(batch, "analysis", row);
@@ -1879,7 +1879,7 @@ namespace streamfind::mass_spec::nta::utils::detail
                     names[static_cast<size_t>(assigned[static_cast<size_t>(i)])],
                     products.get_transformation_product(i)));
             }
-            rows.emit(access, "transformationProductsTable");
+            rows.emit(access, "transformation_products_result");
         }
 
         // Write the MetFrag LocalCSV database from the JSON `database` parameter rows

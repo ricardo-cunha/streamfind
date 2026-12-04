@@ -100,32 +100,39 @@ function Read-ReaderArtifacts {
     Invoke-McpTool $Process $Id 'create' @{ project_path = $Database; plugin = 'mass_spec' } | Out-Null
     $openProjects.Add($Database) | Out-Null
     $workflow = @{
-        schema_version = 2
+        metadata = @{
+            name = 'Test thermo cross format'
+            description = 'Run the StreamFind development workflow for test thermo cross format.'
+            schema_version = 3
+            workflow_id = 'test-thermo-cross-format'
+            version = 1
+            definition_revision = 1
+        }
         operations = @(
-            @{ id = 1; operation = 'mass_spec.read_mass_spec_files'; parameters = @{ source_paths = @($SourcePaths) }; inputs = @{}; position = @{} },
+            @{ id = 1; operation = 'mass_spec.base.read_mass_spec_files'; parameters = @{ source_paths = @($SourcePaths) }; inputs = @{}; position = @{} },
             # Empty indices select all headers, so scan identity and metadata
             # are checked across the complete acquisition.
-            @{ id = 2; operation = 'mass_spec.get_spectra_headers'; parameters = @{ analysis_names = @(); indices = @() }; inputs = @{}; position = @{} },
+            @{ id = 2; operation = 'mass_spec.base.get_spectra_headers'; parameters = @{ analysis_names = @(); indices = @() }; inputs = @{}; position = @{} },
             # Preserve negative baseline/profile values too. A zero threshold
             # silently drops them, so the point result no longer has the
             # header-declared array length and cannot be compared losslessly.
-            @{ id = 3; operation = 'mass_spec.get_raw_spectra'; parameters = @{ analysis_names = @(); indices = @(0); min_intensity_ms1 = -1.7976931348623157E+308; min_intensity_ms2 = -1.7976931348623157E+308 }; inputs = @{}; position = @{} },
-            @{ id = 4; operation = 'mass_spec.get_chromatograms_headers'; parameters = @{ analysis_names = @(); indices = @() }; inputs = @{}; position = @{} },
-            @{ id = 5; operation = 'mass_spec.get_raw_chromatograms'; parameters = @{ analysis_names = @(); indices = @() }; inputs = @{}; position = @{} }
+            @{ id = 3; operation = 'mass_spec.base.get_raw_spectra'; parameters = @{ analysis_names = @(); indices = @(0); min_intensity_ms1 = -1.7976931348623157E+308; min_intensity_ms2 = -1.7976931348623157E+308 }; inputs = @{}; position = @{} },
+            @{ id = 4; operation = 'mass_spec.chromatograms.get_chromatograms_headers'; parameters = @{ analysis_names = @(); indices = @() }; inputs = @{}; position = @{} },
+            @{ id = 5; operation = 'mass_spec.base.get_raw_chromatograms'; parameters = @{ analysis_names = @(); indices = @() }; inputs = @{}; position = @{} }
         )
         connections = @(
-            @{ source_operation = 1; source_port = 'analysesTable'; target_operation = 2; target_port = 'analysesTable' },
-            @{ source_operation = 1; source_port = 'spectraHeadersTable'; target_operation = 2; target_port = 'spectraHeadersTable' },
-            @{ source_operation = 1; source_port = 'analysesTable'; target_operation = 3; target_port = 'analysesTable' },
-            @{ source_operation = 2; source_port = 'spectraHeadersTable'; target_operation = 3; target_port = 'spectraHeadersTable' },
-            @{ source_operation = 1; source_port = 'analysesTable'; target_operation = 4; target_port = 'analysesTable' },
-            @{ source_operation = 1; source_port = 'chromatogramsHeadersTable'; target_operation = 4; target_port = 'chromatogramsHeadersTable' },
-            @{ source_operation = 1; source_port = 'analysesTable'; target_operation = 5; target_port = 'analysesTable' },
-            @{ source_operation = 4; source_port = 'chromatogramsHeadersTable'; target_operation = 5; target_port = 'chromatogramsHeadersTable' }
+            @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 2; target_port = 'analyses_result' },
+            @{ source_operation = 1; source_port = 'spectra_headers_result'; target_operation = 2; target_port = 'spectra_headers_result' },
+            @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 3; target_port = 'analyses_result' },
+            @{ source_operation = 2; source_port = 'spectra_headers_result'; target_operation = 3; target_port = 'spectra_headers_result' },
+            @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 4; target_port = 'analyses_result' },
+            @{ source_operation = 1; source_port = 'chromatograms_headers_result'; target_operation = 4; target_port = 'chromatograms_headers_result' },
+            @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 5; target_port = 'analyses_result' },
+            @{ source_operation = 4; source_port = 'chromatograms_headers_result'; target_operation = 5; target_port = 'chromatograms_headers_result' }
         )
     }
     $currentWorkflow = Invoke-McpTool $Process ($Id + 1) 'get_workflow' @{ project_path = $Database }
-    $workflow.definition_revision = [int]$currentWorkflow.definition_revision
+    $workflow.metadata.definition_revision = [int]$currentWorkflow.metadata.definition_revision
     Invoke-McpTool $Process ($Id + 2) 'set_workflow' @{ project_path = $Database; workflow = $workflow } | Out-Null
     $validation = Invoke-McpTool $Process ($Id + 3) 'validate_workflow' @{ project_path = $Database; workflow = $workflow }
     if (-not $validation.valid) { throw "Cross-format workflow validation failed: $($validation | ConvertTo-Json -Depth 8 -Compress)" }
@@ -133,22 +140,22 @@ function Read-ReaderArtifacts {
     Wait-ReaderWorkflow $Process $Database ($Id + 5)
     $inventory = @(Invoke-McpTool $Process ($Id + 6) 'get_result_inventory' @{ project_path = $Database })
     $header = @($inventory | Where-Object {
-            [string]$_.contract_id -eq 'spectraHeadersTable' -and
+            [string]$_.contract_id -eq 'spectra_headers_result' -and
             [string]$_.producer_instance -eq '1' -and
             [string]$_.status -eq 'published'
         })
     $spectra = @($inventory | Where-Object {
-            [string]$_.contract_id -eq 'spectraTable' -and
+            [string]$_.contract_id -eq 'spectra_result' -and
             [string]$_.producer_instance -eq '3' -and
             [string]$_.status -eq 'published'
         })
     $chromHeaders = @($inventory | Where-Object {
-            [string]$_.contract_id -eq 'chromatogramsHeadersTable' -and
+            [string]$_.contract_id -eq 'chromatograms_headers_result' -and
             [string]$_.producer_instance -eq '4' -and
             [string]$_.status -eq 'published'
         })
     $chromatograms = @($inventory | Where-Object {
-            [string]$_.contract_id -eq 'chromatogramsTable' -and
+            [string]$_.contract_id -eq 'chromatograms_result' -and
             [string]$_.producer_instance -eq '5' -and
             [string]$_.status -eq 'published'
         })
@@ -157,7 +164,7 @@ function Read-ReaderArtifacts {
     }
 
     $summaryResult = @($inventory | Where-Object {
-            [string]$_.contract_id -eq 'analysesTable' -and
+            [string]$_.contract_id -eq 'analyses_result' -and
             [string]$_.producer_instance -eq '1' -and
             [string]$_.status -eq 'published'
         })
@@ -385,15 +392,15 @@ function Assert-ThermoChromatogramCoherence {
         if ($trace.Count -ne $ReaderData.Headers.Count) {
             throw "$Label $type chromatogram has $($trace.Count) points for $($ReaderData.Headers.Count) spectrum headers."
         }
-        $valueColumn = if ($type -eq 'TIC') { 'tic' } else { 'bpint' }
+        $value_column = if ($type -eq 'TIC') { 'tic' } else { 'bpint' }
         for ($pointIndex = 0; $pointIndex -lt $trace.Count; ++$pointIndex) {
             $point = $trace[$pointIndex]
             $scanHeader = $ReaderData.Headers[$pointIndex]
             $timeDelta = [math]::Abs([double]$point.rt - [double]$scanHeader.rt)
-            $intensityDelta = [math]::Abs([double]$point.raw_intensity - [double]$scanHeader.$valueColumn)
+            $intensityDelta = [math]::Abs([double]$point.raw_intensity - [double]$scanHeader.$value_column)
             if ($timeDelta -gt $maximumTimeDelta) { $maximumTimeDelta = $timeDelta }
             if ($intensityDelta -gt $maximumIntensityDelta) { $maximumIntensityDelta = $intensityDelta }
-            $intensityTolerance = [math]::Max(0.001, [math]::Abs([double]$scanHeader.$valueColumn) * 1.0e-6)
+            $intensityTolerance = [math]::Max(0.001, [math]::Abs([double]$scanHeader.$value_column) * 1.0e-6)
             if ($timeDelta -gt 0.001 -or $intensityDelta -gt $intensityTolerance) {
                 throw "$Label $type point $pointIndex differs from its spectrum header: RT delta $timeDelta s, intensity delta $intensityDelta."
             }
@@ -526,11 +533,11 @@ try {
     $openProjects.Add($database) | Out-Null
     $reopenRequestId++
     $persistedResults = @(
-        @{ Producer = '1'; Port = 'analysesTable'; ExpectedRows = $combined.Analyses.Count; Columns = @('analysis', 'file_path', 'number_spectra') },
-        @{ Producer = '1'; Port = 'spectraHeadersTable'; ExpectedRows = $combined.Headers.Count; Columns = @('analysis', 'index', 'scan', 'level', 'rt', 'array_length') },
-        @{ Producer = '3'; Port = 'spectraTable'; ExpectedRows = $combined.Spectra.Count; Columns = @('analysis', 'mz', 'intensity') },
-        @{ Producer = '4'; Port = 'chromatogramsHeadersTable'; ExpectedRows = $combined.ChromatogramHeaders.Count; Columns = @('analysis', 'index', 'chromatogram_id', 'array_length') },
-        @{ Producer = '5'; Port = 'chromatogramsTable'; ExpectedRows = $combined.ChromatogramPoints.Count; Columns = @('analysis', 'index', 'rt', 'raw_intensity') }
+        @{ Producer = '1'; Port = 'analyses_result'; ExpectedRows = $combined.Analyses.Count; Columns = @('analysis', 'file_path', 'number_spectra') },
+        @{ Producer = '1'; Port = 'spectra_headers_result'; ExpectedRows = $combined.Headers.Count; Columns = @('analysis', 'index', 'scan', 'level', 'rt', 'array_length') },
+        @{ Producer = '3'; Port = 'spectra_result'; ExpectedRows = $combined.Spectra.Count; Columns = @('analysis', 'mz', 'intensity') },
+        @{ Producer = '4'; Port = 'chromatograms_headers_result'; ExpectedRows = $combined.ChromatogramHeaders.Count; Columns = @('analysis', 'index', 'chromatogram_id', 'array_length') },
+        @{ Producer = '5'; Port = 'chromatograms_result'; ExpectedRows = $combined.ChromatogramPoints.Count; Columns = @('analysis', 'index', 'rt', 'raw_intensity') }
     )
     foreach ($persisted in $persistedResults) {
         $published = @($reopenedInventory | Where-Object {

@@ -29,12 +29,27 @@
 namespace streamfind::catalogue {
 namespace detail {
 
+Json mcp_output_schema(Json schema) {
+    if (schema.is_object()) {
+        if (schema.value("type", std::string{}) == "json") schema["type"] = "object";
+        for (auto &[key, value] : schema.items()) {
+            (void)key;
+            value = mcp_output_schema(std::move(value));
+        }
+    } else if (schema.is_array()) {
+        for (auto &value : schema) value = mcp_output_schema(std::move(value));
+    }
+    return schema;
+}
+
 std::optional<std::string> runtime_path;
 std::optional<Json> runtime_document;
 void validate_catalogue_document(const Json &document, const char *name) {
     if (!document.is_object() || !document.contains("version") ||
         !document.at("version").is_number_integer() || document.at("version") != 2 ||
-        !document.contains("entries") || !document.at("entries").is_array())
+        !document.contains("entries") || !document.at("entries").is_array() ||
+        !document.contains("project_database_tables") ||
+        !document.at("project_database_tables").is_array())
         throw std::invalid_argument(std::string("catalogue: incompatible ") + name +
                                     " catalogue schema");
 }
@@ -118,7 +133,7 @@ public:
             "SELECT canonical_id, kind, plugin, label, definition, category, invocation_model, "
             "requires_connection, guidance, next_operations, interface_guidance, executable, "
             "exposed, mcp_name, input_schema, parameters, result_schema, reads_tables, "
-            "writes_tables, single_occurrence, mutates_project, module_id, conditional_reads, result_id, project_entry, input_ports, output_ports, cli_syntax "
+            "writes_tables, single_occurrence, mutates_project, module_id, conditional_reads, result_id, project_entry, input_ports, output_ports, cli_syntax, plugin_label, module_label, asset_id, operation_version, cacheable "
             "FROM catalogue_entries ORDER BY canonical_id";
         if (duckdb_query(connection_, sql, &result) == DuckDBError) {
             std::string message = duckdb_result_error(&result) ? duckdb_result_error(&result) : "query failed";
@@ -136,7 +151,7 @@ public:
 
     Json tables(const std::string &plugin, const std::string &module_id) const {
         duckdb_result result{};
-        const std::string sql = "SELECT table_contract_name, module_id, resource_id, CAST(columns AS VARCHAR), CAST(navigation_columns AS VARCHAR) FROM catalogue_tables WHERE plugin = '" +
+        const std::string sql = "SELECT table_contract_name, module_id, resource_id, CAST(columns AS VARCHAR), CAST(navigation_columns AS VARCHAR), asset_id, label, description FROM catalogue_tables WHERE plugin = '" +
                                 plugin + "' AND module_id = '" + module_id + "' ORDER BY table_contract_name";
         if (duckdb_query(connection_, sql.c_str(), &result) == DuckDBError) {
             const std::string message = duckdb_result_error(&result) ? duckdb_result_error(&result) : "query failed";
@@ -149,14 +164,38 @@ public:
                                   {"module_id", text(result, 1, row)},
                                   {"resource_id", text(result, 2, row)},
                                   {"columns", value(result, 3, row)},
-                                  {"navigation_columns", value(result, 4, row)}});
+                                  {"navigation_columns", value(result, 4, row)},
+                                  {"asset_id", text(result, 5, row)},
+                                  {"label", text(result, 6, row)},
+                                  {"description", text(result, 7, row)}});
+        duckdb_destroy_result(&result);
+        return output;
+    }
+
+    Json project_database_tables(const std::string &plugin, const std::string &module_id) const {
+        duckdb_result result{};
+        const std::string sql = "SELECT resource_id, plugin, module_id, engine, table_name, CAST(columns AS VARCHAR), asset_id "
+                                "FROM catalogue_project_database_tables WHERE plugin = '" + plugin +
+                                "' AND (module_id = '" + module_id + "' OR '" + module_id +
+                                "' = '') ORDER BY table_name";
+        if (duckdb_query(connection_, sql.c_str(), &result) == DuckDBError) {
+            const std::string message = duckdb_result_error(&result) ? duckdb_result_error(&result) : "query failed";
+            duckdb_destroy_result(&result);
+            throw Error(ErrorCode::DatabaseError, "catalogue: " + message);
+        }
+        Json output = Json::array();
+        for (idx_t row = 0; row < duckdb_row_count(&result); ++row)
+            output.push_back(Json{{"resource_id", text(result, 0, row)}, {"plugin", text(result, 1, row)},
+                                  {"module_id", text(result, 2, row)}, {"engine", text(result, 3, row)},
+                                  {"name", text(result, 4, row)}, {"columns", value(result, 5, row)},
+                                  {"asset_id", text(result, 6, row)}});
         duckdb_destroy_result(&result);
         return output;
     }
 
     Json document() const {
         duckdb_result result{};
-        const char *sql = "SELECT table_contract_name, plugin, module_id, resource_id, CAST(columns AS VARCHAR), CAST(navigation_columns AS VARCHAR) FROM catalogue_tables ORDER BY table_contract_name";
+        const char *sql = "SELECT table_contract_name, plugin, module_id, resource_id, CAST(columns AS VARCHAR), CAST(navigation_columns AS VARCHAR), asset_id, label, description FROM catalogue_tables ORDER BY table_contract_name";
         if (duckdb_query(connection_, sql, &result) == DuckDBError) {
             const std::string message = duckdb_result_error(&result) ? duckdb_result_error(&result) : "query failed";
             duckdb_destroy_result(&result);
@@ -166,8 +205,28 @@ public:
         for (idx_t row = 0; row < duckdb_row_count(&result); ++row)
             table_list.push_back(Json{{"table_contract_name", text(result, 0, row)}, {"plugin", text(result, 1, row)},
                                       {"module_id", text(result, 2, row)}, {"resource_id", text(result, 3, row)},
-                                      {"columns", value(result, 4, row)}, {"navigation_columns", value(result, 5, row)}});
+                                      {"columns", value(result, 4, row)}, {"navigation_columns", value(result, 5, row)},
+                                      {"asset_id", text(result, 6, row)},
+                                      {"label", text(result, 7, row)},
+                                      {"description", text(result, 8, row)}});
         duckdb_destroy_result(&result);
+        duckdb_result project_tables_result{};
+        const char *project_tables_sql = "SELECT resource_id, plugin, module_id, engine, table_name, CAST(columns AS VARCHAR), asset_id FROM catalogue_project_database_tables ORDER BY table_name";
+        if (duckdb_query(connection_, project_tables_sql, &project_tables_result) == DuckDBError) {
+            const std::string message = duckdb_result_error(&project_tables_result) ? duckdb_result_error(&project_tables_result) : "query failed";
+            duckdb_destroy_result(&project_tables_result);
+            throw Error(ErrorCode::DatabaseError, "catalogue: " + message);
+        }
+        Json project_database_tables = Json::array();
+        for (idx_t row = 0; row < duckdb_row_count(&project_tables_result); ++row)
+            project_database_tables.push_back(Json{{"resource_id", text(project_tables_result, 0, row)},
+                                                   {"plugin", text(project_tables_result, 1, row)},
+                                                   {"module_id", text(project_tables_result, 2, row)},
+                                                   {"engine", text(project_tables_result, 3, row)},
+                                                   {"name", text(project_tables_result, 4, row)},
+                                                   {"columns", value(project_tables_result, 5, row)},
+                                                   {"asset_id", text(project_tables_result, 6, row)}});
+        duckdb_destroy_result(&project_tables_result);
         Json metadata = Json::object();
         duckdb_result metadata_result{};
         if (duckdb_query(connection_, "SELECT key, value FROM catalogue_metadata", &metadata_result) == DuckDBSuccess) {
@@ -176,6 +235,7 @@ public:
         }
         duckdb_destroy_result(&metadata_result);
         return Json{{"version", 2}, {"entries", entries()}, {"tables", std::move(table_list)},
+                    {"project_database_tables", std::move(project_database_tables)},
                     {"metadata", std::move(metadata)}};
     }
 
@@ -214,6 +274,7 @@ private:
         Json entry = {
             {"kind", kind},
             {"canonical_id", text(result, 0, row)},
+            {"asset_id", text(result, 30, row)},
             {"plugin", text(result, 2, row)},
             {"label", text(result, 3, row)},
             {"definition", text(result, 4, row)},
@@ -235,6 +296,7 @@ private:
         }
         entry["parameters"] = value(result, 15, row);
         entry["result"] = Json{{"schema", value(result, 16, row)}};
+        entry["result"]["asset_id"] = entry["result"]["schema"].value("x-streamfind-asset-id", std::string{});
         entry["effects"] = Json{
             {"mutates_project", boolean(result, 20, row)},
             {"reads", value(result, 17, row)},
@@ -249,8 +311,12 @@ private:
         entry["project_entry"] = boolean(result, 24, row);
         entry["input_ports"] = value(result, 25, row);
         entry["output_ports"] = value(result, 26, row);
+        entry["operation_version"] = text(result, 31, row);
+        entry["cacheable"] = boolean(result, 32, row);
         const auto cli_syntax = text(result, 27, row);
         if (!cli_syntax.empty()) entry["interface"]["cli_syntax"] = cli_syntax;
+        entry["plugin_label"] = text(result, 28, row);
+        entry["module_label"] = text(result, 29, row);
         return entry;
     }
 
@@ -289,10 +355,12 @@ Json import_plugin_catalogue(const Json &base,
     Json merged = base;
     if (!merged.contains("tables") || !merged.at("tables").is_array())
         merged["tables"] = Json::array();
+    if (!merged.contains("project_database_tables") || !merged.at("project_database_tables").is_array())
+        throw std::invalid_argument("catalogue: project database table collection is missing");
     std::set<std::string> table_contract_names;
     for (const auto &table : merged.at("tables")) {
         if (!table.is_object()) throw std::invalid_argument("catalogue: base table is not an object");
-        table_contract_names.insert(table.value("table_contract_name", ""));
+        table_contract_names.insert(table.value("resource_id", ""));
     }
     for (const auto &entry : plugin.at("entries")) {
         if (!entry.is_object() || !entry.contains("canonical_id") ||
@@ -315,9 +383,24 @@ Json import_plugin_catalogue(const Json &base,
             if (table.value("plugin", "") != expected_plugin ||
                 !modules.contains(table.value("module_id", "")))
                 throw std::invalid_argument("catalogue: plugin table has wrong ownership");
-            if (!table_contract_names.insert(table.value("table_contract_name", "")).second)
-                throw std::invalid_argument("catalogue: duplicate table " + table.value("table_contract_name", ""));
+            const auto resource_id = table.value("resource_id", "");
+            if (resource_id.empty() || !table_contract_names.insert(resource_id).second)
+                throw std::invalid_argument("catalogue: duplicate table resource " + resource_id);
             merged["tables"].push_back(table);
+        }
+    }
+    std::set<std::string> project_database_table_ids;
+    for (const auto &table : merged.at("project_database_tables"))
+        project_database_table_ids.insert(table.value("resource_id", ""));
+    if (plugin.contains("project_database_tables") && plugin.at("project_database_tables").is_array()) {
+        for (const auto &table : plugin.at("project_database_tables")) {
+            if (!table.is_object() || table.value("plugin", "") != expected_plugin ||
+                !modules.contains(table.value("module_id", "")))
+                throw std::invalid_argument("catalogue: plugin project database table has wrong ownership");
+            const auto id = table.value("resource_id", "");
+            if (id.empty() || !project_database_table_ids.insert(id).second)
+                throw std::invalid_argument("catalogue: duplicate project database table " + id);
+            merged["project_database_tables"].push_back(table);
         }
     }
     return merged;
@@ -437,6 +520,26 @@ std::optional<Json> table_manifest_json(const std::string &plugin, const std::st
     }
 }
 
+std::optional<Json> project_database_table_manifest_json(const std::string &plugin,
+                                                          const std::string &module_id) {
+    if (detail::runtime_document) {
+        Json output = Json::array();
+        if (detail::runtime_document->contains("project_database_tables"))
+            for (const auto &table : detail::runtime_document->at("project_database_tables"))
+                if (table.value("plugin", "") == plugin &&
+                    (module_id.empty() || table.value("module_id", "") == module_id))
+                    output.push_back(table);
+        return output;
+    }
+    const auto path = find_path();
+    if (!path) return std::nullopt;
+    try {
+        return detail::CatalogueReader(*path).project_database_tables(plugin, module_id);
+    } catch (const std::exception &) {
+        return std::nullopt;
+    }
+}
+
 std::optional<Json> tools_json() {
     const auto &entries = catalogue().entries;
     if (!entries) return std::nullopt;
@@ -480,7 +583,7 @@ std::optional<Json> tools_json() {
             tool["outputSchema"] = {
                 {"type", "object"}, {"required", {"result_count", "results"}},
                 {"properties", {{"result_count", {{"type", "integer"}, {"minimum", 0}}},
-                                {"results", entry.at("result").at("schema")}}}
+                                {"results", detail::mcp_output_schema(entry.at("result").at("schema"))}}}
             };
         }
         tools.push_back(std::move(tool));
@@ -552,9 +655,12 @@ Json query_operations(std::string_view command, const Json &arguments) {
                   entry.value("module_id", "") == arguments.value("module", "")) &&
                  search_matches(entry, arguments.value("search", "")))
             result.push_back(Json{{"canonical_id", entry.value("canonical_id", "")},
+                                  {"asset_id", entry.value("asset_id", "")},
                                   {"label", entry.value("label", "")},
                                   {"plugin", plugin},
+                                  {"plugin_label", entry.value("plugin_label", "")},
                                   {"module_id", entry.value("module_id", "")},
+                                  {"module_label", entry.value("module_label", "")},
                                   {"definition", entry.value("definition", "")}});
         else if (command == "get_operation" &&
                  entry.value("canonical_id", "") == arguments.value("operation", ""))

@@ -17,15 +17,15 @@ using Cell = sdk::TableBatchBuilder::Cell;
 const Json &required_aligned_input(const Json &parameters) {
     const auto inputs = parameters.find("_inputs");
     if (inputs == parameters.end() || !inputs->is_object() ||
-        !inputs->contains("sensorAlignedTable"))
+        !inputs->contains("sensor_aligned_result"))
         throw std::invalid_argument(
-            "project_aligned_timeseries requires a sensorAlignedTable connection");
-    const auto &input = inputs->at("sensorAlignedTable");
+            "project_aligned_timeseries requires a sensor_aligned_result connection");
+    const auto &input = inputs->at("sensor_aligned_result");
     if (!input.is_object() || !input.contains("result_ref") ||
         !input.at("result_ref").is_string() ||
         input.at("result_ref").get<std::string>().empty())
         throw std::invalid_argument(
-            "sensorAlignedTable must identify a persisted table");
+            "sensor_aligned_result must identify a persisted table");
     return input;
 }
 
@@ -137,7 +137,7 @@ nlohmann::json project_aligned_timeseries(sdk::PluginProjectAccess &access,
             });
             ++rows_emitted;
             if (output.row_count() == 1024) {
-                output.emit(access, "sensorTimeseriesTable");
+                output.emit(access, "sensor_timeseries_result");
                 output = make_output_batch();
             }
             access.report_progress(
@@ -148,7 +148,7 @@ nlohmann::json project_aligned_timeseries(sdk::PluginProjectAccess &access,
         }
     });
     if (output.row_count() > 0)
-        output.emit(access, "sensorTimeseriesTable");
+        output.emit(access, "sensor_timeseries_result");
     access.report_progress(1.0, "Aligned sensor time-series projection completed");
     return Json{{"contract", "SENSOR_TIMESERIES"},
                 {"input_contract", "SENSOR_ALIGNED_V1"},

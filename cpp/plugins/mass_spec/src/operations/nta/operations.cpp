@@ -31,7 +31,7 @@ Json get_features(sdk::PluginProjectAccess &access, const Json &parameters)
     const auto requested_targets = parameters.value("targets", Json::array());
     const bool rename_matches = requested_targets.is_array() && !requested_targets.empty();
     const bool include_filtered = parameters.value("filtered", false);
-    const auto table = base::utils::input_table(parameters, "featuresTable");
+    const auto table = base::utils::input_table(parameters, "features_result");
     auto output = utils::make_feature_batch_builder();
     std::size_t source_index = 0;
     std::size_t input_count = 0;
@@ -39,7 +39,7 @@ Json get_features(sdk::PluginProjectAccess &access, const Json &parameters)
     const auto flush = [&]() {
         if (output.row_count() == 0) return;
         output_count += static_cast<std::size_t>(output.row_count());
-        output.emit(access, "featuresTable");
+        output.emit(access, "features_result");
         output.clear();
     };
     access.read_typed_batches(table, columns,
@@ -89,7 +89,7 @@ Json get_features(sdk::PluginProjectAccess &access, const Json &parameters)
             }
         });
     flush();
-    if (output_count == 0) output.emit(access, "featuresTable");
+    if (output_count == 0) output.emit(access, "features_result");
     return Json{{"status", "finished"}, {"features", output_count}};
 }
 
@@ -104,10 +104,10 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
     const auto flush = [&]() {
         if (output.row_count() == 0) return;
         output_count += static_cast<std::size_t>(output.row_count());
-        output.emit(access, "featuresTable");
+        output.emit(access, "features_result");
         output.clear();
     };
-    access.read_typed_batches(base::utils::input_table(parameters, "featuresTable"), columns,
+    access.read_typed_batches(base::utils::input_table(parameters, "features_result"), columns,
         [&](const sdk::PluginProjectAccess::BatchView &batch) {
             const auto filtered_column = batch.column_index("filtered");
             for (std::uint64_t row = 0; row < batch.row_count(); ++row) {
@@ -123,7 +123,7 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
             }
         });
     flush();
-    if (input_count == 0) output.emit(access, "featuresTable");
+    if (input_count == 0) output.emit(access, "features_result");
     return Json{{"status", "finished"}, {"input_features", input_count}, {"output_features", output_count},
                 {"dropped_features", input_count - output_count}};
 }
@@ -220,19 +220,19 @@ std::size_t emit_target_matches(sdk::PluginProjectAccess &access, const Json &pa
 }  // namespace
 
 Json get_suspects(sdk::PluginProjectAccess &access, const Json &parameters) {
-    const auto count = emit_target_matches(access, parameters, "suspectsTable", "suspectsTable",
+    const auto count = emit_target_matches(access, parameters, "suspects_result", "suspects_result",
         utils::suspects_columns(), "exp_mass", "exp_rt", "polarity");
     return {{"status", "finished"}, {"rows", count}};
 }
 
 Json get_internal_standards(sdk::PluginProjectAccess &access, const Json &parameters) {
-    const auto count = emit_target_matches(access, parameters, "internalStandardsTable", "internalStandardsTable",
+    const auto count = emit_target_matches(access, parameters, "internal_standards_result", "internal_standards_result",
         utils::internal_standards_columns(), "exp_mass", "exp_rt", "polarity");
     return {{"status", "finished"}, {"rows", count}};
 }
 
 Json get_transformation_products(sdk::PluginProjectAccess &access, const Json &parameters) {
-    const auto count = emit_target_matches(access, parameters, "transformationProductsTable", "transformationProductsTable",
+    const auto count = emit_target_matches(access, parameters, "transformation_products_result", "transformation_products_result",
         utils::transformation_products_columns(), "mass", nullptr, nullptr);
     return {{"status", "finished"}, {"rows", count}};
 }

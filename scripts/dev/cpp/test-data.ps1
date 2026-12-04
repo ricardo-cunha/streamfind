@@ -52,13 +52,13 @@ try {
     if ([int]$added.row_count -ne 1) {
         throw "Expected one parsed analysis, received $($added.row_count)"
     }
-    $info = Invoke-McpTool $process 5 'mass_spec.get_analyses' @{
+    $info = Invoke-McpTool $process 5 'mass_spec.base.get_analyses' @{
         project_path = $database
     }
     if ([int]$info.row_count -ne 1) {
         throw "Expected one persisted analysis, received $($info.row_count)"
     }
-    $headers = Invoke-McpTool $process 6 'mass_spec.get_spectra_headers' @{
+    $headers = Invoke-McpTool $process 6 'mass_spec.base.get_spectra_headers' @{
         project_path = $database
         analysis_names = @($analysisName)
     }

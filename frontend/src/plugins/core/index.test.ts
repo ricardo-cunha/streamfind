@@ -12,6 +12,6 @@ describe('core frontend plugin', () => {
 
     expect(registry.ids()).toEqual(['native.viewer.core']);
     expect(viewers.get('core.table')?.label).toBe('Table renderer');
-    expect(viewers.resolve({ semanticType: 'sf:featuresTable', representation: 'table' })?.id).toBe('core.table');
+    expect(viewers.resolve({ semanticType: 'sf:features_result', representation: 'table' })?.id).toBe('core.table');
   });
 });

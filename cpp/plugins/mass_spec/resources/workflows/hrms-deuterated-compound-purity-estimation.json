@@ -1,195 +1,13 @@
 {
-  "connections": [
-    {
-      "source_operation": 1,
-      "source_port": "analysesTable",
-      "target_operation": 2,
-      "target_port": "analysesTable"
-    },
-    {
-      "source_operation": 2,
-      "source_port": "analysesTable",
-      "target_operation": 3,
-      "target_port": "analysesTable"
-    },
-    {
-      "source_operation": 3,
-      "source_port": "analysesTable",
-      "target_operation": 4,
-      "target_port": "analysesTable"
-    },
-    {
-      "source_operation": 1,
-      "source_port": "spectraHeadersTable",
-      "target_operation": 4,
-      "target_port": "spectraHeadersTable"
-    },
-    {
-      "source_operation": 4,
-      "source_port": "featuresTable",
-      "target_operation": 5,
-      "target_port": "featuresTable"
-    },
-    {
-      "source_operation": 5,
-      "source_port": "featuresTable",
-      "target_operation": 6,
-      "target_port": "featuresTable"
-    },
-    {
-      "source_operation": 6,
-      "source_port": "featuresTable",
-      "target_operation": 7,
-      "target_port": "featuresTable"
-    },
-    {
-      "source_operation": 7,
-      "source_port": "featuresTable",
-      "target_operation": 8,
-      "target_port": "featuresTable"
-    },
-    {
-      "source_operation": 3,
-      "source_port": "analysesTable",
-      "target_operation": 8,
-      "target_port": "analysesTable"
-    },
-    {
-      "source_operation": 1,
-      "source_port": "spectraHeadersTable",
-      "target_operation": 8,
-      "target_port": "spectraHeadersTable"
-    },
-    {
-      "source_operation": 8,
-      "source_port": "featuresTable",
-      "target_operation": 9,
-      "target_port": "featuresTable"
-    },
-    {
-      "source_operation": 3,
-      "source_port": "analysesTable",
-      "target_operation": 9,
-      "target_port": "analysesTable"
-    },
-    {
-      "source_operation": 1,
-      "source_port": "spectraHeadersTable",
-      "target_operation": 9,
-      "target_port": "spectraHeadersTable"
-    },
-    {
-      "source_operation": 9,
-      "source_port": "featuresTable",
-      "target_operation": 10,
-      "target_port": "featuresTable"
-    },
-    {
-      "source_operation": 3,
-      "source_port": "analysesTable",
-      "target_operation": 10,
-      "target_port": "analysesTable"
-    },
-    {
-      "source_operation": 1,
-      "source_port": "spectraHeadersTable",
-      "target_operation": 10,
-      "target_port": "spectraHeadersTable"
-    },
-    {
-      "source_operation": 4,
-      "source_port": "featuresTable",
-      "target_operation": 12,
-      "target_port": "featuresTable"
-    },
-    {
-      "source_operation": 11,
-      "source_port": "targetsTable",
-      "target_operation": 12,
-      "target_port": "parameter:targets"
-    },
-    {
-      "source_operation": 1,
-      "source_port": "spectraHeadersTable",
-      "target_operation": 13,
-      "target_port": "spectraHeadersTable"
-    },
-    {
-      "source_operation": 1,
-      "source_port": "analysesTable",
-      "target_operation": 13,
-      "target_port": "analysesTable"
-    },
-    {
-      "source_operation": 14,
-      "source_port": "suspectTargetsTable",
-      "target_operation": 15,
-      "target_port": "suspectTargetsTable"
-    },
-    {
-      "source_operation": 15,
-      "source_port": "fragmentationTreeTable",
-      "target_operation": 19,
-      "target_port": "fragmentationTreeTable"
-    },
-    {
-      "source_operation": 18,
-      "source_port": "fragmentationTreeTable",
-      "target_operation": 16,
-      "target_port": "fragmentationTreeTable"
-    },
-    {
-      "source_operation": 19,
-      "source_port": "fragmentationTreeTable",
-      "target_operation": 18,
-      "target_port": "fragmentationTreeTable"
-    },
-    {
-      "source_operation": 10,
-      "source_port": "featuresTable",
-      "target_operation": 17,
-      "target_port": "featuresTable"
-    },
-    {
-      "source_operation": 16,
-      "source_port": "suspectTargetsTable",
-      "target_operation": 17,
-      "target_port": "parameter:suspect_targets"
-    },
-    {
-      "source_operation": 1,
-      "source_port": "analysesTable",
-      "target_operation": 20,
-      "target_port": "analysesTable"
-    },
-    {
-      "source_operation": 11,
-      "source_port": "targetsTable",
-      "target_operation": 20,
-      "target_port": "parameter:targets"
-    },
-    {
-      "source_operation": 1,
-      "source_port": "spectraHeadersTable",
-      "target_operation": 20,
-      "target_port": "spectraHeadersTable"
-    },
-    {
-      "source_operation": 10,
-      "source_port": "featuresTable",
-      "target_operation": 21,
-      "target_port": "featuresTable"
-    },
-    {
-      "source_operation": 11,
-      "source_port": "targetsTable",
-      "target_operation": 21,
-      "target_port": "parameter:targets"
-    }
-  ],
   "metadata": {
-    "name": "HRMS Deuterated Compound Purity Estimation",
+    "name": "HRMS deuterated compound purity estimation",
     "description": "Example deuterium-aware HRMS purity workflow, including isotope-chain annotation, blank subtraction, MS1/MS2 loading, and target matching.",
+    "schema_version": 3,
+    "workflow_id": "hrms-deuterated-compound-purity-estimation",
+    "version": 55,
+    "definition_revision": 1,
+    "plugin": "mass_spec",
+    "setup": "Set the HRMS blank and sample files, target CSV, and compound MOL file before running the workflow.",
     "methods": [
       "Blank and replicate naming",
       "Feature detection and componentization",
@@ -201,22 +19,18 @@
       "MetFrag suspect screening and identification",
       "Total ion chromatogram visualization"
     ],
-    "owner": "StreamFind mass-spectrometry demos",
-    "purpose": "Demonstrate compound purity estimation for deuterated HRMS compounds",
-    "sample_type": "LC-UV-HRMS sample",
+    "owner": "StreamFind mass spectrometry demos",
+    "purpose": "Prepare deuterated HRMS features for compound purity estimation and suspect identification.",
+    "sample_type": "Deuterated HRMS sample",
     "use_case": "Deuterated compound purity estimation with isotope-aware annotation"
   },
-  "name": "Workflow",
   "operations": [
     {
       "id": 1,
       "inputs": {},
-      "operation": "mass_spec.read_mass_spec_files",
+      "operation": "mass_spec.base.read_mass_spec_files",
       "parameters": {
-        "source_paths": [
-          "example_data/mass_spec/hrms_deuterated/blank.d",
-          "example_data/mass_spec/hrms_deuterated/sample.d"
-        ]
+        "source_paths": []
       },
       "position": {
         "x": 43.570875934892115,
@@ -226,7 +40,7 @@
     {
       "id": 2,
       "inputs": {},
-      "operation": "mass_spec.set_replicate_names",
+      "operation": "mass_spec.base.set_replicate_names",
       "parameters": {
         "replicate_names": [
           "blank",
@@ -241,7 +55,7 @@
     {
       "id": 3,
       "inputs": {},
-      "operation": "mass_spec.set_blank_names",
+      "operation": "mass_spec.base.set_blank_names",
       "parameters": {
         "blank_names": [
           "blank",
@@ -256,7 +70,7 @@
     {
       "id": 4,
       "inputs": {},
-      "operation": "mass_spec.find_features",
+      "operation": "mass_spec.nta.find_features",
       "parameters": {
         "base_quantile": 0.1,
         "baseline_window": 300,
@@ -287,7 +101,7 @@
     {
       "id": 5,
       "inputs": {},
-      "operation": "mass_spec.create_components",
+      "operation": "mass_spec.nta.create_components",
       "parameters": {
         "debug_analysis": "",
         "debug_rt": 0,
@@ -306,7 +120,7 @@
     {
       "id": 6,
       "inputs": {},
-      "operation": "mass_spec.annotate_components",
+      "operation": "mass_spec.nta.annotate_components",
       "parameters": {
         "annotation_modifications": [
           "+Na",
@@ -348,7 +162,7 @@
     {
       "id": 7,
       "inputs": {},
-      "operation": "mass_spec.filter_features",
+      "operation": "mass_spec.nta.filter_features",
       "parameters": {
         "remove_adducts": true,
         "remove_filled": false,
@@ -363,7 +177,7 @@
     {
       "id": 8,
       "inputs": {},
-      "operation": "mass_spec.subtract_blank",
+      "operation": "mass_spec.nta.subtract_blank",
       "parameters": {
         "blank_threshold": 5,
         "mz_expand": 0.001,
@@ -377,7 +191,7 @@
     {
       "id": 9,
       "inputs": {},
-      "operation": "mass_spec.load_features_ms1",
+      "operation": "mass_spec.nta.load_features_ms1",
       "parameters": {
         "filtered": false,
         "min_traces_intensity": 100,
@@ -400,7 +214,7 @@
     {
       "id": 10,
       "inputs": {},
-      "operation": "mass_spec.load_features_ms2",
+      "operation": "mass_spec.nta.load_features_ms2",
       "parameters": {
         "filtered": false,
         "isolation_window": 1.3,
@@ -416,9 +230,9 @@
     {
       "id": 11,
       "inputs": {},
-      "operation": "mass_spec.read_csv_targets",
+      "operation": "mass_spec.base.read_csv_targets",
       "parameters": {
-        "targets_csv_path": "example_data/mass_spec/hrms_deuterated/targets.csv"
+        "targets_csv_path": ""
       },
       "position": {
         "x": 1083.1552466837832,
@@ -428,7 +242,7 @@
     {
       "id": 12,
       "inputs": {},
-      "operation": "mass_spec.get_features",
+      "operation": "mass_spec.nta.get_features",
       "parameters": {
         "analysis_names": [
           ""
@@ -446,7 +260,7 @@
     {
       "id": 13,
       "inputs": {},
-      "operation": "mass_spec.get_spectra_tic",
+      "operation": "mass_spec.base.get_spectra_tic",
       "parameters": {
         "analysis_names": [],
         "levels": [
@@ -463,10 +277,10 @@
     {
       "id": 14,
       "inputs": {},
-      "operation": "mass_spec.read_mol_suspect_target",
+      "operation": "mass_spec.base.read_mol_suspect_target",
       "parameters": {
         "compound_name": "Compound",
-        "mol_file_path": "example_data/mass_spec/hrms_deuterated/compound.mol"
+        "mol_file_path": ""
       },
       "position": {
         "x": 2386.7857163617105,
@@ -476,7 +290,7 @@
     {
       "id": 15,
       "inputs": {},
-      "operation": "mass_spec.fragment_suspect_targets",
+      "operation": "mass_spec.base.fragment_suspect_targets",
       "parameters": {
         "fragmentation_depth": 2
       },
@@ -488,7 +302,7 @@
     {
       "id": 16,
       "inputs": {},
-      "operation": "mass_spec.fragmentation_to_suspect_targets",
+      "operation": "mass_spec.base.fragmentation_to_suspect_targets",
       "parameters": {
         "number_duplicate_formulas": 4
       },
@@ -500,7 +314,7 @@
     {
       "id": 17,
       "inputs": {},
-      "operation": "mass_spec.metfrag_screening",
+      "operation": "mass_spec.nta.metfrag_screening",
       "parameters": {
         "debug": false,
         "filtered": false,
@@ -533,7 +347,7 @@
     {
       "id": 18,
       "inputs": {},
-      "operation": "mass_spec.expand_fragmentation_tree",
+      "operation": "mass_spec.base.expand_fragmentation_tree",
       "parameters": {
         "max_attachment_variants_per_fragment": 8,
         "max_fragment_units_per_candidate": 2,
@@ -548,7 +362,7 @@
     {
       "id": 19,
       "inputs": {},
-      "operation": "mass_spec.filter_fragmentation_tree",
+      "operation": "mass_spec.base.filter_fragmentation_tree",
       "parameters": {
         "number_duplicate_formulas": 4
       },
@@ -560,7 +374,7 @@
     {
       "id": 20,
       "inputs": {},
-      "operation": "mass_spec.get_raw_spectra_eic",
+      "operation": "mass_spec.base.get_raw_spectra_eic",
       "parameters": {
         "analysis_names": [
           ""
@@ -579,7 +393,7 @@
     {
       "id": 21,
       "inputs": {},
-      "operation": "mass_spec.get_features",
+      "operation": "mass_spec.nta.get_features",
       "parameters": {
         "analysis_names": [
           ""
@@ -595,7 +409,192 @@
       }
     }
   ],
-  "schema_version": 2,
-  "version": 55,
-  "workflow_id": "mass-spec-hrms-deuterated-compound-purity-estimation"
+  "connections": [
+    {
+      "source_operation": 1,
+      "source_port": "analyses_result",
+      "target_operation": 2,
+      "target_port": "analyses_result"
+    },
+    {
+      "source_operation": 2,
+      "source_port": "analyses_result",
+      "target_operation": 3,
+      "target_port": "analyses_result"
+    },
+    {
+      "source_operation": 3,
+      "source_port": "analyses_result",
+      "target_operation": 4,
+      "target_port": "analyses_result"
+    },
+    {
+      "source_operation": 1,
+      "source_port": "spectra_headers_result",
+      "target_operation": 4,
+      "target_port": "spectra_headers_result"
+    },
+    {
+      "source_operation": 4,
+      "source_port": "features_result",
+      "target_operation": 5,
+      "target_port": "features_result"
+    },
+    {
+      "source_operation": 5,
+      "source_port": "features_result",
+      "target_operation": 6,
+      "target_port": "features_result"
+    },
+    {
+      "source_operation": 6,
+      "source_port": "features_result",
+      "target_operation": 7,
+      "target_port": "features_result"
+    },
+    {
+      "source_operation": 7,
+      "source_port": "features_result",
+      "target_operation": 8,
+      "target_port": "features_result"
+    },
+    {
+      "source_operation": 3,
+      "source_port": "analyses_result",
+      "target_operation": 8,
+      "target_port": "analyses_result"
+    },
+    {
+      "source_operation": 1,
+      "source_port": "spectra_headers_result",
+      "target_operation": 8,
+      "target_port": "spectra_headers_result"
+    },
+    {
+      "source_operation": 8,
+      "source_port": "features_result",
+      "target_operation": 9,
+      "target_port": "features_result"
+    },
+    {
+      "source_operation": 3,
+      "source_port": "analyses_result",
+      "target_operation": 9,
+      "target_port": "analyses_result"
+    },
+    {
+      "source_operation": 1,
+      "source_port": "spectra_headers_result",
+      "target_operation": 9,
+      "target_port": "spectra_headers_result"
+    },
+    {
+      "source_operation": 9,
+      "source_port": "features_result",
+      "target_operation": 10,
+      "target_port": "features_result"
+    },
+    {
+      "source_operation": 3,
+      "source_port": "analyses_result",
+      "target_operation": 10,
+      "target_port": "analyses_result"
+    },
+    {
+      "source_operation": 1,
+      "source_port": "spectra_headers_result",
+      "target_operation": 10,
+      "target_port": "spectra_headers_result"
+    },
+    {
+      "source_operation": 4,
+      "source_port": "features_result",
+      "target_operation": 12,
+      "target_port": "features_result"
+    },
+    {
+      "source_operation": 11,
+      "source_port": "targets_result",
+      "target_operation": 12,
+      "target_port": "parameter:targets"
+    },
+    {
+      "source_operation": 1,
+      "source_port": "spectra_headers_result",
+      "target_operation": 13,
+      "target_port": "spectra_headers_result"
+    },
+    {
+      "source_operation": 1,
+      "source_port": "analyses_result",
+      "target_operation": 13,
+      "target_port": "analyses_result"
+    },
+    {
+      "source_operation": 14,
+      "source_port": "suspect_targets_result",
+      "target_operation": 15,
+      "target_port": "suspect_targets_result"
+    },
+    {
+      "source_operation": 15,
+      "source_port": "fragmentation_tree_result",
+      "target_operation": 19,
+      "target_port": "fragmentation_tree_result"
+    },
+    {
+      "source_operation": 18,
+      "source_port": "fragmentation_tree_result",
+      "target_operation": 16,
+      "target_port": "fragmentation_tree_result"
+    },
+    {
+      "source_operation": 19,
+      "source_port": "fragmentation_tree_result",
+      "target_operation": 18,
+      "target_port": "fragmentation_tree_result"
+    },
+    {
+      "source_operation": 10,
+      "source_port": "features_result",
+      "target_operation": 17,
+      "target_port": "features_result"
+    },
+    {
+      "source_operation": 16,
+      "source_port": "suspect_targets_result",
+      "target_operation": 17,
+      "target_port": "parameter:suspect_targets"
+    },
+    {
+      "source_operation": 1,
+      "source_port": "analyses_result",
+      "target_operation": 20,
+      "target_port": "analyses_result"
+    },
+    {
+      "source_operation": 11,
+      "source_port": "targets_result",
+      "target_operation": 20,
+      "target_port": "parameter:targets"
+    },
+    {
+      "source_operation": 1,
+      "source_port": "spectra_headers_result",
+      "target_operation": 20,
+      "target_port": "spectra_headers_result"
+    },
+    {
+      "source_operation": 10,
+      "source_port": "features_result",
+      "target_operation": 21,
+      "target_port": "features_result"
+    },
+    {
+      "source_operation": 11,
+      "source_port": "targets_result",
+      "target_operation": 21,
+      "target_port": "parameter:targets"
+    }
+  ]
 }

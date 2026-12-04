@@ -179,40 +179,42 @@ int main() {{
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 ex:{plugin}
-    a sf:Plugin ;
+    a sf:plugin ;
+    sf:asset_id "{plugin}" ;
+    sf:from_plugin ex:{plugin} ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "{plugin}" ;
     skos:definition "Example plugin plugin." .
 
-ex:baseModule
-    a sf:PluginModule ;
-    sf:availableInPlugin ex:{plugin} ;
+ex:base
+    a sf:plugin_module ;
+    sf:asset_id "{plugin}.base" ;
+    sf:from_plugin ex:{plugin} ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "{plugin} operations" ;
     skos:definition "Example operations provided by the {plugin} plugin." .
 
 ex:ping
-    a sf:Operation ;
-    sf:operationId "{plugin}.ping" ;
-    sf:availableInPlugin ex:{plugin} ;
-    sf:providedByModule ex:baseModule ;
+    a sf:operation ;
+    sf:asset_id "{plugin}.base.ping" ;
+    sf:from_plugin ex:{plugin} ;
+    sf:from_module ex:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Example ping" ;
     skos:definition "Confirm that the plugin can execute an operation." ;
     sf:category "example" ;
-    sf:hasOutputPort ex:examplePingResult, sfcore:operationSuccessSignal .
+    sf:has_output_port ex:examplePingResult, sfcore:operation_success_signal_result .
 
 ex:examplePingResult
-    a sf:OperationResult ;
-    sf:availableInPlugin ex:{plugin} ;
-    skos:inScheme sfcore:scheme ;
-    sf:dataKind "json" ;
+    a sf:result ;
+    sf:asset_id "{plugin}.examplePingResult" ;
+    sf:from_plugin ex:{plugin} ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Example ping result" ;
     skos:definition "Message returned by the example operation." ;
-    sf:type "object" .
+    sf:type sf:json .
 ''', encoding="utf-8")
-(root / "README.md").write_text(f'''# {package_name}\n\nBackend plugin for the `{plugin}` plugin.\n\nConfigure against the SDK in an extracted StreamFind runtime archive:\n\n```sh\ncmake -S . -B build -G Ninja -Dstreamfind_DIR=/path/to/streamfind/sdk/native/cmake/streamfind\ncmake --build build\nctest --test-dir build --output-on-failure\n```\n\nFor package-managed external development, use the embedded `streamfind-dev`\nfrom the same runtime archive to build, validate, package, and install the\nplugin under `<STREAMFIND_HOME>/extensions/plugins/`.\n''', encoding="utf-8")
+    (root / "README.md").write_text(f'''# {package_name}\n\nBackend plugin for the `{plugin}` plugin.\n\nConfigure against the SDK in an extracted StreamFind runtime archive:\n\n```sh\ncmake -S . -B build -G Ninja -Dstreamfind_DIR=/path/to/streamfind/sdk/native/cmake/streamfind\ncmake --build build\nctest --test-dir build --output-on-failure\n```\n\nFor package-managed external development, use the embedded `streamfind-dev`\nfrom the same runtime archive to build, validate, package, and install the\nplugin under `<STREAMFIND_HOME>/extensions/plugins/`.\n''', encoding="utf-8")
 
 
 def frontend_files(root: Path, package_name: str, full: bool) -> None:

@@ -129,14 +129,14 @@ void require_near(double actual, double expected, double tolerance,
 Json base_parameters(const char *layout) {
     return {{"layout", layout}, {"sample_id_column", "sample"},
             {"preprocessing", "center"}, {"n_components", 1},
-            {"_inputs", {{"tableInput", {{"result_ref", "source"}}}}}};
+            {"_inputs", {{"table_input", {{"result_ref", "source"}}}}}};
 }
 
 void test_registry_and_long_pca() {
     const auto &registry = operations::capabilities();
-    require(registry.find("statistics.pca") != nullptr, "PCA capability was not registered");
-    require(registry.find("statistics.pls") != nullptr, "PLS capability was not registered");
-    require(registry.find("statistics.fold_change") != nullptr, "fold-change capability was not registered");
+    require(registry.find("statistics.analysis.pca") != nullptr, "PCA capability was not registered");
+    require(registry.find("statistics.analysis.pls") != nullptr, "PLS capability was not registered");
+    require(registry.find("statistics.analysis.fold_change") != nullptr, "fold-change capability was not registered");
 
     MemoryProjectAccess access;
     access.tables["source"] = Json::array({
@@ -152,18 +152,18 @@ void test_registry_and_long_pca() {
     parameters["value_column"] = "intensity";
     parameters["duplicate_aggregation"] = "error";
     parameters["group_column"] = "condition";
-    const auto *binding = registry.find("statistics.pca");
+    const auto *binding = registry.find("statistics.analysis.pca");
     const auto response = binding->handler(access, parameters);
     require(response.at("samples") == 3, "PCA did not report the input sample count");
-    require(access.emitted.at("pcaScoresTable").size() == 3,
+    require(access.emitted.at("pca_scores_result").size() == 3,
             "PCA score output row count does not match sample/component keys");
-    require(access.emitted.at("pcaScoresTable")[0].at("sample_id") == "s1" &&
-            access.emitted.at("pcaScoresTable")[2].at("sample_id") == "s3",
+    require(access.emitted.at("pca_scores_result")[0].at("sample_id") == "s1" &&
+            access.emitted.at("pca_scores_result")[2].at("sample_id") == "s3",
             "PCA did not preserve first-seen sample ID order");
-    require(access.emitted.at("pcaLoadingsTable")[0].at("variable_id") == "v2" &&
-            access.emitted.at("pcaLoadingsTable")[1].at("variable_id") == "v1",
+    require(access.emitted.at("pca_loadings_result")[0].at("variable_id") == "v2" &&
+            access.emitted.at("pca_loadings_result")[1].at("variable_id") == "v1",
             "PCA did not preserve first-seen variable ID order");
-    require(access.results.at("pcaDiagnostics").at("components") == 1,
+    require(access.results.at("pca_diagnostics").at("components") == 1,
             "PCA diagnostics result contract was not emitted");
 }
 
@@ -180,9 +180,9 @@ void test_wide_fold_change_and_degenerate_values() {
     parameters["group_column"] = "condition";
     parameters["group_a"] = "A";
     parameters["group_b"] = "B";
-    const auto *binding = operations::capabilities().find("statistics.fold_change");
+    const auto *binding = operations::capabilities().find("statistics.analysis.fold_change");
     const auto summary = binding->handler(access, parameters);
-    const auto &rows = access.emitted.at("foldChangeTable");
+    const auto &rows = access.emitted.at("fold_change_result");
     require(rows.size() == 2 && rows[0].at("variable_id") == "stable",
             "wide fold-change output did not preserve variable ID order");
     require(rows[0].at("p_value") == 0.0 && rows[0].at("adjusted_p_value") == 0.0,
@@ -195,7 +195,7 @@ void test_wide_fold_change_and_degenerate_values() {
             "matching constant groups did not produce p=q=1");
     require(summary.at("samples_group_a") == 2 && summary.at("samples_group_b") == 2,
             "fold-change structured summary has incorrect group counts");
-    require(access.results.contains("foldChangeDiagnostics"),
+    require(access.results.contains("fold_change_diagnostics"),
             "fold-change diagnostics result contract was not emitted");
 }
 
@@ -212,9 +212,9 @@ void test_pls_regression_and_pls_da_contracts() {
     regression["variable_columns"] = Json::array({"feature"});
     regression["response_mode"] = "regression";
     regression["response_columns"] = Json::array({"response"});
-    const auto result = operations::capabilities().find("statistics.pls")->handler(regression_access, regression);
-    const auto &predictions = regression_access.emitted.at("plsPredictionsTable");
-    const auto &coefficients = regression_access.emitted.at("plsCoefficientsTable");
+    const auto result = operations::capabilities().find("statistics.analysis.pls")->handler(regression_access, regression);
+    const auto &predictions = regression_access.emitted.at("pls_predictions_result");
+    const auto &coefficients = regression_access.emitted.at("pls_coefficients_result");
     require(predictions.size() == 5 && predictions.front().at("sample_id") == "s1",
             "PLS regression predictions lost stable sample IDs");
     require_near(predictions.front().at("predicted_value").get<double>(), 3.0, 1e-8,
@@ -239,8 +239,8 @@ void test_pls_regression_and_pls_da_contracts() {
     da["variable_columns"] = Json::array({"feature"});
     da["response_mode"] = "pls_da";
     da["group_column"] = "group";
-    operations::capabilities().find("statistics.pls")->handler(da_access, da);
-    const auto &class_predictions = da_access.emitted.at("plsPredictionsTable");
+    operations::capabilities().find("statistics.analysis.pls")->handler(da_access, da);
+    const auto &class_predictions = da_access.emitted.at("pls_predictions_result");
     require(class_predictions.size() == 6 &&
             class_predictions[0].at("predicted_label") == "control" &&
             class_predictions[5].at("predicted_label") == "treated",
@@ -258,7 +258,7 @@ void test_validation_diagnostics() {
     parameters["value_column"] = "intensity";
     bool duplicate_rejected = false;
     try {
-        operations::capabilities().find("statistics.pca")->handler(access, parameters);
+        operations::capabilities().find("statistics.analysis.pca")->handler(access, parameters);
     } catch (const std::invalid_argument &error) {
         duplicate_rejected = std::string(error.what()).find("row 2") != std::string::npos &&
                              std::string(error.what()).find("sample-variable") != std::string::npos;
@@ -272,7 +272,7 @@ void test_validation_diagnostics() {
     });
     parameters["duplicate_aggregation"] = "mean";
     parameters["missing_value_imputation"] = "zero";
-    const auto duplicate_response = operations::capabilities().find("statistics.pca")->handler(access, parameters);
+    const auto duplicate_response = operations::capabilities().find("statistics.analysis.pca")->handler(access, parameters);
     require(duplicate_response.at("samples") == 2 && duplicate_response.at("variables") == 1,
             "PCA did not aggregate repeated long-layout sample-variable values");
 
@@ -282,7 +282,7 @@ void test_validation_diagnostics() {
     });
     bool numeric_rejected = false;
     try {
-        operations::capabilities().find("statistics.pca")->handler(access, parameters);
+        operations::capabilities().find("statistics.analysis.pca")->handler(access, parameters);
     } catch (const std::invalid_argument &error) {
         numeric_rejected = std::string(error.what()).find("row 1") != std::string::npos &&
                            std::string(error.what()).find("intensity") != std::string::npos;
@@ -302,7 +302,7 @@ void test_validation_diagnostics() {
     long_regression["response_columns"] = Json::array({"response"});
     bool inconsistent_response_rejected = false;
     try {
-        operations::capabilities().find("statistics.pls")->handler(access, long_regression);
+        operations::capabilities().find("statistics.analysis.pls")->handler(access, long_regression);
     } catch (const std::invalid_argument &error) {
         inconsistent_response_rejected = std::string(error.what()).find("row 2") != std::string::npos &&
                                         std::string(error.what()).find("response") != std::string::npos;
@@ -318,7 +318,7 @@ void test_validation_diagnostics() {
     wide["variable_columns"] = Json::array({"feature"});
     bool duplicate_wide_sample_rejected = false;
     try {
-        operations::capabilities().find("statistics.pca")->handler(access, wide);
+        operations::capabilities().find("statistics.analysis.pca")->handler(access, wide);
     } catch (const std::invalid_argument &error) {
         duplicate_wide_sample_rejected = std::string(error.what()).find("row 2") != std::string::npos &&
                                          std::string(error.what()).find("duplicates sample ID") != std::string::npos;
@@ -339,15 +339,15 @@ void test_missing_value_imputation() {
     parameters["variable_id_column"] = "feature";
     parameters["value_column"] = "intensity";
     parameters["missing_value_imputation"] = "mean";
-    const auto response = operations::capabilities().find("statistics.pca")->handler(access, parameters);
+    const auto response = operations::capabilities().find("statistics.analysis.pca")->handler(access, parameters);
     require(response.at("samples") == 3, "mean imputation changed the sample count");
-    require(access.emitted.at("pcaScoresTable").size() == 3,
+    require(access.emitted.at("pca_scores_result").size() == 3,
             "mean imputation did not complete the matrix for PCA");
 
     parameters["missing_value_imputation"] = "error";
     bool missing_rejected = false;
     try {
-        operations::capabilities().find("statistics.pca")->handler(access, parameters);
+        operations::capabilities().find("statistics.analysis.pca")->handler(access, parameters);
     } catch (const std::invalid_argument &error) {
         missing_rejected = std::string(error.what()).find("missing for sample s2") != std::string::npos;
     }

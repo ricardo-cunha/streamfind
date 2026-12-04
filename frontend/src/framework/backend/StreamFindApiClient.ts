@@ -34,7 +34,6 @@ export type FileSystemEntry = {
 };
 export type ResultRecord = {
   result_id: string;
-  result_name?: string;
   contract_id: string;
   representation: 'json' | 'table' | string;
   payload?: JsonValue | null;
@@ -42,7 +41,9 @@ export type ResultRecord = {
   columns?: Array<{ name: string; type: string }>;
   producer_operation: string;
   producer_instance: string;
+  run_id?: string;
   workflow_revision: number;
+  provenance?: { lineage_inputs?: Array<{ result_id: string; source_port: string; target_port: string }> };
   status: string;
   created_at?: string;
 };
@@ -279,7 +280,7 @@ export class StreamFindApiClient {
     return result.dependencies || [];
   }
 
-  async installDependencies(dependencyIds: string[], allowNetwork = false): Promise<DependencyInstallResult[]> {
+  async install_dependencies(dependencyIds: string[], allowNetwork = false): Promise<DependencyInstallResult[]> {
     const response = await fetch(`${this.baseUrl}/dependencies/install`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -347,7 +348,7 @@ export class StreamFindApiClient {
     return result;
   }
 
-  async setSchedulerSettings(
+  async set_scheduler_settings(
     sessionId: string,
     configuration: SchedulerSettingsSnapshot,
   ): Promise<SchedulerSettingsSnapshot> {
@@ -382,7 +383,7 @@ export class StreamFindApiClient {
     }
   }
 
-  async runOperation(
+  async run_operation(
     sessionId: string,
     operationId: string,
     parameters: Record<string, unknown>,
@@ -618,7 +619,7 @@ export class StreamFindApiClient {
     return result.workflows || [];
   }
 
-  async validateWorkflow(sessionId: string, workflow: WorkflowDefinition): Promise<WorkflowDefinitionResponse> {
+  async validate_workflow(sessionId: string, workflow: WorkflowDefinition): Promise<WorkflowDefinitionResponse> {
     const response = await fetch(`${this.baseUrl}/projects/${encodeURIComponent(sessionId)}/workflow/validate`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -639,7 +640,7 @@ export class StreamFindApiClient {
     return result;
   }
 
-  async runWorkflow(sessionId: string, executionMode: 'detailed' | 'pipeline' = 'detailed'): Promise<WorkflowStateResponse> {
+  async run_workflow(sessionId: string, executionMode: 'detailed' | 'pipeline' = 'detailed'): Promise<WorkflowStateResponse> {
     return this.workflowAction<WorkflowStateResponse>(sessionId, 'run', { execution_mode: executionMode });
   }
 

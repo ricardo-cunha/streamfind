@@ -280,8 +280,8 @@ function makeSpec(parsed: ReturnType<typeof parseLog>, payload: DebugPayload): V
     });
   return {
     schema: 'streamfind.visualization/v1',
-    visualization_id: 'mass_spec.find_features_debug',
-    semantic_type: 'mass_spec.find_features_debug',
+    visualization_id: 'mass_spec.nta.find_features_debug',
+    semantic_type: 'mass_spec.nta.find_features_debug',
     title: 'Find features diagnostics',
     data_mode: 'inline',
     renderer: { engine: 'plotly', renderer_id: 'core.plotly', spec_version: '1' },
@@ -311,8 +311,8 @@ function makeSpec(parsed: ReturnType<typeof parseLog>, payload: DebugPayload): V
     },
     provenance: {
       source_result_ids: ['find-features-debug'],
-      producer_operation_id: 'mass_spec.find_features',
-      producer_node_id: 'mass_spec.find_features',
+      producer_operation_id: 'mass_spec.nta.find_features',
+      producer_node_id: 'mass_spec.nta.find_features',
     },
     fallback: { description: `Feature debug data for ${payload.analysis || 'the selected analysis'} is unavailable.` },
   };

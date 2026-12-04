@@ -48,12 +48,12 @@ std::vector<std::string> string_array_parameter(const Json &parameters, const ch
 
 const Json &required_table_input(const Json &parameters) {
     const auto inputs = parameters.find("_inputs");
-    if (inputs == parameters.end() || !inputs->is_object() || !inputs->contains("tableInput"))
-        throw std::invalid_argument("sensor normalization requires a tableInput connection");
-    const auto &input = inputs->at("tableInput");
+    if (inputs == parameters.end() || !inputs->is_object() || !inputs->contains("table_input"))
+        throw std::invalid_argument("sensor normalization requires a table_input connection");
+    const auto &input = inputs->at("table_input");
     if (!input.is_object() || !input.contains("result_ref") ||
         !input.at("result_ref").is_string() || input.at("result_ref").get<std::string>().empty())
-        throw std::invalid_argument("tableInput must identify a persisted table");
+        throw std::invalid_argument("table_input must identify a persisted table");
     return input;
 }
 
@@ -222,7 +222,7 @@ nlohmann::json normalize_sensor_table(sdk::PluginProjectAccess &access,
     auto flush = [&]() {
         if (output.row_count() == 0) return;
         rows_emitted += output.row_count();
-        output.emit(access, "sensorTimeseriesTable");
+        output.emit(access, "sensor_timeseries_result");
         output = make_output_batch();
     };
 

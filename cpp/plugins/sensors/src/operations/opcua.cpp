@@ -176,11 +176,11 @@ std::string node_class_name(UA_NodeClass node_class) {
     switch (node_class) {
     case UA_NODECLASS_OBJECT: return "Object";
     case UA_NODECLASS_VARIABLE: return "Variable";
-    case UA_NODECLASS_METHOD: return "Method";
+    case UA_NODECLASS_METHOD: return "method";
     case UA_NODECLASS_OBJECTTYPE: return "ObjectType";
     case UA_NODECLASS_VARIABLETYPE: return "VariableType";
     case UA_NODECLASS_REFERENCETYPE: return "ReferenceType";
-    case UA_NODECLASS_DATATYPE: return "DataType";
+    case UA_NODECLASS_DATATYPE: return "data_type";
     case UA_NODECLASS_VIEW: return "View";
     default: return "Unspecified";
     }
@@ -453,7 +453,7 @@ Json explore_opcua_server(sdk::PluginProjectAccess &access, const Json &paramete
     auto result = Json{{"endpoint", options.endpoint},
                        {"endpoint_reachable", true},
                        {"session_created", true},
-                       {"detail_operation", "sensors.inspect_opcua_node"},
+                       {"detail_operation", "sensors.base.inspect_opcua_node"},
                        {"available_endpoints", std::move(endpoint_urls)},
                        {"namespaces", namespace_array(holder.client)},
                        {"node_tree", browse_node(holder.client,
@@ -573,7 +573,7 @@ Json collect_opcua_data(sdk::PluginProjectAccess &access, const Json &parameters
         access.report_progress(static_cast<double>(completed) / static_cast<double>(nodes->size()),
                                "Classified OPC UA node " + name);
     }
-    output.emit(access, "opcuaDataTable");
+    output.emit(access, "opcua_data_result");
     return Json{{"endpoint", options.endpoint}, {"nodes_requested", nodes->size()},
                 {"rows_emitted", output.row_count()}};
 }
@@ -774,7 +774,7 @@ Json capture_opcua_timeseries(sdk::PluginProjectAccess &access, const Json &para
     auto flush = [&]() {
         if (output.row_count() == 0) return;
         rows_emitted += output.row_count();
-        output.emit(access, "sensorTimeseriesTable");
+        output.emit(access, "sensor_timeseries_result");
         output = make_capture_batch();
         buffered_bytes = 0;
     };

@@ -4,14 +4,17 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 sfstat:statistics
-    a sf:Plugin ;
+    a sf:plugin ;
+    sf:from_plugin sfstat:statistics ;
+    sf:asset_id "statistics.statistics" ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Statistics" ;
     skos:definition "Native multivariate and differential statistical analysis of tabular sample-by-variable data." .
 
-sfstat:analysisModule
-    a sf:PluginModule ;
-    sf:availableInPlugin sfstat:statistics ;
+sfstat:analysis
+    a sf:plugin_module ;
+    sf:asset_id "statistics.analysis" ;
+    sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Statistical analysis" ;
     skos:definition "PCA, partial least squares, and two-group intensity fold-change analysis." .

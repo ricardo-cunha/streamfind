@@ -58,7 +58,6 @@ private:
         Json navigation_columns = Json::array();
         std::string contract_id;
         std::string output_port;
-        std::string result_name;
         bool written_by_service{false};
     };
 

@@ -1,7 +1,7 @@
 # Annotate Components: Data-Driven Isotopes and Modifications
 
 **Owner:** `cpp/plugins/mass_spec`
-**Operation:** `mass_spec.annotate_components`
+**Operation:** `mass_spec.nta.annotate_components`
 **Scope:** replace hardcoded isotope, adduct, and neutral-loss definitions with
 validated, user-selectable modification rules while preserving the current
 annotation graph, scoring, and artifact contracts.
@@ -627,7 +627,7 @@ memory growth for the default workflows.
 ### Phase 3 — Operation and semantic contract
 
 - [x] Add the `annotation_modifications` parameter and update
-      `annotateComponents` in `operations.ttl`.
+      `annotate_components` in `operations.ttl`.
 - [x] Document default-versus-empty behavior, expression grammar, polarity,
       charge, dimer semantics, and formula validation.
 - [x] Tighten `isotope_elements` validation and document IsoSpec++ resolution.
@@ -660,7 +660,7 @@ memory growth for the default workflows.
       categories, polarity/dimer defaults, and Merck envelope behavior.
 - [x] Build the mass-spec plugin and catalogue with the repository's MinGW
       UCRT64/Ninja toolchain.
-- [x] Run `mass_spec.annotate_components` against disposable copies derived
+- [x] Run `mass_spec.nta.annotate_components` against disposable copies derived
       from:
       - `tmp/projects/metfrag_verify.duckdb`;
       - `tmp/projects/merck_workflow.duckdb`.

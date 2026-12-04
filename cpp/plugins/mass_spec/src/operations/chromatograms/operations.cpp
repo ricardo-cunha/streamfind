@@ -90,7 +90,7 @@ namespace streamfind::mass_spec::chromatograms
             PointGroups groups;
             std::map<std::string, std::size_t> analysis_indices;
             std::size_t next_analysis_index = 0;
-            access.read_typed_batches(base::utils::input_table(parameters, "chromatogramsTable"), point_columns, [&](const sdk::PluginProjectAccess::BatchView &batch) {
+            access.read_typed_batches(base::utils::input_table(parameters, "chromatograms_result"), point_columns, [&](const sdk::PluginProjectAccess::BatchView &batch) {
                 const auto analysis_col = batch.column_index("analysis");
                 const auto index_col = batch.column_index("index");
                 const auto intensity_col = batch.column_index("intensity");
@@ -122,7 +122,7 @@ namespace streamfind::mass_spec::chromatograms
             PeakInputs result;
             std::map<std::string, std::size_t> analysis_indices;
             std::size_t next_analysis_index = 0;
-            access.read_typed_batches(base::utils::input_table(parameters, "chromatogramsTable"), point_columns, [&](const sdk::PluginProjectAccess::BatchView &batch) {
+            access.read_typed_batches(base::utils::input_table(parameters, "chromatograms_result"), point_columns, [&](const sdk::PluginProjectAccess::BatchView &batch) {
                     const auto analysis_col = batch.column_index("analysis");
                     const auto index_col = batch.column_index("index");
                     const auto id_col = batch.column_index("chromatogram_id");
@@ -188,7 +188,7 @@ namespace streamfind::mass_spec::chromatograms
             std::map<std::string, std::size_t> analysis_indices;
             std::map<PointKey, std::size_t> offsets;
             std::size_t next_analysis_index = 0;
-            access.read_typed_batches(base::utils::input_table(parameters, "chromatogramsTable"), point_columns, [&](const sdk::PluginProjectAccess::BatchView &batch) {
+            access.read_typed_batches(base::utils::input_table(parameters, "chromatograms_result"), point_columns, [&](const sdk::PluginProjectAccess::BatchView &batch) {
                 const auto analysis_col = batch.column_index("analysis");
                 const auto index_col = batch.column_index("index");
                 for (std::uint64_t row = 0; row < batch.row_count(); ++row)
@@ -218,7 +218,7 @@ namespace streamfind::mass_spec::chromatograms
                     output.append_row(batch, row, overrides);
                 }
             });
-            output.emit(access, "chromatogramsTable");
+            output.emit(access, "chromatograms_result");
         }
 
         Json point_row(const Json &source)
@@ -233,9 +233,9 @@ namespace streamfind::mass_spec::chromatograms
         Json load_headers(const Json &parameters, sdk::PluginProjectAccess &access)
         {
             const auto analysis_rows = base::utils::read_control_rows(
-                access, parameters, "analysesTable", {"analysis", "file_path", "analysis_index"}, "analysis");
+                access, parameters, "analyses_result", {"analysis", "file_path", "analysis_index"}, "analysis");
             const auto header_rows = base::utils::read_control_rows(
-                access, parameters, "chromatogramsHeadersTable", utils::header_columns(), "analysis");
+                access, parameters, "chromatograms_headers_result", utils::header_columns(), "analysis");
             const auto header_map = utils::make_header_map(header_rows);
             std::map<std::string, std::vector<Json>> headers_by_analysis;
             for (const auto &header : header_rows)
@@ -329,7 +329,7 @@ namespace streamfind::mass_spec::chromatograms
                     }
                 }
             }
-            points.emit(access, "chromatogramsTable");
+            points.emit(access, "chromatograms_result");
             return Json{{"status", "finished"}, {"chromatograms", selected_chromatograms}};
         }
 
@@ -379,7 +379,7 @@ namespace streamfind::mass_spec::chromatograms
         auto output = point_builder();
         std::map<std::string, std::size_t> analysis_indices;
         std::size_t next_analysis_index = 0;
-        access.read_typed_batches(base::utils::input_table(parameters, "chromatogramsTable"), point_columns, [&](const sdk::PluginProjectAccess::BatchView &batch) {
+        access.read_typed_batches(base::utils::input_table(parameters, "chromatograms_result"), point_columns, [&](const sdk::PluginProjectAccess::BatchView &batch) {
                 const auto analysis_col = batch.column_index("analysis");
                 const auto rt_col = batch.column_index("rt");
                 for (std::uint64_t row = 0; row < batch.row_count(); ++row)
@@ -394,7 +394,7 @@ namespace streamfind::mass_spec::chromatograms
                     if (keep) output.append_row(batch, row);
                 }
             });
-        output.emit(access, "chromatogramsTable");
+        output.emit(access, "chromatograms_result");
         return Json{{"status", "finished"}};
     }
 
@@ -546,13 +546,13 @@ namespace streamfind::mass_spec::chromatograms
             }
         }
         const auto peak_count = output.row_count();
-        output.emit(access, "chromatogramPeaksTable");
+        output.emit(access, "chromatogram_peaks_result");
         return Json{{"status", "finished"}, {"peaks", peak_count}};
     }
 
     Json get_chromatograms(sdk::PluginProjectAccess &access, const Json &parameters)
     {
-        const auto table = base::utils::input_table(parameters, "chromatogramsTable");
+        const auto table = base::utils::input_table(parameters, "chromatograms_result");
         const auto indices = parameters.value("indices", Json::array());
         std::map<std::string, std::size_t> analysis_indices;
         std::size_t next_analysis_index = 0;
@@ -578,13 +578,13 @@ namespace streamfind::mass_spec::chromatograms
                 output.append_row(batch, row);
                 if (output.row_count() >= 1024) {
                     emitted += static_cast<std::size_t>(output.row_count());
-                    output.emit(access, "chromatogramsTable");
+                    output.emit(access, "chromatograms_result");
                     output.clear();
                 }
             }
             if (output.row_count() != 0) {
                 emitted += static_cast<std::size_t>(output.row_count());
-                output.emit(access, "chromatogramsTable");
+                output.emit(access, "chromatograms_result");
             }
         });
         return {{"status", "finished"}, {"rows", emitted}};
@@ -592,7 +592,7 @@ namespace streamfind::mass_spec::chromatograms
 
     Json get_chromatogram_peaks(sdk::PluginProjectAccess &access, const Json &parameters)
     {
-        const auto table = base::utils::input_table(parameters, "chromatogramPeaksTable");
+        const auto table = base::utils::input_table(parameters, "chromatogram_peaks_result");
         const auto indices = parameters.value("indices", Json::array());
         std::map<std::string, std::size_t> analysis_indices;
         std::size_t next_analysis_index = 0;
@@ -618,13 +618,13 @@ namespace streamfind::mass_spec::chromatograms
                 output.append_row(batch, row);
                 if (output.row_count() >= 1024) {
                     emitted += static_cast<std::size_t>(output.row_count());
-                    output.emit(access, "chromatogramPeaksTable");
+                    output.emit(access, "chromatogram_peaks_result");
                     output.clear();
                 }
             }
             if (output.row_count() != 0) {
                 emitted += static_cast<std::size_t>(output.row_count());
-                output.emit(access, "chromatogramPeaksTable");
+                output.emit(access, "chromatogram_peaks_result");
             }
         });
         return {{"status", "finished"}, {"rows", emitted}};

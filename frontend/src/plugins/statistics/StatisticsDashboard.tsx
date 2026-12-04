@@ -27,13 +27,13 @@ import './StatisticsDashboard.css';
 const PLOT_ROW_LIMIT = 5000;
 
 const STATISTICS_PLOT_COLUMNS: Record<string, string[]> = {
-  pcaScoresTable: ['sample_id', 'component', 'score', 'group_label'],
-  pcaLoadingsTable: ['variable_id', 'component', 'loading'],
-  pcaVarianceTable: ['component', 'explained_variance_ratio'],
-  plsScoresTable: ['sample_id', 'component', 'x_score', 'y_score', 'group_label'],
-  plsLoadingsTable: ['block', 'item_id', 'component', 'loading'],
-  plsCoefficientsTable: ['response_id', 'predictor_id', 'coefficient'],
-  plsPredictionsTable: [
+  pca_scores_table: ['sample_id', 'component', 'score', 'group_label'],
+  pca_loadings_table: ['variable_id', 'component', 'loading'],
+  pca_variance_table: ['component', 'explained_variance_ratio'],
+  pls_scores_table: ['sample_id', 'component', 'x_score', 'y_score', 'group_label'],
+  pls_loadings_table: ['block', 'item_id', 'component', 'loading'],
+  pls_coefficients_table: ['response_id', 'predictor_id', 'coefficient'],
+  pls_predictions_table: [
     'sample_id',
     'observed_value',
     'predicted_value',
@@ -41,14 +41,14 @@ const STATISTICS_PLOT_COLUMNS: Record<string, string[]> = {
     'predicted_label',
     'observed_label',
   ],
-  foldChangeTable: ['variable_id', 'log2_fold_change', 'p_value', 'significant'],
+  fold_change_table: ['variable_id', 'log2_fold_change', 'p_value', 'significant'],
 };
 
 function requiredPlotTables(resultContract: string): string[] {
-  if (resultContract === 'pcaDiagnostics') return ['pcaScoresTable', 'pcaLoadingsTable', 'pcaVarianceTable'];
-  if (resultContract === 'plsDiagnostics')
-    return ['plsScoresTable', 'plsPredictionsTable', 'plsLoadingsTable', 'plsCoefficientsTable'];
-  if (resultContract === 'foldChangeDiagnostics') return ['foldChangeTable'];
+  if (resultContract === 'pca_diagnostics') return ['pca_scores_table', 'pca_loadings_table', 'pca_variance_table'];
+  if (resultContract === 'pls_diagnostics')
+    return ['pls_scores_table', 'pls_predictions_table', 'pls_loadings_table', 'pls_coefficients_table'];
+  if (resultContract === 'fold_change_diagnostics') return ['fold_change_table'];
   return [...STATISTICS_TABLE_CONTRACTS];
 }
 

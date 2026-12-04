@@ -2,16 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://streamfind.dev/schema/workflow-definition.schema.json",
   "title": "streamfind portable workflow definition",
-  "description": "A reusable, versioned workflow graph. Runtime execution records, published result inventory, and physical result locations are intentionally excluded.",
+  "description": "A reusable, versioned workflow graph with all workflow identity, version, and descriptive fields contained in metadata, followed by operations and connections. Runtime execution records, published result inventory, and physical result locations are intentionally excluded.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "workflow_id", "version", "metadata", "operations", "connections"],
+  "required": ["metadata", "operations", "connections"],
   "properties": {
-    "schema_version": { "const": 2 },
-    "workflow_id": { "type": "string", "minLength": 1 },
-    "name": { "type": "string" },
-    "version": { "type": "integer", "minimum": 1 },
-    "plugin": { "type": "string", "minLength": 1 },
     "metadata": { "$ref": "#/$defs/metadata" },
     "operations": {
       "type": "array",
@@ -26,11 +21,15 @@
     "metadata": {
       "type": "object",
       "additionalProperties": true,
-      "description": "Descriptive metadata for the workflow, including its name and purpose. It does not change operation execution or result provenance. Definition concurrency is tracked by definition_revision.",
-      "required": ["name", "description"],
+      "description": "Workflow identity, schema and revision fields, plus descriptive metadata. Definition concurrency is tracked by definition_revision.",
+      "required": ["name", "description", "schema_version", "workflow_id", "version", "definition_revision"],
       "properties": {
         "name": { "type": "string", "minLength": 1 },
-        "description": { "type": "string", "minLength": 1 }
+        "description": { "type": "string", "minLength": 1 },
+        "schema_version": { "const": 3 },
+        "workflow_id": { "type": "string", "minLength": 1 },
+        "version": { "type": "integer", "minimum": 1 },
+        "definition_revision": { "type": "integer", "minimum": 1 }
       }
     },
     "operation": {
@@ -38,7 +37,7 @@
       "additionalProperties": false,
       "required": ["id", "operation", "parameters"],
       "properties": {
-        "id": { "type": "integer", "minimum": 0 },
+        "id": { "type": "integer", "minimum": 1 },
         "operation": { "type": "string", "minLength": 1 },
         "parameters": { "type": "object" },
         "inputs": {
@@ -50,7 +49,7 @@
           "type": "object",
           "description": "Optional canvas-only presentation metadata. Omit it for API/MCP-created workflows.",
           "additionalProperties": false,
-          "required": ["x", "y"],
+          "dependentRequired": { "x": ["y"], "y": ["x"] },
           "properties": {
             "x": { "type": "number" },
             "y": { "type": "number" }
@@ -63,9 +62,9 @@
       "additionalProperties": false,
       "required": ["source_operation", "source_port", "target_operation", "target_port"],
       "properties": {
-        "source_operation": { "type": "integer", "minimum": 0 },
+        "source_operation": { "type": "integer", "minimum": 1 },
         "source_port": { "type": "string", "minLength": 1 },
-        "target_operation": { "type": "integer", "minimum": 0 },
+        "target_operation": { "type": "integer", "minimum": 1 },
         "target_port": { "type": "string", "minLength": 1 }
       }
     }

@@ -88,7 +88,7 @@ This is the historical checklist for the completed [implementation plan](reader_
   `mix1.d`. Unavailable timestamps still persist as null. ChemStation UV-only
   input falls back to the first `Method started` time in its UTF-16 `RUN.LOG`
   when the MS header is absent. Summary vectors for polarity, mode, level, and
-  configuration are still absent from `analysesTable`.
+  configuration are still absent from `analyses_table`.
 - [x] Persist each reader's declared analysis type rather than forcing `MS`.
   `karl.txt` passed the public workflow after project reopen with type
   `chromatogram`, zero spectra, 90 chromatogram headers, and 45,862 points;
@@ -525,7 +525,7 @@ This is the historical checklist for the completed [implementation plan](reader_
   cases, not exhaustive fuzzing of every integer-overflow path.
 - [x] Audit native processing level and calibration provenance for the checked
   readers. Where provenance is available it is returned by the read operation;
-  it is not persisted in `analysesTable`, as documented in the contract.
+  it is not persisted in `analyses_table`, as documented in the contract.
 
 ## Open data requirements transferred to the follow-up plan
 

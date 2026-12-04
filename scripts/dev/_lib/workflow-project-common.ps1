@@ -79,12 +79,7 @@ function New-StreamfindWorkflowProject {
 
         $current = Invoke-McpTool $process $script:workflowProjectRequestId 'get_workflow' @{ project_path = $container }
         $script:workflowProjectRequestId++
-        $definitionRevision = [int]$current.definition_revision
-        if ($Workflow.PSObject.Properties.Name -contains 'definition_revision') {
-            $Workflow.definition_revision = $definitionRevision
-        } else {
-            $Workflow | Add-Member -MemberType NoteProperty -Name definition_revision -Value $definitionRevision
-        }
+        $Workflow.metadata.definition_revision = [int]$current.metadata.definition_revision
         $validation = Invoke-McpTool $process $script:workflowProjectRequestId 'validate_workflow' @{
             project_path = $container
             workflow = $Workflow

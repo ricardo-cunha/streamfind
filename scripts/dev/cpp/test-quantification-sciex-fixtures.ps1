@@ -253,17 +253,24 @@ try {
         Initialize-Mcp $process | Out-Null
         Invoke-McpTool $process $script:requestId 'create' @{ project_path = $database; plugin = 'mass_spec' } | Out-Null
         $script:requestId++
-        $workflowRevision = (Invoke-McpTool $process $script:requestId 'get_workflow' @{ project_path = $database }).definition_revision
+        $workflowRevision = (Invoke-McpTool $process $script:requestId 'get_workflow' @{ project_path = $database }).metadata.definition_revision
         $script:requestId++
 
         $readWorkflow = @{
-            schema_version = 2
+            metadata = @{
+                name = 'Test quantification sciex fixtures'
+                description = 'Run the StreamFind development workflow for test quantification sciex fixtures.'
+                schema_version = 3
+                workflow_id = 'test-quantification-sciex-fixtures'
+                version = 1
+                definition_revision = 1
+            }
             operations = @(
-                @{ id = 1; operation = 'mass_spec.read_mass_spec_files'; parameters = @{ source_paths = @($sourcePath) }; inputs = @{}; position = @{} }
+                @{ id = 1; operation = 'mass_spec.base.read_mass_spec_files'; parameters = @{ source_paths = @($sourcePath) }; inputs = @{}; position = @{} }
             )
             connections = @()
         }
-        $readWorkflow.definition_revision = [int]$workflowRevision
+        $readWorkflow.metadata.definition_revision = [int]$workflowRevision
         Invoke-McpTool $process $script:requestId 'set_workflow' @{ project_path = $database; workflow = $readWorkflow } | Out-Null
         $script:requestId++
         $validation = Invoke-McpTool $process $script:requestId 'validate_workflow' @{ project_path = $database; workflow = $readWorkflow }
@@ -273,12 +280,12 @@ try {
         $script:requestId++
         Wait-Workflow $process $database $readWorkflow
 
-        $analyses = Invoke-ResultRows $process $database 1 @('analysis') 'analysesTable'
+        $analyses = Invoke-ResultRows $process $database 1 @('analysis') 'analyses_result'
         if ($analyses.Count -eq 0) { throw "SCIEX reader produced no analyses for $sourcePath" }
         $analysisNames = @($analyses | ForEach-Object { [string]$_.analysis } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)
-        if ($analysisNames.Count -eq 0) { throw "SCIEX analysesTable contained no analysis names for $sourcePath" }
+        if ($analysisNames.Count -eq 0) { throw "SCIEX analyses_result contained no analysis names for $sourcePath" }
 
-        $headerRows = Invoke-ResultRows $process $database 1 @('analysis', 'index', 'chromatogram_id', 'polarity', 'precursor_mz', 'product_mz', 'signal_type', 'chromatogram_type', 'detector', 'wavelength_nm') 'chromatogramsHeadersTable'
+        $headerRows = Invoke-ResultRows $process $database 1 @('analysis', 'index', 'chromatogram_id', 'polarity', 'precursor_mz', 'product_mz', 'signal_type', 'chromatogram_type', 'detector', 'wavelength_nm') 'chromatograms_headers_result'
         $usableHeaders = @($headerRows | Where-Object {
                 ([string]$_.signal_type -eq 'MS' -and [double]$_.precursor_mz -gt 0 -and [double]$_.product_mz -gt 0) -or
                 ([string]$_.signal_type -eq 'UV' -and [double]$_.wavelength_nm -gt 0)
@@ -300,16 +307,13 @@ try {
                 internal_standard_id = 'fixture_internal_standard'
                 response_metric = 'area'
                 normalization = 'internal_standard'
-                concentration_unit = 'unit'
                 regression_model = 'linear'
                 weighting = 'none'
                 intercept_mode = 'free'
-                quantifier_signal_type = 'MS'
                 quantifier_chromatogram_type = 'MRM'
                 quantifier_polarity = 1
                 quantifier_precursor_mz = 300.0
                 quantifier_product_mz = 200.0
-                quantifier_detector = 'SCIEX'
                 enabled = $true
             }
         Add-TransitionFields $analyteMethod $analyteHeader 'quantifier'
@@ -323,12 +327,10 @@ try {
                 regression_model = 'linear'
                 weighting = 'none'
                 intercept_mode = 'free'
-                quantifier_signal_type = 'MS'
                 quantifier_chromatogram_type = 'MRM'
                 quantifier_polarity = 1
                 quantifier_precursor_mz = 301.0
                 quantifier_product_mz = 201.0
-                quantifier_detector = 'SCIEX'
                 enabled = $true
             }
         Add-TransitionFields $internalStandardMethod $internalStandardHeader 'quantifier'
@@ -337,27 +339,33 @@ try {
             -AnalyteId 'fixture_analyte' -InternalStandardId 'fixture_internal_standard'
 
         $workflow = @{
-            schema_version = 2
+            metadata = @{
+                name = 'Test quantification sciex fixtures'
+                description = 'Run the StreamFind development workflow for test quantification sciex fixtures.'
+                schema_version = 3
+                workflow_id = 'test-quantification-sciex-fixtures'
+                version = 1
+                definition_revision = 1
+            }
             operations = @(
-                @{ id = 1; operation = 'mass_spec.read_mass_spec_files'; parameters = @{ source_paths = @($sourcePath) }; inputs = @{}; position = @{} },
-                @{ id = 2; operation = 'mass_spec.load_chromatograms'; parameters = @{ analysis_names = @(); chromatogram_id_regex = $chromatogramPatterns; invert = $false; ignore_case = $false }; inputs = @{}; position = @{} },
-                @{ id = 3; operation = 'mass_spec.find_chromatogram_peaks'; parameters = @{ analysis_names = @(); indices = @(); min_snr = 0.0; min_peak_height = 0.0; peak_trace_padding_seconds = 5.0 }; inputs = @{}; position = @{} },
-                @{ id = 4; operation = 'mass_spec.set_quantification_plan'; parameters = @{ quantification_method = $method; quant_sample_assignments = $assignments }; inputs = @{}; position = @{} },
-                @{ id = 5; operation = 'mass_spec.quantify'; parameters = @{ minimum_calibration_points = 3; require_qualifier = $false; qc_max_relative_error = 20.0 }; inputs = @{}; position = @{} }
+                @{ id = 1; operation = 'mass_spec.base.read_mass_spec_files'; parameters = @{ source_paths = @($sourcePath) }; inputs = @{}; position = @{} },
+                @{ id = 2; operation = 'mass_spec.chromatograms.load_chromatograms'; parameters = @{ analysis_names = @(); chromatogram_id_regex = $chromatogramPatterns; invert = $false; ignore_case = $false }; inputs = @{}; position = @{} },
+                @{ id = 3; operation = 'mass_spec.chromatograms.find_chromatogram_peaks'; parameters = @{ analysis_names = @(); indices = @(); min_snr = 0.0; min_peak_height = 0.0; peak_trace_padding_seconds = 5.0 }; inputs = @{}; position = @{} },
+                @{ id = 4; operation = 'mass_spec.chromatograms.set_mrm_quantification_method'; parameters = @{ mrm_quantification_method = $method }; inputs = @{}; position = @{} },
+                @{ id = 5; operation = 'mass_spec.chromatograms.mrm_calibration_and_quantification'; parameters = @{ quant_sample_assignments = $assignments; minimum_calibration_points = 3; require_qualifier = $false; qc_max_relative_error = 20.0 }; inputs = @{}; position = @{} }
             )
             connections = @(
-                @{ source_operation = 1; source_port = 'analysesTable'; target_operation = 2; target_port = 'analysesTable' },
-                @{ source_operation = 1; source_port = 'chromatogramsHeadersTable'; target_operation = 2; target_port = 'chromatogramsHeadersTable' },
-                @{ source_operation = 2; source_port = 'chromatogramsTable'; target_operation = 3; target_port = 'chromatogramsTable' },
-                @{ source_operation = 1; source_port = 'analysesTable'; target_operation = 4; target_port = 'analysesTable' },
-                @{ source_operation = 4; source_port = 'quantificationMethodTable'; target_operation = 5; target_port = 'quantificationMethodTable' },
-                @{ source_operation = 4; source_port = 'quantificationAnalysesTable'; target_operation = 5; target_port = 'quantificationAnalysesTable' },
-                @{ source_operation = 3; source_port = 'chromatogramPeaksTable'; target_operation = 5; target_port = 'chromatogramPeaksTable' }
+                @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 2; target_port = 'analyses_result' },
+                @{ source_operation = 1; source_port = 'chromatograms_headers_result'; target_operation = 2; target_port = 'chromatograms_headers_result' },
+                @{ source_operation = 2; source_port = 'chromatograms_result'; target_operation = 3; target_port = 'chromatograms_result' },
+                @{ source_operation = 4; source_port = 'mrm_quantification_method_result'; target_operation = 5; target_port = 'mrm_quantification_method_result' },
+                @{ source_operation = 3; source_port = 'chromatogram_peaks_result'; target_operation = 5; target_port = 'chromatogram_peaks_result' },
+                @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 5; target_port = 'analyses_result' }
             )
         }
-        $workflowRevision = (Invoke-McpTool $process $script:requestId 'get_workflow' @{ project_path = $database }).definition_revision
+        $workflowRevision = (Invoke-McpTool $process $script:requestId 'get_workflow' @{ project_path = $database }).metadata.definition_revision
         $script:requestId++
-        $workflow.definition_revision = [int]$workflowRevision
+        $workflow.metadata.definition_revision = [int]$workflowRevision
         Invoke-McpTool $process $script:requestId 'set_workflow' @{ project_path = $database; workflow = $workflow } | Out-Null
         $script:requestId++
         $validation = Invoke-McpTool $process $script:requestId 'validate_workflow' @{ project_path = $database; workflow = $workflow }
@@ -367,14 +375,14 @@ try {
         $script:requestId++
         Wait-Workflow $process $database $workflow
 
-        $methodRows = Invoke-ResultRows $process $database 4 @('target_id', 'role', 'internal_standard_id', 'quantifier_precursor_mz', 'quantifier_product_mz') 'quantificationMethodTable'
-        $assignmentRows = Invoke-ResultRows $process $database 4 @('analysis', 'target_id', 'sample_type') 'quantificationAnalysesTable'
+        $methodRows = Invoke-ResultRows $process $database 4 @('target_id', 'role', 'internal_standard_id', 'quantifier_precursor_mz', 'quantifier_product_mz') 'mrm_quantification_method_result'
+        $assignmentRows = Invoke-ResultRows $process $database 5 @('analysis', 'target_id', 'sample_type') 'quantification_result'
         $responseRows = Invoke-ResultRows $process $database 5 @(
             'analysis', 'target_id', 'response', 'response_ratio', 'status', 'qualifier_status',
             'quantifier_chromatogram_id', 'qualifier_chromatogram_id', 'qualifier_chromatogram_index',
             'qualifier_peak_id', 'qualifier_peak_rt', 'qualifier_peak_area', 'qualifier_peak_height',
             'qualifier_rt_error', 'qualifier_candidate_count'
-        ) 'quantificationTable'
+        ) 'quantification_result'
         if ($methodRows.Count -ne 2) { throw "Expected two horizontal method rows for $sourcePath, found $($methodRows.Count)" }
         if ($assignmentRows.Count -ne ($analysisNames.Count * 2)) {
             throw "Expected $($analysisNames.Count * 2) assignment rows for $sourcePath, found $($assignmentRows.Count)"

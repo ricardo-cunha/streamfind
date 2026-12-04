@@ -126,15 +126,14 @@ export function canvasWorkflow(
     target_port: edge.targetPort,
   }));
   return {
-    schema_version: 2,
-    workflow_id: 'workflow',
-    name: 'Workflow',
-    version: revision,
-    definition_revision: definitionRevision,
     metadata: {
       name: 'Untitled workflow',
       description: 'Describe the purpose of this workflow.',
       ...metadata,
+      schema_version: 3,
+      workflow_id: 'workflow',
+      version: revision,
+      definition_revision: definitionRevision,
     },
     operations,
     connections,
@@ -194,8 +193,8 @@ function canonicalWorkflowValue(value: unknown): unknown {
 export function workflowFingerprint(workflow: WorkflowDefinition): string {
   return JSON.stringify(
     canonicalWorkflowValue({
-      schema_version: workflow.schema_version,
-      workflow_id: workflow.workflow_id || 'workflow',
+      schema_version: workflow.metadata.schema_version,
+      workflow_id: workflow.metadata.workflow_id || 'workflow',
       operations: workflow.operations,
       connections: workflow.connections,
     }),

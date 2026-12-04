@@ -152,12 +152,12 @@ double batch_numeric_value(const sdk::PluginProjectAccess::BatchView &batch,
 
 const Json &required_input(const Json &parameters) {
     const auto inputs = parameters.find("_inputs");
-    if (inputs == parameters.end() || !inputs->is_object() || !inputs->contains("tableInput"))
-        throw std::invalid_argument("statistics operation requires a tableInput AnyTable connection");
-    const auto &input = inputs->at("tableInput");
+    if (inputs == parameters.end() || !inputs->is_object() || !inputs->contains("table_input"))
+        throw std::invalid_argument("statistics operation requires a table_input generic table connection");
+    const auto &input = inputs->at("table_input");
     if (!input.is_object() || !input.contains("result_ref") || !input.at("result_ref").is_string() ||
         input.at("result_ref").get<std::string>().empty())
-        throw std::invalid_argument("statistics tableInput must identify a persisted table");
+        throw std::invalid_argument("statistics table_input must identify a persisted table");
     return input;
 }
 
@@ -381,18 +381,18 @@ Json run_pca(sdk::PluginProjectAccess &access, const Json &parameters) {
                 result.scores[sample][component], dataset.has_group[sample]
                     ? sdk::TableBatchBuilder::Cell(dataset.groups[sample])
                     : sdk::TableBatchBuilder::Cell(std::monostate{})});
-            if (score_rows.row_count() == 2048) flush_batch(access, score_rows, "pcaScoresTable");
+            if (score_rows.row_count() == 2048) flush_batch(access, score_rows, "pca_scores_result");
         }
-    flush_batch(access, score_rows, "pcaScoresTable");
+    flush_batch(access, score_rows, "pca_scores_result");
     sdk::TableBatchBuilder loading_rows({{"variable_id", STREAMFIND_PLUGIN_COLUMN_UTF8},
         {"component", STREAMFIND_PLUGIN_COLUMN_INT64}, {"loading", STREAMFIND_PLUGIN_COLUMN_FLOAT64}});
     for (std::size_t variable = 0; variable < dataset.variable_ids.size(); ++variable)
         for (std::size_t component = 0; component < components; ++component) {
             loading_rows.append_row({dataset.variable_ids[variable], static_cast<std::int64_t>(component + 1),
                                      result.loadings[variable][component]});
-            if (loading_rows.row_count() == 2048) flush_batch(access, loading_rows, "pcaLoadingsTable");
+            if (loading_rows.row_count() == 2048) flush_batch(access, loading_rows, "pca_loadings_result");
         }
-    flush_batch(access, loading_rows, "pcaLoadingsTable");
+    flush_batch(access, loading_rows, "pca_loadings_result");
     sdk::TableBatchBuilder variance_rows({{"component", STREAMFIND_PLUGIN_COLUMN_INT64},
         {"eigenvalue", STREAMFIND_PLUGIN_COLUMN_FLOAT64},
         {"explained_variance_ratio", STREAMFIND_PLUGIN_COLUMN_FLOAT64},
@@ -400,12 +400,12 @@ Json run_pca(sdk::PluginProjectAccess &access, const Json &parameters) {
     for (std::size_t component = 0; component < components; ++component)
         variance_rows.append_row({static_cast<std::int64_t>(component + 1), result.eigenvalues[component],
             result.explained_variance[component], result.cumulative_variance[component]});
-    flush_batch(access, variance_rows, "pcaVarianceTable");
+    flush_batch(access, variance_rows, "pca_variance_result");
     const Json diagnostics{{"method", "symmetric_covariance_eigendecomposition"},
                           {"samples", dataset.sample_ids.size()}, {"variables", dataset.variable_ids.size()},
                           {"components", components}, {"preprocessing", preprocessing},
                           {"total_variance", result.total_variance}};
-    access.emit_result("pcaDiagnostics", diagnostics.dump());
+    access.emit_result("pca_diagnostics", diagnostics.dump());
     access.report_progress(1.0, "PCA completed");
     return {{"samples", dataset.sample_ids.size()}, {"variables", dataset.variable_ids.size()},
             {"components", components}, {"diagnostics", diagnostics}};
@@ -457,9 +457,9 @@ Json run_pls(sdk::PluginProjectAccess &access, const Json &parameters) {
                 result.x_scores[sample][component], result.y_scores[sample][component],
                 dataset.has_group[sample] ? sdk::TableBatchBuilder::Cell(dataset.groups[sample])
                     : sdk::TableBatchBuilder::Cell(std::monostate{})});
-            if (score_rows.row_count() == 2048) flush_batch(access, score_rows, "plsScoresTable");
+            if (score_rows.row_count() == 2048) flush_batch(access, score_rows, "pls_scores_result");
         }
-    flush_batch(access, score_rows, "plsScoresTable");
+    flush_batch(access, score_rows, "pls_scores_result");
     sdk::TableBatchBuilder loading_rows({{"block", STREAMFIND_PLUGIN_COLUMN_UTF8},
         {"item_id", STREAMFIND_PLUGIN_COLUMN_UTF8}, {"component", STREAMFIND_PLUGIN_COLUMN_INT64},
         {"loading", STREAMFIND_PLUGIN_COLUMN_FLOAT64}});
@@ -467,15 +467,15 @@ Json run_pls(sdk::PluginProjectAccess &access, const Json &parameters) {
         for (std::size_t component = 0; component < computed; ++component) {
             loading_rows.append_row({std::string("x"), dataset.variable_ids[variable],
                 static_cast<std::int64_t>(component + 1), result.x_loadings[variable][component]});
-            if (loading_rows.row_count() == 2048) flush_batch(access, loading_rows, "plsLoadingsTable");
+            if (loading_rows.row_count() == 2048) flush_batch(access, loading_rows, "pls_loadings_result");
         }
     for (std::size_t response = 0; response < response_ids.size(); ++response)
         for (std::size_t component = 0; component < computed; ++component) {
             loading_rows.append_row({std::string("y"), response_ids[response],
                 static_cast<std::int64_t>(component + 1), result.y_loadings[response][component]});
-            if (loading_rows.row_count() == 2048) flush_batch(access, loading_rows, "plsLoadingsTable");
+            if (loading_rows.row_count() == 2048) flush_batch(access, loading_rows, "pls_loadings_result");
         }
-    flush_batch(access, loading_rows, "plsLoadingsTable");
+    flush_batch(access, loading_rows, "pls_loadings_result");
     sdk::TableBatchBuilder coefficient_rows({{"predictor_id", STREAMFIND_PLUGIN_COLUMN_UTF8},
         {"response_id", STREAMFIND_PLUGIN_COLUMN_UTF8}, {"coefficient", STREAMFIND_PLUGIN_COLUMN_FLOAT64},
         {"intercept", STREAMFIND_PLUGIN_COLUMN_FLOAT64}});
@@ -483,9 +483,9 @@ Json run_pls(sdk::PluginProjectAccess &access, const Json &parameters) {
         for (std::size_t response = 0; response < response_ids.size(); ++response) {
             coefficient_rows.append_row({dataset.variable_ids[variable], response_ids[response],
                 result.coefficients[variable][response], result.intercept[response]});
-            if (coefficient_rows.row_count() == 2048) flush_batch(access, coefficient_rows, "plsCoefficientsTable");
+            if (coefficient_rows.row_count() == 2048) flush_batch(access, coefficient_rows, "pls_coefficients_result");
         }
-    flush_batch(access, coefficient_rows, "plsCoefficientsTable");
+    flush_batch(access, coefficient_rows, "pls_coefficients_result");
     sdk::TableBatchBuilder prediction_rows({{"sample_id", STREAMFIND_PLUGIN_COLUMN_UTF8},
         {"response_id", STREAMFIND_PLUGIN_COLUMN_UTF8}, {"observed_value", STREAMFIND_PLUGIN_COLUMN_FLOAT64},
         {"predicted_value", STREAMFIND_PLUGIN_COLUMN_FLOAT64}, {"observed_label", STREAMFIND_PLUGIN_COLUMN_UTF8},
@@ -496,7 +496,7 @@ Json run_pls(sdk::PluginProjectAccess &access, const Json &parameters) {
                 prediction_rows.append_row({dataset.sample_ids[sample], response_ids[response],
                     dataset.response_values[sample][response], result.predictions[sample][response],
                     std::monostate{}, std::monostate{}, std::monostate{}});
-                if (prediction_rows.row_count() == 2048) flush_batch(access, prediction_rows, "plsPredictionsTable");
+                if (prediction_rows.row_count() == 2048) flush_batch(access, prediction_rows, "pls_predictions_result");
             }
     } else {
         for (std::size_t sample = 0; sample < dataset.sample_ids.size(); ++sample) {
@@ -504,17 +504,17 @@ Json run_pls(sdk::PluginProjectAccess &access, const Json &parameters) {
             const auto class_index = static_cast<std::size_t>(predicted - result.predictions[sample].begin());
             prediction_rows.append_row({dataset.sample_ids[sample], group_column,
                 std::monostate{}, std::monostate{}, dataset.groups[sample], classes[class_index], *predicted});
-            if (prediction_rows.row_count() == 2048) flush_batch(access, prediction_rows, "plsPredictionsTable");
+            if (prediction_rows.row_count() == 2048) flush_batch(access, prediction_rows, "pls_predictions_result");
         }
     }
-    flush_batch(access, prediction_rows, "plsPredictionsTable");
+    flush_batch(access, prediction_rows, "pls_predictions_result");
     const Json diagnostics{{"method", "nipals_pls2"}, {"response_mode", response_mode},
                           {"samples", dataset.sample_ids.size()}, {"predictors", dataset.variable_ids.size()},
                           {"responses", response_ids.size()}, {"components", computed},
                           {"preprocessing", preprocessing}, {"iterations", result.iterations},
                           {"converged", result.converged}, {"prediction_scope", "in_sample"},
                           {"classes", response_mode == "pls_da" ? Json(classes) : Json::array()}};
-    access.emit_result("plsDiagnostics", diagnostics.dump());
+    access.emit_result("pls_diagnostics", diagnostics.dump());
     access.report_progress(1.0, "PLS completed");
     return {{"samples", dataset.sample_ids.size()}, {"predictors", dataset.variable_ids.size()},
             {"responses", response_ids.size()}, {"components", computed}, {"diagnostics", diagnostics}};
@@ -547,16 +547,16 @@ Json run_fold_change(sdk::PluginProjectAccess &access, const Json &parameters) {
             feature.effect_size_defined ? sdk::TableBatchBuilder::Cell(feature.effect_size)
                 : sdk::TableBatchBuilder::Cell(std::monostate{}), feature.p_value,
             feature.adjusted_p_value, is_significant});
-        if (rows.row_count() == 2048) flush_batch(access, rows, "foldChangeTable");
+        if (rows.row_count() == 2048) flush_batch(access, rows, "fold_change_result");
     }
-    flush_batch(access, rows, "foldChangeTable");
+    flush_batch(access, rows, "fold_change_result");
     const auto count_a = std::count(dataset.groups.begin(), dataset.groups.end(), group_a);
     const auto count_b = std::count(dataset.groups.begin(), dataset.groups.end(), group_b);
     const Json summary{{"method", "welch_t_test_benjamini_hochberg"}, {"group_a", group_a}, {"group_b", group_b},
                        {"samples_group_a", count_a}, {"samples_group_b", count_b},
                        {"variables_tested", dataset.variable_ids.size()}, {"significant_variables", significant},
                        {"adjusted_p_value_cutoff", 0.05}, {"pseudocount", pseudocount}};
-    access.emit_result("foldChangeDiagnostics", summary.dump());
+    access.emit_result("fold_change_diagnostics", summary.dump());
     access.report_progress(1.0, "Fold-change analysis completed");
     return summary;
 }
@@ -565,9 +565,9 @@ Json run_fold_change(sdk::PluginProjectAccess &access, const Json &parameters) {
 
 const sdk::CapabilityRegistry &capabilities() {
     static const sdk::CapabilityRegistry registry{
-        {"statistics.pca", sdk::CapabilityKind::Operation, &detail::run_pca},
-        {"statistics.pls", sdk::CapabilityKind::Operation, &detail::run_pls},
-        {"statistics.fold_change", sdk::CapabilityKind::Operation, &detail::run_fold_change},
+        {"statistics.analysis.pca", sdk::CapabilityKind::Operation, &detail::run_pca},
+        {"statistics.analysis.pls", sdk::CapabilityKind::Operation, &detail::run_pls},
+        {"statistics.analysis.fold_change", sdk::CapabilityKind::Operation, &detail::run_fold_change},
     };
     return registry;
 }
