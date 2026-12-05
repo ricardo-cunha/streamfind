@@ -47,7 +47,7 @@ provide result viewers and other UI capabilities.
 | C++ developer framework and SDK | Included in Windows and Linux runtime archives | Developing and installing external C++ plugins and frontend viewers |
 
 The current native package and embedded developer framework version is
-**0.9.0**, defined in [`VERSION`](VERSION). Both Windows x64 and Linux x86_64 archives
+**0.9.1**, defined in [`VERSION`](VERSION). Both Windows x64 and Linux x86_64 archives
 include the matching runtime, `streamfind-dev`, native SDK, viewer SDK, and
 provisioning tools. See [Releases](docs/releases.md) for package contents and
 checksums.
