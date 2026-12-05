@@ -20,6 +20,11 @@ extern char **environ;
 
 namespace streamfind::sdk::detail {
 
+struct ProcessResult {
+    int exit_code{-1};
+    std::string output;
+};
+
 std::optional<std::filesystem::path> find_java() {
     const auto executable_name =
 #ifdef _WIN32
@@ -68,11 +73,6 @@ std::wstring windows_argument(const std::wstring &value) {
     result.push_back(L'\"');
     return result;
 }
-
-struct ProcessResult {
-    int exit_code{-1};
-    std::string output;
-};
 
 ProcessResult run_process(const std::filesystem::path &executable, const std::vector<std::string> &arguments) {
     std::wstring command = windows_argument(executable.wstring());
