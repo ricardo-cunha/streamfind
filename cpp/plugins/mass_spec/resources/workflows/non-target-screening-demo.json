@@ -1,7 +1,7 @@
 {
   "metadata": {
     "name": "Non-target screening demo",
-    "description": "Complete non-target screening workflow for high-resolution mass-spectrometry data, including feature processing, internal-standard handling, and suspect screening.",
+    "description": "Complete wastewater non-target screening workflow for high-resolution mass-spectrometry data, including feature processing, internal-standard handling, suspect screening, replicate-group filtering, and influent-versus-effluent fold-change analysis.",
     "schema_version": 3,
     "workflow_id": "non-target-screening-demo",
     "version": 1,
@@ -17,9 +17,10 @@
       "Matrix-suppression correction and internal-standard filtering",
       "Blank subtraction and feature filtering",
       "Suspect screening with MetFrag",
+      "Replicate-group filtering and two-group fold-change analysis",
       "Total ion chromatogram visualization"
     ],
-    "owner": "StreamFind mass spectrometry demos",
+    "owner": "streamfind mass spectrometry demos",
     "purpose": "Screen wastewater samples for features and candidate suspect compounds.",
     "sample_type": "Wastewater mass spectrometry samples",
     "use_case": "Wastewater non-target screening and suspect identification"
@@ -74,12 +75,12 @@
           "pos_influent",
           "pos_influent",
           "pos_influent",
-          "neg_o3sw_effluent",
-          "neg_o3sw_effluent",
-          "neg_o3sw_effluent",
-          "pos_o3sw_effluent",
-          "pos_o3sw_effluent",
-          "pos_o3sw_effluent"
+          "neg_effluent",
+          "neg_effluent",
+          "neg_effluent",
+          "pos_effluent",
+          "pos_effluent",
+          "pos_effluent"
         ]
       },
       "position": {
@@ -462,6 +463,46 @@
         "x": 4475.393704994414,
         "y": 852.268461758057
       }
+    },
+    {
+      "id": 21,
+      "inputs": {},
+      "operation": "statistics.analysis.fold_change",
+      "parameters": {
+        "duplicate_aggregation": "mean",
+        "group_a": "pos_influent",
+        "group_b": "pos_effluent",
+        "group_column": "replicate",
+        "layout": "long",
+        "missing_value_imputation": "zero",
+        "pseudocount": 1,
+        "sample_id_column": "analysis",
+        "value_column": "area",
+        "variable_columns": [],
+        "variable_id_column": "name"
+      },
+      "position": {
+        "x": 5486.288799103161,
+        "y": 484.4284144547568
+      }
+    },
+    {
+      "id": 22,
+      "inputs": {},
+      "operation": "streamfind.base.filter_table_regex",
+      "parameters": {
+        "column_name": "replicate",
+        "exclude_patterns": [],
+        "ignore_case": false,
+        "include_patterns": [
+          "^pos_influent$",
+          "^pos_effluent$"
+        ]
+      },
+      "position": {
+        "x": 5164.159971518662,
+        "y": 519.4325238825024
+      }
     }
   ],
   "connections": [
@@ -656,6 +697,18 @@
       "source_port": "suspect_targets_result",
       "target_operation": 19,
       "target_port": "parameter:suspect_targets"
+    },
+    {
+      "source_operation": 19,
+      "source_port": "suspects_result",
+      "target_operation": 22,
+      "target_port": "table"
+    },
+    {
+      "source_operation": 22,
+      "source_port": "table",
+      "target_operation": 21,
+      "target_port": "table_input"
     }
   ]
 }
