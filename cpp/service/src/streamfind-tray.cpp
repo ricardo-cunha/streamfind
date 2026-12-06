@@ -134,20 +134,20 @@ public:
     int run(HINSTANCE instance) {
         const auto scope_hash = std::hash<std::wstring>{}(
             streamfind::service::ServiceDiscovery::runtime_directory().wstring());
-        const auto mutex_name = L"Local\\StreamFindTrayManager-" + std::to_wstring(scope_hash);
+        const auto mutex_name = L"Local\\streamfindTrayManager-" + std::to_wstring(scope_hash);
         mutex_ = CreateMutexW(nullptr, TRUE, mutex_name.c_str());
         if (mutex_ == nullptr || GetLastError() == ERROR_ALREADY_EXISTS) return 0;
         ensure_service();
         WNDCLASSW window_class{};
         window_class.lpfnWndProc = &TrayApplication::window_proc;
         window_class.hInstance = instance;
-        window_class.lpszClassName = L"StreamFindTrayManager";
+        window_class.lpszClassName = L"streamfindTrayManager";
         window_class.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(kIconId));
         RegisterClassW(&window_class);
         taskbar_created_ = RegisterWindowMessageW(L"TaskbarCreated");
         window_ = CreateWindowW(window_class.lpszClassName, L"streamfind service", 0, 0, 0, 0, 0,
                                 nullptr, nullptr, instance, this);
-        if (!window_) throw std::runtime_error("unable to create StreamFind tray window");
+        if (!window_) throw std::runtime_error("unable to create streamfind tray window");
         refresh_thread_ = std::thread(&TrayApplication::refresh_worker, this);
         refresh();
         SetTimer(window_, kRefreshTimer, 2000, nullptr);

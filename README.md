@@ -57,7 +57,10 @@ plugins and viewers against an extracted runtime package. Use the repository's
 `sfdev` commands to develop streamfind itself, including its bundled plugins,
 builds, tests, packages, and releases. See the [plugin development guide](docs/plugin-development.md)
 for the release framework workflow and [`scripts/README.md`](scripts/README.md)
-for repository development.
+for repository development. These are separate tools with separate workspaces:
+`sfdev` works on this source checkout, while `streamfind-dev` works on external
+projects against an installed release; neither command is an alias for the
+other.
 
 ## How it is used
 

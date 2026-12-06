@@ -5,7 +5,7 @@ param(
     [switch]$ReadRawSpectrum
 )
 
-. (Join-Path $PSScriptRoot '..\_lib\mcp-common.ps1')
+. (Join-Path $PSScriptRoot '..\..\shared\mcp-common.ps1')
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $uri = $null
@@ -94,7 +94,7 @@ try {
     $workflow = @{
         metadata = @{
             name = 'Verify reader parse failure'
-            description = 'Run the StreamFind development workflow for verify reader parse failure.'
+            description = 'Run the streamfind development workflow for verify reader parse failure.'
             schema_version = 3
             workflow_id = 'verify-reader-parse-failure'
             version = 1

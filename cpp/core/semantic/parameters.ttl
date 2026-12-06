@@ -62,7 +62,7 @@ sfcore:project_path_parameter
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project folder path" ;
-    skos:definition "Filesystem path of a StreamFind .sf project folder containing project.duckdb and data/." ;
+    skos:definition "Filesystem path of a streamfind .sf project folder containing project.duckdb and data/." ;
     sf:parameter_name "project_path" ;
     sf:type sf:string ;
     sf:required true ;
@@ -342,7 +342,7 @@ sfcore:destination_project_path_parameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Destination project folder path" ;
     sf:parameter_name "destination_project_path" ;
-    skos:definition "Filesystem path for the copied StreamFind .sf project folder." ;
+    skos:definition "Filesystem path for the copied streamfind .sf project folder." ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "" ;

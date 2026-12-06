@@ -110,13 +110,13 @@ if ($VerifyOnly) {
         $python = Join-Path $root $(if ($platform -eq 'Windows') { '.venv/Scripts/python.exe' } else { '.venv/bin/python' })
         & $python -c 'import sys; print(sys.executable)'
         if ($LASTEXITCODE) { throw 'Repository Python environment unavailable' }
-        & $python (Join-Path $root 'scripts/dev/validate_native_dependencies.py') $packageRoot --platform $platform.ToLowerInvariant()
+        & $python (Join-Path $root 'scripts/test/packaged/validate_native_dependencies.py') $packageRoot --platform $platform.ToLowerInvariant()
         if ($LASTEXITCODE) { throw 'Native dependency closure validation failed' }
         if ($platform -eq 'Windows') {
             $shell = Join-Path $PSHOME 'pwsh.exe'
-            & $shell -NoProfile -File (Join-Path $PSScriptRoot 'cpp/test-packaged-mcp.ps1') -PackageRoot $packageRoot
+            & $shell -NoProfile -File (Join-Path $root 'scripts/test/packaged/test-packaged-mcp.ps1') -PackageRoot $packageRoot
         } else {
-            & $python (Join-Path $PSScriptRoot 'cpp/test-packaged-mcp-linux.py') $packageRoot
+            & $python (Join-Path $root 'scripts/test/packaged/test-packaged-mcp-linux.py') $packageRoot
         }
         if ($LASTEXITCODE) { throw 'Packaged MCP smoke test failed' }
     } finally {

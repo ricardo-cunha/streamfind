@@ -8,7 +8,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\_lib\mcp-common.ps1')
+. (Join-Path $PSScriptRoot '..\..\shared\mcp-common.ps1')
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $packageRoot = Join-Path $repoRoot 'tmp\packaged_build'
 $inputFile = (Resolve-Path $InputPath -ErrorAction Stop).Path
@@ -102,7 +102,7 @@ try {
     $workflow = @{
         metadata = @{
             name = 'Verify agilent qtof profile'
-            description = 'Run the StreamFind development workflow for verify agilent qtof profile.'
+            description = 'Run the streamfind development workflow for verify agilent qtof profile.'
             schema_version = 3
             workflow_id = 'verify-agilent-qtof-profile'
             version = 1

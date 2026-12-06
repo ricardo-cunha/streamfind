@@ -405,7 +405,7 @@ Json run_pca(sdk::PluginProjectAccess &access, const Json &parameters) {
                           {"samples", dataset.sample_ids.size()}, {"variables", dataset.variable_ids.size()},
                           {"components", components}, {"preprocessing", preprocessing},
                           {"total_variance", result.total_variance}};
-    access.emit_result("pca_diagnostics", diagnostics.dump());
+    access.emit_result("pca_diagnostics_result", diagnostics.dump());
     access.report_progress(1.0, "PCA completed");
     return {{"samples", dataset.sample_ids.size()}, {"variables", dataset.variable_ids.size()},
             {"components", components}, {"diagnostics", diagnostics}};
@@ -514,7 +514,7 @@ Json run_pls(sdk::PluginProjectAccess &access, const Json &parameters) {
                           {"preprocessing", preprocessing}, {"iterations", result.iterations},
                           {"converged", result.converged}, {"prediction_scope", "in_sample"},
                           {"classes", response_mode == "pls_da" ? Json(classes) : Json::array()}};
-    access.emit_result("pls_diagnostics", diagnostics.dump());
+    access.emit_result("pls_diagnostics_result", diagnostics.dump());
     access.report_progress(1.0, "PLS completed");
     return {{"samples", dataset.sample_ids.size()}, {"predictors", dataset.variable_ids.size()},
             {"responses", response_ids.size()}, {"components", computed}, {"diagnostics", diagnostics}};
@@ -556,7 +556,7 @@ Json run_fold_change(sdk::PluginProjectAccess &access, const Json &parameters) {
                        {"samples_group_a", count_a}, {"samples_group_b", count_b},
                        {"variables_tested", dataset.variable_ids.size()}, {"significant_variables", significant},
                        {"adjusted_p_value_cutoff", 0.05}, {"pseudocount", pseudocount}};
-    access.emit_result("fold_change_diagnostics", summary.dump());
+    access.emit_result("fold_change_diagnostics_result", summary.dump());
     access.report_progress(1.0, "Fold-change analysis completed");
     return summary;
 }

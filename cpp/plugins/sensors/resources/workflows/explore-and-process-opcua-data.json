@@ -15,7 +15,7 @@
       "Fixed-window resampling",
       "Rolling statistics"
     ],
-    "owner": "StreamFind sensors demos",
+    "owner": "streamfind sensors demos",
     "purpose": "Demonstrate OPC UA discovery and a reproducible sensor data acquisition and processing workflow.",
     "sample_type": "OPC UA pH and temperature sensor values",
     "use_case": "OPC UA exploration and sensor time-series processing"

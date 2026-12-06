@@ -1670,7 +1670,7 @@ namespace streamfind
             ResultGuard table_count_guard(table_count_result);
             if (duckdb_value_int64(&table_count_result, 0, 0) != 0)
                 throw Error(ErrorCode::ProjectAlreadyExists,
-                    "refusing to create a StreamFind project in a DuckDB file that already contains objects");
+                    "refusing to create a streamfind project in a DuckDB file that already contains objects");
             create_schema(connection.get());
             query(connection.get(),
                 "INSERT INTO PROJECT_CONFIGURATION (singleton, configuration_schema_version, configuration_revision, settings) "
@@ -1707,7 +1707,7 @@ namespace streamfind
         impl->info = read_info(connection.get());
         if (!creating && !options.result_store_id.empty() && impl->info.result_store_id != options.result_store_id)
             throw Error(ErrorCode::SchemaMismatch,
-                "StreamFind project and result store do not belong to the same .sf container; "
+                "streamfind project and result store do not belong to the same .sf container; "
                 "the project was not modified. Verify project.duckdb and data/store.json in " + options.database_path.parent_path().string());
         prepared(connection.get(), "SELECT workflow FROM PROJECT LIMIT 1", "read workflow", [&](Statement) {}, [&](duckdb_result &result)
                  {

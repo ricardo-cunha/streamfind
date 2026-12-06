@@ -1,9 +1,9 @@
 #requires -Version 7.0
 param([string]$Root = '')
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'msys2-common.ps1')
+. (Join-Path $PSScriptRoot '..\build\msys2-common.ps1')
 $managedHome = $env:STREAMFIND_HOME ?? (Join-Path ([Environment]::GetFolderPath('UserProfile')) '.streamfind')
-if (!$Root) { $Root = Get-StreamFindMSYS2Root $managedHome }
+if (!$Root) { $Root = Get-streamfindMSYS2Root $managedHome }
 $Root = [IO.Path]::GetFullPath($Root)
 $bash = Join-Path $Root 'usr/bin/bash.exe'
 $freshInstall = $false

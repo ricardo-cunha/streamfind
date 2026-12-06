@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import type { ResultDataResponse } from '../../../framework/backend/StreamFindApiClient';
+import type { ResultDataResponse } from '../../../framework/backend/streamfindApiClient';
 import { LoadingLogo } from '../../../framework/ui/LoadingLogo';
 
 export function VirtualArtifactTable({

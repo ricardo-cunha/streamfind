@@ -449,7 +449,7 @@ frontend workspace and do not need the native SDK.
 Generate an external backend/frontend project scaffold:
 
 ```powershell
-.venv\\Scripts\\python.exe scripts\\dev\\plugin_generator.py init tmp\\scratch\\my-plugin --kind full --plugin example --name my-plugin
+.venv\\Scripts\\python.exe scripts\\plugin\\new\\plugin_generator.py init tmp\\scratch\\my-plugin --kind full --plugin example --name my-plugin
 ```
 
 Build the generated backend against the SDK extracted from the runtime archive:

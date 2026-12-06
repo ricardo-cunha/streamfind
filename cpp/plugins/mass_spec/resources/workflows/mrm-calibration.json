@@ -13,7 +13,7 @@
       "Separate calibration and sample assignments",
       "Reusable calibration observations and fitted models"
     ],
-    "owner": "StreamFind mass spectrometry demos",
+    "owner": "streamfind mass spectrometry demos",
     "purpose": "Demonstrate reusable MRM calibration and sample quantification with internal-standard normalization.",
     "sample_type": "MRM sample",
     "use_case": "MRM calibration and quantification with internal standards"
@@ -29,8 +29,8 @@
         ]
       },
       "position": {
-        "x": 80,
-        "y": 220
+        "x": 103.66818181818178,
+        "y": 230.6704545454545
       }
     },
     {
@@ -63,8 +63,8 @@
         "invert": false
       },
       "position": {
-        "x": 430,
-        "y": 220
+        "x": 440.21249999999986,
+        "y": 447.91818181818184
       }
     },
     {
@@ -98,10 +98,11 @@
         "peak_trace_padding_seconds": 10
       },
       "position": {
-        "x": 780,
-        "y": 220
+        "x": 726.1522727272728,
+        "y": 463.24318181818177
       }
     },
+
     {
       "parameters": {
         "mrm_quantification_method": [
@@ -179,18 +180,7 @@
             "target_id": "sulfamethoxazol_d4",
             "weighting": null
           }
-        ]
-      },
-      "inputs": {},
-      "position": {
-        "x": 1130,
-        "y": 220
-      },
-      "id": 4,
-      "operation": "mass_spec.chromatograms.set_mrm_quantification_method"
-    },
-    {
-      "parameters": {
+        ],
         "quant_sample_assignments": [
           {
             "analysis": "250124_Mix1_0.009",
@@ -584,8 +574,8 @@
       },
       "inputs": {},
       "position": {
-        "x": 1130,
-        "y": 550
+        "x": 1166.3818331858229,
+        "y": 158.72036727184837
       },
       "id": 5,
       "operation": "mass_spec.chromatograms.mrm_calibration"
@@ -721,14 +711,14 @@
       },
       "inputs": {},
       "position": {
-        "x": 1490,
-        "y": 220
+        "x": 1567.8052234468005,
+        "y": 323.89556094869306
       },
       "id": 6,
       "operation": "mass_spec.chromatograms.mrm_quantification"
     }
   ],
-  "connections": [
+  "connections":     [
     {
       "source_operation": 1,
       "source_port": "analyses_result",
@@ -754,34 +744,10 @@
       "source_port": "chromatogram_peaks_result"
     },
     {
-      "target_port": "analyses_result",
-      "target_operation": 5,
-      "source_operation": 1,
-      "source_port": "analyses_result"
-    },
-    {
       "target_port": "chromatogram_peaks_result",
       "target_operation": 6,
       "source_operation": 3,
       "source_port": "chromatogram_peaks_result"
-    },
-    {
-      "target_port": "analyses_result",
-      "target_operation": 6,
-      "source_operation": 1,
-      "source_port": "analyses_result"
-    },
-    {
-      "target_port": "mrm_quantification_method_result",
-      "target_operation": 5,
-      "source_operation": 4,
-      "source_port": "mrm_quantification_method_result"
-    },
-    {
-      "target_port": "mrm_quantification_method_result",
-      "target_operation": 6,
-      "source_operation": 4,
-      "source_port": "mrm_quantification_method_result"
     },
     {
       "target_port": "calibration_result",
@@ -794,6 +760,12 @@
       "target_operation": 6,
       "source_operation": 5,
       "source_port": "calibration_models_result"
+    },
+    {
+      "source_operation": 5,
+      "source_port": "mrm_quantification_method_result",
+      "target_operation": 6,
+      "target_port": "mrm_quantification_method_result"
     }
   ]
 }

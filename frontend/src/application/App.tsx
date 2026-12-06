@@ -21,7 +21,7 @@ import {
 import WorkflowCanvas from './WorkflowCanvas';
 import { ProjectFolderPicker } from './ProjectFolderPicker';
 import { NotificationToasts } from './NotificationCenter';
-import { StreamFindApiClient, type ProjectSession, type ServiceState } from '../framework/backend/StreamFindApiClient';
+import { streamfindApiClient, type ProjectSession, type ServiceState } from '../framework/backend/streamfindApiClient';
 import type {
   BackendCapability,
   CapabilityPort,
@@ -579,7 +579,7 @@ function OntologyWiki({
     <section className="sf-ontology-wiki" aria-label="Ontology wiki">
       <header className="sf-ontology-wiki-header">
         <div>
-          <h1>Search the StreamFind semantic catalogue</h1>
+          <h1>Search the streamfind semantic catalogue</h1>
         </div>
         <div className="sf-ontology-wiki-header-actions">
           <button
@@ -764,7 +764,7 @@ function BootstrapGate({
   onSession,
 }: {
   children: ReactNode;
-  client: StreamFindApiClient;
+  client: streamfindApiClient;
   onState: (state: ServiceState) => void;
   onSession: (session: ServiceSession) => void;
 }) {
@@ -870,7 +870,7 @@ function ProjectCard({
 }: {
   project: ProjectSession;
   summary?: WorkflowSummary;
-  client: StreamFindApiClient | null;
+  client: streamfindApiClient | null;
   onPreview: (project: ProjectSession) => void;
   onOpenWorkflow: (project: ProjectSession) => void;
   onCopy: (project: ProjectSession) => void;
@@ -1245,7 +1245,7 @@ function ProjectPreview({
   onClose,
 }: {
   project: ProjectSession;
-  client: StreamFindApiClient;
+  client: streamfindApiClient;
   onOpenWorkflow: (project: ProjectSession) => void;
   onClose: () => void;
 }) {
@@ -1426,7 +1426,7 @@ function ProjectWorkspace({
 }: {
   project: ProjectSession;
   capabilities: ServiceCapabilities;
-  client: StreamFindApiClient;
+  client: streamfindApiClient;
   onProjectHub: () => void;
   onOpenOntologyWiki?: (term?: string) => void;
 }) {
@@ -1455,7 +1455,7 @@ function ProjectHub({
 }: {
   serviceState: ServiceState;
   projects: ProjectSession[];
-  client: StreamFindApiClient | null;
+  client: streamfindApiClient | null;
   onOpened: (project: ProjectSession) => void;
   onAdded: (project: ProjectSession) => void;
   onProjectsRefreshed: (projects: ProjectSession[]) => void;
@@ -2156,7 +2156,7 @@ function AppShell({
   serviceState,
   serviceSession,
 }: {
-  client: StreamFindApiClient;
+  client: streamfindApiClient;
   serviceState: ServiceState;
   serviceSession: ServiceSession | null;
 }) {
@@ -2462,7 +2462,7 @@ function AppShell({
   );
 }
 export default function App() {
-  const [client] = useState(() => new StreamFindApiClient());
+  const [client] = useState(() => new streamfindApiClient());
   const [serviceState, setServiceState] = useState<ServiceState>('disconnected');
   const [serviceSession, setServiceSession] = useState<ServiceSession | null>(null);
   return (

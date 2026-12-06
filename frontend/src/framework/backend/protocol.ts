@@ -1,6 +1,6 @@
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 
-export type StreamFindEvent = {
+export type streamfindEvent = {
   type: string;
   project?: string | JsonValue;
   operation_id?: string;
@@ -13,7 +13,7 @@ export type StreamFindEvent = {
 
 export type WorkflowEventHistoryResponse = {
   project: string;
-  events: StreamFindEvent[];
+  events: streamfindEvent[];
   has_more: boolean;
   gap?: boolean;
   oldest_event_id?: number | null;

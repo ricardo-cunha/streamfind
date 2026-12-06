@@ -13,7 +13,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\_lib\mcp-common.ps1')
+. (Join-Path $PSScriptRoot '..\..\shared\mcp-common.ps1')
 
 foreach ($name in @('tmp', 'temp', 'tmpdir')) {
     if (Test-Path "Env:$name") { Remove-Item "Env:$name" }
@@ -128,7 +128,7 @@ try {
     $workflow = [ordered]@{
         metadata = @{
             name = 'concurrent-find-features-components'
-            description = 'Run the StreamFind development workflow for test concurrent find features.'
+            description = 'Run the streamfind development workflow for test concurrent find features.'
             schema_version = 3
             workflow_id = "concurrent-find-features-components-$WorkerIndex"
             version = 1

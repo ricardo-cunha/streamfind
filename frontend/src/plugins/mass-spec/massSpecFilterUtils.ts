@@ -1,4 +1,4 @@
-import type { ResultQueryFilter } from '../../framework/backend/StreamFindApiClient';
+import type { ResultQueryFilter } from '../../framework/backend/streamfindApiClient';
 
 const MZ_FILTER_COLUMNS = new Set(['precursor_mz', 'product_mz']);
 const NUMERIC_FILTER_COLUMNS = new Set(['precursor_mz', 'product_mz', 'wavelength_nm', 'polarity', 'level']);

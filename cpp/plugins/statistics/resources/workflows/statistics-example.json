@@ -8,7 +8,7 @@
     "definition_revision": 1,
     "plugin": "statistics",
     "use_case": "Explore, model, and compare multivariate data",
-    "owner": "StreamFind statistics demos"
+    "owner": "streamfind statistics demos"
   },
   "operations": [
     {

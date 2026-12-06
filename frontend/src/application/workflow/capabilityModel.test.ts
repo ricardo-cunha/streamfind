@@ -12,7 +12,7 @@ describe('workflow capability model', () => {
           definition: 'Runs an operation.',
           project_entry: true,
           plugin: 'core',
-          plugin_label: 'StreamFind',
+          plugin_label: 'streamfind',
           module_id: 'core',
           module_label: 'Core operations',
         },
@@ -22,7 +22,7 @@ describe('workflow capability model', () => {
       id: 'sf:operation',
       capabilityId: 'sf:operation',
       projectEntry: true,
-      pluginLabel: 'StreamFind',
+      pluginLabel: 'streamfind',
       moduleLabel: 'Core operations',
     });
   });

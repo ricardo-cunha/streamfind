@@ -6,9 +6,9 @@ $frontend = Join-Path $root 'frontend'
 $platform = if ($IsWindows) { 'windows-core' } else { 'linux-core' }
 $managedHome = $env:STREAMFIND_HOME ?? (Join-Path ([Environment]::GetFolderPath('UserProfile')) '.streamfind')
 . (Join-Path $PSScriptRoot 'build/msys2-common.ps1')
-. (Join-Path $PSScriptRoot 'build/python-common.ps1')
-. (Join-Path $PSScriptRoot 'build/example-data-common.ps1')
-$ucrt = if ($IsWindows) { Get-StreamFindMSYS2Root $managedHome }
+. (Join-Path $PSScriptRoot 'setup/python-common.ps1')
+. (Join-Path $PSScriptRoot 'setup/example-data-common.ps1')
+$ucrt = if ($IsWindows) { Get-streamfindMSYS2Root $managedHome }
 $msys2ManagedRoot = Join-Path $managedHome 'tools/msys2'
 $bin = if ($IsWindows) { Join-Path $ucrt 'ucrt64/bin' }
 
@@ -53,11 +53,12 @@ function Show-Help([string]$Topic) {
         'test browser' = @('test browser [--url URL] [--dry-run]', 'Run the Playwright smoke check against the packaged app.', 'Build or refresh tmp/packaged_build first. Defaults to http://127.0.0.1:8787. Install frontend dependencies and Playwright Chromium first.')
         'check frontend' = @('check frontend [--dry-run]', 'Run the frontend build, lint, and formatting check in order.', 'Requires installed frontend dependencies. Stops at the first failed step.')
         'package' = @('package [--frontend-only] [--dry-run]', 'Build or refresh the unpacked Windows app used for development verification under tmp/packaged_build/.', 'Run on the Windows development machine, never through WSL. The full workflow builds frontend and native targets, runs CTest, and stages the package. Use --frontend-only after UI changes to rebuild assets and update an existing package.')
-        'clean' = @('clean --scope build|all-temp [--dry-run]', 'Remove the platform build tree or the contents of repository tmp/.', 'Use --dry-run to preview deletions. all-temp includes logs, test projects, packages, and release archives.')
-        'script list' = @('script list [--json]', 'List public scripts under scripts/dev/ and show interpreter availability.', 'An available interpreter does not guarantee that the script has its required data or arguments.')
-        'script info' = @('script info PATH', 'Show the interpreter, working directory, and invocation for a script.', 'Use a path from script list. Example: sfdev script info validate_native_dependencies.py')
-        'script run' = @('script run PATH [--dry-run] [-- ARGUMENTS]', 'Run a development script from the checkout root and log to tmp/logs/.', 'Pass the script arguments after --. Python scripts use the repository .venv.', 'Example: sfdev script run validate_native_dependencies.py -- --help')
-        'workflows' = @('workflows nta|impurities|quantification [--project-name NAME] [--url ENDPOINT] [--force] [--dry-run]', 'Create a validated, editable workflow project through MCP in a running service.', 'Creates a .sf folder under tmp/projects/ and does not execute operations. --url selects the service endpoint. --force deletes the named .sf folder and workflow sidecar first; close that project in the app before replacing it.')
+        'clean' = @('clean --scope build|after-tests|all-temp [--dry-run]', 'Remove the platform build tree, disposable test output, or all repository tmp/ contents.', 'after-tests removes generated projects, logs, and scratch while keeping tmp/build/, tmp/packaged_build/, and tmp/release-output/. Use --dry-run to preview deletions. all-temp also removes those preserved build and release artifacts.')
+        'script list' = @('script list [--json]', 'List development scripts under scripts/dev/ and show interpreter availability.', 'Build, setup, workflow, release, and packaged-test helpers have dedicated command folders and are not listed here.')
+        'script info' = @('script info PATH', 'Show the interpreter, working directory, and invocation for a script.', 'Use a path from script list. Example: sfdev script info cpp/test-data.ps1')
+        'script run' = @('script run PATH [--dry-run] [-- ARGUMENTS]', 'Run a development script from the checkout root and log to tmp/logs/.', 'Pass the script arguments after --. Python scripts use the repository .venv.', 'Example: sfdev script run cpp/test-data.ps1')
+        'workflows' = @('workflows nta|impurities|quantification|opcua-ph [--without-internal-standards] [--project-name NAME] [--url ENDPOINT] [--force] [--dry-run]', 'Create a validated, editable workflow project through MCP in a running service.', 'Creates a .sf folder under tmp/projects/ and does not execute operations. NTA and MRM quantification use the configured shared streamfind.data checkout. Quantification includes internal-standard normalization by default; pass --without-internal-standards for direct analyte-response quantification. opcua-ph targets the local LADS pH meter server at opc.tcp://localhost:4841. --url selects the streamfind service endpoint. --force replaces the named project; close it in the app first.')
+        'workflows run' = @('workflows run nta|impurities|quantification|opcua-ph [--without-internal-standards] [--project-name NAME] [--ph-server-path PATH] [--force] [--dry-run]', 'Run a saved demo project through the packaged service.', 'Uses tmp/packaged_build/bin/streamfind(.exe), starts or reuses its tray-managed service on port 8787, and ensures the tray manager is open. Creates the named project if missing; an existing project is reused as-is unless --force replaces it from the current demo. For opcua-ph, starts the pH server from the LADS server collection when localhost:4841 is not already listening; --ph-server-path overrides the collection directory. Runs through the packaged CLI so the project remains available for app inspection.')
         'version show' = @('version show', 'Print the canonical streamfind version from VERSION.')
         'version bump' = @('version bump patch|minor|major [--dry-run]', 'Advance the canonical VERSION.', 'Resets lower components and prints the previous and next version.')
         'plugin list' = @('plugin list', 'List the bundled native plugin directories.')
@@ -103,6 +104,12 @@ try {
         $subject = $args[1]
         $index = 2
     }
+    $workflowRunName = ''
+    if ($command -eq 'workflows' -and $subject -eq 'run') {
+        if ($args.Count -lt 3 -or $args[2].StartsWith('--')) { throw 'Choose a workflow to run: nta, impurities, quantification, or opcua-ph.' }
+        $workflowRunName = $args[2]
+        $index = 3
+    }
     $scriptId = ''
     $pluginPath = ''
     if ($command -eq 'plugin' -and $subject -in 'new', 'build', 'test', 'stage', 'validate') {
@@ -129,7 +136,9 @@ try {
         'script/run' { 'dry-run' }
         'workflows/nta' { 'project-name', 'url', 'force', 'dry-run' }
         'workflows/impurities' { 'project-name', 'url', 'force', 'dry-run' }
-        'workflows/quantification' { 'project-name', 'url', 'force', 'dry-run' }
+        'workflows/quantification' { 'project-name', 'url', 'force', 'dry-run', 'without-internal-standards' }
+        'workflows/opcua-ph' { 'project-name', 'url', 'force', 'dry-run' }
+        'workflows/run' { 'project-name', 'force', 'dry-run', 'without-internal-standards', 'ph-server-path' }
         'doctor/' { 'json', 'workflow' }
         'setup/' { 'components', 'dry-run' }
         'plugin/list' { }
@@ -172,7 +181,7 @@ try {
         if (!$argument.StartsWith('--') -or $name -notin $allowed -or $options.ContainsKey($name)) {
             throw "Unexpected option: $argument"
         }
-        if ($name -in 'json', 'list', 'watch', 'dry-run', 'frontend-only', 'force', 'linux') { $options[$name] = $true; continue }
+        if ($name -in 'json', 'list', 'watch', 'dry-run', 'frontend-only', 'force', 'linux', 'without-internal-standards') { $options[$name] = $true; continue }
         if (++$index -ge $args.Count -or ([string]$args[$index]).StartsWith('--')) { throw "Missing value for --$name" }
         $options[$name] = $args[$index]
     }
@@ -180,7 +189,7 @@ try {
     $tree = Join-Path $root "tmp/build/$buildPlatform"
     $npmName = if ($IsWindows) { 'npm.cmd' } else { 'npm' }
     $pwsh = Join-Path $PSHOME $(if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' })
-    $nodeVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'build/node-version.txt') -Raw).Trim()
+    $nodeVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'setup/node-version.txt') -Raw).Trim()
     $managedNodeDir = Join-Path $managedHome "tools/node/v$nodeVersion/$(if ($IsWindows) { 'win-x64' } else { 'linux-x64' })"
     $managedNodeBin = Join-Path $managedNodeDir 'bin'
     if ($IsWindows) { $managedNodeBin = $managedNodeDir }
@@ -201,7 +210,7 @@ try {
         ninja = if ($IsWindows) { Join-Path $bin 'ninja.exe' } else { Resolve-Tool ninja }
         python = Join-Path $root $(if ($IsWindows) { '.venv/Scripts/python.exe' } else { '.venv/bin/python' })
     }
-    $basePython = Get-StreamFindManagedPython -ManagedHome $managedHome
+    $basePython = Get-streamfindManagedPython -ManagedHome $managedHome
     $environment = [ordered]@{}
     if ($IsWindows) {
         $environment.STREAMFIND_MSYS2_ROOT = $ucrt
@@ -334,42 +343,12 @@ try {
         exit 0
     }
     if ($command -eq 'clean') {
-        $scope = $options.scope
-        if ($scope -notin 'build', 'all-temp') { throw 'Choose --scope build or --scope all-temp' }
-        $tempRoot = Join-Path $root 'tmp'
-        $buildRoot = Join-Path $tempRoot 'build'
-        $parents = if ($scope -eq 'build') { @($tempRoot, $buildRoot) } else { @($tempRoot) }
-        foreach ($parent in $parents) {
-            $item = Get-Item -LiteralPath $parent -Force -ErrorAction SilentlyContinue
-            if ($item -and (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
-                throw "Cleanup requires a real directory: $parent"
-            }
-        }
-        $targets = if ($scope -eq 'build') {
-            Get-Item -LiteralPath $tree -Force -ErrorAction SilentlyContinue
-        } elseif (Test-Path -LiteralPath $tempRoot) {
-            Get-ChildItem -LiteralPath $tempRoot -Force
-        }
-        $links = @()
-        foreach ($target in $targets) {
-            if ($target.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-                $links += $target
-            } elseif ($target.PSIsContainer) {
-                $links += @(Get-ChildItem -LiteralPath $target.FullName -Recurse -Force -Attributes ReparsePoint)
-            }
-            "Remove $($target.FullName)"
-        }
-        foreach ($link in $links) { "Remove link entry $($link.FullName)" }
-        if (!$options['dry-run']) {
-            foreach ($link in $links | Sort-Object { $_.FullName.Length } -Descending) {
-                Remove-Item -LiteralPath $link.FullName -Force
-            }
-            foreach ($target in $targets) {
-                if (Test-Path -LiteralPath $target.FullName) {
-                    Remove-Item -LiteralPath $target.FullName -Recurse -Force
-                }
-            }
-        }
+        $cleanScript = Join-Path $PSScriptRoot 'clean/clean.ps1'
+        if (-not (Test-Path -LiteralPath $cleanScript -PathType Leaf)) { throw "Clean implementation is missing: $cleanScript" }
+        $cleanArguments = @('-NoProfile', '-File', $cleanScript, '-RepositoryRoot', $root, '-Scope', $options.scope)
+        if ($options['dry-run']) { $cleanArguments += '-DryRun' }
+        & $pwsh @cleanArguments
+        if ($LASTEXITCODE -ne 0) { throw "Clean command failed (exit $LASTEXITCODE)." }
         exit 0
     }
     $jobs = $options.jobs
@@ -384,7 +363,7 @@ try {
             exit 0
         }
         if ($subject -eq 'new') {
-            $arguments = @((Join-Path $PSScriptRoot 'dev/plugin_generator.py'), 'init', $pluginPath)
+            $arguments = @((Join-Path $PSScriptRoot 'plugin/new/plugin_generator.py'), 'init', $pluginPath)
             if ($options.kind) { $arguments += '--kind', $options.kind }
             if ($options.plugin) { $arguments += '--plugin', $options.plugin }
             $steps += New-Step $root $tools.python $arguments
@@ -436,10 +415,10 @@ try {
             throw 'Choose components from native, java, frontend, browser, python, data'
         }
         if ('data' -in $components) {
-            $steps += New-Step $root $pwsh @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'build/setup-example-data.ps1'))
+            $steps += New-Step $root $pwsh @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'setup/setup-example-data.ps1'))
         }
         if ('python' -in $components) {
-            $steps += New-Step $root $pwsh @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'build/setup-python.ps1'))
+            $steps += New-Step $root $pwsh @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'setup/setup-python.ps1'))
         }
         if ('native' -in $components) {
             $provisioner = Join-Path $PSScriptRoot 'release/dev/streamfind-dev-setup.ps1'
@@ -452,7 +431,7 @@ try {
             } else { throw 'Native package setup supports Windows MSYS2 UCRT64 and Ubuntu/Debian APT.' }
         }
         if ('native' -in $components -or 'java' -in $components) {
-            $steps += New-Step $root $pwsh @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'build/setup-java.ps1'))
+            $steps += New-Step $root $pwsh @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'setup/setup-java.ps1'))
         }
         if (('frontend' -in $components -or 'browser' -in $components) -and !$tools.node) {
             $provisioner = Join-Path $PSScriptRoot 'release/dev/streamfind-dev-setup.ps1'
@@ -488,19 +467,42 @@ try {
         $steps += New-Step $frontend $tools.npm @('run', 'browser:smoke')
     }
     if ($command -eq 'workflows') {
-        $workflowScripts = @{
-            nta = 'nta.ps1'
-            impurities = 'impurities.ps1'
-            quantification = 'quantification.ps1'
+        if ($subject -eq 'run') {
+            if ($workflowRunName -notin 'nta', 'impurities', 'quantification', 'opcua-ph') {
+                throw 'Choose a workflow to run: nta, impurities, quantification, or opcua-ph.'
+            }
+            if ($options['without-internal-standards'] -and $workflowRunName -ne 'quantification') {
+                throw '--without-internal-standards is only valid when running quantification.'
+            }
+            if ($options['ph-server-path'] -and $workflowRunName -ne 'opcua-ph') {
+                throw '--ph-server-path is only valid when running opcua-ph.'
+            }
+            $runScript = Join-Path $PSScriptRoot 'workflows/run.ps1'
+            if (-not (Test-Path -LiteralPath $runScript -PathType Leaf)) { throw "Workflow runner is missing: $runScript" }
+            $workflowArguments = @('-NoProfile', '-File', $runScript, '-WorkflowName', $workflowRunName)
+            if ($options['project-name']) { $workflowArguments += '-ProjectName', $options['project-name'] }
+            if ($options['without-internal-standards']) { $workflowArguments += '-WithoutInternalStandards' }
+            if ($options['ph-server-path']) { $workflowArguments += '-PhServerDirectory', $options['ph-server-path'] }
+        } else {
+            $workflowScripts = @{
+                nta = 'nta.ps1'
+                impurities = 'impurities.ps1'
+                quantification = 'quantification.ps1'
+                'opcua-ph' = 'opcua-ph.ps1'
+            }
+            if (-not $workflowScripts.ContainsKey($subject)) {
+                throw 'Choose a workflow template: nta, impurities, quantification, or opcua-ph.'
+            }
+            if ($options['without-internal-standards'] -and $subject -ne 'quantification') {
+                throw '--without-internal-standards is only valid for workflows quantification.'
+            }
+            $workflowScript = Join-Path $PSScriptRoot "workflows/$($workflowScripts[$subject])"
+            if (-not (Test-Path -LiteralPath $workflowScript -PathType Leaf)) { throw "Workflow helper is missing: $workflowScript" }
+            $workflowArguments = @('-NoProfile', '-File', $workflowScript)
+            if ($options['project-name']) { $workflowArguments += '-ProjectName', $options['project-name'] }
+            if ($options.url) { $workflowArguments += '-ServiceEndpoint', $options.url }
+            if ($options['without-internal-standards']) { $workflowArguments += '-WithoutInternalStandards' }
         }
-        if (-not $workflowScripts.ContainsKey($subject)) {
-            throw 'Choose a workflow template: nta, impurities, or quantification.'
-        }
-        $workflowScript = Join-Path $PSScriptRoot "dev/workflows/$($workflowScripts[$subject])"
-        if (-not (Test-Path -LiteralPath $workflowScript -PathType Leaf)) { throw "Workflow helper is missing: $workflowScript" }
-        $workflowArguments = @('-NoProfile', '-File', $workflowScript)
-        if ($options['project-name']) { $workflowArguments += '-ProjectName', $options['project-name'] }
-        if ($options.url) { $workflowArguments += '-ServiceEndpoint', $options.url }
         if ($options.force) { $workflowArguments += '-Force' }
         $steps += New-Step $root $pwsh $workflowArguments
     }
@@ -598,7 +600,7 @@ try {
     }
     if ($command -eq 'configure') {
         $exampleData = Resolve-StreamfindExampleData
-        $steps += New-Step $root $pwsh @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'build/setup-example-data.ps1'))
+        $steps += New-Step $root $pwsh @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'setup/setup-example-data.ps1'))
         $config = $options.config ?? 'Debug'
         if ($config -cnotin 'Debug', 'Release') { throw 'Use Debug or Release for --config' }
         $cacheFile = Join-Path $tree 'CMakeCache.txt'
@@ -641,7 +643,7 @@ try {
             $steps += New-Step $root $tools.cmake $arguments
         } else {
             if (!$options.list) {
-                $steps += New-Step $root $pwsh @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'build/setup-example-data.ps1'))
+                $steps += New-Step $root $pwsh @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'setup/setup-example-data.ps1'))
             }
             $arguments = @('--test-dir', $tree, '--output-on-failure')
             if ($options.list) { $arguments += '-N' }

@@ -16,7 +16,7 @@ DebugSession DebugSession::open(const std::filesystem::path &database_path,
     try {
         const auto instance = operation_instance.empty() ? "direct" : operation_instance;
         (void)database_path;
-        session.write_line("StreamFind debug session");
+        session.write_line("streamfind debug session");
         session.write_line("operation: " + std::string(operation_id));
         session.write_line("operation_instance: " + std::string(instance));
         session.write_line("database: " + database_path.string());

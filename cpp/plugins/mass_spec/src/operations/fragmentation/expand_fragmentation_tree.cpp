@@ -62,7 +62,7 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
         {"depth", STREAMFIND_PLUGIN_COLUMN_INT64},
         {"atom_indices", STREAMFIND_PLUGIN_COLUMN_UTF8, true, STREAMFIND_PLUGIN_COLUMN_INT64},
         {"broken_bond_indices", STREAMFIND_PLUGIN_COLUMN_UTF8, true, STREAMFIND_PLUGIN_COLUMN_INT64},
-        {"neutral_losses", STREAMFIND_PLUGIN_COLUMN_UTF8, true, STREAMFIND_PLUGIN_COLUMN_UTF8},
+        {"neutral_losses", STREAMFIND_PLUGIN_COLUMN_UTF8},
         {"fragment_data", STREAMFIND_PLUGIN_COLUMN_UTF8}};
     sdk::TableBatchBuilder output(std::move(schema));
     std::vector<detail::SourceFragment> source_rows;

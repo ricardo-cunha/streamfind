@@ -154,6 +154,14 @@ void append_config_row(sdk::TableBatchBuilder &output, const Json &source,
     output.append_row(row);
 }
 
+void emit_mrm_method_rows(sdk::PluginProjectAccess &access, const Json &method)
+{
+    sdk::TableBatchBuilder rows(table_schema(quantification_method_columns, quantification_method_types));
+    for (const auto &target : method)
+        append_config_row(rows, target, quantification_method_columns, quantification_method_types);
+    rows.emit(access, "mrm_quantification_method_result");
+}
+
 bool has_value(const Json &row, const std::string &field)
 {
     const auto it = row.find(field);
@@ -528,36 +536,6 @@ void set_channel_provenance(TypedRow &row, const std::string &prefix, const Peak
 }
 }
 
-Json set_mrm_quantification_method(sdk::PluginProjectAccess &access, const Json &parameters)
-{
-    const auto targets = parameters.value("mrm_quantification_method", Json::array());
-    detail::reject(utils::validate_method(targets));
-    sdk::TableBatchBuilder method_rows(detail::table_schema(detail::quantification_method_columns,
-                                                            detail::quantification_method_types));
-    const std::map<std::string, Json> method_defaults{
-        {"enabled", true}, {"regression_model", "linear"}, {"weighting", "none"},
-        {"intercept_mode", "free"}, {"replicate_mode", "individual"}};
-    for (const auto &target : targets)
-    {
-        auto normalized_target = target;
-        auto target_defaults = method_defaults;
-        if (target.value("role", std::string{}) == "internal_standard")
-        {
-            normalized_target["regression_model"] = nullptr;
-            normalized_target["weighting"] = nullptr;
-            normalized_target["intercept_mode"] = nullptr;
-            target_defaults["regression_model"] = nullptr;
-            target_defaults["weighting"] = nullptr;
-            target_defaults["intercept_mode"] = nullptr;
-            target_defaults["replicate_mode"] = nullptr;
-        }
-        detail::append_config_row(method_rows, normalized_target, detail::quantification_method_columns,
-                                  detail::quantification_method_types, target_defaults);
-    }
-    method_rows.emit(access, "mrm_quantification_method_result");
-    return Json{{"status", "finished"}, {"targets", targets.size()}};
-}
-
 std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &access, const Json &parameters,
                            std::vector<Json> *method_output = nullptr,
                            const Json *inline_method = nullptr, const Json *inline_assignments = nullptr)
@@ -627,12 +605,6 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
     debug_line("quantification sample assignment rows: " + std::to_string(assignments.size()));
     access.report_progress(0.12, "Read quantification assignment table (" + std::to_string(assignments.size()) + " rows)");
     access.report_progress(0.14, "Loaded quantification assignments (" + std::to_string(assignments.size()) + " rows)");
-    stage = "validating assigned analyses";
-    const auto analysis_rows = base::utils::read_control_rows(
-        access, parameters, "analyses_result", {"analysis"}, "analysis");
-    const auto analysis_errors = utils::validate_assignment_analyses(assignments, analysis_rows);
-    if (!analysis_errors.empty())
-        throw std::invalid_argument(utils::format_validation_errors(analysis_errors));
     std::map<std::string, Json> methods;
     for (const auto &row : method)
         if (row.value("enabled", true)) methods[row.value("target_id", std::string{})] = row;
@@ -648,6 +620,7 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
     stage = "counting chromatogram_peaks_result rows";
     access.report_progress(0.20, "Validated quantification method and assignments");
     std::map<std::pair<std::string, int>, std::vector<detail::PeakRecord>> peaks_by_chromatogram;
+    std::set<std::string, std::less<>> available_analyses;
     std::set<std::string, std::less<>> assigned_analyses;
     for (const auto &assignment : assignments)
         assigned_analyses.insert(assignment.at("analysis").get<std::string>());
@@ -689,10 +662,12 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
                 const auto eic_intensity_col = column("eic_intensity");
                 for (std::uint64_t row = 0; row < batch.row_count(); ++row)
                 {
-                    if (batch.is_null(analysis_col, row) ||
-                        !assigned_analyses.contains(batch.text(analysis_col, row))) continue;
+                    if (batch.is_null(analysis_col, row)) continue;
+                    const auto analysis = std::string(batch.text(analysis_col, row));
+                    available_analyses.insert(analysis);
+                    if (!assigned_analyses.contains(analysis)) continue;
                     detail::PeakRecord peak;
-                    peak.analysis = batch.is_null(analysis_col, row) ? std::string{} : std::string(batch.text(analysis_col, row));
+                    peak.analysis = analysis;
                     if (!batch.is_null(chromatogram_id_col, row)) peak.chromatogram_id = batch.text(chromatogram_id_col, row);
                     if (!batch.is_null(chromatogram_col, row)) peak.chromatogram_index = batch.integer(chromatogram_col, row);
                     if (!batch.is_null(peak_id_col, row)) peak.peak_id = batch.integer(peak_id_col, row);
@@ -752,7 +727,8 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
             const auto method_it = methods.find(target_id);
             if (method_it == methods.end()) continue;
             const auto &target = method_it->second;
-            const auto quantifier = detail::select_peak(target, "quantifier", analysis, peaks_by_chromatogram);
+            auto quantifier = detail::select_peak(target, "quantifier", analysis, peaks_by_chromatogram);
+            if (!available_analyses.contains(analysis)) quantifier.status = "analysis_not_found";
             if (debug.enabled() && (debug_analysis.empty() || debug_analysis == analysis))
                 debug_line("Analysis " + analysis + ", target " + target_id + ": quantifier=" + quantifier.status +
                            ", candidates=" + std::to_string(quantifier.candidates));
@@ -808,7 +784,8 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
         if (detail::has_value(target, "qualifier_precursor_mz") &&
             detail::has_value(target, "qualifier_product_mz"))
         {
-            const auto qualifier = detail::select_peak(target, "qualifier", analysis, peaks_by_chromatogram);
+            auto qualifier = detail::select_peak(target, "qualifier", analysis, peaks_by_chromatogram);
+            if (!available_analyses.contains(analysis)) qualifier.status = "analysis_not_found";
             if (debug.enabled() && (debug_analysis.empty() || debug_analysis == analysis))
                 debug_line("Analysis " + analysis + ", target " + target_id + ": qualifier=" + qualifier.status +
                            ", candidates=" + std::to_string(qualifier.candidates));
@@ -1577,6 +1554,7 @@ static std::string mrm_method_signature(Json method, double tolerance)
 
 static Json mrm_control_rows(sdk::PluginProjectAccess &, const Json &,
                             const char *, const std::vector<std::string> &);
+static Json normalize_mrm_method(Json rows, double tolerance);
 
 Json quantify(sdk::PluginProjectAccess &access, const Json &parameters)
 {
@@ -1584,10 +1562,13 @@ Json quantify(sdk::PluginProjectAccess &access, const Json &parameters)
     try
     {
         std::vector<Json> method_rows;
+        const auto method = normalize_mrm_method(
+            mrm_control_rows(access, parameters, "mrm_quantification_method", detail::quantification_method_columns),
+            parameters.value("transition_tolerance_ppm", 20.0));
         auto assignments = mrm_control_rows(access, parameters, "quant_sample_assignments",
             {"analysis", "target_id", "sample_type", "calibration_level", "nominal_concentration", "dilution_factor", "exclude"});
         detail::reject(utils::validate_assignments(assignments));
-        auto responses = extract_response_rows(access, parameters, &method_rows, nullptr, &assignments);
+        auto responses = extract_response_rows(access, parameters, &method_rows, &method, &assignments);
         stage = "building enabled method index";
         const auto methods = detail::enabled_methods(method_rows);
         stage = "reading quantification parameters";
@@ -1607,6 +1588,7 @@ Json quantify(sdk::PluginProjectAccess &access, const Json &parameters)
         stage = "publishing quantification table";
         detail::emit_typed_rows(access, "quantification_result", detail::quantification_columns,
                                 detail::quantification_types, responses);
+        detail::emit_mrm_method_rows(access, Json(method_rows));
         access.report_progress(1.0, "Quantification workflow completed");
         return Json{{"status", "finished"}, {"responses", responses.size()}, {"models", models.size()},
                     {"points", points.size()}, {"results", responses.size()}, {"rows", responses.size()}};
@@ -1621,19 +1603,42 @@ static Json normalize_mrm_method(Json rows, double tolerance)
 {
     if (!rows.is_array() || rows.empty())
         throw std::invalid_argument("MRM calibration requires at least one method target.");
+    const std::map<std::string, Json> method_defaults{
+        {"enabled", true}, {"regression_model", "linear"}, {"weighting", "none"},
+        {"intercept_mode", "free"}, {"replicate_mode", "individual"}};
+    const std::vector<std::string> real_columns{
+        "rt", "rt_tolerance", "quantifier_precursor_mz", "quantifier_product_mz",
+        "quantifier_mz_tolerance_ppm", "qualifier_precursor_mz", "qualifier_product_mz",
+        "qualifier_mz_tolerance_ppm", "expected_ratio", "ratio_tolerance"};
     for (auto &row : rows) {
         if (!row.is_object()) throw std::invalid_argument("MRM method rows must be objects.");
         for (auto it = row.begin(); it != row.end();) {
-            if (it->is_null()) it = row.erase(it);
+            const auto known_column = std::find(detail::quantification_method_columns.begin(),
+                                                detail::quantification_method_columns.end(), it.key());
+            if (it->is_null() || (known_column == detail::quantification_method_columns.end() && it.key() != "mrm_only"))
+                it = row.erase(it);
             else ++it;
         }
         row["mrm_only"] = true;
+        for (const auto &column : real_columns) {
+            const auto value = row.find(column);
+            if (value != row.end() && value->is_number())
+                *value = value->get<double>();
+        }
         if (!row.contains("quantifier_mz_tolerance_ppm")) row["quantifier_mz_tolerance_ppm"] = tolerance;
         if (row.contains("qualifier_precursor_mz") || row.contains("qualifier_product_mz")) {
             if (!row.contains("qualifier_mz_tolerance_ppm")) row["qualifier_mz_tolerance_ppm"] = tolerance;
         }
         row["normalization"] = detail::text_value(row, "internal_standard_id").empty() ? "none" : "internal_standard";
         if (!row.contains("response_metric")) row["response_metric"] = "area";
+        for (const auto &[field, value] : method_defaults)
+            if (!row.contains(field)) row[field] = value;
+        if (row.value("role", std::string{}) == "internal_standard") {
+            row["regression_model"] = nullptr;
+            row["weighting"] = nullptr;
+            row["intercept_mode"] = nullptr;
+            row["replicate_mode"] = nullptr;
+        }
     }
     detail::reject(utils::validate_method(rows));
     return rows;
@@ -1672,9 +1677,8 @@ Json mrm_calibration(sdk::PluginProjectAccess &access, const Json &parameters)
 {
     using namespace detail;
     const auto tolerance = parameters.value("transition_tolerance_ppm", 20.0);
-    auto method = normalize_mrm_method(base::utils::read_control_rows(
-        access, parameters, "mrm_quantification_method_result", quantification_method_columns, "target_id"),
-        tolerance);
+    auto method = normalize_mrm_method(
+        mrm_control_rows(access, parameters, "mrm_quantification_method", quantification_method_columns), tolerance);
     const auto signature = mrm_method_signature(method, tolerance);
     auto assignments = mrm_assignments(access, parameters, true);
     const auto methods = enabled_methods(method.get<std::vector<Json>>());
@@ -1722,6 +1726,7 @@ Json mrm_calibration(sdk::PluginProjectAccess &access, const Json &parameters)
     emit_typed_rows(access, "calibration_result", mrm_calibration_columns, mrm_calibration_types, responses);
     emit_typed_rows(access, "calibration_models_result", mrm_calibration_models_columns,
                     mrm_calibration_models_types, model_rows);
+    emit_mrm_method_rows(access, method);
     return {{"status", "finished"}, {"calibration_id", calibration_id},
             {"models", models.size()}, {"reference_rows", responses.size()}};
 }
@@ -1848,7 +1853,7 @@ Json save_mrm_calibration(sdk::PluginProjectAccess &access, const Json &paramete
 {
     using namespace detail;
     const auto directory_argument = parameters.at("calibration_directory").get<std::string>();
-    if (directory_argument.empty()) throw std::invalid_argument("Choose a new calibration directory.");
+    if (directory_argument.empty()) throw std::invalid_argument("Choose a calibration directory.");
     const auto directory = std::filesystem::u8path(directory_argument);
     const auto models = base::utils::read_control_rows(access, parameters, "calibration_models_result",
                                                        mrm_calibration_models_columns);
@@ -1861,7 +1866,7 @@ Json save_mrm_calibration(sdk::PluginProjectAccess &access, const Json &paramete
         if (model.at("method_signature") != signature || model.at("transition_tolerance_ppm") != tolerance)
             throw std::invalid_argument("Cannot save a method that differs from the fitted calibration.");
     if (!std::filesystem::create_directory(directory))
-        throw std::invalid_argument("The calibration folder already exists. Choose a new folder.");
+        throw std::invalid_argument("The calibration folder already exists.");
     std::string identity;
     const auto manifest_path = directory / "manifest.json";
     Json files = Json::object();

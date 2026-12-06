@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { StreamFindApiClient } from '../backend/StreamFindApiClient';
+import { streamfindApiClient } from '../backend/streamfindApiClient';
 import { FrontendPluginRegistry } from './FrontendPluginRegistry';
 import { FRONTEND_PLUGIN_API_VERSION, type FrontendPlugin } from './pluginTypes';
 import { ViewerRegistry } from '../viewers/viewerTypes';
@@ -26,7 +26,7 @@ function plugin(
 describe('frontend plugin registry', () => {
   it('registers a plugin viewer through the versioned API', () => {
     const viewers = new ViewerRegistry();
-    const registry = new FrontendPluginRegistry(viewers, new StreamFindApiClient('http://service'));
+    const registry = new FrontendPluginRegistry(viewers, new streamfindApiClient('http://service'));
 
     registry.register(
       plugin({ artifactContracts: ['sf:table'] }, (api) => {
@@ -46,7 +46,7 @@ describe('frontend plugin registry', () => {
 
   it('resolves viewers against ontology result contracts', () => {
     const viewers = new ViewerRegistry();
-    const registry = new FrontendPluginRegistry(viewers, new StreamFindApiClient('http://service'));
+    const registry = new FrontendPluginRegistry(viewers, new streamfindApiClient('http://service'));
     const contract = 'https://streamfind.dev/catalogue/plugins/mass_spec#chromatograms_result';
     registry.register(
       plugin(

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { PathFileManager } from './PathFileManager';
-import type { StreamFindApiClient } from '../framework/backend/StreamFindApiClient';
+import type { streamfindApiClient } from '../framework/backend/streamfindApiClient';
 
 type ProjectFolderPickerProps = {
-  client: StreamFindApiClient;
+  client: streamfindApiClient;
   mode: 'parent' | 'project';
   initialPath: string;
   selectedPath?: string;
@@ -12,7 +12,7 @@ type ProjectFolderPickerProps = {
 };
 
 export function ProjectFolderPicker({ client, mode, initialPath, selectedPath = '', onSelect, onClose }: ProjectFolderPickerProps) {
-  const heading = mode === 'project' ? 'Choose a StreamFind project' : 'Choose a parent folder';
+  const heading = mode === 'project' ? 'Choose a streamfind project' : 'Choose a parent folder';
   const description = mode === 'project'
     ? 'Browse to a folder and select a .sf project in the right pane.'
     : 'Select the location where the new .sf project folder will be created.';

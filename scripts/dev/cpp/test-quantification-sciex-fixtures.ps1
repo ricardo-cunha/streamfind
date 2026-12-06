@@ -12,7 +12,7 @@ param(
     [int]$TimeoutMinutes = 0
 )
 
-. (Join-Path $PSScriptRoot '..\_lib\mcp-common.ps1')
+. (Join-Path $PSScriptRoot '..\..\shared\mcp-common.ps1')
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $catalogue = Join-Path $repoRoot 'tmp\build\windows\core\semantic_catalogue\catalogue.duckdb'
 
@@ -259,7 +259,7 @@ try {
         $readWorkflow = @{
             metadata = @{
                 name = 'Test quantification sciex fixtures'
-                description = 'Run the StreamFind development workflow for test quantification sciex fixtures.'
+                description = 'Run the streamfind development workflow for test quantification sciex fixtures.'
                 schema_version = 3
                 workflow_id = 'test-quantification-sciex-fixtures'
                 version = 1
@@ -341,7 +341,7 @@ try {
         $workflow = @{
             metadata = @{
                 name = 'Test quantification sciex fixtures'
-                description = 'Run the StreamFind development workflow for test quantification sciex fixtures.'
+                description = 'Run the streamfind development workflow for test quantification sciex fixtures.'
                 schema_version = 3
                 workflow_id = 'test-quantification-sciex-fixtures'
                 version = 1
@@ -351,14 +351,12 @@ try {
                 @{ id = 1; operation = 'mass_spec.base.read_mass_spec_files'; parameters = @{ source_paths = @($sourcePath) }; inputs = @{}; position = @{} },
                 @{ id = 2; operation = 'mass_spec.chromatograms.load_chromatograms'; parameters = @{ analysis_names = @(); chromatogram_id_regex = $chromatogramPatterns; invert = $false; ignore_case = $false }; inputs = @{}; position = @{} },
                 @{ id = 3; operation = 'mass_spec.chromatograms.find_chromatogram_peaks'; parameters = @{ analysis_names = @(); indices = @(); min_snr = 0.0; min_peak_height = 0.0; peak_trace_padding_seconds = 5.0 }; inputs = @{}; position = @{} },
-                @{ id = 4; operation = 'mass_spec.chromatograms.set_mrm_quantification_method'; parameters = @{ mrm_quantification_method = $method }; inputs = @{}; position = @{} },
-                @{ id = 5; operation = 'mass_spec.chromatograms.mrm_calibration_and_quantification'; parameters = @{ quant_sample_assignments = $assignments; minimum_calibration_points = 3; require_qualifier = $false; qc_max_relative_error = 20.0 }; inputs = @{}; position = @{} }
+                @{ id = 5; operation = 'mass_spec.chromatograms.mrm_calibration_and_quantification'; parameters = @{ mrm_quantification_method = $method; quant_sample_assignments = $assignments; minimum_calibration_points = 3; require_qualifier = $false; qc_max_relative_error = 20.0 }; inputs = @{}; position = @{} }
             )
             connections = @(
                 @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 2; target_port = 'analyses_result' },
                 @{ source_operation = 1; source_port = 'chromatograms_headers_result'; target_operation = 2; target_port = 'chromatograms_headers_result' },
                 @{ source_operation = 2; source_port = 'chromatograms_result'; target_operation = 3; target_port = 'chromatograms_result' },
-                @{ source_operation = 4; source_port = 'mrm_quantification_method_result'; target_operation = 5; target_port = 'mrm_quantification_method_result' },
                 @{ source_operation = 3; source_port = 'chromatogram_peaks_result'; target_operation = 5; target_port = 'chromatogram_peaks_result' },
                 @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 5; target_port = 'analyses_result' }
             )
@@ -375,7 +373,7 @@ try {
         $script:requestId++
         Wait-Workflow $process $database $workflow
 
-        $methodRows = Invoke-ResultRows $process $database 4 @('target_id', 'role', 'internal_standard_id', 'quantifier_precursor_mz', 'quantifier_product_mz') 'mrm_quantification_method_result'
+        $methodRows = Invoke-ResultRows $process $database 5 @('target_id', 'role', 'internal_standard_id', 'quantifier_precursor_mz', 'quantifier_product_mz') 'mrm_quantification_method_result'
         $assignmentRows = Invoke-ResultRows $process $database 5 @('analysis', 'target_id', 'sample_type') 'quantification_result'
         $responseRows = Invoke-ResultRows $process $database 5 @(
             'analysis', 'target_id', 'response', 'response_ratio', 'status', 'qualifier_status',

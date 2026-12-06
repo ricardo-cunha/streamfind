@@ -399,7 +399,7 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
         {"depth", STREAMFIND_PLUGIN_COLUMN_INT64},
         {"atom_indices", STREAMFIND_PLUGIN_COLUMN_UTF8, true, STREAMFIND_PLUGIN_COLUMN_INT64},
         {"broken_bond_indices", STREAMFIND_PLUGIN_COLUMN_UTF8, true, STREAMFIND_PLUGIN_COLUMN_INT64},
-        {"neutral_losses", STREAMFIND_PLUGIN_COLUMN_UTF8, true, STREAMFIND_PLUGIN_COLUMN_UTF8},
+        {"neutral_losses", STREAMFIND_PLUGIN_COLUMN_UTF8},
         {"fragment_data", STREAMFIND_PLUGIN_COLUMN_UTF8}};
     sdk::TableBatchBuilder output(std::move(schema));
     const auto int_list = [](const Json &values) {
@@ -410,15 +410,6 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
             result.emplace_back(value.is_number_integer()
                 ? sdk::TableBatchBuilder::ListCell(static_cast<std::int64_t>(value.get<std::int64_t>()))
                 : sdk::TableBatchBuilder::ListCell(std::monostate{}));
-        return result;
-    };
-    const auto string_list = [](const Json &values) {
-        std::vector<sdk::TableBatchBuilder::ListCell> result;
-        if (!values.is_array()) return result;
-        result.reserve(values.size());
-        for (const auto &value : values)
-            result.emplace_back(value.is_string() ? sdk::TableBatchBuilder::ListCell(value.get<std::string>())
-                                                  : sdk::TableBatchBuilder::ListCell(std::monostate{}));
         return result;
     };
     std::size_t fragment_rows = 0;
@@ -499,7 +490,7 @@ Json run(sdk::PluginProjectAccess &access, const Json &parameters)
                     fragment_depth == 0 ? components[component_index] : fragment.value("smiles", std::string{}),
                     fragment.value("formula", std::string{}), fragment.value("exact_mass", 0.0),
                     static_cast<std::int64_t>(fragment_depth), int_list(atom_indices), int_list(broken_bond_indices),
-                    string_list(neutral_losses), fragment_data.dump()});
+                    neutral_losses.dump(), fragment_data.dump()});
                 ++fragment_rows;
             }
             access.report_progress(

@@ -234,7 +234,7 @@ PackageService package_service() {
     if (candidates.size() != 1)
         throw std::runtime_error("multiple streamfind services are available; select one service scope");
     return {parse_endpoint(candidates.front().endpoint),
-            {"X-StreamFind-Token: " + candidates.front().token}};
+            {"X-streamfind-Token: " + candidates.front().token}};
 }
 
 }  // namespace detail
@@ -279,7 +279,7 @@ Json list_services() {
             result["record_path"] = path.string();
             try {
                 const auto session = detail::request(detail::parse_endpoint(record.endpoint), "GET", "/session",
-                                                     Json::object(), {"X-StreamFind-Token: " + record.token});
+                                                     Json::object(), {"X-streamfind-Token: " + record.token});
                 result["health"] = "healthy";
                 result["session"] = session;
                 if (session.contains("projects")) result["projects"] = session.at("projects");
@@ -316,7 +316,7 @@ Json stop_service(const std::string &instance_id) {
     const auto record = ServiceDiscovery::read(selected);
     return detail::request(detail::parse_endpoint(record.endpoint), "POST", "/service/stop",
                            Json{{"instance_id", record.service_instance_id}},
-                           {"X-StreamFind-Token: " + record.token});
+                           {"X-streamfind-Token: " + record.token});
 }
 
 ServiceProjectAttachment attach_project(const std::filesystem::path &project_path) {

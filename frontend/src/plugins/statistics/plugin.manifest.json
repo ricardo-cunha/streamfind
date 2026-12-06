@@ -9,9 +9,17 @@
   "source": "src/plugins/statistics/index.ts",
   "plugins": ["statistics"],
   "artifactContracts": [
-    "https://streamfind.dev/catalogue/plugins/statistics#pca_diagnostics",
-    "https://streamfind.dev/catalogue/plugins/statistics#pls_diagnostics",
-    "https://streamfind.dev/catalogue/plugins/statistics#fold_change_diagnostics"
+    "https://streamfind.dev/catalogue/plugins/statistics#pca_scores_result",
+    "https://streamfind.dev/catalogue/plugins/statistics#pca_loadings_result",
+    "https://streamfind.dev/catalogue/plugins/statistics#pca_variance_result",
+    "https://streamfind.dev/catalogue/plugins/statistics#pls_scores_result",
+    "https://streamfind.dev/catalogue/plugins/statistics#pls_loadings_result",
+    "https://streamfind.dev/catalogue/plugins/statistics#pls_coefficients_result",
+    "https://streamfind.dev/catalogue/plugins/statistics#pls_predictions_result",
+    "https://streamfind.dev/catalogue/plugins/statistics#fold_change_result",
+    "https://streamfind.dev/catalogue/plugins/statistics#pca_diagnostics_result",
+    "https://streamfind.dev/catalogue/plugins/statistics#pls_diagnostics_result",
+    "https://streamfind.dev/catalogue/plugins/statistics#fold_change_diagnostics_result"
   ],
   "capabilities": ["statistics-linked-results-dashboard"]
 }

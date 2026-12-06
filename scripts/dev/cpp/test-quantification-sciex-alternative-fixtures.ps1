@@ -88,7 +88,7 @@ foreach ($case in $cases) {
     $readWorkflow = [ordered]@{
         metadata = @{
             name = 'Test quantification sciex alternative fixtures'
-            description = 'Run the StreamFind development workflow for test quantification sciex alternative fixtures.'
+            description = 'Run the streamfind development workflow for test quantification sciex alternative fixtures.'
             schema_version = 3
             workflow_id = 'test-quantification-sciex-alternative-fixtures'
             version = 1
@@ -147,14 +147,12 @@ foreach ($case in $cases) {
             @{ id = 1; operation = 'mass_spec.base.read_mass_spec_files'; parameters = @{ source_paths = @($case.source) }; inputs = @{}; position = @{ x = 700; y = 650 } },
             @{ id = 2; operation = 'mass_spec.chromatograms.load_chromatograms'; parameters = @{ analysis_names = @(); chromatogram_id_regex = @($case.quantifier_regex, $case.qualifier_regex); invert = $false; ignore_case = $false }; inputs = @{}; position = @{ x = 1150; y = 550 } },
             @{ id = 3; operation = 'mass_spec.chromatograms.find_chromatogram_peaks'; parameters = @{ analysis_names = @(); indices = @(); merge = $true; merge_distance = 5; min_peak_height = 0; min_snr = 5; peak_trace_padding_seconds = 5 }; inputs = @{}; position = @{ x = 1550; y = 650 } },
-            @{ id = 4; operation = 'mass_spec.chromatograms.set_mrm_quantification_method'; parameters = @{ mrm_quantification_method = @($method) }; inputs = @{}; position = @{ x = 700; y = 1050 } },
-            @{ id = 5; operation = 'mass_spec.chromatograms.mrm_calibration_and_quantification'; parameters = @{ quant_sample_assignments = $assignments; minimum_calibration_points = 3; require_qualifier = $false; qc_max_relative_error = 20 }; inputs = @{}; position = @{ x = 1950; y = 850 } }
+            @{ id = 5; operation = 'mass_spec.chromatograms.mrm_calibration_and_quantification'; parameters = @{ mrm_quantification_method = @($method); quant_sample_assignments = $assignments; minimum_calibration_points = 3; require_qualifier = $false; qc_max_relative_error = 20 }; inputs = @{}; position = @{ x = 1950; y = 850 } }
         )
         connections = @(
             @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 2; target_port = 'analyses_result' },
             @{ source_operation = 1; source_port = 'chromatograms_headers_result'; target_operation = 2; target_port = 'chromatograms_headers_result' },
             @{ source_operation = 2; source_port = 'chromatograms_result'; target_operation = 3; target_port = 'chromatograms_result' },
-            @{ source_operation = 4; source_port = 'mrm_quantification_method_result'; target_operation = 5; target_port = 'mrm_quantification_method_result' },
             @{ source_operation = 3; source_port = 'chromatogram_peaks_result'; target_operation = 5; target_port = 'chromatogram_peaks_result' },
             @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 5; target_port = 'analyses_result' }
         )

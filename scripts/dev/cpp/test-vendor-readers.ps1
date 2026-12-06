@@ -19,7 +19,7 @@ param(
     [switch]$SkipBuild
 )
 
-. (Join-Path $PSScriptRoot '..\_lib\mcp-common.ps1')
+. (Join-Path $PSScriptRoot '..\..\shared\mcp-common.ps1')
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $vendorRoot = Get-StreamfindVendorRoot
 $catalogue = Join-Path $repoRoot 'tmp\build\windows\core\semantic_catalogue\catalogue.duckdb'
@@ -331,7 +331,7 @@ try {
     $workflow = @{
         metadata = @{
             name = 'Test vendor readers'
-            description = 'Run the StreamFind development workflow for test vendor readers.'
+            description = 'Run the streamfind development workflow for test vendor readers.'
             schema_version = 3
             workflow_id = 'test-vendor-readers'
             version = 1

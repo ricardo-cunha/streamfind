@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import type { ResultQueryFilter, StreamFindApiClient } from '../../framework/backend/StreamFindApiClient';
+import type { ResultQueryFilter, streamfindApiClient } from '../../framework/backend/streamfindApiClient';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
@@ -105,7 +105,7 @@ function IdentificationOverview({
   onRendered,
 }: {
   row: Row;
-  client: StreamFindApiClient;
+  client: streamfindApiClient;
   cache: StructureCache;
   onRendered: (key: string, structure: { svg: string; dataUri: string }) => void;
 }): ReactNode {
@@ -183,7 +183,7 @@ function EvidencePlots({
   resultId,
 }: {
   row: Row;
-  client: StreamFindApiClient;
+  client: streamfindApiClient;
   sessionId: string;
   resultId: string;
 }): ReactNode {

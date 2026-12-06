@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { artifactContractMatches } from '../artifacts/artifactContracts';
-import type { ResultRecord } from '../backend/StreamFindApiClient';
+import type { ResultRecord } from '../backend/streamfindApiClient';
 import type { FrontendPluginApi } from '../plugins/pluginTypes';
 
 export type ViewerContext = {

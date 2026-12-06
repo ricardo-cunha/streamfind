@@ -1,6 +1,6 @@
 import { notifyApp } from '../notifications/notificationBus';
 import { artifactContractMatches, isQualifiedArtifactContract, localArtifactContract } from '../artifacts/artifactContracts';
-import { StreamFindApiClient } from '../backend/StreamFindApiClient';
+import { streamfindApiClient } from '../backend/streamfindApiClient';
 import {
   viewerRegistry,
   viewerMatchesArtifact,
@@ -35,7 +35,7 @@ export class FrontendPluginRegistry {
 
   constructor(
     private readonly viewers: ViewerRegistry = viewerRegistry,
-    private readonly client: StreamFindApiClient = new StreamFindApiClient(),
+    private readonly client: streamfindApiClient = new streamfindApiClient(),
     private readonly visualizations: VisualizationRegistry = visualizationRegistry,
   ) {}
 
@@ -123,7 +123,7 @@ export class FrontendPluginRegistry {
     return [...matches.values()].sort((left, right) => left.id.localeCompare(right.id));
   }
 
-  api(client: StreamFindApiClient = this.client): FrontendPluginApi {
+  api(client: streamfindApiClient = this.client): FrontendPluginApi {
     return this.createApi('runtime', client);
   }
 
@@ -191,6 +191,6 @@ function validateManifest(plugin: FrontendPlugin): void {
 
 export const frontendPluginRegistry = new FrontendPluginRegistry();
 
-export function frontendPluginApi(client: StreamFindApiClient): FrontendPluginApi {
+export function frontendPluginApi(client: streamfindApiClient): FrontendPluginApi {
   return frontendPluginRegistry.api(client);
 }

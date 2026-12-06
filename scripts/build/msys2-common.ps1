@@ -1,4 +1,4 @@
-function Get-StreamFindMSYS2Root {
+function Get-streamfindMSYS2Root {
     param([string]$ManagedHome)
 
     if ($env:STREAMFIND_MSYS2_ROOT) { return $env:STREAMFIND_MSYS2_ROOT }

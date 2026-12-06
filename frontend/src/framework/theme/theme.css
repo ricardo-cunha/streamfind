@@ -3874,7 +3874,7 @@ h2 {
 .sf-node-info-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: 120;
   display: flex;
   justify-content: flex-end;
   background: color-mix(in srgb, var(--sf-overlay) 24%, transparent);
@@ -4325,7 +4325,7 @@ h2 {
   min-height: 28px;
   padding: 4px 10px;
 }
-/* The picker follows StreamFind's surfaces and semantic colors; the explorer
+/* The picker follows streamfind's surfaces and semantic colors; the explorer
    supplies the interaction model, not a copy of the host OS chrome. */
 .sf-windows-file-picker {
   border-color: var(--sf-border);

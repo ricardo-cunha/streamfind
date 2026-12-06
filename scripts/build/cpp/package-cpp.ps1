@@ -22,7 +22,7 @@ if (-not $IsWindows) {
 }
 
 . "$PSScriptRoot\..\build-common.ps1"
-. "$PSScriptRoot\..\example-data-common.ps1"
+. "$PSScriptRoot\..\..\setup\example-data-common.ps1"
 . "$PSScriptRoot\..\..\release\release-common.ps1"
 
 Start-ScriptLog 'package-cpp'

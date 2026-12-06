@@ -78,8 +78,8 @@ if ($Command -eq 'prepare') {
         "mkdir -p tmp/scratch/sfdev-linux-release-verify",
         "tar -xzf tmp/release-output/$archive -C tmp/scratch/sfdev-linux-release-verify",
         "$quotedPackageRoot/bin/streamfind-dev --version | grep -Fx 'streamfind-dev $Version (protocol streamfind-dev/1)'",
-        ".venv/bin/python scripts/dev/validate_native_dependencies.py $quotedPackageRoot --platform linux",
-        ".venv/bin/python scripts/release/cpp/test-packaged-mcp-linux.py $quotedPackageRoot"
+        ".venv/bin/python scripts/test/packaged/validate_native_dependencies.py $quotedPackageRoot --platform linux",
+        ".venv/bin/python scripts/test/packaged/test-packaged-mcp-linux.py $quotedPackageRoot"
     ) -join ' && '
     Invoke-WslCommand $verify
 }

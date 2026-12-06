@@ -9,7 +9,7 @@ param(
     [switch]$SkipBuild
 )
 
-. (Join-Path $PSScriptRoot '..\_lib\mcp-common.ps1')
+. (Join-Path $PSScriptRoot '..\..\shared\mcp-common.ps1')
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $SourcePath = (Resolve-Path -LiteralPath $SourcePath -ErrorAction Stop).Path
@@ -294,7 +294,7 @@ try {
     $workflow = @{
         metadata = @{
             name = 'Verify bruker reader parity'
-            description = 'Run the StreamFind development workflow for verify bruker reader parity.'
+            description = 'Run the streamfind development workflow for verify bruker reader parity.'
             schema_version = 3
             workflow_id = 'verify-bruker-reader-parity'
             version = 1

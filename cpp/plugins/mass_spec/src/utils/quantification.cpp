@@ -234,45 +234,6 @@ std::vector<ValidationError> validate_assignments(const nlohmann::json &assignme
     return errors;
 }
 
-std::vector<ValidationError> validate_assignment_analyses(const nlohmann::json &assignments,
-                                                           const nlohmann::json &analysis_rows)
-{
-    using Json = nlohmann::json;
-    std::vector<ValidationError> errors;
-    detail::require_array(assignments, "assignments", errors);
-    detail::require_array(analysis_rows, "analyses", errors);
-    if (!assignments.is_array() || !analysis_rows.is_array())
-        return errors;
-
-    std::map<std::string, std::size_t> analysis_name_counts;
-    for (const auto &row : analysis_rows)
-    {
-        if (!row.is_object() || !row.contains("analysis") || !row.at("analysis").is_string())
-        {
-            errors.push_back({"analyses", "each row must contain a string analysis name"});
-            continue;
-        }
-        const auto name = row.at("analysis").get<std::string>();
-        if (!name.empty())
-            ++analysis_name_counts[name];
-    }
-
-    for (std::size_t i = 0; i < assignments.size(); ++i)
-    {
-        const auto &row = assignments.at(i);
-        const auto path = "assignments[" + std::to_string(i) + "].analysis";
-        if (!row.is_object() || !row.contains("analysis") || !row.at("analysis").is_string())
-            continue;
-        const auto name = row.at("analysis").get<std::string>();
-        const auto found = analysis_name_counts.find(name);
-        if (found == analysis_name_counts.end())
-            errors.push_back({path, "references unknown analysis: " + name});
-        else if (found->second != 1)
-            errors.push_back({path, "analysis name is ambiguous: " + name});
-    }
-    return errors;
-}
-
 std::string format_validation_errors(const std::vector<ValidationError> &errors)
 {
     std::ostringstream out;

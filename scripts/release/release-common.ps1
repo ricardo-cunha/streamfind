@@ -64,7 +64,7 @@ function Assert-CppDistributionPayload([string]$PackageRoot) {
         'bin/data/openbabel/logp.txt',
         'app/index.html',
         'dev/streamfind-dev-setup.ps1',
-        'dev/StreamFindProvisioning.psm1',
+        'dev/streamfindProvisioning.psm1',
         'dev/toolchains.lock.json',
         'dev/setup-manifest.json',
         'sdk/native/sdk-manifest.json',

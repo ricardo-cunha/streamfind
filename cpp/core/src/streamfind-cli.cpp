@@ -169,7 +169,7 @@ Json status_for(const std::filesystem::path &path) {
     result["record_path"] = path.string();
     try {
         const auto session = Json::parse(request(parse_endpoint(record.endpoint), "GET", "/health",
-                                                 {"X-StreamFind-Token: " + record.token}));
+                                                 {"X-streamfind-Token: " + record.token}));
         const auto serving_instance = session.value("service_instance", Json::object())
                                           .value("service_instance_id", std::string{});
         if (!serving_instance.empty() && serving_instance != record.service_instance_id)
@@ -1277,7 +1277,7 @@ int main(int argc, char **argv) {
                     throw std::runtime_error("service instance is not healthy or its discovery token is stale");
                 const auto response = streamfind::service_cli::detail::request(
                     streamfind::service_cli::detail::parse_endpoint(record.endpoint), "POST", "/service/stop",
-                    {"X-StreamFind-Token: " + record.token});
+                    {"X-streamfind-Token: " + record.token});
                 const auto manager_process_id = record.manager_process_id;
                 bool stopped = false;
                 for (int attempt = 0; attempt < 200; ++attempt) {

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { ResultRecord, StreamFindApiClient } from '../../framework/backend/StreamFindApiClient';
+import type { ResultRecord, streamfindApiClient } from '../../framework/backend/streamfindApiClient';
 import { FrontendPluginRegistry } from '../../framework/plugins/FrontendPluginRegistry';
 import { ViewerRegistry } from '../../framework/viewers/viewerTypes';
 import { coreFrontendPlugin } from '../core';
@@ -15,10 +15,11 @@ import { statisticsFrontendPlugin } from './index';
 import { StatisticsDashboard } from './StatisticsDashboard';
 
 function artifact(contract: string, resultId = 'artifact-1'): ResultRecord {
+  const tableContracts: readonly string[] = STATISTICS_TABLE_CONTRACTS;
   return {
     result_id: resultId,
     contract_id: contract,
-    representation: contract.endsWith('Table') ? 'table' : 'json',
+    representation: tableContracts.includes(contract) ? 'table' : 'json',
     producer_operation: 'statistics.analysis.pca',
     producer_instance: 'node-statistics-1',
     workflow_revision: 1,
@@ -37,42 +38,44 @@ function viewerContext(
     resultId: selected.result_id,
     semanticType: selected.contract_id,
     artifact: selected,
-    pluginApi: { client: { currentResults, resultQuery } as unknown as StreamFindApiClient },
+    pluginApi: { client: { currentResults, resultQuery } as unknown as streamfindApiClient },
   } as never;
 }
 
 describe('statistics frontend plugin', () => {
-  it('leaves table outputs to the generic table renderer and registers plots for structured results', () => {
+  it('offers the statistics dashboard for table outputs and structured results', () => {
     const viewers = new ViewerRegistry();
     const plugins = new FrontendPluginRegistry(viewers);
     plugins.register(coreFrontendPlugin);
     plugins.register(statisticsFrontendPlugin);
 
-    expect(plugins.providersForArtifact('sfstat:pca_scores_result')).toEqual([]);
     expect(STATISTICS_ARTIFACT_CONTRACTS).toHaveLength(11);
-    for (const contract of STATISTICS_TABLE_CONTRACTS)
-      expect(viewers.resolve({ semanticType: contract, representation: 'table' })?.id).toBe('core.table');
-    for (const contract of STATISTICS_RESULT_CONTRACTS)
-      expect(viewers.resolve(`https://streamfind.dev/catalogue/plugins/statistics#${contract}`)?.id).toBe(
-        'statistics.results-dashboard',
-      );
+    for (const contract of STATISTICS_ARTIFACT_CONTRACTS) {
+      const compatible = plugins.compatibleArtifactViewers('statistics', {
+        semanticType: `https://streamfind.dev/catalogue/plugins/statistics#${contract}`,
+        representation: (STATISTICS_TABLE_CONTRACTS as readonly string[]).includes(contract) ? 'table' : 'json',
+      });
+      expect(compatible.map((viewer) => viewer.id)).toContain('statistics.results-dashboard');
+    }
+    expect(plugins.compatibleArtifactViewers('statistics', { semanticType: 'fold_change_result', representation: 'table' })
+      .map((viewer) => viewer.id)).toContain('core.table');
   });
 
   it('builds bounded Plotly panels with selectable sample and variable IDs', () => {
     const panels = buildStatisticsPanels(
       {
-        pca_scores_table: [
+        pca_scores_result: [
           { sample_id: 's1', component: '1', score: '-1', group_label: 'A' },
           { sample_id: 's1', component: '2', score: '0.5', group_label: 'A' },
           { sample_id: 's2', component: '1', score: '1', group_label: 'B' },
           { sample_id: 's2', component: '2', score: '-0.5', group_label: 'B' },
         ],
-        pca_loadings_table: [
+        pca_loadings_result: [
           { variable_id: 'v1', component: '1', loading: '0.8' },
           { variable_id: 'v1', component: '2', loading: '0.1' },
         ],
-        pca_variance_table: [{ component: '1', explained_variance_ratio: '0.8' }],
-        fold_change_table: [{ variable_id: 'v1', log2_fold_change: '1.5', p_value: '0.01', significant: 'true' }],
+        pca_variance_result: [{ component: '1', explained_variance_ratio: '0.8' }],
+        fold_change_result: [{ variable_id: 'v1', log2_fold_change: '1.5', p_value: '0.01', significant: 'true' }],
       },
       'artifact-1',
       { text: '#111', grid: '#ddd', background: '#fff', accent: '#39f' },
@@ -101,8 +104,8 @@ describe('statistics frontend plugin', () => {
   });
 
   it('does not render a second table inside the plot viewer', async () => {
-    const summaryArtifact = artifact('fold_change_diagnostics', 'summary-1');
-    const tableArtifact = artifact('fold_change_table', 'table-1');
+    const summaryArtifact = artifact('fold_change_diagnostics_result', 'summary-1');
+    const tableArtifact = artifact('fold_change_result', 'table-1');
     const currentResults = vi.fn().mockResolvedValue([summaryArtifact, tableArtifact]);
     const resultQuery = vi.fn().mockResolvedValue({
       result_id: tableArtifact.result_id,
@@ -123,7 +126,7 @@ describe('statistics frontend plugin', () => {
   });
 
   it('shows an actionable error when artifact loading fails', async () => {
-    const selected = artifact('pca_diagnostics');
+    const selected = artifact('pca_diagnostics_result');
     const currentResults = vi.fn().mockRejectedValue(new Error('service unavailable'));
     const resultQuery = vi.fn();
     render(<StatisticsDashboard context={viewerContext(selected, currentResults, resultQuery)} />);
@@ -132,7 +135,7 @@ describe('statistics frontend plugin', () => {
   });
 
   it('renders an empty-result message when only diagnostics are available', async () => {
-    const selected = { ...artifact('pca_diagnostics'), payload: { method: 'pca' } };
+    const selected = { ...artifact('pca_diagnostics_result'), payload: { method: 'pca' } };
     const currentResults = vi.fn().mockResolvedValue([selected]);
     const resultQuery = vi.fn();
     render(<StatisticsDashboard context={viewerContext(selected, currentResults, resultQuery)} />);

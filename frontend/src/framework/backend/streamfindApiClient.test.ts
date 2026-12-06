@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { StreamFindApiClient } from './StreamFindApiClient';
+import { streamfindApiClient } from './streamfindApiClient';
 
 const response = (body: unknown, ok = true, status = 200) => ({ ok, status, json: async () => body }) as Response;
 
-describe('StreamFindApiClient capability discovery', () => {
+describe('streamfindApiClient capability discovery', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('loads the lightweight capability index', async () => {
@@ -13,7 +13,7 @@ describe('StreamFindApiClient capability discovery', () => {
         response({ protocol_version: '1.0', plugins: ['core'], modules: [{ plugin: 'core', module_id: 'io' }] }),
       );
 
-    const result = await new StreamFindApiClient('http://service').capabilitiesIndex();
+    const result = await new streamfindApiClient('http://service').capabilitiesIndex();
 
     expect(fetchMock).toHaveBeenCalledWith('http://service/capabilities/index');
     expect(result.modules[0].module_id).toBe('io');
@@ -28,7 +28,7 @@ describe('StreamFindApiClient capability discovery', () => {
       }),
     );
 
-    const result = await new StreamFindApiClient('http://service').capabilityOperations({
+    const result = await new streamfindApiClient('http://service').capabilityOperations({
       plugin: 'lab/core',
       module: 'io',
       search: 'read',
@@ -46,7 +46,7 @@ describe('StreamFindApiClient capability discovery', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(response({ plugin: 'core', modules: ['io'] }))
       .mockResolvedValueOnce(response(operation));
-    const client = new StreamFindApiClient('http://service');
+    const client = new streamfindApiClient('http://service');
 
     await expect(client.capabilityModules('core')).resolves.toEqual({ plugin: 'core', modules: ['io'] });
     await expect(client.capabilityOperation('core:io/read')).resolves.toEqual(operation);
@@ -68,7 +68,7 @@ describe('StreamFindApiClient capability discovery', () => {
       }),
     );
 
-    const result = await new StreamFindApiClient('http://service').workflowDemos();
+    const result = await new streamfindApiClient('http://service').workflowDemos();
 
     expect(fetchMock).toHaveBeenCalledWith('http://service/workflow-demos');
     expect(result[0].id).toBe('demo');
@@ -77,7 +77,7 @@ describe('StreamFindApiClient capability discovery', () => {
   it('reports capability endpoint failures', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({}, false, 503));
 
-    await expect(new StreamFindApiClient('http://service').capabilitiesIndex()).rejects.toThrow(
+    await expect(new streamfindApiClient('http://service').capabilitiesIndex()).rejects.toThrow(
       'Capabilities index request failed (503)',
     );
   });
@@ -88,7 +88,7 @@ describe('StreamFindApiClient capability discovery', () => {
     );
 
     await expect(
-      new StreamFindApiClient('http://service').run_operation('session', 'mass_spec.base.read_mass_spec_files', {}),
+      new streamfindApiClient('http://service').run_operation('session', 'mass_spec.base.read_mass_spec_files', {}),
     ).rejects.toThrow('Operation request failed (400): Workflow execution lock was lost');
   });
 
@@ -105,7 +105,7 @@ describe('StreamFindApiClient capability discovery', () => {
     );
 
     await expect(
-      new StreamFindApiClient('http://service').saveWorkflow('session', {
+      new streamfindApiClient('http://service').saveWorkflow('session', {
         metadata: { name: 'Workflow', description: 'Workflow.', schema_version: 3, workflow_id: 'workflow', version: 2, definition_revision: 3 },
         operations: [],
         connections: [],
@@ -128,7 +128,7 @@ describe('StreamFindApiClient capability discovery', () => {
       }),
     );
 
-    const result = await new StreamFindApiClient('http://service').resultQuery('session/1', {
+    const result = await new streamfindApiClient('http://service').resultQuery('session/1', {
       result_id: 'features-1',
       mode: 'sample',
       columns: ['rt', 'mz'],
@@ -156,7 +156,7 @@ describe('StreamFindApiClient capability discovery', () => {
   it('loads a selected JSON payload without parsing string values', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response({ result_id: 'json-1', payload: '42' }));
 
-    await expect(new StreamFindApiClient('http://service').resultPayload('session-1', 'json-1')).resolves.toBe('42');
+    await expect(new streamfindApiClient('http://service').resultPayload('session-1', 'json-1')).resolves.toBe('42');
     expect(fetchMock).toHaveBeenCalledWith('http://service/projects/session-1/results/data', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -168,7 +168,7 @@ describe('StreamFindApiClient capability discovery', () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(response({ result_id: 'json-1', payload: null }))
       .mockResolvedValueOnce(response({ result_id: 'other', payload: {} }));
-    const client = new StreamFindApiClient('http://service');
+    const client = new streamfindApiClient('http://service');
 
     await expect(client.resultPayload('session-1', 'json-1')).resolves.toBeNull();
     await expect(client.resultPayload('session-1', 'json-1')).rejects.toThrow(

@@ -8,7 +8,7 @@ param(
     [string]$NativePointsOutputPath = ''
 )
 
-. (Join-Path $PSScriptRoot '..\_lib\mcp-common.ps1')
+. (Join-Path $PSScriptRoot '..\..\shared\mcp-common.ps1')
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $RawWiffPath = (Resolve-Path -LiteralPath $RawWiffPath -ErrorAction Stop).Path
@@ -221,7 +221,7 @@ try {
     $workflow = @{
         metadata = @{
             name = 'Verify sciex mrm parity'
-            description = 'Run the StreamFind development workflow for verify sciex mrm parity.'
+            description = 'Run the streamfind development workflow for verify sciex mrm parity.'
             schema_version = 3
             workflow_id = 'verify-sciex-mrm-parity'
             version = 1
@@ -314,7 +314,7 @@ try {
     $workflow = @{
         metadata = @{
             name = 'Verify sciex mrm parity'
-            description = 'Run the StreamFind development workflow for verify sciex mrm parity.'
+            description = 'Run the streamfind development workflow for verify sciex mrm parity.'
             schema_version = 3
             workflow_id = 'verify-sciex-mrm-parity'
             version = 1

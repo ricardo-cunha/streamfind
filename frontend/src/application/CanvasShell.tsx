@@ -10,8 +10,8 @@ import {
   type MouseEvent as ReactMouseEvent,
   type CSSProperties,
 } from 'react';
-import { StreamFindApiClient, type ResultRecord, type ProjectSession } from '../framework/backend/StreamFindApiClient';
-import type { JsonValue, StreamFindEvent, WorkflowMetadata } from '../framework/backend/protocol';
+import { streamfindApiClient, type ResultRecord, type ProjectSession } from '../framework/backend/streamfindApiClient';
+import type { JsonValue, streamfindEvent, WorkflowMetadata } from '../framework/backend/protocol';
 import { LoadingLogo } from '../framework/ui/LoadingLogo';
 
 import { PathFileManager } from './PathFileManager';
@@ -112,7 +112,7 @@ export default function CanvasShell({
   project: ProjectSession;
   capabilities: ServiceCapabilities;
   surface: 'workflow' | 'explorer';
-  client?: StreamFindApiClient;
+  client?: streamfindApiClient;
   onProjectHub?: () => void;
   onOpenOntologyWiki?: (term?: string) => void;
 }) {
@@ -426,6 +426,9 @@ export default function CanvasShell({
         return;
       }
       if (selectedNodeId || pickerCapabilityId) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setDocumentationFocus(null);
         setSelectedNodeId(null);
         setPickerCapabilityId(null);
         return;
@@ -437,8 +440,8 @@ export default function CanvasShell({
       setConnection(null);
       pendingConnectionRef.current = null;
     };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
+    window.addEventListener('keydown', closeOnEscape, true);
+    return () => window.removeEventListener('keydown', closeOnEscape, true);
   }, [
     artifactCleanupBusy,
     artifactCleanupNode,
@@ -508,7 +511,7 @@ export default function CanvasShell({
   }, [currentWorkflowFingerprint, savingWorkflow, workflowDirty]);
 
   const applyWorkflowEvent = useCallback(
-    (event: StreamFindEvent) => {
+    (event: streamfindEvent) => {
       const projectId =
         typeof event.project === 'string'
           ? event.project
@@ -933,7 +936,7 @@ export default function CanvasShell({
         return false;
       }
       setWorkflowState('validated');
-      setStatus('Workflow is valid for the current StreamFind installation.');
+      setStatus('Workflow is valid for the current streamfind installation.');
       return true;
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Workflow validation failed.');
@@ -1063,7 +1066,7 @@ export default function CanvasShell({
     try {
       const parsed = JSON.parse(await file.text()) as Partial<WorkflowDefinition>;
       if (parsed.metadata?.schema_version !== 3 || !Array.isArray(parsed.operations) || !Array.isArray(parsed.connections)) {
-        throw new Error('The selected file is not a compatible StreamFind workflow schema.');
+        throw new Error('The selected file is not a compatible streamfind workflow schema.');
       }
       const imported: WorkflowDefinition = {
         metadata: {
@@ -1580,16 +1583,6 @@ export default function CanvasShell({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedEdgeId, selectedNodeId, selectedNodeIds, setStatus]);
-  useEffect(() => {
-    if (!selectedNodeId && !pickerCapabilityId) return undefined;
-    const handleDocumentationKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setSelectedNodeId(null);
-      setPickerCapabilityId(null);
-    };
-    window.addEventListener('keydown', handleDocumentationKeyDown);
-    return () => window.removeEventListener('keydown', handleDocumentationKeyDown);
-  }, [pickerCapabilityId, selectedNodeId]);
   const addNode = (template: NodeTemplate) => {
     if (!picker) return;
     const id = String(nextId.current++);

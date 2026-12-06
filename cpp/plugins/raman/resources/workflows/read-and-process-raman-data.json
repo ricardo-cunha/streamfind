@@ -14,7 +14,7 @@
       "Min-max spectrum normalization",
       "Per-spectrum summary"
     ],
-    "owner": "StreamFind Raman demos",
+    "owner": "streamfind Raman demos",
     "purpose": "Demonstrate a reproducible Raman spectral preprocessing chain from source file to normalized spectrum.",
     "sample_type": "Raman spectrum",
     "use_case": "Raman spectral preprocessing"

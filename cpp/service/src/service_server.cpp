@@ -563,7 +563,7 @@ void send_viewer_file(std::intptr_t socket, const std::vector<std::filesystem::p
 void send_viewer_runtime_module(std::intptr_t socket, const std::string &request_path) {
     static const std::map<std::string, std::string> modules = {
         {"/extensions/runtime/react.mjs", R"JS(const runtime = globalThis.__streamfindReact;
-if (!runtime) throw new Error('StreamFind React runtime is unavailable');
+if (!runtime) throw new Error('streamfind React runtime is unavailable');
 export default runtime.default ?? runtime;
 export const Children = runtime.Children;
 export const Component = runtime.Component;
@@ -581,29 +581,29 @@ export const useSyncExternalStore = runtime.useSyncExternalStore;
 export const useContext = runtime.useContext;
 )JS"},
         {"/extensions/runtime/jsx-runtime.mjs", R"JS(const runtime = globalThis.__streamfindJsxRuntime;
-if (!runtime) throw new Error('StreamFind JSX runtime is unavailable');
+if (!runtime) throw new Error('streamfind JSX runtime is unavailable');
 export const Fragment = runtime.Fragment;
 export const jsx = runtime.jsx;
 export const jsxs = runtime.jsxs;
 )JS"},
         {"/extensions/runtime/jsx-dev-runtime.mjs", R"JS(const runtime = globalThis.__streamfindJsxRuntime;
-if (!runtime) throw new Error('StreamFind JSX runtime is unavailable');
+if (!runtime) throw new Error('streamfind JSX runtime is unavailable');
 export const Fragment = runtime.Fragment;
 export const jsxDEV = runtime.jsxDEV ?? runtime.jsx;
 )JS"},
         {"/extensions/runtime/react-dom.mjs", R"JS(const runtime = globalThis.__streamfindReactDom;
-if (!runtime) throw new Error('StreamFind ReactDOM runtime is unavailable');
+if (!runtime) throw new Error('streamfind ReactDOM runtime is unavailable');
 export default runtime.default ?? runtime;
 export const createPortal = runtime.createPortal;
 export const flushSync = runtime.flushSync;
 )JS"},
         {"/extensions/runtime/react-dom-client.mjs", R"JS(const runtime = globalThis.__streamfindReactDomClient;
-if (!runtime) throw new Error('StreamFind ReactDOM client runtime is unavailable');
+if (!runtime) throw new Error('streamfind ReactDOM client runtime is unavailable');
 export const createRoot = runtime.createRoot;
 export const hydrateRoot = runtime.hydrateRoot;
 )JS"},
         {"/extensions/runtime/viewer-sdk.mjs", R"JS(const runtime = globalThis.__streamfindViewerSdk;
-if (!runtime) throw new Error('StreamFind viewer SDK runtime is unavailable');
+if (!runtime) throw new Error('streamfind viewer SDK runtime is unavailable');
 export const VIEWER_SDK_API_VERSION = runtime.VIEWER_SDK_API_VERSION;
 export const FRONTEND_PLUGIN_API_VERSION = runtime.FRONTEND_PLUGIN_API_VERSION;
 export const FRONTEND_PLUGIN_MANIFEST_KIND = runtime.FRONTEND_PLUGIN_MANIFEST_KIND;
@@ -902,12 +902,12 @@ void ServiceServer::handle_client(std::intptr_t socket) {
                 origin.rfind("http://localhost:", 0) == 0 ||
                 origin.rfind("http://streamfind.localhost:", 0) == 0;
             if (host != std::string("127.0.0.1:") + std::to_string(port_) && host != std::string("streamfind.localhost:") + std::to_string(port_)) {
-                detail::send_http(socket, 403, Json{{"error", "invalid StreamFind host"}});
+                detail::send_http(socket, 403, Json{{"error", "invalid streamfind host"}});
                 return;
             }
             if (!origin.empty() && origin != local_origin && origin != branded_origin &&
                 !is_loopback_origin) {
-                detail::send_http(socket, 403, Json{{"error", "invalid StreamFind origin"}});
+                detail::send_http(socket, 403, Json{{"error", "invalid streamfind origin"}});
                 return;
             }
         }
@@ -980,7 +980,7 @@ void ServiceServer::handle_client(std::intptr_t socket) {
                 detail::send_http(socket, 200, Json{{"service_instance", service_identity_}, {"activity", activity}});
             }
             else if (method == "POST" && path == "/service/stop") {
-                if (service_token_.empty() || detail::header_value(headers, "X-StreamFind-Token") != service_token_)
+                if (service_token_.empty() || detail::header_value(headers, "X-streamfind-Token") != service_token_)
                     throw std::invalid_argument("service authentication failed");
                 detail::send_http(socket, 202, Json{{"state", "stopping"}});
                 stop();

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ResultRecord, StreamFindApiClient } from '../../framework/backend/StreamFindApiClient';
+import type { ResultRecord, streamfindApiClient } from '../../framework/backend/streamfindApiClient';
 import type { FrontendPluginApi } from '../../framework/plugins/pluginTypes';
 import type { VisualizationSpec } from '../../framework/visualization/visualizationTypes';
 import type { ViewerContext } from '../../framework/viewers/viewerTypes';
@@ -58,7 +58,7 @@ describe('QuantifySamplesViewer', () => {
         { ...models, result_id: 'later-models', run_id: 'later-run' },
       ]),
       resultQuery,
-    } as unknown as StreamFindApiClient;
+    } as unknown as streamfindApiClient;
     render(<QuantifySamplesViewer context={{
       sessionId: 'session-1', resultId: sample.result_id, semanticType: sample.contract_id,
       artifact: sample, pluginApi: { client } as FrontendPluginApi,
@@ -226,7 +226,7 @@ describe('QuantifySamplesViewer', () => {
     const client = {
       currentResults: vi.fn().mockResolvedValue(artifacts),
       resultQuery,
-    } as unknown as StreamFindApiClient;
+    } as unknown as streamfindApiClient;
     const context: ViewerContext = {
       sessionId: 'session-1',
       resultId: 'quant-0',

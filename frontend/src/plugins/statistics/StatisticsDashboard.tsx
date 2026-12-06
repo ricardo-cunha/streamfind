@@ -6,7 +6,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import type { ResultRecord } from '../../framework/backend/StreamFindApiClient';
+import type { ResultRecord } from '../../framework/backend/streamfindApiClient';
 import { localArtifactContract } from '../../framework/artifacts/artifactContracts';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
@@ -27,13 +27,13 @@ import './StatisticsDashboard.css';
 const PLOT_ROW_LIMIT = 5000;
 
 const STATISTICS_PLOT_COLUMNS: Record<string, string[]> = {
-  pca_scores_table: ['sample_id', 'component', 'score', 'group_label'],
-  pca_loadings_table: ['variable_id', 'component', 'loading'],
-  pca_variance_table: ['component', 'explained_variance_ratio'],
-  pls_scores_table: ['sample_id', 'component', 'x_score', 'y_score', 'group_label'],
-  pls_loadings_table: ['block', 'item_id', 'component', 'loading'],
-  pls_coefficients_table: ['response_id', 'predictor_id', 'coefficient'],
-  pls_predictions_table: [
+  pca_scores_result: ['sample_id', 'component', 'score', 'group_label'],
+  pca_loadings_result: ['variable_id', 'component', 'loading'],
+  pca_variance_result: ['component', 'explained_variance_ratio'],
+  pls_scores_result: ['sample_id', 'component', 'x_score', 'y_score', 'group_label'],
+  pls_loadings_result: ['block', 'item_id', 'component', 'loading'],
+  pls_coefficients_result: ['response_id', 'predictor_id', 'coefficient'],
+  pls_predictions_result: [
     'sample_id',
     'observed_value',
     'predicted_value',
@@ -41,14 +41,14 @@ const STATISTICS_PLOT_COLUMNS: Record<string, string[]> = {
     'predicted_label',
     'observed_label',
   ],
-  fold_change_table: ['variable_id', 'log2_fold_change', 'p_value', 'significant'],
+  fold_change_result: ['variable_id', 'log2_fold_change', 'p_value', 'significant'],
 };
 
 function requiredPlotTables(resultContract: string): string[] {
-  if (resultContract === 'pca_diagnostics') return ['pca_scores_table', 'pca_loadings_table', 'pca_variance_table'];
-  if (resultContract === 'pls_diagnostics')
-    return ['pls_scores_table', 'pls_predictions_table', 'pls_loadings_table', 'pls_coefficients_table'];
-  if (resultContract === 'fold_change_diagnostics') return ['fold_change_table'];
+  if (resultContract.startsWith('pca_')) return ['pca_scores_result', 'pca_loadings_result', 'pca_variance_result'];
+  if (resultContract.startsWith('pls_'))
+    return ['pls_scores_result', 'pls_predictions_result', 'pls_loadings_result', 'pls_coefficients_result'];
+  if (resultContract.startsWith('fold_change_')) return ['fold_change_result'];
   return [...STATISTICS_TABLE_CONTRACTS];
 }
 
@@ -178,7 +178,8 @@ export function StatisticsDashboard({ context }: ViewerComponentProps) {
   const diagnosticArtifacts = siblings.filter((candidate) =>
     (STATISTICS_RESULT_CONTRACTS as readonly string[]).includes(localArtifactContract(candidate.contract_id)),
   );
-  const summary = payloadObject(artifact ?? diagnosticArtifacts[0]);
+  const summaryArtifact = artifact?.representation === 'json' ? artifact : diagnosticArtifacts[0];
+  const summary = payloadObject(summaryArtifact);
 
   if (!artifact || !client)
     return (

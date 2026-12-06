@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ViewerComponentProps } from '../../../framework/viewers/viewerTypes';
-import type { ResultDataResponse } from '../../../framework/backend/StreamFindApiClient';
+import type { ResultDataResponse } from '../../../framework/backend/streamfindApiClient';
 import { VirtualArtifactTable } from './VirtualArtifactTable';
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100, 250, 500, 1000];

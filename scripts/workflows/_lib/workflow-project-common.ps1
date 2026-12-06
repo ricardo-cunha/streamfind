@@ -1,7 +1,47 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-. (Join-Path $PSScriptRoot 'mcp-common.ps1')
+. (Join-Path $PSScriptRoot '..\..\shared\mcp-common.ps1')
+
+function Resolve-WorkflowExampleDataReferences {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)][AllowNull()]$Value,
+        [Parameter(Mandatory = $true)][string]$DataRoot
+    )
+
+    if ($null -eq $Value) { return $null }
+    if ($Value -is [string]) {
+        if (-not $Value.StartsWith('example-data:', [StringComparison]::Ordinal)) { return $Value }
+        $relative = $Value.Substring('example-data:'.Length).Replace('/', [IO.Path]::DirectorySeparatorChar)
+        if ([string]::IsNullOrWhiteSpace($relative) -or [IO.Path]::IsPathRooted($relative) -or
+            $relative.Split([IO.Path]::DirectorySeparatorChar) -contains '..') {
+            throw "Invalid example-data reference: $Value"
+        }
+        $root = [IO.Path]::GetFullPath($DataRoot).TrimEnd([IO.Path]::DirectorySeparatorChar)
+        $resolved = [IO.Path]::GetFullPath((Join-Path $root $relative))
+        $prefix = $root + [IO.Path]::DirectorySeparatorChar
+        if (-not $resolved.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Example-data reference escapes the configured data directory: $Value"
+        }
+        if (-not (Test-Path -LiteralPath $resolved -PathType Leaf)) {
+            throw "Example-data asset is missing from '$root': $Value ($resolved)"
+        }
+        return $resolved
+    }
+    if ($Value -is [System.Collections.IList]) {
+        for ($index = 0; $index -lt $Value.Count; $index++) {
+            $Value[$index] = Resolve-WorkflowExampleDataReferences -Value $Value[$index] -DataRoot $DataRoot
+        }
+        return ,$Value
+    }
+    if ($Value -is [System.Management.Automation.PSCustomObject]) {
+        foreach ($property in $Value.PSObject.Properties) {
+            $property.Value = Resolve-WorkflowExampleDataReferences -Value $property.Value -DataRoot $DataRoot
+        }
+    }
+    return $Value
+}
 
 function New-StreamfindWorkflowProject {
     [CmdletBinding()]
@@ -33,7 +73,7 @@ function New-StreamfindWorkflowProject {
                 $lockProbe = [IO.File]::Open($lockPath, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
                 $lockProbe.Dispose()
             } catch {
-                throw "Project is open in a StreamFind service and cannot be replaced: $container"
+                throw "Project is open in a streamfind service and cannot be replaced: $container"
             }
         }
         $resolvedContainer = [IO.Path]::GetFullPath((Resolve-Path -LiteralPath $container).Path)

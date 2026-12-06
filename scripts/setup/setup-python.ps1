@@ -35,7 +35,7 @@ if (Test-Path -LiteralPath $venv) {
 }
 
 . (Join-Path $PSScriptRoot 'python-common.ps1')
-$base = Get-StreamFindManagedPython -ManagedHome $managedHome
+$base = Get-streamfindManagedPython -ManagedHome $managedHome
 if (!$base) {
     if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64' -or (!$IsWindows -and !$IsLinux)) {
         throw 'Managed Python setup currently supports Windows and Linux x64.'

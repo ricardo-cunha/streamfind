@@ -8,7 +8,7 @@ param(
     [string]$ServiceEndpoint = 'http://127.0.0.1:8791'
 )
 
-. (Join-Path $PSScriptRoot '..\_lib\mcp-common.ps1')
+. (Join-Path $PSScriptRoot '..\..\shared\mcp-common.ps1')
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $packageRoot = Join-Path $repoRoot 'tmp\packaged_build'
 $catalogue = Join-Path $repoRoot 'tmp\build\windows\core\semantic_catalogue\catalogue.duckdb'
@@ -102,7 +102,7 @@ function Read-ReaderArtifacts {
     $workflow = @{
         metadata = @{
             name = 'Test thermo cross format'
-            description = 'Run the StreamFind development workflow for test thermo cross format.'
+            description = 'Run the streamfind development workflow for test thermo cross format.'
             schema_version = 3
             workflow_id = 'test-thermo-cross-format'
             version = 1

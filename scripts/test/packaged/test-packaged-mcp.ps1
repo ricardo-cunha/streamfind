@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory = $true)][string]$PackageRoot
 )
 
-. "$PSScriptRoot\..\..\dev\_lib\mcp-common.ps1"
+. "$PSScriptRoot\..\..\shared\mcp-common.ps1"
 
 $packageRoot = (Resolve-Path $PackageRoot -ErrorAction Stop).Path
 $executable = Join-Path $packageRoot 'bin\streamfind-mcp.exe'

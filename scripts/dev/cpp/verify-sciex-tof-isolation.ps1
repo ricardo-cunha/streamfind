@@ -6,7 +6,7 @@ param(
     [switch]$SkipBuild
 )
 
-. (Join-Path $PSScriptRoot '..\_lib\mcp-common.ps1')
+. (Join-Path $PSScriptRoot '..\..\shared\mcp-common.ps1')
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $RawWiffPath = (Resolve-Path -LiteralPath $RawWiffPath -ErrorAction Stop).Path
@@ -68,7 +68,7 @@ function Get-ReaderHeaders {
     $workflow = @{
         metadata = @{
             name = 'Verify sciex tof isolation'
-            description = 'Run the StreamFind development workflow for verify sciex tof isolation.'
+            description = 'Run the streamfind development workflow for verify sciex tof isolation.'
             schema_version = 3
             workflow_id = 'verify-sciex-tof-isolation'
             version = 1

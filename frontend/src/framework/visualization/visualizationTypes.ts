@@ -88,7 +88,7 @@ export function parseVisualizationSpec(payload: unknown): VisualizationSpec {
   }
   if (typeof parsed === 'string') parsed = JSON.parse(parsed);
   if (!isVisualizationSpec(parsed)) {
-    throw new Error('Result payload is not a valid StreamFind visualization specification');
+    throw new Error('Result payload is not a valid streamfind visualization specification');
   }
   return parsed;
 }

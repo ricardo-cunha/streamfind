@@ -159,7 +159,7 @@ function Get-Ninja {
 
 function Initialize-MinGWUcrt64 {
     $managedHome = $env:STREAMFIND_HOME ?? (Join-Path ([Environment]::GetFolderPath('UserProfile')) '.streamfind')
-    $msysRoot = Get-StreamFindMSYS2Root $managedHome
+    $msysRoot = Get-streamfindMSYS2Root $managedHome
     $mingwBin = Join-Path $msysRoot 'ucrt64\bin'
     $msysBin = Join-Path $msysRoot 'usr\bin'
 

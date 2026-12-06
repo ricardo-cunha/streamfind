@@ -46,7 +46,7 @@ plugins:
   - search
 
 hooks:
-  - scripts/mkdocs_version.py
+  - scripts/python-utils/mkdocs_version.py
 
 nav:
   - Home: index.md

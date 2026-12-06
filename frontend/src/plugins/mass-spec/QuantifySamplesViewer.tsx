@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { localArtifactContract } from '../../framework/artifacts/artifactContracts';
 import type { JsonValue } from '../../framework/backend/protocol';
-import type { ResultRecord } from '../../framework/backend/StreamFindApiClient';
+import type { ResultRecord } from '../../framework/backend/streamfindApiClient';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
 import type { VisualizationPointClick } from '../../framework/visualization/VisualizationRegistry';

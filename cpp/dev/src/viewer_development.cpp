@@ -121,7 +121,7 @@ void scaffold_file(const std::filesystem::path &root, const std::string &name,
     write_text(root / "src/index.tsx", "import { useState } from 'react';\nimport './viewer.css';\nconst contract = " + Json(contract).dump() + ";\nexport default { manifest: { schemaVersion: 1, kind: 'viewer', id: " + Json(package).dump() + ", name: " + Json(name + " viewer").dump() + ", version: '0.1.0', apiVersion: '1.0', artifactContracts: [contract] }, setup(api: any) { api.registerViewer({ id: " + Json(package + ".viewer").dump() + ", label: " + Json(name + " viewer").dump() + ", accepts: [contract], component: ({ context }: any) => { const [selected, setSelected] = useState(false); return <button className='streamfind-example-viewer' onClick={() => setSelected(!selected)}>{selected ? 'Selected' : 'Select'} {context.resultId}</button>; } }); } };\n");
     write_text(root / "src/viewer.css", ".streamfind-example-viewer { color: var(--accent); }\n");
     write_text(root / "src/index.test.tsx", "import { describe, expect, it } from 'vitest';\nimport viewer from './index';\ndescribe('viewer scaffold', () => { it('exports a viewer manifest', () => { expect(viewer.manifest.kind).toBe('viewer'); }); });\n");
-    write_text(root / "README.md", "# StreamFind viewer\n\nBuild with `npm ci` and `npm run build`.\n");
+    write_text(root / "README.md", "# streamfind viewer\n\nBuild with `npm ci` and `npm run build`.\n");
 }
 
 } // namespace streamfind::dev::viewer_development_detail

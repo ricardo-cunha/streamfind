@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create an out-of-tree StreamFind backend/frontend plugin scaffold."""
+"""Create an out-of-tree streamfind backend/frontend plugin scaffold."""
 from __future__ import annotations
 
 import argparse
@@ -159,7 +159,7 @@ int main() {{
     manifest = {
         "schema_version": 1,
         "plugin_id": f"custom.plugin.{plugin}",
-        "name": f"StreamFind {plugin} plugin",
+        "name": f"streamfind {plugin} plugin",
         "version": "0.1.0",
         "abi_version": {"major": "@abi_MAJOR@", "minor": "@abi_MINOR@"},
         "sdk_compatibility": {"minimum": "@streamfind_VERSION@", "maximum": "@streamfind_VERSION_MAJOR@.@streamfind_VERSION_MINOR@.x"},
@@ -214,7 +214,7 @@ ex:examplePingResult
     skos:definition "Message returned by the example operation." ;
     sf:type sf:json .
 ''', encoding="utf-8")
-    (root / "README.md").write_text(f'''# {package_name}\n\nBackend plugin for the `{plugin}` plugin.\n\nConfigure against the SDK in an extracted StreamFind runtime archive:\n\n```sh\ncmake -S . -B build -G Ninja -Dstreamfind_DIR=/path/to/streamfind/sdk/native/cmake/streamfind\ncmake --build build\nctest --test-dir build --output-on-failure\n```\n\nFor package-managed external development, use the embedded `streamfind-dev`\nfrom the same runtime archive to build, validate, package, and install the\nplugin under `<STREAMFIND_HOME>/extensions/plugins/`.\n''', encoding="utf-8")
+    (root / "README.md").write_text(f'''# {package_name}\n\nBackend plugin for the `{plugin}` plugin.\n\nConfigure against the SDK in an extracted streamfind runtime archive:\n\n```sh\ncmake -S . -B build -G Ninja -Dstreamfind_DIR=/path/to/streamfind/sdk/native/cmake/streamfind\ncmake --build build\nctest --test-dir build --output-on-failure\n```\n\nFor package-managed external development, use the embedded `streamfind-dev`\nfrom the same runtime archive to build, validate, package, and install the\nplugin under `<STREAMFIND_HOME>/extensions/plugins/`.\n''', encoding="utf-8")
 
 
 def frontend_files(root: Path, package_name: str, full: bool) -> None:
@@ -294,7 +294,7 @@ def viewer_files(root: Path, package_name: str, contract: str) -> None:
         "schemaVersion": 1,
         "kind": "viewer",
         "id": package_name,
-        "name": "Example StreamFind viewer",
+        "name": "Example streamfind viewer",
         "version": "0.1.0",
         "apiVersion": "1.0",
         "activation": "optional",
@@ -338,7 +338,7 @@ function ExampleViewer({{ context }}: {{ context: {{ resultId: string }} }}) {{
 const plugin: FrontendPlugin = {{
   manifest: {{
     schemaVersion: 1, kind: 'viewer', id: {json.dumps(package_name)},
-    name: 'Example StreamFind viewer', version: '0.1.0', apiVersion: '1.0',
+    name: 'Example streamfind viewer', version: '0.1.0', apiVersion: '1.0',
     artifactContracts: [contract],
   }},
   setup(api) {{
@@ -384,7 +384,7 @@ describe('viewer scaffold', () => {
 });
 """, encoding="utf-8")
     (root / "README.md").write_text(
-        "# StreamFind viewer\n\nInstall the released `@streamfind/viewer-sdk` and React peer dependencies, then run `npm ci` and `npm run build`. The generated ESM bundle keeps React, JSX runtime and the viewer SDK external so the packaged host supplies one compatible instance.\n",
+        "# streamfind viewer\n\nInstall the released `@streamfind/viewer-sdk` and React peer dependencies, then run `npm ci` and `npm run build`. The generated ESM bundle keeps React, JSX runtime and the viewer SDK external so the packaged host supplies one compatible instance.\n",
         encoding="utf-8",
     )
 

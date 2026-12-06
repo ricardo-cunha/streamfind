@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ResultRecord } from '../backend/StreamFindApiClient';
+import type { ResultRecord } from '../backend/streamfindApiClient';
 import { ArtifactViewerHost } from './ArtifactViewerHost';
 
 afterEach(() => cleanup());

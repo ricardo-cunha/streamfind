@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
 import type { VisualizationSpec } from '../../framework/visualization/visualizationTypes';
-import type { StreamFindApiClient } from '../../framework/backend/StreamFindApiClient';
+import type { streamfindApiClient } from '../../framework/backend/streamfindApiClient';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
 
 type SuspectRow = Record<string, string | null>;
@@ -39,7 +39,7 @@ function drainStructureRenderQueue() {
 
 function queuedStructureSvg(
   key: string,
-  client: StreamFindApiClient,
+  client: streamfindApiClient,
   request: { smiles?: string; inchi?: string; width: number; height: number; bond_color?: string },
 ): { promise: Promise<string>; cancel: () => void } {
   const existing = structureRenderPromises.get(key);
@@ -131,7 +131,7 @@ export function StructureImage({
 }: {
   row: SuspectRow;
   large: boolean;
-  client: StreamFindApiClient;
+  client: streamfindApiClient;
   cache: StructureCache;
   onRendered: (key: string, structure: RenderedStructure) => void;
 }) {
@@ -385,7 +385,7 @@ function IsotopePattern({
   sourceArtifactId,
 }: {
   row: SuspectRow;
-  client: StreamFindApiClient;
+  client: streamfindApiClient;
   darkMode: boolean;
   sourceArtifactId: string;
 }) {
@@ -465,7 +465,7 @@ function Details({
   onRendered,
 }: {
   row: SuspectRow;
-  client: StreamFindApiClient;
+  client: streamfindApiClient;
   darkMode: boolean;
   sourceArtifactId: string;
   cache: StructureCache;

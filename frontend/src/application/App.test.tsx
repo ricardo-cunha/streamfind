@@ -19,8 +19,8 @@ let browsedFolders: Array<{ name: string; path: string; isDirectory: boolean }> 
 let nativeFolderPickerPaths: string[] = [];
 let nativeFolderPickerError: Error | null = null;
 
-vi.mock('../framework/backend/StreamFindApiClient', () => ({
-  StreamFindApiClient: class {
+vi.mock('../framework/backend/streamfindApiClient', () => ({
+  streamfindApiClient: class {
     async connect(onState: (state: 'connecting' | 'ready') => void) {
       onState('connecting');
       onState('ready');
@@ -299,7 +299,7 @@ describe('application shell', () => {
     expect(projectFileList.getByRole('button', { name: /existing\.sf/ })).toBeInTheDocument();
     expect(projectFileList.queryByRole('button', { name: /ordinary-folder/ })).not.toBeInTheDocument();
     expect(projectFileList.queryByRole('button', { name: /notes\.txt/ })).not.toBeInTheDocument();
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose a StreamFind project' })).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose a streamfind project' })).getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('heading', { name: 'Open project' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Browse' }));
@@ -340,7 +340,7 @@ describe('application shell', () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByRole('dialog', { name: 'Choose a StreamFind project' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Choose a streamfind project' })).toBeInTheDocument();
     expect(
       within(screen.getByRole('main', { name: 'Files and folders' })).getByRole('button', { name: /existing\.sf/ }),
     ).toBeInTheDocument();

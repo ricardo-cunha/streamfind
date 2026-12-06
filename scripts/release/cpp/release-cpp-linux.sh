@@ -53,8 +53,8 @@ if [[ "$reported_dev_version" != "streamfind-dev $VERSION (protocol streamfind-d
 fi
 PYTHON="${STREAMFIND_PYTHON:-$REPO_ROOT/.venv/bin/python}"
 test -x "$PYTHON"
-"$PYTHON" "$REPO_ROOT/scripts/dev/validate_native_dependencies.py" "$package_root" --platform linux
-"$PYTHON" "$REPO_ROOT/scripts/release/cpp/test-packaged-mcp-linux.py" "$package_root"
+"$PYTHON" "$REPO_ROOT/scripts/test/packaged/validate_native_dependencies.py" "$package_root" --platform linux
+"$PYTHON" "$REPO_ROOT/scripts/test/packaged/test-packaged-mcp-linux.py" "$package_root"
 listing="${archive}.list"
 tar -tzf "$archive" > "$listing"
 grep -Eq '(^|/)app/index\.html$' "$listing"

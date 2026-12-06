@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { ResultRecord } from '../backend/StreamFindApiClient';
+import type { ResultRecord } from '../backend/streamfindApiClient';
 import type { FrontendPluginApi } from '../plugins/pluginTypes';
 import { ViewerResolver } from './ViewerResolver';
 import { ViewerShell } from './ViewerShell';

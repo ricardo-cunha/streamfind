@@ -376,48 +376,41 @@ sfms:get_chromatogram_peaks
     sf:has_input_port sfms:analyses_result, sfms:chromatogram_peaks_result ;
     sf:has_output_port sfms:chromatogram_peaks_result, sfcore:operation_success_signal_result .
 
-sfms:set_mrm_quantification_method
-    a sf:operation ;
-    sf:asset_id "mass_spec.chromatograms.set_mrm_quantification_method" ;
-    sf:from_plugin sfms:mass_spec ;
-    sf:from_module sfms:chromatograms ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Set MRM quantification method" ;
-    skos:definition "Validate and publish the reusable MRM quantification method table. Method rows define analyte and internal-standard matching, response normalization, regression, weighting, intercept mode, and precursor/product m/z transition criteria. Sample assignments are supplied separately to the calibration and quantification operations." ;
-    sf:has_parameter sfms:mrm_quantification_method_parameter ;
-    sf:has_output_port sfms:mrm_quantification_method_result, sfcore:operation_success_signal_result .
-
 sfms:mrm_calibration_and_quantification
     a sf:operation ;
     sf:asset_id "mass_spec.chromatograms.mrm_calibration_and_quantification" ;
+    sf:operation_version "3" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "MRM calibration and quantification" ;
-    skos:definition "Run quantification from the reusable method table, sample-assignment parameter, and chromatogram peak table: extract quantifier and qualifier responses using precursor/product m/z, calculate analyte-to-internal-standard response ratios, fit weighted linear, through-zero, mean-response-factor, quadratic, power, Wagner, or Hill models, and quantify calibrators, QCs, and unknowns. For internal-standard normalization, regress the response ratio against nominal analyte concentration divided by dilution and assigned internal-standard concentration, then restore those concentration scales when back-calculating. Review fit status, monotonicity, residuals, calibration range, and QC diagnostics before interpreting results." ;
+    skos:definition "Configure the MRM method and sample assignments as operation parameters, then use chromatogram peaks as the source of analysis names and quantifier/qualifier transition matches. Calculate analyte-to-internal-standard response ratios, fit calibration models, and quantify calibrators, QCs, and unknowns in one operation. Assigned analyses or transitions absent from the peak table receive not-found statuses. For internal-standard normalization, regress response ratio against nominal analyte concentration divided by dilution and assigned internal-standard concentration, then restore those concentration scales when back-calculating. Review fit status, monotonicity, residuals, calibration range, and QC diagnostics before interpreting results." ;
     sf:has_parameter
         sfcore:debug_analysis_parameter,
-        sfms:quant_sample_assignments_parameter,
+        sfms:mrm_quantification_method_parameter,
+        sfms:mrm_transition_tolerance_parameter,
+        sfms:mrm_quantification_analyses_assignments_parameter,
         sfms:minimum_calibration_points_parameter,
         sfms:require_qualifier_parameter,
         sfms:qc_max_relative_error_parameter,
         sfms:blank_max_response_parameter,
         sfms:carryover_max_response_parameter ;
-    sf:has_input_port sfms:mrm_quantification_method_result, sfms:chromatogram_peaks_result, sfms:analyses_result ;
-    sf:has_output_port sfms:quantification_result, sfms:quantification_calibration_models_result, sfcore:operation_success_signal_result ;
+    sf:has_input_port sfms:chromatogram_peaks_result ;
+    sf:has_output_port sfms:mrm_quantification_method_result, sfms:quantification_result, sfms:quantification_calibration_models_result, sfcore:operation_success_signal_result ;
     sf:optional_output_port sfms:quantification_debug_result .
 
 sfms:mrm_calibration
     a sf:operation ;
     sf:asset_id "mass_spec.chromatograms.mrm_calibration" ;
-    sf:operation_version "2" ;
+    sf:operation_version "4" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "MRM calibration" ;
-    skos:definition "Select MRM peak responses for assigned calibration and QC analyses using the connected MRM quantification method. Fit calibrants, evaluate reference samples, and publish calibration observations and per-target models." ;
+    skos:definition "Configure the MRM quantification method directly on this operation, then resolve assigned analysis names and transition matches from the chromatogram peaks table. Fit matched calibrants, evaluate reference samples, and publish the normalized method table, calibration observations, and per-target models. Assigned analyses or transitions absent from the peak table receive not-found statuses; enough matched calibration points are still required to fit a model. Connect the method-table output to MRM quantification or save MRM calibration." ;
     sf:has_parameter
-        sfms:quant_sample_assignments_parameter,
+        sfms:mrm_quantification_method_parameter,
+        sfms:mrm_quantification_analyses_assignments_parameter,
         sfms:mrm_transition_tolerance_parameter,
         sfms:minimum_calibration_points_parameter,
         sfms:mrm_require_calibration_qc_parameter,
@@ -425,25 +418,25 @@ sfms:mrm_calibration
         sfms:qc_max_relative_error_parameter,
         sfms:blank_max_response_parameter,
         sfms:carryover_max_response_parameter ;
-    sf:has_input_port sfms:mrm_quantification_method_result, sfms:chromatogram_peaks_result, sfms:analyses_result ;
-    sf:has_output_port sfms:calibration_result, sfms:calibration_models_result, sfcore:operation_success_signal_result .
+    sf:has_input_port sfms:chromatogram_peaks_result ;
+    sf:has_output_port sfms:mrm_quantification_method_result, sfms:calibration_result, sfms:calibration_models_result, sfcore:operation_success_signal_result .
 
 sfms:mrm_quantification
     a sf:operation ;
     sf:asset_id "mass_spec.chromatograms.mrm_quantification" ;
-    sf:operation_version "2" ;
+    sf:operation_version "3" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "MRM quantification" ;
-    skos:definition "Select MRM peak responses for assigned unknowns, blanks, and sample QCs and quantify them using fitted model rows, calibration observations, and the connected MRM quantification method." ;
+    skos:definition "Use the fitted calibration signature to verify that the connected MRM quantification method is the method used to fit the models, then check its configured transitions against chromatogram peaks for each assigned analysis. Select responses for assigned unknowns, blanks, and sample QCs; report assigned analyses or transitions absent from the peak table as not found. Quantify using the validated method, fitted models, and calibration observations." ;
     sf:has_parameter
-        sfms:quant_sample_assignments_parameter,
+        sfms:mrm_quantification_analyses_assignments_parameter,
         sfms:require_qualifier_parameter,
         sfms:qc_max_relative_error_parameter,
         sfms:blank_max_response_parameter,
         sfms:carryover_max_response_parameter ;
-    sf:has_input_port sfms:mrm_quantification_method_result, sfms:calibration_result, sfms:calibration_models_result, sfms:chromatogram_peaks_result, sfms:analyses_result ;
+    sf:has_input_port sfms:mrm_quantification_method_result, sfms:calibration_result, sfms:calibration_models_result, sfms:chromatogram_peaks_result ;
     sf:has_output_port sfms:quantification_result, sfcore:operation_success_signal_result .
 
 sfms:save_mrm_calibration
@@ -456,7 +449,7 @@ sfms:save_mrm_calibration
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Save MRM calibration" ;
     skos:definition "Write calibration observations, fitted models, and the method as separate Arrow files with a versioned integrity manifest." ;
-    sf:has_parameter sfms:mrm_calibration_output_directory_parameter ;
+    sf:has_parameter sfms:mrm_calibration_directory_parameter ;
     sf:has_input_port sfms:mrm_quantification_method_result, sfms:calibration_result, sfms:calibration_models_result ;
     sf:has_output_port sfcore:operation_success_signal_result .
 
@@ -470,7 +463,7 @@ sfms:load_mrm_calibration
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Load MRM calibration" ;
     skos:definition "Verify the calibration manifest and publish its observation, model, and method Arrow tables as typed results." ;
-    sf:has_parameter sfms:mrm_calibration_input_directory_parameter ;
+    sf:has_parameter sfms:mrm_calibration_directory_parameter ;
     sf:has_output_port sfms:mrm_quantification_method_result, sfms:calibration_result, sfms:calibration_models_result, sfcore:operation_success_signal_result .
 
 sfms:get_features
@@ -1012,7 +1005,7 @@ sfms:metfrag_screening
     sf:from_module sfms:nta ;
     skos:prefLabel "Suspect screening with MetFrag" ;
     skos:definition "Run in-silico MetFrag fragmenter screening for all persisted detected features using a selectable candidate database, then rank resulting candidates into the suspect results." ;
-    sf:guidance "Requires Java 21 and MetFragCL. The operation considers every row in features_table except rows marked filtered=true when filtered is false; set filtered=true to include those rows. When suspect_targets contains targets, StreamFind first shortlists features using both precursor-mass tolerance (ppm) and, for targets with an RT value, retention-time tolerance (sec). Targets without RT are matched by mass only. Features outside this shortlist do not launch MetFrag. For shortlisted features with experimental MS2, MetFrag compares the experimental spectrum with candidate in-silico fragment spectra; it does not use database/reference MS2 spectra for this comparison. Shortlisted features without experimental MS2 use direct target mass/RT matching and do not launch MetFrag. When suspect_targets is empty, candidates come from the selected database: PubChem or ExtendedPubChem for online retrieval, PubChemLite for a local PubChemLite CSV, or CompToxCSV for a local CompTox CSV. All local database modes use database_path; LocalCSV reads database_path when no suspect_targets are supplied. CompTox rows lacking an identifier, name, neutral mass, formula, or individual-component SMILES are excluded and duplicate component identifiers are collapsed. top_n limits score-ranked candidates that StreamFind normalizes, isotope-scores, and emits per feature; it does not stop MetFrag's database search early. Set feature_timeout_seconds above zero to bound each MetFrag child process. A timeout terminates that process tree and fails the entire operation with no partial result publication; zero leaves the timeout disabled. Isotope matching is evaluated from each candidate formula or structure for every database mode and reported as MS1 isotope fields; it is evidence, not a replacement for mass/RT/MS2 criteria. Candidates without experimental MS2 are returned at Cat. 4 unless RT or fragment evidence supports a higher level. feature_parallelism controls bounded feature-level concurrency, number_threads controls threads within each MetFrag job, and cache_candidates reuses identical queries. MetFrag in-silico MS2 evidence is Cat. 3; Cat. 1 and Cat. 2 are reserved for reference-MS2 screening." ;
+    sf:guidance "Requires Java 21 and MetFragCL. The operation considers every row in features_table except rows marked filtered=true when filtered is false; set filtered=true to include those rows. When suspect_targets contains targets, streamfind first shortlists features using both precursor-mass tolerance (ppm) and, for targets with an RT value, retention-time tolerance (sec). Targets without RT are matched by mass only. Features outside this shortlist do not launch MetFrag. For shortlisted features with experimental MS2, MetFrag compares the experimental spectrum with candidate in-silico fragment spectra; it does not use database/reference MS2 spectra for this comparison. Shortlisted features without experimental MS2 use direct target mass/RT matching and do not launch MetFrag. When suspect_targets is empty, candidates come from the selected database: PubChem or ExtendedPubChem for online retrieval, PubChemLite for a local PubChemLite CSV, or CompToxCSV for a local CompTox CSV. All local database modes use database_path; LocalCSV reads database_path when no suspect_targets are supplied. CompTox rows lacking an identifier, name, neutral mass, formula, or individual-component SMILES are excluded and duplicate component identifiers are collapsed. top_n limits score-ranked candidates that streamfind normalizes, isotope-scores, and emits per feature; it does not stop MetFrag's database search early. Set feature_timeout_seconds above zero to bound each MetFrag child process. A timeout terminates that process tree and fails the entire operation with no partial result publication; zero leaves the timeout disabled. Isotope matching is evaluated from each candidate formula or structure for every database mode and reported as MS1 isotope fields; it is evidence, not a replacement for mass/RT/MS2 criteria. Candidates without experimental MS2 are returned at Cat. 4 unless RT or fragment evidence supports a higher level. feature_parallelism controls bounded feature-level concurrency, number_threads controls threads within each MetFrag job, and cache_candidates reuses identical queries. MetFrag in-silico MS2 evidence is Cat. 3; Cat. 1 and Cat. 2 are reserved for reference-MS2 screening." ;
     sf:has_parameter
         sfms:suspect_targets_parameter,
         sfms:ppm_parameter,
@@ -1046,7 +1039,7 @@ sfms:find_internal_standards_metfrag
     sf:from_module sfms:nta ;
     skos:prefLabel "Find internal standards with MetFrag" ;
     skos:definition "Run the MetFrag in-silico fragmentation screening path against detected features and user-supplied internal-standard suspect targets, then publish the resulting assignments in the independent internal_standards_table contract." ;
-    skos:guidance "The operation considers every row in the connected features_table except rows marked filtered=true when filtered is false; set filtered=true to include those rows. Provide internal-standard candidates through the suspect_targets parameter, normally including labelled compounds. StreamFind first shortlists features using both precursor-mass tolerance (ppm) and, for targets with an RT value, retention-time tolerance (sec); targets without RT are matched by mass only. Features outside this shortlist do not launch MetFrag. For shortlisted features with experimental MS2, MetFrag compares the experimental spectrum with candidate in-silico fragment spectra, not database/reference MS2 spectra. Shortlisted features without experimental MS2 use direct target mass/RT matching without launching MetFrag. The operation always uses the supplied rows as its LocalCSV candidate database; public database selection and database-path parameters are intentionally unavailable. top_n limits score-ranked candidates that StreamFind normalizes and isotope-scores after MetFrag has completed its search. Set feature_timeout_seconds above zero to bound each MetFrag child process. A timeout terminates that process tree and fails the entire operation with no partial result publication; zero disables the timeout. Use after load_features_ms2 when experimental MS2 is available. MS1 isotope-pattern matching is evaluated from each target formula or structure and reported in the internal-standard table. Requires Java 21 and MetFragCL 2.6.11. The operation emits only internal_standards_table and an operation-success signal." ;
+    skos:guidance "The operation considers every row in the connected features_table except rows marked filtered=true when filtered is false; set filtered=true to include those rows. Provide internal-standard candidates through the suspect_targets parameter, normally including labelled compounds. streamfind first shortlists features using both precursor-mass tolerance (ppm) and, for targets with an RT value, retention-time tolerance (sec); targets without RT are matched by mass only. Features outside this shortlist do not launch MetFrag. For shortlisted features with experimental MS2, MetFrag compares the experimental spectrum with candidate in-silico fragment spectra, not database/reference MS2 spectra. Shortlisted features without experimental MS2 use direct target mass/RT matching without launching MetFrag. The operation always uses the supplied rows as its LocalCSV candidate database; public database selection and database-path parameters are intentionally unavailable. top_n limits score-ranked candidates that streamfind normalizes and isotope-scores after MetFrag has completed its search. Set feature_timeout_seconds above zero to bound each MetFrag child process. A timeout terminates that process tree and fails the entire operation with no partial result publication; zero disables the timeout. Use after load_features_ms2 when experimental MS2 is available. MS1 isotope-pattern matching is evaluated from each target formula or structure and reported in the internal-standard table. Requires Java 21 and MetFragCL 2.6.11. The operation emits only internal_standards_table and an operation-success signal." ;
     sf:has_parameter
         sfms:suspect_targets_parameter,
         sfms:ppm_parameter,

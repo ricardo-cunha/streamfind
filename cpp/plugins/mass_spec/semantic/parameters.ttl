@@ -267,7 +267,7 @@ sfms:mrm_quantification_method_parameter
     skos:inScheme sfcore:scheme ;
     sf:parameter_name "mrm_quantification_method" ;
     skos:prefLabel "MRM quantification method" ;
-    skos:definition "Editable horizontal MRM quantification method rows with one row per analyte or internal standard. Each analyte row can select regression_model linear, linear_through_zero, mean_response_factor, quadratic, power, wagner, or hill; choose weighting none, 1/x, 1/x2, 1/y, 1/y2, ln x, or ln y; set intercept_mode to free or forced_zero where applicable; and optionally assign a directly linked internal_standard_id. Transition selection uses precursor_mz and product_mz with optional polarity and m/z tolerance. With internal-standard normalization, calibration uses x = analyte nominal concentration / (dilution factor × assigned internal-standard nominal concentration) and y = analyte response / internal-standard response. Without an internal standard, x = nominal concentration / dilution factor and y is the analyte response. Internal-standard rows have no regression model or weighting. Set MRM quantification method publishes this reusable method table; sample assignments are configured separately on calibration and quantification operations. If rt is omitted or null, response extraction selects the strongest matching peak by response_metric (area by default, or height)." ;
+    skos:definition "Editable horizontal MRM quantification method rows with one row per analyte or internal standard. Configure this table directly on MRM calibration or the combined MRM calibration-and-quantification operation. MRM calibration validates and publishes the normalized method table for connection to MRM quantification and save MRM calibration; load MRM calibration also publishes the stored method table. Each analyte row can select regression_model linear, linear_through_zero, mean_response_factor, quadratic, power, wagner, or hill; choose weighting none, 1/x, 1/x2, 1/y, 1/y2, ln x, or ln y; set intercept_mode to free or forced_zero where applicable; and optionally assign a directly linked internal_standard_id. Transition selection uses precursor_mz and product_mz with optional polarity and m/z tolerance. With internal-standard normalization, calibration uses x = analyte nominal concentration / (dilution factor × assigned internal-standard nominal concentration) and y = analyte response / internal-standard response. Without an internal standard, x = nominal concentration / dilution factor and y is the analyte response. Internal-standard rows have no regression model or weighting. Sample assignments are configured separately on calibration and quantification operations. If rt is omitted or null, response extraction selects the strongest matching peak by response_metric (area by default, or height)." ;
     sf:guidance "Regression equations: linear y=m*x+b; linear_through_zero y=m*x; mean_response_factor y=m*x where m is the weighted mean of y/x and zero-concentration points are ignored; quadratic y=a2*x^2+a1*x+a0; power y=a*x^p (positive x and y required); wagner ln(y)=a2*ln(x)^2+a1*ln(x)+a0 (positive x and y required); hill y=(a+b*x^n)/(c+x^n), an iterative saturating model. Weight options are point weights: none=1; 1/x=1/max(|x|,1e-5); 1/x2=1/max(x^2,1e-10); 1/y=1/max(|y|,1e-8); 1/y2=1/max(y^2,1e-16); ln x=max(|ln(x)|,|ln(1e-5)|), rejecting negative x; ln y=max(|ln(y)|,|ln(1e-8)|), rejecting negative y. Example: {\"target_id\":\"ciprofloxacin\",\"role\":\"analyte\",\"internal_standard_id\":\"ciprofloxacin_d8\",\"normalization\":\"internal_standard\",\"regression_model\":\"hill\",\"weighting\":\"1/x2\",\"intercept_mode\":\"free\"}. Select models using fit diagnostics, residuals, monotonicity, calibration range, and back-calculated accuracy; R squared alone is insufficient." ;
     sf:type sf:table ;
     sf:data_contract sfms:mrm_quantification_method_result ;
@@ -302,43 +302,30 @@ sfms:mrm_require_calibration_qc_parameter
     sf:default "false" ;
     sf:example "true" .
 
-sfms:quant_sample_assignments_parameter
+sfms:mrm_quantification_analyses_assignments_parameter
     a sf:parameter ;
-    sf:asset_id "mass_spec.quant_sample_assignments_parameter" ;
+    sf:asset_id "mass_spec.mrm_quantification_analyses_assignments_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantification sample assignments" ;
+    skos:prefLabel "MRM quantification analysis assignments" ;
     sf:parameter_name "quant_sample_assignments" ;
-    skos:definition "Editable project-specific sample assignments. Set sample_type to blank, zero, calibrator, qc, or unknown; provide nominal_concentration for calibrators and QCs; and use a positive dilution_factor to restore the original sample concentration. When an analyte uses an internal standard, assign that internal-standard target in the same analysis with its positive nominal concentration. Set exclude=true to omit a calibrator observation from model fitting." ;
+    skos:definition "Editable MRM sample assignments keyed by analysis names in the chromatogram peaks table. Set sample_type to blank, zero, calibrator, qc, or unknown; provide nominal_concentration for calibrators and QCs; and use a positive dilution_factor to restore the original sample concentration. When an analyte uses an internal standard, assign that internal-standard target in the same analysis with its positive nominal concentration. Set exclude=true to omit a calibrator observation from model fitting. MRM operations resolve analysis names and transition matches from chromatogram peaks; an assigned name absent from those peaks is reported as not found, and calibration still requires enough matched calibrators to fit a model." ;
     sf:type sf:table ;
     sf:data_contract sfms:quantification_analyses_result ;
     sf:required true ;
     sf:default "[]" ;
     sf:example "[{\"analysis\":\"cal_5ugL\",\"target_id\":\"caffeine\",\"sample_type\":\"calibrator\",\"calibration_level\":5,\"nominal_concentration\":5.0,\"dilution_factor\":1.0},{\"analysis\":\"cal_5ugL\",\"target_id\":\"caffeine_d9\",\"sample_type\":\"calibrator\",\"nominal_concentration\":10.0,\"dilution_factor\":1.0}]" .
 
-sfms:mrm_calibration_input_directory_parameter
+sfms:mrm_calibration_directory_parameter
     a sf:parameter ;
-    sf:asset_id "mass_spec.mrm_calibration_input_directory_parameter" ;
+    sf:asset_id "mass_spec.mrm_calibration_directory_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Calibration directory" ;
-    skos:definition "Existing directory containing calibration.arrow, calibration-models.arrow, and quantification-method.arrow from one MRM calibration." ;
+    skos:definition "Directory for an MRM calibration bundle containing calibration.arrow, calibration-models.arrow, quantification-method.arrow, and manifest.json. Save MRM calibration creates the bundle in a new directory whose parent exists; Load MRM calibration reads an existing bundle directory." ;
     sf:parameter_name "calibration_directory" ;
     sf:type sf:string ;
     sf:path_kind "directory" ;
-    sf:required true ;
-    sf:default "" ;
-    sf:example "calibrations/assay-01" .
-
-sfms:mrm_calibration_output_directory_parameter
-    a sf:parameter ;
-    sf:asset_id "mass_spec.mrm_calibration_output_directory_parameter" ;
-    sf:from_plugin sfms:mass_spec ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "New calibration directory" ;
-    skos:definition "New directory to receive calibration.arrow, calibration-models.arrow, and quantification-method.arrow. Its parent directory must exist." ;
-    sf:parameter_name "calibration_directory" ;
-    sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
     sf:example "calibrations/assay-01" .
@@ -1673,7 +1660,7 @@ sfms:top_n_parameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "MetFrag top N candidates" ;
     sf:parameter_name "top_n" ;
-    skos:definition "Maximum number of score-ranked MetFrag candidates StreamFind evaluates and retains per feature. MetFrag still performs its configured database search; this limit bounds downstream structure normalization, isotope scoring, and result construction." ;
+    skos:definition "Maximum number of score-ranked MetFrag candidates streamfind evaluates and retains per feature. MetFrag still performs its configured database search; this limit bounds downstream structure normalization, isotope scoring, and result construction." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 5 ;
@@ -2280,7 +2267,6 @@ sfms:fragmentation_tree_minimum_mass_parameter
     sf:default "null" ;
     sf:example 100.0 ;
     sf:constraints "{\"minimum\":0}" .
-
 sfms:fragmentation_tree_maximum_mass_parameter
     a sf:parameter ;
     sf:asset_id "mass_spec.fragmentation_tree_maximum_mass_parameter" ;
@@ -2295,15 +2281,3 @@ sfms:fragmentation_tree_maximum_mass_parameter
     sf:default "null" ;
     sf:example 1000.0 ;
     sf:constraints "{\"minimum\":0}" .
-
-sfms:neutral_loss_item_parameter
-    a sf:parameter ;
-    sf:asset_id "mass_spec.neutral_loss_item_parameter" ;
-    sf:from_plugin sfms:mass_spec ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Neutral-loss JSON item" ;
-    skos:definition "One MetFrag-matched neutral-loss record in the fragmentation table." ;
-    sf:type sf:json ;
-    sf:required true ;
-    sf:default "{}" ;
-    sf:example "{\"smiles\":\"O\",\"formula\":\"H2O\"}" .

@@ -8,7 +8,7 @@ param(
 )
 
 . "$PSScriptRoot\..\..\build\build-common.ps1"
-. "$PSScriptRoot\..\..\build\example-data-common.ps1"
+. "$PSScriptRoot\..\..\setup\example-data-common.ps1"
 . "$PSScriptRoot\..\release-common.ps1"
 
 $root = $Script:REPO_ROOT
@@ -72,10 +72,10 @@ if (-not $packageRoot) { throw 'C++ archive has no top-level package directory' 
 Assert-CppDistributionPayload $packageRoot.FullName
 $python = if ($env:STREAMFIND_PYTHON) { $env:STREAMFIND_PYTHON } else { Join-Path $root '.venv\Scripts\python.exe' }
 if (-not (Test-Path $python)) { throw "Repository Python environment is missing: $python" }
-& $python (Join-Path $root 'scripts\dev\validate_native_dependencies.py') $packageRoot.FullName '--platform' 'windows'
+& $python (Join-Path $root 'scripts\test\packaged\validate_native_dependencies.py') $packageRoot.FullName '--platform' 'windows'
 if ($LASTEXITCODE -ne 0) { throw "Windows native dependency closure validation failed ($LASTEXITCODE)" }
 $powerShell7 = (Get-Command pwsh -ErrorAction Stop).Source
-& $powerShell7 -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/release/cpp/test-packaged-mcp.ps1') `
+& $powerShell7 -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts/test/packaged/test-packaged-mcp.ps1') `
     -PackageRoot $packageRoot.FullName
 if ($LASTEXITCODE -ne 0) { throw "Packaged C++ MCP smoke test failed ($LASTEXITCODE)" }
 $runtimeArchive = Join-Path $Script:RELEASE_OUTPUT "streamfind-core-cpp-$Version-Windows-x86_64.zip"

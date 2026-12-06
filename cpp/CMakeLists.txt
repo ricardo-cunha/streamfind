@@ -448,7 +448,7 @@ endif()
 # packages. Provisioning is release-distributed and must work without a source
 # checkout, so these files are not conditional on SDK installation.
 install(FILES
-    "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/release/dev/StreamFindProvisioning.psm1"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/release/dev/streamfindProvisioning.psm1"
     "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/release/dev/streamfind-dev-setup.ps1"
     "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/release/dev/toolchains.lock.json"
     "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/release/dev/setup-manifest.json"

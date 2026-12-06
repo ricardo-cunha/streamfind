@@ -1,4 +1,4 @@
-function Get-StreamFindManagedPython {
+function Get-streamfindManagedPython {
     param([string]$ManagedHome = '')
 
     if (!$ManagedHome) {

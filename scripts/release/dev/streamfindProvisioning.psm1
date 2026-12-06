@@ -1,13 +1,13 @@
 Set-StrictMode -Version Latest
 
-function Resolve-StreamFindManagedHome {
+function Resolve-streamfindManagedHome {
     param([string]$Requested)
     if ($Requested) { return [IO.Path]::GetFullPath($Requested) }
     if ($env:STREAMFIND_HOME) { return [IO.Path]::GetFullPath($env:STREAMFIND_HOME) }
     return [IO.Path]::GetFullPath((Join-Path ([Environment]::GetFolderPath('UserProfile')) '.streamfind'))
 }
 
-function Resolve-StreamFindWorkspace {
+function Resolve-streamfindWorkspace {
     param([string]$ManagedHome, [string]$Requested)
     $config = Join-Path $ManagedHome 'config/development.json'
     if ($Requested) {
@@ -27,13 +27,13 @@ function Resolve-StreamFindWorkspace {
     return [IO.Path]::GetFullPath((Join-Path $documents 'streamfind-dev'))
 }
 
-function Read-StreamFindManifest {
+function Read-streamfindManifest {
     param([string]$ManifestPath)
     if (!(Test-Path -LiteralPath $ManifestPath -PathType Leaf) ) { throw "Provisioning manifest is missing: $ManifestPath" }
     return Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
 }
 
-function Enter-StreamFindSetupLock {
+function Enter-streamfindSetupLock {
     param([string]$ManagedHome, [int]$TimeoutSeconds = 120)
     $lockPath = Join-Path $ManagedHome 'dev/setup.lock'
     [IO.Directory]::CreateDirectory((Split-Path -Parent $lockPath)) | Out-Null
@@ -48,14 +48,14 @@ function Enter-StreamFindSetupLock {
             return $stream
         } catch [IO.IOException] {
             if ([DateTime]::UtcNow -ge $deadline) {
-                throw "Another StreamFind setup is active ($lockPath). Wait for it to finish, then retry. The lock is released automatically if that process exits."
+                throw "Another streamfind setup is active ($lockPath). Wait for it to finish, then retry. The lock is released automatically if that process exits."
             }
             Start-Sleep -Milliseconds 250
         }
     }
 }
 
-function Get-StreamFindCachedArtifact {
+function Get-streamfindCachedArtifact {
     param($Artifact, [string]$ManagedHome, [switch]$Offline, [int]$Retries = 3)
     $uri = [Uri]$Artifact.url
     if ($uri.Scheme -ne 'https' -or $uri.Host -notin @('nodejs.org', 'repo.msys2.org', 'github.com')) {
@@ -90,7 +90,7 @@ function Get-StreamFindCachedArtifact {
     } finally { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
-function Get-StreamFindNodeInfo {
+function Get-streamfindNodeInfo {
     param([string]$ManagedHome, $Manifest)
     $platform = if ($IsWindows) { 'windows-x64' } elseif ($IsLinux) { 'linux-x64' } else { throw 'Managed Node.js supports Windows x64 and Linux x64 only.' }
     $archivePlatform = if ($IsWindows) { 'win-x64' } else { 'linux-x64' }
@@ -102,14 +102,14 @@ function Get-StreamFindNodeInfo {
     [pscustomobject]@{ platform=$platform; archive_platform=$archivePlatform; archive=$archive; root=$root; node=$node; npm=$npm }
 }
 
-function Install-StreamFindNode {
+function Install-streamfindNode {
     param([string]$ManagedHome, $Manifest, [switch]$Offline, [switch]$DryRun)
-    $info = Get-StreamFindNodeInfo $ManagedHome $Manifest
+    $info = Get-streamfindNodeInfo $ManagedHome $Manifest
     if ((Test-Path $info.node) -and (Test-Path $info.npm)) {
         return $info
     }
     if ($DryRun) { return $info }
-    $archive = Get-StreamFindCachedArtifact -Artifact $info.archive -ManagedHome $ManagedHome -Offline:$Offline
+    $archive = Get-streamfindCachedArtifact -Artifact $info.archive -ManagedHome $ManagedHome -Offline:$Offline
     $staging = Join-Path $ManagedHome "dev/.staging/node-$([guid]::NewGuid().ToString('N'))"
     [IO.Directory]::CreateDirectory($staging) | Out-Null
     try {
@@ -124,7 +124,7 @@ function Install-StreamFindNode {
     } finally { Remove-Item $staging -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
-function Get-StreamFindPythonInfo {
+function Get-streamfindPythonInfo {
     param([string]$ManagedHome, $Manifest)
     $platform = if ($IsWindows) { 'windows-x64' } elseif ($IsLinux) { 'linux-x64' } else { throw 'Managed Python supports Windows x64 and Linux x64 only.' }
     if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') { throw 'Managed Python supports x64 only.' }
@@ -134,12 +134,12 @@ function Get-StreamFindPythonInfo {
     [pscustomobject]@{ platform=$platform; archive=$archive; root=$root; python=$python; version=$Manifest.python.version }
 }
 
-function Install-StreamFindPython {
+function Install-streamfindPython {
     param([string]$ManagedHome, $Manifest, [string]$Workspace, [switch]$Offline, [string]$Requirements, [switch]$DryRun)
-    $info = Get-StreamFindPythonInfo $ManagedHome $Manifest
+    $info = Get-streamfindPythonInfo $ManagedHome $Manifest
     if (!(Test-Path $info.python)) {
         if ($DryRun) { return [pscustomobject]@{ runtime=$info; venv=(Join-Path $Workspace '.venv') } }
-        $archive = Get-StreamFindCachedArtifact -Artifact $info.archive -ManagedHome $ManagedHome -Offline:$Offline
+        $archive = Get-streamfindCachedArtifact -Artifact $info.archive -ManagedHome $ManagedHome -Offline:$Offline
         $staging = Join-Path $ManagedHome "dev/.staging/python-$([guid]::NewGuid().ToString('N'))"
         [IO.Directory]::CreateDirectory($staging) | Out-Null
         try {
@@ -171,19 +171,19 @@ function Install-StreamFindPython {
     return [pscustomobject]@{ runtime=$info; venv=$venv; python=$venvPython }
 }
 
-function Get-StreamFindMsys2Info {
+function Get-streamfindMsys2Info {
     param([string]$ManagedHome, $Manifest)
     $root = if ($env:STREAMFIND_MSYS2_ROOT) { [IO.Path]::GetFullPath($env:STREAMFIND_MSYS2_ROOT) } else { Join-Path $ManagedHome 'tools/msys2' }
     [pscustomobject]@{ root=$root; bash=(Join-Path $root 'usr/bin/bash.exe'); installer=$Manifest.msys2.installer; packages=@($Manifest.msys2.ucrt64_packages) }
 }
 
-function Install-StreamFindMsys2 {
+function Install-streamfindMsys2 {
     param([string]$ManagedHome, $Manifest, [switch]$Offline, [switch]$DryRun)
     if (!$IsWindows) { throw 'MSYS2 provisioning is Windows-only; Linux uses the documented APT packages.' }
-    $info = Get-StreamFindMsys2Info $ManagedHome $Manifest
+    $info = Get-streamfindMsys2Info $ManagedHome $Manifest
     if ($DryRun) { return $info }
     if (!(Test-Path $info.bash)) {
-        $installer = Get-StreamFindCachedArtifact -Artifact $info.installer -ManagedHome $ManagedHome -Offline:$Offline
+        $installer = Get-streamfindCachedArtifact -Artifact $info.installer -ManagedHome $ManagedHome -Offline:$Offline
         $signature = Get-AuthenticodeSignature -FilePath $installer
         if ($signature.Status -ne 'Valid') { throw "MSYS2 installer Authenticode validation failed: $($signature.Status)" }
         [IO.Directory]::CreateDirectory($info.root) | Out-Null
@@ -199,7 +199,7 @@ function Install-StreamFindMsys2 {
     return $info
 }
 
-function Install-StreamFindLinuxNative {
+function Install-streamfindLinuxNative {
     param($Manifest, [switch]$Offline, [switch]$DryRun)
     if (!$IsLinux) { throw 'Linux native provisioning was requested on a non-Linux host.' }
     $id = ''; if (Test-Path '/etc/os-release') { $line=(Select-String -Path '/etc/os-release' -Pattern '^ID=' | Select-Object -First 1); if ($line) { $id=$line.Line.Substring(3).Trim('"') } }
@@ -211,4 +211,4 @@ function Install-StreamFindLinuxNative {
     return [pscustomobject]@{ distribution=$id; packages=$packages }
 }
 
-Export-ModuleMember -Function Resolve-StreamFindManagedHome,Resolve-StreamFindWorkspace,Read-StreamFindManifest,Enter-StreamFindSetupLock,Get-StreamFindCachedArtifact,Get-StreamFindNodeInfo,Install-StreamFindNode,Get-StreamFindPythonInfo,Install-StreamFindPython,Get-StreamFindMsys2Info,Install-StreamFindMsys2,Install-StreamFindLinuxNative
+Export-ModuleMember -Function Resolve-streamfindManagedHome,Resolve-streamfindWorkspace,Read-streamfindManifest,Enter-streamfindSetupLock,Get-streamfindCachedArtifact,Get-streamfindNodeInfo,Install-streamfindNode,Get-streamfindPythonInfo,Install-streamfindPython,Get-streamfindMsys2Info,Install-streamfindMsys2,Install-streamfindLinuxNative

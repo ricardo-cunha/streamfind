@@ -255,7 +255,7 @@ int scaffold_plugin(const Request &request) {
     scaffold_detail::write_new(root / "src" / "operations" / "operations.cpp", scaffold_detail::operations_source(plugin, "measure"));
     scaffold_detail::write_new(root / "tests" / "plugin_contract.cpp", scaffold_detail::contract_test(plugin, "measure"));
     scaffold_detail::write_new(root / "semantic" / "operations.ttl", scaffold_detail::semantic(plugin, "measure"));
-    scaffold_detail::write_new(root / "README.md", "# " + plugin + " plugin\n\nGenerated native plugin with a deterministic numeric `" + plugin + ".measure` operation. Build against the SDK in an extracted StreamFind runtime archive with CMake and Ninja.\n");
+    scaffold_detail::write_new(root / "README.md", "# " + plugin + " plugin\n\nGenerated native plugin with a deterministic numeric `" + plugin + ".measure` operation. Build against the SDK in an extracted streamfind runtime archive with CMake and Ninja.\n");
     scaffold_detail::write_new(root / "LICENSE-THIRD-PARTY.md", "# Third-party notices\n\nAdd notices for dependencies introduced by this plugin. The generated scaffold contains no third-party source.\n");
     std::cout << "created native plugin scaffold at " << root.string() << '\n';
     return 0;

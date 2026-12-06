@@ -8,7 +8,7 @@
 
 namespace streamfind {
 
-/** Canonical paths for one user-visible StreamFind project container. */
+/** Canonical paths for one user-visible streamfind project container. */
 class ProjectLayout {
 public:
     static constexpr const char *kDirectoryExtension = ".sf";

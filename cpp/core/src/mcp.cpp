@@ -128,7 +128,7 @@ const char *command(const std::string &name) {
 
 std::string interface_guidance() {
     return
-        "StreamFind is a workflow-centric data-processing framework. A project is a "
+        "streamfind is a workflow-centric data-processing framework. A project is a "
         "DuckDB-backed workspace with derived plugins, ontology-defined operations, immutable "
         "results, workflow revisions, and execution history. Build processing workflows "
         "as an acyclic graph of operation instances: each operation has a unique instance "

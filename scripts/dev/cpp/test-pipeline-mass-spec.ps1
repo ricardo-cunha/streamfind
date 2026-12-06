@@ -7,7 +7,7 @@ param(
     [ValidateRange(1024, 65535)][int]$ServicePort = 8791
 )
 
-. (Join-Path $PSScriptRoot '..\_lib\mcp-common.ps1')
+. (Join-Path $PSScriptRoot '..\..\shared\mcp-common.ps1')
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $dataRoot = Get-StreamfindDataRoot $repoRoot
 $catalogue = if ($PackagedBuild) {
@@ -73,7 +73,7 @@ try {
     $workflow = @{
         metadata = @{
             name = 'Non-target analysis short pipeline mode check'
-            description = 'Run the StreamFind development workflow for test pipeline mass spec.'
+            description = 'Run the streamfind development workflow for test pipeline mass spec.'
             schema_version = 3
             workflow_id = 'non-target-analysis-short-pipeline'
             version = 1

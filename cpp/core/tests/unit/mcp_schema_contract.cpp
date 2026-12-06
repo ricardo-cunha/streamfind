@@ -119,15 +119,15 @@ void run() {
     const auto semantic_entries = catalogue::entries_json();
     if (!semantic_entries)
         throw std::runtime_error("MCP schema contract: semantic catalogue is unavailable");
-    const auto mrm_plan = std::find_if(semantic_entries->begin(), semantic_entries->end(),
+    const auto mrm_calibration = std::find_if(semantic_entries->begin(), semantic_entries->end(),
         [](const Json &entry) {
             return entry.value("kind", std::string{}) == "operation" &&
                    entry.value("canonical_id", std::string{}) ==
-                       "mass_spec.chromatograms.set_mrm_quantification_method";
+                       "mass_spec.chromatograms.mrm_calibration";
         });
-    if (mrm_plan == semantic_entries->end())
-        throw std::runtime_error("MCP schema contract: MRM quantification plan operation is missing");
-    const auto parameter = std::find_if(mrm_plan->at("parameters").begin(), mrm_plan->at("parameters").end(),
+    if (mrm_calibration == semantic_entries->end())
+        throw std::runtime_error("MCP schema contract: MRM calibration operation is missing");
+    const auto parameter = std::find_if(mrm_calibration->at("parameters").begin(), mrm_calibration->at("parameters").end(),
         [](const Json &item) { return item.value("name", std::string{}) == "mrm_quantification_method"; });
     const Json expected_order = {
         "target_id", "role", "internal_standard_id", "rt", "rt_tolerance", "response_metric",
@@ -136,9 +136,9 @@ void run() {
         "quantifier_mz_tolerance_ppm", "qualifier_polarity", "qualifier_precursor_mz",
         "qualifier_product_mz", "qualifier_mz_tolerance_ppm", "expected_ratio", "ratio_tolerance",
         "enabled"};
-    if (parameter == mrm_plan->at("parameters").end() ||
+    if (parameter == mrm_calibration->at("parameters").end() ||
         parameter->at("schema").value("x-streamfind-property-order", Json::array()) != expected_order)
-        throw std::runtime_error("MCP schema contract: MRM method table parameter lost its ontology column order");
+        throw std::runtime_error("MCP schema contract: MRM calibration method parameter lost its ontology column order");
     const auto registered_ids = api::registered_command_ids();
     for (const auto *name : {"get_result_inventory", "get_current_result_inventory", "request_result"}) {
         const auto &output = tool_named(tools, name).at("outputSchema");

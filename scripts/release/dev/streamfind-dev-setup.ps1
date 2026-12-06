@@ -15,19 +15,19 @@ param(
     [switch]$Json
 )
 $ErrorActionPreference='Stop'
-$module=Join-Path $PSScriptRoot 'StreamFindProvisioning.psm1'
+$module=Join-Path $PSScriptRoot 'streamfindProvisioning.psm1'
 $manifestPath=Join-Path $PSScriptRoot 'toolchains.lock.json'
 Import-Module $module -Force
-$homePath=Resolve-StreamFindManagedHome $ManagedHome
-$workspacePath=Resolve-StreamFindWorkspace $homePath $Workspace
-$manifest=Read-StreamFindManifest $manifestPath
+$homePath=Resolve-streamfindManagedHome $ManagedHome
+$workspacePath=Resolve-streamfindWorkspace $homePath $Workspace
+$manifest=Read-streamfindManifest $manifestPath
 
 function New-DoctorReport {
-    $node=Get-StreamFindNodeInfo $homePath $manifest
-    $python=Get-StreamFindPythonInfo $homePath $manifest
+    $node=Get-streamfindNodeInfo $homePath $manifest
+    $python=Get-streamfindPythonInfo $homePath $manifest
     $workspacePython = Join-Path $workspacePath $(if ($IsWindows) { '.venv/Scripts/python.exe' } else { '.venv/bin/python' })
     $requirementsPath = if ($Requirements) { [IO.Path]::GetFullPath($Requirements) } else { $null }
-    $msys=if ($IsWindows) { Get-StreamFindMsys2Info $homePath $manifest } else { $null }
+    $msys=if ($IsWindows) { Get-streamfindMsys2Info $homePath $manifest } else { $null }
     [ordered]@{
         schema_version=1
         workspace=$workspacePath
@@ -62,16 +62,16 @@ try {
         $preview | ConvertTo-Json -Depth 6
         exit 0
     }
-    $lock=Enter-StreamFindSetupLock $homePath
-    if ($Target -in @('native','all')) { if ($IsWindows) { Install-StreamFindMsys2 $homePath $manifest $Offline | Out-Null } else { Install-StreamFindLinuxNative $manifest $Offline | Out-Null } }
+    $lock=Enter-streamfindSetupLock $homePath
+    if ($Target -in @('native','all')) { if ($IsWindows) { Install-streamfindMsys2 $homePath $manifest $Offline | Out-Null } else { Install-streamfindLinuxNative $manifest $Offline | Out-Null } }
     if ($Target -in @('viewer','all')) {
-        $node=Install-StreamFindNode $homePath $manifest $Offline
+        $node=Install-streamfindNode $homePath $manifest $Offline
         if ($Viewer) {
             $viewerPath=[IO.Path]::GetFullPath($Viewer); $lockfile=Join-Path $viewerPath $manifest.viewer.lockfile
             if (!(Test-Path $lockfile)) { throw "Viewer dependency setup requires $lockfile; refusing a non-lockfile install." }
             $old=$env:PATH; try { $env:PATH="$(Split-Path -Parent $node.node)$([IO.Path]::PathSeparator)$old"; Push-Location $viewerPath; & $node.npm @($manifest.viewer.install_command); if ($LASTEXITCODE) { throw "npm ci failed ($LASTEXITCODE)" } } finally { Pop-Location; $env:PATH=$old }
         }
     }
-    if ($Target -in @('python','all')) { Install-StreamFindPython $homePath $manifest $workspacePath $Offline $Requirements | Out-Null }
-    Write-Output "StreamFind development setup completed. Workspace: $workspacePath; managed home: $homePath"
+    if ($Target -in @('python','all')) { Install-streamfindPython $homePath $manifest $workspacePath $Offline $Requirements | Out-Null }
+    Write-Output "streamfind development setup completed. Workspace: $workspacePath; managed home: $homePath"
 } finally { if ($lock) { $lock.Dispose(); $lock=$null } }

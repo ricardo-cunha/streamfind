@@ -1,7 +1,7 @@
 import type {
   ServiceCapabilities,
   ServiceSession,
-  StreamFindEvent,
+  streamfindEvent,
   ProjectSession,
   WorkflowStateResponse,
   RuntimeWorker,
@@ -226,11 +226,11 @@ export type IsotopePatternResponse = {
   labels: string[];
 };
 
-type EventHandler = (event: StreamFindEvent) => void;
+type EventHandler = (event: streamfindEvent) => void;
 
 const defaultBaseUrl = window.location.origin;
 
-export class StreamFindApiClient {
+export class streamfindApiClient {
   private socket: WebSocket | null = null;
   private reconnectTimer: number | null = null;
   private reconnectAttempt = 0;
@@ -782,7 +782,7 @@ export class StreamFindApiClient {
       socket.onmessage = (message) => {
         if (generation !== this.connectionGeneration) return;
         try {
-          this.eventHandlers.forEach((handler) => handler(JSON.parse(message.data) as StreamFindEvent));
+          this.eventHandlers.forEach((handler) => handler(JSON.parse(message.data) as streamfindEvent));
         } catch {
           /* Ignore malformed event frames. */
         }

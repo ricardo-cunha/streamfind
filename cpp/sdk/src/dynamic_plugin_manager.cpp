@@ -160,8 +160,12 @@ Json invoke_dynamic(
             for (const auto &[target_port, artifact] : runtime_inputs.items()) {
                 if (!artifact.is_object()) continue;
                 const auto result_id = artifact.value("result_id", std::string{});
-                const auto source_port = artifact.value(
-                    "output_port_id", artifact.value("contract_id", std::string{}));
+                const auto output_port = artifact.find("output_port_id");
+                const auto contract = artifact.find("contract_id");
+                const auto source_port = output_port != artifact.end() && output_port->is_string()
+                    ? output_port->get<std::string>()
+                    : contract != artifact.end() && contract->is_string()
+                        ? contract->get<std::string>() : std::string{};
                 if (!result_id.empty() && !source_port.empty())
                     add_lineage(result_id, source_port, target_port);
             }

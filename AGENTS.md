@@ -26,7 +26,7 @@
   public command is added or changed. Verify advertised argument names against
   the request fields consumed by the handler.
 
-## `sfdev` Development Framework
+## `sfdev` Checkout Development Framework
 
 Use `sfdev` as the standard interface for repository setup, native and
 frontend builds, supported tests, app startup, package creation, and releases.
@@ -84,12 +84,14 @@ source tree and owns repository setup, native/frontend builds, CTest, packaged
 Windows verification, and platform release creation. It writes checkout-local
 builds, logs, packages, and release archives under `tmp/`.
 
-The embedded development framework is the `streamfind-dev` dispatcher and
-provisioning content shipped inside a packaged build or extracted release.
-It is used after a runtime package has been delivered, to create and develop
-external plugins and viewers against that package's SDK. It does not rebuild
-the StreamFind core, does not replace `sfdev`, and does not use the checkout's
-source tree as its development workspace.
+The release-bundled development framework is the separate `streamfind-dev`
+dispatcher and provisioning content shipped inside a packaged build or
+extracted release. It is used after a runtime package has been delivered, to
+create and develop external plugins and viewers against that package's SDK.
+The two tools have different entrypoints, inputs, and workspaces: `sfdev`
+develops this repository checkout, while `streamfind-dev` develops external
+projects against an installed release. `streamfind-dev` does not rebuild the
+streamfind core or replace `sfdev`.
 
 From Windows, Linux release creation is explicitly orchestrated by the
 checkout framework with:
@@ -123,10 +125,12 @@ tree.
 - There is no repository-root `tests/` test suite. Do not recreate one for
   plugin or mass-spectrometry testing. Plugin-specific C++ tests belong under
   the owning plugin's `cpp/plugins/<domain>/tests/` directory.
-- Python tests, data-backed workflow checks, NTA/MassSpec integration runs, and
+- Python tests, data-backed parser checks, NTA/MassSpec integration runs, and
   disposable project validation are development checks. Keep them under
   `scripts/dev/` (normally `scripts/dev/cpp/`), invoke them with the repository
-  `.venv`, and do not register them as official CTest tests.
+  `.venv`, and do not register them as official CTest tests. Demo workflow
+  creation and execution are `sfdev workflows` command implementations under
+  `scripts/workflows/`, not development scripts.
 - Official native tests may use only small backend-neutral fixtures kept next to
   their owning C++ test area. Mass-spectrometry and other large example data
   must come from the shared `streamfind.data` checkout at
@@ -135,8 +139,9 @@ tree.
   scripts resolve the same checkout so worktrees and external plugin projects
   use one data location. `STREAMFIND_EXAMPLE_DATA_ROOT` may explicitly point
   to a different data directory.
-- Build and release validation may invoke CTest from `scripts/build/`, while
-  development-stage Python and workflow validation remains in `scripts/dev/`.
+- Build and release validation may invoke CTest from `scripts/build/`. Checks
+  against packaged or extracted assets belong under `scripts/test/`; release
+  builders remain under `scripts/release/`.
 
 ## Local-only Rust development
 
@@ -221,9 +226,16 @@ anything that must be committed.
 
 ### Layout
 
-- `scripts/build/` — tracked build and official-test scripts
-- `scripts/release/` — tracked release and publishing scripts
-- `scripts/dev/` — tracked development-stage data/parser/NTA scripts
+- `scripts/setup/` — checkout tool and shared-data provisioning
+- `scripts/build/` — configure, build, and package implementations
+- `scripts/clean/` — cleanup implementations
+- `scripts/workflows/` — demo-project creation and workflow-run implementations
+- `scripts/release/` — release build and publishing implementations
+- `scripts/test/` — tests and validation against built or packaged assets
+- `scripts/plugin/` — external-plugin scaffolding commands
+- `scripts/python-utils/` — documentation and repository Python utilities
+- `scripts/shared/` — helpers shared by command implementations and checks
+- `scripts/dev/` — tracked development-stage data/parser/NTA scripts only
 - `tmp/build/` — custom/experimental build trees, ad-hoc binaries, staging areas
 - `tmp/projects/` — DuckDB project files and fixtures created by tests or ad-hoc runs
 - `tmp/logs/` — build, test, server, and session logs
@@ -231,9 +243,9 @@ anything that must be committed.
 
 ### Rules
 
-- Development-stage scripts and wrapper `.bat`/`.sh` files belong under the
-  tracked `scripts/dev/` directory; build and release wrappers belong under
-  `scripts/build/` and `scripts/release/`. Do not create them in generated
+- Development-stage checks and their wrappers belong under the tracked
+  `scripts/dev/` directory. `sfdev` command implementations belong in the
+  matching command folder listed above. Do not create scripts in generated
   `tmp/` directories or the system temp directory.
 - Test code and ad-hoc runs that create temporary DuckDB projects or fixtures
   must place them under `tmp/projects/` (or another `tmp/`-anchored
@@ -338,7 +350,7 @@ or release files from a worktree.
   server-specific development checks; it does not provide the tray-managed
   packaged lifecycle.
 - Service discovery and tray-manager ownership are scoped automatically to
-  the directory containing the running StreamFind executables. The CLI, app,
+  the directory containing the running streamfind executables. The CLI, app,
   tray, server, and MCP from one build/package therefore share one registry;
   another checkout or package cannot discover, attach to, or stop that service
   through its default registry. Ports remain machine-wide TCP resources, so

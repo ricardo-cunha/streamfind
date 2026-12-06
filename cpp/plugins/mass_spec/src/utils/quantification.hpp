@@ -15,7 +15,5 @@ struct ValidationError
 
 std::vector<ValidationError> validate_method(const nlohmann::json &);
 std::vector<ValidationError> validate_assignments(const nlohmann::json &);
-std::vector<ValidationError> validate_assignment_analyses(const nlohmann::json &assignments,
-                                                           const nlohmann::json &analysis_rows);
 std::string format_validation_errors(const std::vector<ValidationError> &);
 }

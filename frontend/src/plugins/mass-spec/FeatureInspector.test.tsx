@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ResultRecord, StreamFindApiClient } from '../../framework/backend/StreamFindApiClient';
+import type { ResultRecord, streamfindApiClient } from '../../framework/backend/streamfindApiClient';
 import { buildFeatureNetwork, FeatureInspector } from './FeatureInspector';
 
 import type { ViewerContext } from '../../framework/viewers/viewerTypes';
@@ -474,7 +474,7 @@ describe('FeatureInspector', () => {
       limit: 250,
       total_rows: 2,
     });
-    const api = { resultQuery } as unknown as StreamFindApiClient;
+    const api = { resultQuery } as unknown as streamfindApiClient;
     const pluginApi = { client: api } as FrontendPluginApi;
     const context: ViewerContext = {
       sessionId: 'session-1',
@@ -511,7 +511,7 @@ describe('FeatureInspector', () => {
           resultId: artifact.result_id,
           semanticType: artifact.contract_id,
           artifact,
-          pluginApi: { client: { resultQuery } as unknown as StreamFindApiClient } as unknown as FrontendPluginApi,
+          pluginApi: { client: { resultQuery } as unknown as streamfindApiClient } as unknown as FrontendPluginApi,
         }}
       />,
     );
@@ -535,7 +535,7 @@ describe('FeatureInspector', () => {
       limit: 50000,
       total_rows: 2,
     });
-    const api = { resultQuery } as unknown as StreamFindApiClient;
+    const api = { resultQuery } as unknown as streamfindApiClient;
     const pluginApi = { client: api } as FrontendPluginApi;
 
     render(
@@ -580,7 +580,7 @@ describe('FeatureInspector', () => {
           resultId: artifact.result_id,
           semanticType: artifact.contract_id,
           artifact,
-          pluginApi: { client: { resultQuery } as unknown as StreamFindApiClient } as unknown as FrontendPluginApi,
+          pluginApi: { client: { resultQuery } as unknown as streamfindApiClient } as unknown as FrontendPluginApi,
         }}
       />,
     );
@@ -613,7 +613,7 @@ describe('FeatureInspector', () => {
           resultId: artifact.result_id,
           semanticType: artifact.contract_id,
           artifact,
-          pluginApi: { client: { resultQuery } as unknown as StreamFindApiClient } as unknown as FrontendPluginApi,
+          pluginApi: { client: { resultQuery } as unknown as streamfindApiClient } as unknown as FrontendPluginApi,
         }}
       />,
     );

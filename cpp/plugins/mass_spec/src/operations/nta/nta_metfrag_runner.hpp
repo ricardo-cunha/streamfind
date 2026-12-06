@@ -24,7 +24,7 @@ namespace streamfind::mass_spec::nta
     struct MetFragParams
     {
       std::string metfrag_path;          ///< Full path to MetFragCL JAR or native executable.
-      std::string database_type;         ///< MetFrag database type or StreamFind PubChemLite alias.
+      std::string database_type;         ///< MetFrag database type or streamfind PubChemLite alias.
       std::string database_path;         ///< Path to local database file (LocalCSV / LocalPSV / LocalSDF).
       bool        comp_tox_database = false; ///< The LocalCSV path uses the CompTox column mapping.
       double      ppm            = 10.0; ///< MS1 precursor mass tolerance (ppm).

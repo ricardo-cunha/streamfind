@@ -1,4 +1,4 @@
-import type { ResultRecord } from '../../framework/backend/StreamFindApiClient';
+import type { ResultRecord } from '../../framework/backend/streamfindApiClient';
 import type { JsonValue } from '../../framework/backend/protocol';
 
 export function artifactSummary(artifact: ResultRecord): string {

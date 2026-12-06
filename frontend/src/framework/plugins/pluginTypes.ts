@@ -1,4 +1,4 @@
-import type { ResultRecord, StreamFindApiClient } from '../backend/StreamFindApiClient';
+import type { ResultRecord, streamfindApiClient } from '../backend/streamfindApiClient';
 import type { AppNotification, NotificationKind } from '../notifications/notificationBus';
 import type { ViewerRegistration, ViewerRegistry } from '../viewers/viewerTypes';
 import type { VisualizationRenderer, VisualizationRegistry } from '../visualization/VisualizationRegistry';
@@ -24,7 +24,7 @@ export type FrontendThemeTokens = Readonly<Record<string, string>>;
 
 export type FrontendPluginApi = {
   readonly apiVersion: typeof FRONTEND_PLUGIN_API_VERSION;
-  readonly client: StreamFindApiClient;
+  readonly client: streamfindApiClient;
   readonly viewerRegistry: ViewerRegistry;
   readonly visualizationRegistry: VisualizationRegistry;
   readonly theme: FrontendThemeTokens;

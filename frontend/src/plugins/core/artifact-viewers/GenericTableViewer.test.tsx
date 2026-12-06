@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { StreamFindApiClient, type ResultRecord } from '../../../framework/backend/StreamFindApiClient';
+import { streamfindApiClient, type ResultRecord } from '../../../framework/backend/streamfindApiClient';
 import type { FrontendPluginApi } from '../../../framework/plugins/pluginTypes';
 import { GenericTableViewer } from './GenericTableViewer';
 
@@ -19,7 +19,7 @@ const artifact: ResultRecord = {
 
 describe('GenericTableViewer', () => {
   it('loads the first page and requests the next page through the typed client', async () => {
-    const client = new StreamFindApiClient('http://service');
+    const client = new streamfindApiClient('http://service');
     const resultData = vi.spyOn(client, 'resultData');
     resultData
       .mockResolvedValueOnce({

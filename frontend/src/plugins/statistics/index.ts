@@ -1,5 +1,5 @@
 import { FRONTEND_PLUGIN_API_VERSION, type FrontendPlugin } from '../../framework/plugins/pluginTypes';
-import { STATISTICS_RESULT_CONTRACTS } from './statisticsPlots';
+import { STATISTICS_ARTIFACT_CONTRACTS } from './statisticsPlots';
 import { StatisticsDashboard } from './StatisticsDashboard';
 
 export const statisticsFrontendPlugin: FrontendPlugin = {
@@ -11,14 +11,14 @@ export const statisticsFrontendPlugin: FrontendPlugin = {
     version: '1.0.0',
     apiVersion: FRONTEND_PLUGIN_API_VERSION,
     plugins: ['statistics'],
-    artifactContracts: STATISTICS_RESULT_CONTRACTS.map((contract) => `https://streamfind.dev/catalogue/plugins/statistics#${contract}`),
+    artifactContracts: STATISTICS_ARTIFACT_CONTRACTS.map((contract) => `https://streamfind.dev/catalogue/plugins/statistics#${contract}`),
     capabilities: ['statistics-linked-results-dashboard'],
   },
   setup(api) {
     api.registerViewer({
       id: 'statistics.results-dashboard',
       label: 'Statistics results dashboard',
-      accepts: STATISTICS_RESULT_CONTRACTS.map((contract) => `https://streamfind.dev/catalogue/plugins/statistics#${contract}`),
+      accepts: STATISTICS_ARTIFACT_CONTRACTS.map((contract) => `https://streamfind.dev/catalogue/plugins/statistics#${contract}`),
       component: StatisticsDashboard,
     });
   },

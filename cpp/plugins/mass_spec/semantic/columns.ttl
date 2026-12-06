@@ -2709,11 +2709,11 @@ sfms:quantifier_status_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Quantifier status" ;
-    skos:definition "Primary quantifier peak-assignment status before internal-standard normalization is applied." ;
+    skos:definition "Primary quantifier peak-assignment status before internal-standard normalization is applied. analysis_not_found means the assigned analysis name has no rows in the chromatogram peaks table." ;
     sf:column_name "quantifier_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
-    sf:constraints "matched|peak_not_found|channel_mismatch|ambiguous_channel" .
+    sf:constraints "matched|analysis_not_found|peak_not_found|channel_mismatch|ambiguous_channel" .
 
 sfms:internal_standard_status_column
     a sf:column ;
@@ -2725,7 +2725,7 @@ sfms:internal_standard_status_column
     sf:column_name "internal_standard_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
-    sf:constraints "not_evaluated|not_applicable|not_required|not_assigned|matched|peak_not_found|channel_mismatch|ambiguous_channel|invalid_concentration" .
+    sf:constraints "not_evaluated|not_applicable|not_required|not_assigned|matched|analysis_not_found|peak_not_found|channel_mismatch|ambiguous_channel|invalid_concentration" .
 
 sfms:candidate_count_column
     a sf:column ;
@@ -2748,7 +2748,7 @@ sfms:qualifier_status_column
     sf:column_name "qualifier_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
-    sf:constraints "not_configured|matched|peak_not_found|channel_mismatch|ambiguous_channel|pass|ratio_out_of_range" .
+    sf:constraints "not_configured|matched|analysis_not_found|peak_not_found|channel_mismatch|ambiguous_channel|pass|ratio_out_of_range" .
 
 sfms:sample_type_column
     a sf:column ;
@@ -3682,11 +3682,10 @@ sfms:fragment_neutral_losses_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Matched neutral losses" ;
-    skos:definition "JSON array of neutral-loss structures matched to MetFrag patterns, when available." ;
+    skos:definition "JSON array of neutral-loss structures matched to MetFrag patterns, serialized as JSON text when available." ;
     sf:column_name "neutral_losses" ;
-    sf:type sf:array ;
-    sf:storage_type "JSON" ;
-    sf:items sfms:neutral_loss_item_parameter .
+    sf:type sf:json ;
+    sf:storage_type "JSON" .
 
 sfms:fragment_data_column
     a sf:column ;

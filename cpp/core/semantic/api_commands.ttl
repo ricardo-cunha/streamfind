@@ -69,7 +69,7 @@ sfcore:ensure_service
     sf:asset_id "streamfind.ensure_service" ;
     skos:inScheme sfcore:scheme ;
     sf:command_id "ensure_service" ;
-    skos:prefLabel "Ensure the StreamFind service is available" ;
+    skos:prefLabel "Ensure the streamfind service is available" ;
     skos:definition "Connect to the healthy service in this package scope, or start it through the package's tray-managed service lifecycle when none is available. MCP startup itself does not start a service." ;
     sf:category "service-lifecycle" ;
     sf:guidance "Call this explicitly before service-dependent MCP tools when the service may be stopped. With STREAMFIND_SERVICE_ENDPOINT set, this only checks that endpoint and never starts a local service. Otherwise it reuses the unique healthy service in this package scope or invokes the package CLI service start command, then waits for health. The result reports status (connected or started), endpoint, and service metadata without exposing the service token. It is safe to call repeatedly. This is process lifecycle control, not project connection; connect remains for project attachment." ;

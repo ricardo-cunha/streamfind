@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { type FileSystemEntry, StreamFindApiClient } from '../framework/backend/StreamFindApiClient';
+import { type FileSystemEntry, streamfindApiClient } from '../framework/backend/streamfindApiClient';
 
 type PathFileManagerProps = {
-  client: StreamFindApiClient;
+  client: streamfindApiClient;
   selectedPaths: string[];
   onAddPaths: (paths: string[]) => void;
   mode?: 'paths' | 'folder' | 'project-folder';

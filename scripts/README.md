@@ -17,10 +17,13 @@ its build trees, projects, packages, and logs remain under that worktree.
 
 `sfdev` is the checkout development framework: it builds and tests the source
 checkout, creates the unpacked Windows verification package, and prepares
-releases. The embedded development framework is the `streamfind-dev` command
-and `dev/` payload shipped inside a packaged build or extracted release. It is
-for developing external plugins and viewers against that package's SDK and is
-not a replacement for checkout `sfdev`.
+releases. The separate `streamfind-dev` command and `dev/` payload are shipped
+inside a packaged build or extracted release for developing external plugins
+and viewers against that package's SDK. They have different entrypoints and
+workspaces: `sfdev` develops this repository checkout; `streamfind-dev`
+develops external projects against an installed release. They are not aliases
+or interchangeable tools, and `streamfind-dev` does not rebuild the streamfind
+core.
 
 ## Quick start for AI agents
 
@@ -50,7 +53,7 @@ operation will succeed. Do not infer that `--dry-run` is accepted globally.
 `sfdev` requires **PowerShell 7 or later** (`pwsh`) on both Windows and Linux.
 Windows PowerShell 5.1 cannot run it. Install PowerShell 7 through the
 platform's normal package manager; it is a system prerequisite, not a pinned
-StreamFind tool, and is not installed under `.streamfind/tools`.
+streamfind tool, and is not installed under `.streamfind/tools`.
 
 On Windows, install it with WinGet:
 
@@ -59,7 +62,7 @@ winget install --id Microsoft.PowerShell --source winget
 ```
 
 Then open a new terminal and check `pwsh --version`. WinGet installs the
-PowerShell package for the Windows user; StreamFind does not need an
+PowerShell package for the Windows user; streamfind does not need an
 administrator-managed copy. In VS Code, choose **Terminal: Select Default
 Profile**, select the PowerShell 7 profile, and open a new integrated terminal.
 The terminal must actually be running PowerShell 7; installing it does not
@@ -124,8 +127,8 @@ Node.js/npm bundle under
 `%USERPROFILE%\.streamfind\tools\node` on Windows or
 `~/.streamfind/tools/node` on Linux, then installs project packages under
 `frontend/node_modules`. The managed Node.js version is pinned in
-`scripts/build/node-version.txt`; update its official archive hashes in
-`scripts/build/setup-node.ps1` when changing that pin. `STREAMFIND_HOME` can
+`scripts/setup/node-version.txt`; update its official archive hashes in
+`scripts/setup/setup-node.ps1` when changing that pin. `STREAMFIND_HOME` can
 override the managed tools and shared example-data root. Browser setup is only
 needed for browser smoke checks; Playwright browsers are stored in `tools/playwright` under the
 same managed tools root. On Ubuntu/Debian, native setup uses the system
@@ -135,7 +138,7 @@ installation uses `sudo`.
 ### Release-distributed extension setup
 
 Extracted runtime archives contain `dev/streamfind-dev-setup.ps1`,
-`dev/StreamFindProvisioning.psm1`, `dev/toolchains.lock.json`, and
+`dev/streamfindProvisioning.psm1`, `dev/toolchains.lock.json`, and
 `dev/setup-manifest.json`. These files are self-contained and do not require a
 repository checkout. They are the provisioning boundary used by the native
 `streamfind-dev` dispatcher shipped in the same archive:
@@ -165,7 +168,7 @@ for repository development. Re-running setup reuses a healthy managed `.venv`,
 replaces a healthy `.venv` created from another Python installation, and gives
 an actionable recovery command when the environment is incomplete.
 The pin and platform archive checksums are maintained in
-`scripts/build/python-version.txt` and `scripts/build/setup-python.ps1`.
+`scripts/setup/python-version.txt` and `scripts/setup/setup-python.ps1`.
 `STREAMFIND_HOME` also relocates this managed Python. Project Python packages
 remain in `.venv` and are never shared from the user tools directory.
 
@@ -211,8 +214,8 @@ the managed tools root. When no system installation is available, the
 user-local `.streamfind/tools/msys2` installation does not require
 administrator rights. Run `sfdev setup --components native` to install
 MSYS2 and the required UCRT64 packages when missing. The installer version is
-pinned in `scripts/build/msys2-version.txt`; package selection is defined in
-`scripts/build/setup-msys2.ps1`. Setup persists the selected root for the
+pinned in `scripts/setup/msys2-version.txt`; package installation is defined in
+`scripts/setup/setup-msys2.ps1`. Setup persists the selected root for the
 current Windows user so VS Code can use it; restart VS Code after initial
 setup. Do not use MSVC or Visual Studio build tools for the streamfind C++ core
 or bundled plugins.
@@ -318,6 +321,11 @@ For the browser smoke check, refresh and start the packaged app first:
 sfdev test browser
 ```
 
+Release and package workflows also run focused checks from
+`scripts/test/packaged/` against the staged package or extracted archive. Use
+`sfdev package` or `sfdev release prepare` to run the appropriate checks with
+the correct package layout.
+
 Large-data, mass-spectrometry, Raman, parser, and workflow checks are
 development checks, not CTest tests. Keep them under `scripts/dev/` and use
 the development-script runner described below. Example data is shared across
@@ -333,8 +341,8 @@ arguments and resolved interpreter, then run it through `sfdev`:
 
 ```powershell
 sfdev script list
-sfdev script info validate_native_dependencies.py
-sfdev script run validate_native_dependencies.py -- --help
+sfdev script info cpp/test-data.ps1
+sfdev script run cpp/test-data.ps1 --dry-run
 ```
 
 Script paths are relative to `scripts/dev/`. Put script arguments after the
@@ -349,7 +357,7 @@ planned working directory, executable, arguments, and relevant environment
 without running the command:
 
 ```powershell
-sfdev script run validate_native_dependencies.py --dry-run -- --help
+sfdev script run cpp/test-data.ps1 --dry-run
 sfdev test backend --filter '^streamfind_statistics_unit$' --dry-run
 ```
 
@@ -361,14 +369,39 @@ For reusable editable test projects, use the purpose-built workflow builders:
 sfdev workflows nta
 sfdev workflows impurities
 sfdev workflows quantification
+sfdev workflows quantification --without-internal-standards
+sfdev workflows opcua-ph
+sfdev workflows run nta
+sfdev workflows run quantification --without-internal-standards
+sfdev workflows run opcua-ph
 ```
 
-They call the native MCP interface and require an already-running StreamFind
+They call the native MCP interface and require an already-running streamfind
 service. The commands validate and save a workflow in a new project under
-`tmp/projects/`; they do not execute operations. Use
-`sfdev help workflows` for `--project-name`, `--url`, and `--force` behavior,
-and see [`scripts/dev/README.md`](dev/README.md) for the data and template
-sources. These commands do not start or stop the service.
+`tmp/projects/`; they do not execute operations. NTA uses the bundled wastewater
+demo. Quantification uses the bundled MRM calibration demo with internal
+standards by default; `--without-internal-standards` selects the matching demo
+without internal-standard normalization. Both resolve `example-data:` assets to
+the configured shared `streamfind.data` checkout, defaulting to
+`~/.streamfind/streamfind.data`. Use `sfdev help workflows` for
+`--project-name`, `--url`, and `--force` behavior, and see
+[`scripts/workflows/README.md`](workflows/README.md) for data and template details. These
+commands do not start or stop the service.
+
+The OPC UA pH meter command creates the sensor demo project for
+`opc.tcp://localhost:4841`; creating the project does not start its server.
+`sfdev workflows run opcua-ph` starts `npm run lads-ph-meter` from
+`$HOME/Documents/GitHub/lads-server-collection` when port 4841 has no listener,
+waits for the server, then runs the workflow through the packaged service. Use
+`--ph-server-path PATH` if the collection is elsewhere. The pH server remains
+running for inspection and reuse, with output logged under `tmp/logs/`.
+
+`sfdev workflows run <name>` creates the selected project if it does not exist,
+then runs it using `tmp/packaged_build/bin/streamfind(.exe)`. It starts the
+package's tray-managed service on port 8787 when needed and ensures the tray
+manager is open, so the project can be inspected through the app. Existing
+projects are reused as-is; pass `--force` to replace one with the current demo
+before running. `--project-name` selects a non-default project name.
 
 ## 5. Package the app for manual testing
 
@@ -455,11 +488,11 @@ only the unpacked Windows manual-test package and is never a release asset.
 
 ## 8. A repeatable workflow for AI agents and automation
 
-`sfdev` is the public orchestration layer over the repository's build, release,
-and development scripts. Use it instead of inventing tool paths or composing
-ad-hoc build commands. When a needed action is not exposed by `sfdev`, use the
-owning documented script, and keep new development scripts under
-`scripts/dev/`.
+`sfdev` is the public orchestration layer over the repository's command
+implementations. Use it instead of inventing tool paths or composing ad-hoc
+build commands. When a needed action is not exposed by `sfdev`, use the owning
+documented script. Keep development checks under `scripts/dev/`; keep command
+implementations in their matching `scripts/<command>/` directory.
 
 1. Confirm the checkout and its tool resolution with `sfdev env show`. Check
    only the relevant workflows with `sfdev doctor --workflow native`,
@@ -492,10 +525,12 @@ status object. `--json` and `--dry-run` are command-specific; check
 after `--`, while `sfdev` options such as `--dry-run` go before that separator.
 
 When extending `sfdev`, update the parser, its built-in help, and this guide in
-the same change. Keep build and release implementations in their owning
-`scripts/build/` or `scripts/release/` directories; `sfdev` should compose or
-invoke those implementations rather than duplicate them. Add a focused
-example to `scripts/dev/README.md` when a new development helper is introduced.
+the same change. Keep implementations in command-owned folders: setup in
+`scripts/setup/`, builds and packaging in `scripts/build/`, cleanup in
+`scripts/clean/`, demo workflows in `scripts/workflows/`, releases in
+`scripts/release/`, and checks against packaged assets in `scripts/test/`.
+`sfdev` should compose or invoke those implementations rather than duplicate
+them. Add development-check examples to `scripts/dev/README.md`.
 
 ## 9. Build, package, release, and cleanup locations
 
@@ -518,9 +553,19 @@ sfdev clean --scope build --dry-run
 sfdev clean --scope build
 ```
 
+After a build or test run, use `after-tests` to remove generated projects,
+logs, and scratch data while retaining the reusable build tree, unpacked
+package, and release archives:
+
+```powershell
+sfdev clean --scope after-tests --dry-run
+sfdev clean --scope after-tests
+```
+
 `sfdev clean --scope all-temp` removes the contents of the whole repository
-`tmp/`, including packages, release archives, test projects, and logs. Preview
-it first and preserve anything needed before running it:
+`tmp/`, including the build tree, unpacked package, release archives, test
+projects, and logs. Preview it first and preserve anything needed before
+running it:
 
 ```powershell
 sfdev clean --scope all-temp --dry-run
@@ -537,12 +582,12 @@ sfdev clean --scope all-temp --dry-run
 | `sfdev test backend\|frontend\|browser` | Run CTest, frontend tests, or a browser smoke check |
 | `sfdev check frontend` | Build, lint, and format-check frontend code |
 | `sfdev script list\|info\|run` | Discover and run development-stage scripts |
-| `sfdev workflows nta\|impurities\|quantification` | Create validated editable workflow projects through MCP |
+| `sfdev workflows nta\|impurities\|quantification\|opcua-ph` | Create validated editable workflow projects through MCP |
 | `sfdev package` | Build or refresh the unpacked Windows development-verification package |
 | `sfdev release prepare` / `sfdev plugin ...` | Build the combined runtime/development release or work on an external plugin |
 | `sfdev version show\|bump` | Inspect or advance the canonical version |
 | `sfdev release prepare\|verify\|publish` | Prepare, verify, or publish versioned release archives |
-| `sfdev clean` | Remove the platform build tree or all temporary output |
+| `sfdev clean` | Remove the platform build tree, disposable test output, or all temporary output |
 
 Run `sfdev help` for the current command list and `sfdev help <command>` for
 full syntax. The implementation in `scripts/sfdev.ps1` is authoritative when

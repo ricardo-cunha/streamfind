@@ -140,7 +140,7 @@ function Stop-StreamfindMcp {
 
 function Get-StreamfindDataRoot {
     param([Parameter(Mandatory = $true)][string]$RepositoryRoot)
-    . (Join-Path $RepositoryRoot 'scripts/build/example-data-common.ps1')
+    . (Join-Path $RepositoryRoot 'scripts/setup/example-data-common.ps1')
     return (Resolve-StreamfindExampleData -Ensure).DataRoot
 }
 

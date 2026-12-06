@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "plugin_id": "native.plugin.sensors",
-  "name": "StreamFind Sensors plugin",
+  "name": "streamfind Sensors plugin",
   "version": "@PROJECT_VERSION@",
   "abi_version": { "major": 3, "minor": 0 },
   "sdk_compatibility": { "minimum": "@PROJECT_VERSION@", "maximum": "@PROJECT_VERSION_MAJOR@.@PROJECT_VERSION_MINOR@.x" },

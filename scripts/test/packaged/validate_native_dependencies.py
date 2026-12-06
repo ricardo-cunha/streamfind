@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate recursive native dependencies inside a StreamFind package."""
+"""Validate recursive native dependencies inside a streamfind package."""
 from __future__ import annotations
 
 import argparse

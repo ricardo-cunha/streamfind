@@ -1,4 +1,4 @@
-import type { ProjectSession } from '../../framework/backend/StreamFindApiClient';
+import type { ProjectSession } from '../../framework/backend/streamfindApiClient';
 
 export type Palette = 'streamfind' | 'playful' | 'matrix';
 export type Style = 'classic' | 'studio' | 'chrome';

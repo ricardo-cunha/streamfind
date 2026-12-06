@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import * as d3 from 'd3';
-import type { ResultQueryFilter } from '../../framework/backend/StreamFindApiClient';
+import type { ResultQueryFilter } from '../../framework/backend/streamfindApiClient';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
 

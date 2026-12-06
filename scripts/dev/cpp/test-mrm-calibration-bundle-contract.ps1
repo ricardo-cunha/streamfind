@@ -7,7 +7,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
-. (Join-Path $root 'scripts/dev/_lib/mcp-common.ps1')
+. (Join-Path $root 'scripts/shared/mcp-common.ps1')
 $bundle = (Resolve-Path -LiteralPath $BundlePath).Path
 $comparisonBundle = if ([string]::IsNullOrWhiteSpace($ComparisonBundlePath)) {
     Get-ChildItem (Join-Path $root 'tmp/projects') -Directory -Filter 'mrm-calibration-bundle-*' |
@@ -68,7 +68,7 @@ try {
         -Catalogue (Join-Path $package 'core/catalogue.duckdb')
     Initialize-Mcp $mcp | Out-Null
     $script:toolId = 2
-    $template = Get-Content (Join-Path $root 'scripts/dev/workflows/resources/quantification-sciex-mix1.workflow.json') `
+    $template = Get-Content (Join-Path $root 'scripts/workflows/resources/quantification-sciex-mix1.workflow.json') `
         -Raw | ConvertFrom-Json -AsHashtable
     $template.metadata.name = 'MRM calibration bundle contract validation'
     $template.operations = @(@{

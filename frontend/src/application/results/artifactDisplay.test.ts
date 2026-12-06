@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ResultRecord } from '../../framework/backend/StreamFindApiClient';
+import type { ResultRecord } from '../../framework/backend/streamfindApiClient';
 import { artifactContractMatches, artifactSummary, displayResultId, prettyArtifactPayload } from './artifactDisplay';
 
 const artifact: ResultRecord = {

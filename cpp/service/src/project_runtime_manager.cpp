@@ -69,6 +69,12 @@ void enforce_project_plugin_lockfile(const std::filesystem::path &container,
 
 namespace detail {
 
+std::string json_string_or(const Json &value, const char *key, std::string fallback = {}) {
+    const auto field = value.find(key);
+    return field != value.end() && field->is_string()
+        ? field->get<std::string>() : std::move(fallback);
+}
+
 class ProjectFolderLock {
 public:
     explicit ProjectFolderLock(const std::filesystem::path &container) {
@@ -77,13 +83,13 @@ public:
         handle_ = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS,
                               FILE_ATTRIBUTE_HIDDEN, nullptr);
         if (handle_ == INVALID_HANDLE_VALUE)
-            throw std::runtime_error("Project folder is already open by another StreamFind service: " + path.string());
+            throw std::runtime_error("Project folder is already open by another streamfind service: " + path.string());
 #else
         descriptor_ = ::open(path.c_str(), O_CREAT | O_RDWR, 0600);
         if (descriptor_ < 0 || flock(descriptor_, LOCK_EX | LOCK_NB) != 0) {
             if (descriptor_ >= 0) ::close(descriptor_);
             descriptor_ = -1;
-            throw std::runtime_error("Project folder is already open by another StreamFind service: " + path.string());
+            throw std::runtime_error("Project folder is already open by another streamfind service: " + path.string());
         }
 #endif
     }
@@ -177,28 +183,28 @@ int duplicate_arrow_output_descriptor(std::intptr_t native_handle) {
 }
 
 Json stable_result_cache_identity(const Json &descriptor) {
-    const auto producer_key = descriptor.value("computation_key", std::string{});
+    const auto producer_key = json_string_or(descriptor, "computation_key");
     if (descriptor.value("cacheable", false) && !producer_key.empty()) {
         return Json{
             {"$producer_computation_key", producer_key},
-            {"output_port_id", descriptor.value("output_port_id",
-                descriptor.value("contract_id", std::string{}))},
+            {"output_port_id", json_string_or(descriptor, "output_port_id",
+                json_string_or(descriptor, "contract_id"))},
             {"representation", descriptor.value("representation",
                 descriptor.value("kind", std::string{}))},
-            {"format", descriptor.value("format", std::string{})}};
+            {"format", json_string_or(descriptor, "format")}};
     }
 
-    const auto digest = descriptor.value("payload_digest", std::string{});
-    if (digest.empty() || descriptor.value("state", std::string{}) != "published")
+    const auto digest = json_string_or(descriptor, "payload_digest");
+    if (digest.empty() || json_string_or(descriptor, "state") != "published")
         return descriptor;
 
     return Json{
         {"$result_content_digest", digest},
         {"payload_size", descriptor.value("payload_size", std::uintmax_t{0})},
-        {"format", descriptor.value("format", std::string{})},
+        {"format", json_string_or(descriptor, "format")},
         {"representation", descriptor.value("representation",
             descriptor.value("kind", std::string{}))},
-        {"contract_id", descriptor.value("contract_id", std::string{})}};
+        {"contract_id", json_string_or(descriptor, "contract_id")}};
 }
 
 Json stable_cache_value(const Json &value, const ResultStore &store) {
@@ -2274,7 +2280,8 @@ Json ProjectRuntimeManager::run_operation(const std::string &session_id,
             if (port.optional || port.id == "operation_success_signal" ||
                 port.semantic_contract == "operation_success_signal") continue;
             const auto found = std::any_of(cached_results.begin(), cached_results.end(), [&](const Json &result) {
-                const auto output_port = result.value("output_port_id", result.value("contract_id", std::string{}));
+                const auto output_port = detail::json_string_or(result, "output_port_id",
+                    detail::json_string_or(result, "contract_id"));
                 return output_port == port.id || output_port == port.semantic_contract;
             });
             if (!found) { complete = false; break; }
@@ -2282,7 +2289,8 @@ Json ProjectRuntimeManager::run_operation(const std::string &session_id,
         if (complete) {
             Json emitted_results = Json::object();
             for (const auto &result : cached_results) {
-                const auto output_port = result.value("output_port_id", result.value("contract_id", std::string{}));
+                const auto output_port = detail::json_string_or(result, "output_port_id",
+                    detail::json_string_or(result, "contract_id"));
                 Json reference{{"result_id", result.value("result_id", std::string{})},
                                {"payload_ref", result.value("payload_ref", std::string{})},
                                {"contract_id", result.value("contract_id", output_port)},

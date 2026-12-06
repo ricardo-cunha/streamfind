@@ -1,4 +1,4 @@
-"""Package a built StreamFind viewer with a manifest and locked checksums."""
+"""Package a built streamfind viewer with a manifest and locked checksums."""
 
 import argparse
 import json

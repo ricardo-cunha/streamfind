@@ -19,7 +19,7 @@
       "MetFrag suspect screening and identification",
       "Total ion chromatogram visualization"
     ],
-    "owner": "StreamFind mass spectrometry demos",
+    "owner": "streamfind mass spectrometry demos",
     "purpose": "Prepare deuterated HRMS features for compound purity estimation and suspect identification.",
     "sample_type": "Deuterated HRMS sample",
     "use_case": "Deuterated compound purity estimation with isotope-aware annotation"

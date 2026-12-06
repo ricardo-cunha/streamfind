@@ -26,7 +26,7 @@ param(
 )
 
 . "$PSScriptRoot\..\build-common.ps1"
-. "$PSScriptRoot\..\example-data-common.ps1"
+. "$PSScriptRoot\..\..\setup\example-data-common.ps1"
 Start-ScriptLog 'build-cpp'
 $buildDir = Join-Path $Script:TMP_BUILD 'windows\core'
 $srcDir   = Join-Path $Script:REPO_ROOT 'cpp'

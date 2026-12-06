@@ -18,8 +18,8 @@
         ]
       },
       "position": {
-        "x": 700,
-        "y": 650
+        "x": 103.66818181818178,
+        "y": 230.6704545454545
       }
     },
     {
@@ -117,8 +117,8 @@
         "invert": false
       },
       "position": {
-        "x": 1108.6203941730935,
-        "y": 1013.3397600685519
+        "x": 440.21249999999986,
+        "y": 447.91818181818184
       }
     },
     {
@@ -217,14 +217,15 @@
         "peak_trace_padding_seconds": 10
       },
       "position": {
-        "x": 1449.2759211653815,
-        "y": 1030.8461868037705
+        "x": 726.1522727272728,
+        "y": 463.24318181818177
       }
     },
+
     {
       "id": 4,
       "inputs": {},
-      "operation": "mass_spec.chromatograms.set_mrm_quantification_method",
+      "operation": "mass_spec.chromatograms.mrm_calibration_and_quantification",
       "parameters": {
         "mrm_quantification_method": [
           {
@@ -301,18 +302,7 @@
             "target_id": "sulfamethoxazol_d4",
             "weighting": null
           }
-        ]
-      },
-      "position": {
-        "x": 1316.6666666666665,
-        "y": 638.3333333333335
-      }
-    },
-    {
-      "id": 5,
-      "inputs": {},
-      "operation": "mass_spec.chromatograms.mrm_calibration_and_quantification",
-      "parameters": {
+        ],
         "debug_analysis": "",
         "minimum_calibration_points": 3,
         "qc_max_relative_error": 20,
@@ -2905,12 +2895,12 @@
         ]
       },
       "position": {
-        "x": 1915.1692373607534,
-        "y": 735.2656383890317
+        "x": 1081.5070841899148,
+        "y": 192.43773331131865
       }
     }
   ],
-  "connections": [
+  "connections":     [
     {
       "source_operation": 1,
       "source_port": "analyses_result",
@@ -2924,22 +2914,10 @@
       "target_port": "chromatograms_result"
     },
     {
-      "source_operation": 4,
-      "source_port": "mrm_quantification_method_result",
-      "target_operation": 5,
-      "target_port": "mrm_quantification_method_result"
-    },
-    {
       "source_operation": 3,
       "source_port": "chromatogram_peaks_result",
-      "target_operation": 5,
+      "target_operation": 4,
       "target_port": "chromatogram_peaks_result"
-    },
-    {
-      "source_operation": 1,
-      "source_port": "analyses_result",
-      "target_operation": 5,
-      "target_port": "analyses_result"
     },
     {
       "source_operation": 1,

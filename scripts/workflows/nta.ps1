@@ -6,8 +6,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
-. (Join-Path $repoRoot 'scripts/dev/_lib/workflow-project-common.ps1')
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+. (Join-Path $repoRoot 'scripts/workflows/_lib/workflow-project-common.ps1')
 
 $dataRoot = Get-StreamfindDataRoot -RepositoryRoot $repoRoot
 $wastewater = Join-Path $dataRoot 'mass_spec/wastewater'
@@ -40,7 +40,7 @@ $workflow.operations | Where-Object id -eq 3 | ForEach-Object {
 $workflow.operations | Where-Object id -eq 13 | ForEach-Object { $_.parameters.suspect_targets_csv_path = Join-Path $wastewater 'internal_standards.csv' }
 $workflow.operations | Where-Object id -eq 20 | ForEach-Object { $_.parameters.suspect_targets_csv_path = Join-Path $wastewater 'suspects.csv' }
 $workflow.metadata.name = 'Wastewater non-target screening (development)'
-$workflow.metadata.description = 'Editable NTA demo workflow using the shared wastewater data set and MetFrag screening.'
+$workflow.metadata.description = 'Editable wastewater NTA workflow using the shared data set, MetFrag suspect screening, replicate-group filtering, and influent-versus-effluent fold-change analysis.'
 
 New-StreamfindWorkflowProject -RepositoryRoot $repoRoot -ProjectName $ProjectName `
     -Workflow $workflow -Description $workflow.metadata.description -ServiceEndpoint $ServiceEndpoint -Force:$Force

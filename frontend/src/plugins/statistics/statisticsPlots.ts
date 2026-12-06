@@ -2,17 +2,21 @@ import { localArtifactContract } from '../../framework/artifacts/artifactContrac
 import type { PlotlyTrace, VisualizationSpec } from '../../framework/visualization/visualizationTypes';
 
 export const STATISTICS_TABLE_CONTRACTS = [
-  'pca_scores_table',
-  'pca_loadings_table',
-  'pca_variance_table',
-  'pls_scores_table',
-  'pls_loadings_table',
-  'pls_coefficients_table',
-  'pls_predictions_table',
-  'fold_change_table',
+  'pca_scores_result',
+  'pca_loadings_result',
+  'pca_variance_result',
+  'pls_scores_result',
+  'pls_loadings_result',
+  'pls_coefficients_result',
+  'pls_predictions_result',
+  'fold_change_result',
 ] as const;
 
-export const STATISTICS_RESULT_CONTRACTS = ['pca_diagnostics', 'pls_diagnostics', 'fold_change_diagnostics'] as const;
+export const STATISTICS_RESULT_CONTRACTS = [
+  'pca_diagnostics_result',
+  'pls_diagnostics_result',
+  'fold_change_diagnostics_result',
+] as const;
 
 export const STATISTICS_ARTIFACT_CONTRACTS = [...STATISTICS_TABLE_CONTRACTS, ...STATISTICS_RESULT_CONTRACTS] as const;
 
@@ -157,7 +161,7 @@ export function buildStatisticsPanels(
 ): StatisticsPlotPanel[] {
   const plotTheme = { ...defaultTheme, ...theme };
   const panels: StatisticsPlotPanel[] = [];
-  const pcaScores = rows.pca_scores_table ?? [];
+  const pcaScores = rows.pca_scores_result ?? [];
   if (pcaScores.length) {
     const pivoted = scoreBySample(pcaScores, 'score');
     panels.push(
@@ -188,7 +192,7 @@ export function buildStatisticsPanels(
       ),
     );
   }
-  const pcaLoadings = rows.pca_loadings_table ?? [];
+  const pcaLoadings = rows.pca_loadings_result ?? [];
   if (pcaLoadings.length) {
     const pivoted = new Map<string, StatisticsRow>();
     for (const row of pcaLoadings) {
@@ -230,7 +234,7 @@ export function buildStatisticsPanels(
       ),
     );
   }
-  const variance = rows.pca_variance_table ?? [];
+  const variance = rows.pca_variance_result ?? [];
   if (variance.length) {
     panels.push(
       panel(
@@ -259,7 +263,7 @@ export function buildStatisticsPanels(
     );
   }
 
-  const plsScores = rows.pls_scores_table ?? [];
+  const plsScores = rows.pls_scores_result ?? [];
   if (plsScores.length) {
     const componentOne = plsScores.filter((row) => Number(row.component) === 1);
     panels.push(
@@ -279,7 +283,7 @@ export function buildStatisticsPanels(
       ),
     );
   }
-  const predictions = rows.pls_predictions_table ?? [];
+  const predictions = rows.pls_predictions_result ?? [];
   if (predictions.length) {
     const numeric = predictions.filter(
       (row) => Number.isFinite(number(row, 'observed_value')) && Number.isFinite(number(row, 'predicted_value')),
@@ -355,7 +359,7 @@ export function buildStatisticsPanels(
       );
     }
   }
-  const plsLoadings = (rows.pls_loadings_table ?? []).filter((row) => Number(row.component) === 1);
+  const plsLoadings = (rows.pls_loadings_result ?? []).filter((row) => Number(row.component) === 1);
   if (plsLoadings.length) {
     panels.push(
       panel(
@@ -385,7 +389,7 @@ export function buildStatisticsPanels(
       ),
     );
   }
-  const coefficients = rows.pls_coefficients_table ?? [];
+  const coefficients = rows.pls_coefficients_result ?? [];
   if (coefficients.length) {
     const response = text(coefficients[0], 'response_id');
     const filtered = coefficients.filter((row) => text(row, 'response_id') === response);
@@ -417,7 +421,7 @@ export function buildStatisticsPanels(
       ),
     );
   }
-  const fold_change = rows.fold_change_table ?? [];
+  const fold_change = rows.fold_change_result ?? [];
   if (fold_change.length) {
     const points = fold_change.filter(
       (row) => Number.isFinite(number(row, 'log2_fold_change')) && Number.isFinite(number(row, 'p_value')),

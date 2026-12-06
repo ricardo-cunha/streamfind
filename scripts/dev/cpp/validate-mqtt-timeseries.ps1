@@ -42,7 +42,7 @@ try {
     $workflow = [ordered]@{
         metadata = @{
             name = 'MQTT sensor time-series dev check'
-            description = 'Run the StreamFind development workflow for validate mqtt timeseries.'
+            description = 'Run the streamfind development workflow for validate mqtt timeseries.'
             schema_version = 3
             definition_revision = [int]$current.workflow.metadata.definition_revision
             workflow_id = 'mqtt-sensor-timeseries-dev-check'

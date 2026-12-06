@@ -163,7 +163,7 @@ void test_registry_and_long_pca() {
     require(access.emitted.at("pca_loadings_result")[0].at("variable_id") == "v2" &&
             access.emitted.at("pca_loadings_result")[1].at("variable_id") == "v1",
             "PCA did not preserve first-seen variable ID order");
-    require(access.results.at("pca_diagnostics").at("components") == 1,
+    require(access.results.at("pca_diagnostics_result").at("components") == 1,
             "PCA diagnostics result contract was not emitted");
 }
 
@@ -195,7 +195,7 @@ void test_wide_fold_change_and_degenerate_values() {
             "matching constant groups did not produce p=q=1");
     require(summary.at("samples_group_a") == 2 && summary.at("samples_group_b") == 2,
             "fold-change structured summary has incorrect group counts");
-    require(access.results.contains("fold_change_diagnostics"),
+    require(access.results.contains("fold_change_diagnostics_result"),
             "fold-change diagnostics result contract was not emitted");
 }
 

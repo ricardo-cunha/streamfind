@@ -1,4 +1,4 @@
-import { StreamFindApiClient, type ProjectSession } from '../framework/backend/StreamFindApiClient';
+import { streamfindApiClient, type ProjectSession } from '../framework/backend/streamfindApiClient';
 import type { ServiceCapabilities } from '../framework/backend/protocol';
 import CanvasShell from './CanvasShell';
 
@@ -11,7 +11,7 @@ export default function WorkflowCanvas({
 }: {
   project: ProjectSession;
   capabilities: ServiceCapabilities;
-  client: StreamFindApiClient;
+  client: streamfindApiClient;
   onProjectHub: () => void;
   onOpenOntologyWiki?: (term?: string) => void;
 }) {
