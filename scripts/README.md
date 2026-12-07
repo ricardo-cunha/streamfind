@@ -120,15 +120,40 @@ sfdev setup --components browser
 sfdev setup --components data
 ```
 
+Run setup from the checkout whose tools you intend to use. By default, shared
+downloads, managed runtimes, and example data live under the current user's
+`.streamfind` directory; checkout-specific environments and generated outputs
+stay in the repository. Set `STREAMFIND_HOME` before setup if you want to move
+the shared store:
+
+```powershell
+$env:STREAMFIND_HOME = 'D:\streamfind-home'
+sfdev env show
+sfdev setup --components native,java,frontend,python,data
+```
+
+That assignment applies to the current PowerShell process and child commands.
+For a persistent per-user setting, configure `STREAMFIND_HOME` in the user's
+environment and open a new terminal. `sfdev env show` reports the resolved
+paths so you can verify the layout before installing or building.
+
+| Location | Contents | Shared between checkouts? |
+| --- | --- | --- |
+| `$STREAMFIND_HOME/tools/` (default: `~/.streamfind/tools/`) | Pinned Python, Node.js, Java, MSYS2 when needed, and Playwright browsers | Yes, for the same user and platform |
+| `$STREAMFIND_HOME/streamfind.data/` | Shared example-data checkout | Yes, for the same user |
+| `<checkout>/.venv/` | Repository Python packages and scripts environment | No |
+| `<checkout>/frontend/node_modules/` | Frontend project dependencies | No |
+| `<checkout>/tmp/` | Build trees, packages, test projects, logs, and scratch output | No |
+
 `native` includes the managed Java needed for semantic-catalogue generation.
-Frontend setup uses a compatible Node.js and npm from `PATH` when both are
-available. If either is missing or incompatible, it installs the pinned
-Node.js/npm bundle under
+Frontend setup uses the repository-pinned Node.js and npm bundle under
 `%USERPROFILE%\.streamfind\tools\node` on Windows or
 `~/.streamfind/tools/node` on Linux, then installs project packages under
 `frontend/node_modules`. The managed Node.js version is pinned in
-`scripts/setup/node-version.txt`; update its official archive hashes in
-`scripts/setup/setup-node.ps1` when changing that pin. `STREAMFIND_HOME` can
+`scripts/setup/node-version.txt`; the provisioning lock is also recorded in
+`scripts/release/dev/toolchains.lock.json`. Keep the version, Windows managed
+folder (`windows-x64`), official archive names, and SHA-256 values aligned in
+both setup paths when changing the pin. `STREAMFIND_HOME` can
 override the managed tools and shared example-data root. Browser setup is only
 needed for browser smoke checks; Playwright browsers are stored in `tools/playwright` under the
 same managed tools root. On Ubuntu/Debian, native setup uses the system
@@ -172,10 +197,11 @@ The pin and platform archive checksums are maintained in
 `STREAMFIND_HOME` also relocates this managed Python. Project Python packages
 remain in `.venv` and are never shared from the user tools directory.
 
-`sfdev` also uses the pinned Node.js/npm installation under the same
-`.streamfind` tools root for frontend commands. This keeps Node selection
-aligned with the complete locked dependency tree rather than a broad major
-version check against the system Node installation.
+`sfdev` resolves the pinned Node.js/npm installation under the same
+`.streamfind` tools root for frontend commands. On Windows the managed folder is
+`tools/node/v<version>/windows-x64`; on Linux it is
+`tools/node/v<version>/linux-x64`. The setup command and doctor use the same
+paths, so a fresh install and later frontend commands resolve the same runtime.
 
 The release-distributed `streamfind-dev` setup has a separate `python` target
 for packaged-build development. It keeps the pinned interpreter in
@@ -208,7 +234,7 @@ additional packages into the workspace environment as needed.
 The Windows C++ build uses **MSYS2 MinGW-w64 UCRT64 GCC/G++, CMake, Ninja, and
 Arrow development packages**. `sfdev` first uses an existing UCRT64 MSYS2
 installation found through `PATH` or at `C:\msys64`; if unavailable, it uses
-`%USERPROFILE%\.streamfind\tools\msys2`.
+`$STREAMFIND_HOME/tools/msys2` (by default `%USERPROFILE%\.streamfind\tools\msys2`).
 `STREAMFIND_MSYS2_ROOT` selects an explicit root, and `STREAMFIND_HOME` changes
 the managed tools root. When no system installation is available, the
 user-local `.streamfind/tools/msys2` installation does not require
@@ -368,10 +394,12 @@ For reusable editable test projects, use the purpose-built workflow builders:
 ```powershell
 sfdev workflows nta
 sfdev workflows impurities
+sfdev workflows impurities --fixture-path 'PATH_TO_ACC1_27166_4_FIXTURES'
 sfdev workflows quantification
 sfdev workflows quantification --without-internal-standards
 sfdev workflows opcua-ph
 sfdev workflows run nta
+sfdev workflows run impurities --fixture-path 'PATH_TO_ACC1_27166_4_FIXTURES'
 sfdev workflows run quantification --without-internal-standards
 sfdev workflows run opcua-ph
 ```
@@ -384,9 +412,26 @@ standards by default; `--without-internal-standards` selects the matching demo
 without internal-standard normalization. Both resolve `example-data:` assets to
 the configured shared `streamfind.data` checkout, defaulting to
 `~/.streamfind/streamfind.data`. Use `sfdev help workflows` for
-`--project-name`, `--url`, and `--force` behavior, and see
+`--project-name`, `--url`, `--fixture-path`, and `--force` behavior, and see
 [`scripts/workflows/README.md`](workflows/README.md) for data and template details. These
 commands do not start or stop the service.
+
+The impurities workflow uses user-supplied ACC1_27166_4 files; setup does not
+download these private/user-provided fixtures. Set the path for the current
+PowerShell session or pass it to a single command:
+
+```powershell
+$env:STREAMFIND_IMPURITIES_FIXTURE_ROOT = 'D:\path\to\ACC1_27166_4_fixtures'
+sfdev env show
+sfdev workflows impurities
+sfdev workflows run impurities --fixture-path 'D:\path\to\ACC1_27166_4_fixtures'
+```
+
+The environment-variable assignment is session-scoped unless configured in
+the user's environment settings. `sfdev env show` reports the configured path
+and whether it exists. A run reuses an existing project as-is; the fixture
+path affects a newly created project or a replacement requested with
+`--force`.
 
 The OPC UA pH meter command creates the sensor demo project for
 `opc.tcp://localhost:4841`; creating the project does not start its server.
@@ -434,13 +479,23 @@ the source or packaging rule and regenerate the package.
 
 ## 6. Create and validate an external plugin
 
-The plugin commands scaffold and validate an external plugin against the
-streamfind external plugin workflow:
+`sfdev plugin new` can scaffold backend, frontend, viewer, or combined
+projects. A `full` project contains a native backend under `backend/` and a
+frontend module under `frontend/`. The backend build/test/stage/validate
+commands below apply to the native C++ portion and require the matching
+runtime development kit. The `frontend` kind is a plain ESM module; the
+`viewer` kind is a standalone React/TypeScript package with its own
+`package.json`, lockfile, `npm ci`, `npm test`, and `npm run build` workflow.
+Frontend modules and viewer bundles are deployed by hosting their assets and
+registering the manifest in the app's `plugins.json`; `sfdev plugin build`
+does not bundle or deploy frontend plugins.
 
 ```powershell
 sfdev release prepare
 sfdev plugin list
 sfdev plugin new ./tmp/scratch/example-plugin --plugin example_ping
+sfdev plugin new ./tmp/scratch/example-viewer --kind viewer
+sfdev plugin new ./tmp/scratch/example-frontend --kind frontend
 sfdev plugin build ./tmp/scratch/example-plugin --sdk <extracted-kit-path>
 sfdev plugin test ./tmp/scratch/example-plugin
 sfdev plugin stage ./tmp/scratch/example-plugin
@@ -584,7 +639,7 @@ sfdev clean --scope all-temp --dry-run
 | `sfdev script list\|info\|run` | Discover and run development-stage scripts |
 | `sfdev workflows nta\|impurities\|quantification\|opcua-ph` | Create validated editable workflow projects through MCP |
 | `sfdev package` | Build or refresh the unpacked Windows development-verification package |
-| `sfdev release prepare` / `sfdev plugin ...` | Build the combined runtime/development release or work on an external plugin |
+| `sfdev plugin ...` | Scaffold or validate supported external backend and frontend plugin projects |
 | `sfdev version show\|bump` | Inspect or advance the canonical version |
 | `sfdev release prepare\|verify\|publish` | Prepare, verify, or publish versioned release archives |
 | `sfdev clean` | Remove the platform build tree, disposable test output, or all temporary output |

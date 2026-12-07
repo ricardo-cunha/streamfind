@@ -14,8 +14,9 @@ $archiveSha256 = switch ($asset) {
     'node-v22.23.4-linux-x64.tar.xz' { '1805bcd35e6815559bd2eb97db438d3fdb0eb3a5e6a977b7c1badca76337e9ce' }
     default { throw "No verified Node.js archive is configured for $asset" }
 }
-$platform = if ($IsWindows) { 'win-x64' } else { 'linux-x64' }
-$destination = Join-Path $toolsRoot "node/v$version/$platform"
+$archivePlatform = if ($IsWindows) { 'win-x64' } else { 'linux-x64' }
+$managedPlatform = if ($IsWindows) { 'windows-x64' } else { 'linux-x64' }
+$destination = Join-Path $toolsRoot "node/v$version/$managedPlatform"
 $nodeName = if ($IsWindows) { 'node.exe' } else { 'node' }
 $npmName = if ($IsWindows) { 'npm.cmd' } else { 'npm' }
 $existingNode = Join-Path $destination $(if ($IsWindows) { $nodeName } else { "bin/$nodeName" })
@@ -44,7 +45,7 @@ try {
         & tar -xJf $archive -C $stagingRoot
         if ($LASTEXITCODE -ne 0) { throw "Node.js archive extraction failed ($LASTEXITCODE)" }
     }
-    $extracted = Join-Path $stagingRoot "node-v$version-$platform"
+    $extracted = Join-Path $stagingRoot "node-v$version-$archivePlatform"
     $node = Join-Path $extracted $(if ($IsWindows) { $nodeName } else { "bin/$nodeName" })
     $npm = Join-Path $extracted $(if ($IsWindows) { $npmName } else { "bin/$npmName" })
     if (!(Test-Path -LiteralPath $node -PathType Leaf) -or !(Test-Path -LiteralPath $npm -PathType Leaf)) {

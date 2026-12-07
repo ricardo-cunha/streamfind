@@ -6,7 +6,7 @@ commands validate and save the workflow without executing its operations.
 
 ```powershell
 sfdev workflows nta [--project-name NAME] [--url ENDPOINT] [--force]
-sfdev workflows impurities [--project-name NAME] [--url ENDPOINT] [--force]
+sfdev workflows impurities [--project-name NAME] [--url ENDPOINT] [--fixture-path PATH] [--force]
 sfdev workflows quantification [--project-name NAME] [--url ENDPOINT] [--force]
 sfdev workflows quantification --without-internal-standards [--project-name NAME] [--url ENDPOINT] [--force]
 sfdev workflows opcua-ph [--project-name NAME] [--url ENDPOINT] [--force]
@@ -21,9 +21,25 @@ missing. Data defaults to `<user>/.streamfind/streamfind.data/data`; use
 The OPC UA pH meter workflow uses `opc.tcp://localhost:4841`, reads pH
 (`ns=7;i=6113`) and temperature (`ns=7;i=6118`), and captures a short time
 series. Creating the project does not start the OPC UA server.
-The impurity template defaults to the `ACC1_27166_4` fixtures in
-`E:\example_files\ms_merck\More Data OLED Routine for Ricardo`; its builder
-accepts `-FixtureRoot` when invoked directly to select another directory.
+The impurity template uses user-supplied `ACC1_27166_4` fixtures. The setup
+command does not download these files. Set `STREAMFIND_IMPURITIES_FIXTURE_ROOT`
+for the current PowerShell session to the directory containing the blank,
+sample, targets CSV, and MOL files, or pass `--fixture-path PATH` to either
+`sfdev workflows impurities` or `sfdev workflows run impurities`. The direct
+PowerShell builder accepts `-FixtureRoot`. For example:
+
+```powershell
+$env:STREAMFIND_IMPURITIES_FIXTURE_ROOT = 'D:\path\to\ACC1_27166_4_fixtures'
+sfdev env show
+sfdev workflows impurities
+```
+
+The environment-variable assignment is session-scoped unless configured in
+the user's environment settings. There is no drive-specific default;
+`sfdev env show` displays the configured path and whether it exists. When a
+run reuses an existing project, its saved input paths are retained;
+`--fixture-path` is applied when creating a project or with `--force` when
+replacing it.
 
 Default project names are `dev-nta-wastewater`,
 `dev-impurities-acc1-27166`, `dev-mrm-quantification-with-internal-standards`,
@@ -37,6 +53,7 @@ port 8787:
 
 ```powershell
 sfdev workflows run nta [--project-name NAME] [--force]
+sfdev workflows run impurities [--project-name NAME] [--fixture-path PATH] [--force]
 sfdev workflows run quantification [--without-internal-standards] [--project-name NAME] [--force]
 sfdev workflows run opcua-ph [--project-name NAME] [--ph-server-path PATH] [--force]
 ```

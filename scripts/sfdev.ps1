@@ -57,12 +57,12 @@ function Show-Help([string]$Topic) {
         'script list' = @('script list [--json]', 'List development scripts under scripts/dev/ and show interpreter availability.', 'Build, setup, workflow, release, and packaged-test helpers have dedicated command folders and are not listed here.')
         'script info' = @('script info PATH', 'Show the interpreter, working directory, and invocation for a script.', 'Use a path from script list. Example: sfdev script info cpp/test-data.ps1')
         'script run' = @('script run PATH [--dry-run] [-- ARGUMENTS]', 'Run a development script from the checkout root and log to tmp/logs/.', 'Pass the script arguments after --. Python scripts use the repository .venv.', 'Example: sfdev script run cpp/test-data.ps1')
-        'workflows' = @('workflows nta|impurities|quantification|opcua-ph [--without-internal-standards] [--project-name NAME] [--url ENDPOINT] [--force] [--dry-run]', 'Create a validated, editable workflow project through MCP in a running service.', 'Creates a .sf folder under tmp/projects/ and does not execute operations. NTA and MRM quantification use the configured shared streamfind.data checkout. Quantification includes internal-standard normalization by default; pass --without-internal-standards for direct analyte-response quantification. opcua-ph targets the local LADS pH meter server at opc.tcp://localhost:4841. --url selects the streamfind service endpoint. --force replaces the named project; close it in the app first.')
-        'workflows run' = @('workflows run nta|impurities|quantification|opcua-ph [--without-internal-standards] [--project-name NAME] [--ph-server-path PATH] [--force] [--dry-run]', 'Run a saved demo project through the packaged service.', 'Uses tmp/packaged_build/bin/streamfind(.exe), starts or reuses its tray-managed service on port 8787, and ensures the tray manager is open. Creates the named project if missing; an existing project is reused as-is unless --force replaces it from the current demo. For opcua-ph, starts the pH server from the LADS server collection when localhost:4841 is not already listening; --ph-server-path overrides the collection directory. Runs through the packaged CLI so the project remains available for app inspection.')
+        'workflows' = @('workflows nta|impurities|quantification|opcua-ph [--without-internal-standards] [--project-name NAME] [--url ENDPOINT] [--fixture-path PATH] [--force] [--dry-run]', 'Create a validated, editable workflow project through MCP in a running service.', 'Creates a .sf folder under tmp/projects/ and does not execute operations. NTA and MRM quantification use the configured shared streamfind.data checkout. Quantification includes internal-standard normalization by default; pass --without-internal-standards for direct analyte-response quantification. opcua-ph targets the local LADS pH meter server at opc.tcp://localhost:4841. --url selects the streamfind service endpoint. For impurities, --fixture-path selects the ACC1_27166_4 fixture directory; STREAMFIND_IMPURITIES_FIXTURE_ROOT can set a per-machine default. --force replaces the named project; close it in the app first.')
+        'workflows run' = @('workflows run nta|impurities|quantification|opcua-ph [--without-internal-standards] [--project-name NAME] [--ph-server-path PATH] [--fixture-path PATH] [--force] [--dry-run]', 'Run a saved demo project through the packaged service.', 'Uses tmp/packaged_build/bin/streamfind(.exe), starts or reuses its tray-managed service on port 8787, and ensures the tray manager is open. Creates the named project if missing; an existing project is reused as-is unless --force replaces it from the current demo. For opcua-ph, starts the pH server from the LADS server collection when localhost:4841 is not already listening; --ph-server-path overrides the collection directory. For impurities, --fixture-path overrides STREAMFIND_IMPURITIES_FIXTURE_ROOT when creating the project. Runs through the packaged CLI so the project remains available for app inspection.')
         'version show' = @('version show', 'Print the canonical streamfind version from VERSION.')
         'version bump' = @('version bump patch|minor|major [--dry-run]', 'Advance the canonical VERSION.', 'Resets lower components and prints the previous and next version.')
         'plugin list' = @('plugin list', 'List the bundled native plugin directories.')
-        'plugin new' = @('plugin new PATH [--kind backend|frontend|full] [--plugin ID] [--dry-run]', 'Create an external plugin project.')
+        'plugin new' = @('plugin new PATH [--kind backend|frontend|viewer|full] [--plugin ID] [--dry-run]', 'Create an external backend, frontend module, standalone React viewer, or combined plugin project.')
         'plugin build' = @('plugin build PATH --sdk PATH [--dry-run]', 'Configure and compile an external native plugin against the SDK in a matching runtime archive.')
         'plugin test' = @('plugin test PATH [--dry-run]', 'Run the external native plugin CTest suite.')
         'plugin stage' = @('plugin stage PATH [--dry-run]', 'Install a built external native plugin under tmp/build/.../stage/plugins/custom/custom.plugin.<name>/.')
@@ -135,10 +135,10 @@ try {
         'script/info' { }
         'script/run' { 'dry-run' }
         'workflows/nta' { 'project-name', 'url', 'force', 'dry-run' }
-        'workflows/impurities' { 'project-name', 'url', 'force', 'dry-run' }
+        'workflows/impurities' { 'project-name', 'url', 'fixture-path', 'force', 'dry-run' }
         'workflows/quantification' { 'project-name', 'url', 'force', 'dry-run', 'without-internal-standards' }
         'workflows/opcua-ph' { 'project-name', 'url', 'force', 'dry-run' }
-        'workflows/run' { 'project-name', 'force', 'dry-run', 'without-internal-standards', 'ph-server-path' }
+        'workflows/run' { 'project-name', 'force', 'dry-run', 'without-internal-standards', 'ph-server-path', 'fixture-path' }
         'doctor/' { 'json', 'workflow' }
         'setup/' { 'components', 'dry-run' }
         'plugin/list' { }
@@ -190,7 +190,7 @@ try {
     $npmName = if ($IsWindows) { 'npm.cmd' } else { 'npm' }
     $pwsh = Join-Path $PSHOME $(if ($IsWindows) { 'pwsh.exe' } else { 'pwsh' })
     $nodeVersion = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'setup/node-version.txt') -Raw).Trim()
-    $managedNodeDir = Join-Path $managedHome "tools/node/v$nodeVersion/$(if ($IsWindows) { 'win-x64' } else { 'linux-x64' })"
+    $managedNodeDir = Join-Path $managedHome "tools/node/v$nodeVersion/$(if ($IsWindows) { 'windows-x64' } else { 'linux-x64' })"
     $managedNodeBin = Join-Path $managedNodeDir 'bin'
     if ($IsWindows) { $managedNodeBin = $managedNodeDir }
     $nodeManaged = Join-Path $managedNodeBin $(if ($IsWindows) { 'node.exe' } else { 'node' })
@@ -277,6 +277,9 @@ try {
         }
         $exampleData = Resolve-StreamfindExampleData
         $dataRoot = $exampleData.RepositoryRoot
+        $impuritiesFixtureRoot = $env:STREAMFIND_IMPURITIES_FIXTURE_ROOT
+        $impuritiesFixtureAvailable = [bool]($impuritiesFixtureRoot -and
+            (Test-Path -LiteralPath $impuritiesFixtureRoot -PathType Container))
         $issues = @()
         if (!(Test-Path -LiteralPath $exampleData.DataRoot -PathType Container)) {
             $issues += "Shared example data is not installed. Run 'sfdev setup --components data' before data-backed builds or tests."
@@ -310,14 +313,20 @@ try {
         }
         $report = [ordered]@{ checkout = $root; build_directory = $tree; workflow = $workflow
             managed_home = $managedHome; default_data_root = $dataRoot
+            impurities_fixture_root = $impuritiesFixtureRoot
+            impurities_fixture_available = $impuritiesFixtureAvailable
             default_data_available = (Test-Path -LiteralPath $exampleData.DataRoot -PathType Container)
             tools = @($inventory); issues = $issues }
         if ($options.json) { $report | ConvertTo-Json -Depth 5 }
         else {
+            $fixtureSummary = if ($impuritiesFixtureRoot) {
+                "$impuritiesFixtureRoot (available: $impuritiesFixtureAvailable)"
+            } else { 'not configured; pass --fixture-path for a command' }
             "Checkout: $root"
             "Build directory: $tree"
             "Managed home: $managedHome"
             "Default data root: $dataRoot (available: $($report.default_data_available))"
+            "Impurities fixture root: $fixtureSummary"
             foreach ($tool in $inventory) {
                 "$($tool.name): $($tool.version ?? 'unavailable') [$($tool.source)] $($tool.path)"
                 if ($tool.diagnostic) { "  $($tool.diagnostic)" }
@@ -477,12 +486,16 @@ try {
             if ($options['ph-server-path'] -and $workflowRunName -ne 'opcua-ph') {
                 throw '--ph-server-path is only valid when running opcua-ph.'
             }
+            if ($options['fixture-path'] -and $workflowRunName -ne 'impurities') {
+                throw '--fixture-path is only valid when running impurities.'
+            }
             $runScript = Join-Path $PSScriptRoot 'workflows/run.ps1'
             if (-not (Test-Path -LiteralPath $runScript -PathType Leaf)) { throw "Workflow runner is missing: $runScript" }
             $workflowArguments = @('-NoProfile', '-File', $runScript, '-WorkflowName', $workflowRunName)
             if ($options['project-name']) { $workflowArguments += '-ProjectName', $options['project-name'] }
             if ($options['without-internal-standards']) { $workflowArguments += '-WithoutInternalStandards' }
             if ($options['ph-server-path']) { $workflowArguments += '-PhServerDirectory', $options['ph-server-path'] }
+            if ($options['fixture-path']) { $workflowArguments += '-FixturePath', $options['fixture-path'] }
         } else {
             $workflowScripts = @{
                 nta = 'nta.ps1'
@@ -496,12 +509,16 @@ try {
             if ($options['without-internal-standards'] -and $subject -ne 'quantification') {
                 throw '--without-internal-standards is only valid for workflows quantification.'
             }
+            if ($options['fixture-path'] -and $subject -ne 'impurities') {
+                throw '--fixture-path is only valid for workflows impurities.'
+            }
             $workflowScript = Join-Path $PSScriptRoot "workflows/$($workflowScripts[$subject])"
             if (-not (Test-Path -LiteralPath $workflowScript -PathType Leaf)) { throw "Workflow helper is missing: $workflowScript" }
             $workflowArguments = @('-NoProfile', '-File', $workflowScript)
             if ($options['project-name']) { $workflowArguments += '-ProjectName', $options['project-name'] }
             if ($options.url) { $workflowArguments += '-ServiceEndpoint', $options.url }
             if ($options['without-internal-standards']) { $workflowArguments += '-WithoutInternalStandards' }
+            if ($options['fixture-path']) { $workflowArguments += '-FixtureRoot', $options['fixture-path'] }
         }
         if ($options.force) { $workflowArguments += '-Force' }
         $steps += New-Step $root $pwsh $workflowArguments

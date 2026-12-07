@@ -2,13 +2,20 @@
 param(
     [string]$ProjectName = 'dev-impurities-acc1-27166',
     [string]$ServiceEndpoint = '',
-    [string]$FixtureRoot = 'E:\example_files\ms_merck\More Data OLED Routine for Ricardo',
+    [string]$FixtureRoot = '',
     [switch]$Force
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 . (Join-Path $repoRoot 'scripts/workflows/_lib/workflow-project-common.ps1')
+if (-not $FixtureRoot) { $FixtureRoot = $env:STREAMFIND_IMPURITIES_FIXTURE_ROOT }
+if (-not $FixtureRoot) {
+    throw 'Set STREAMFIND_IMPURITIES_FIXTURE_ROOT or pass --fixture-path (sfdev) / -FixtureRoot (script) to the ACC1_27166_4 fixture directory.'
+}
+if (-not (Test-Path -LiteralPath $FixtureRoot -PathType Container)) {
+    throw "Impurities fixture directory does not exist: $FixtureRoot"
+}
 $fixtureRoot = (Resolve-Path -LiteralPath $FixtureRoot).Path
 $files = @{
     blank = Join-Path $fixtureRoot 'ACC1_27166_4_blank_P1-E-5_1_2022_11895.mzML'

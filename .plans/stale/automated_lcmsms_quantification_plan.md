@@ -1,6 +1,8 @@
 # Automated LC–MS/MS quantification
 
-Status: active
+Status: stale
+
+Superseded as the active plan on 2026-12-06 at the user's direction by [Reopen loaded packaged projects](../reopen_loaded_packaged_projects.md). The quantification plan content is retained here for later rescoping.
 
 Baseline: `mass_spec_expansion` at `9c5cdd77`. This plan builds on the
 [completed quantification plan](completed/quantification_framework_design.md)

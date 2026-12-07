@@ -5,6 +5,7 @@ param(
     [string]$WorkflowName,
     [string]$ProjectName = '',
     [string]$PhServerDirectory = '',
+    [string]$FixturePath = '',
     [switch]$WithoutInternalStandards,
     [switch]$Force
 )
@@ -23,6 +24,9 @@ if ($WithoutInternalStandards -and $WorkflowName -ne 'quantification') {
 }
 if ($PhServerDirectory -and $WorkflowName -ne 'opcua-ph') {
     throw '-PhServerDirectory is only valid for opcua-ph.'
+}
+if ($FixturePath -and $WorkflowName -ne 'impurities') {
+    throw '-FixturePath is only valid for impurities.'
 }
 
 function Invoke-PackagedCli {
@@ -167,12 +171,16 @@ if (-not (Test-Path -LiteralPath $projectPath -PathType Container) -or $Force) {
     $builderArguments = @('-NoProfile', '-File', $builder,
         '-ProjectName', $ProjectName, '-ServiceEndpoint', $endpoint)
     if ($WithoutInternalStandards) { $builderArguments += '-WithoutInternalStandards' }
+    if ($FixturePath) { $builderArguments += '-FixtureRoot', $FixturePath }
     if ($Force) { $builderArguments += '-Force' }
     Write-Host "Creating demo project '$ProjectName' from workflow '$WorkflowName'."
     & $pwsh @builderArguments
     if ($LASTEXITCODE -ne 0) { throw "Could not create workflow project '$projectPath'." }
 } else {
     Write-Host "Reusing existing workflow project: $projectPath"
+    if ($WorkflowName -eq 'impurities' -and $FixturePath) {
+        Write-Warning '--fixture-path is only used when creating a project. The existing project retains its saved input paths; use --force to rebuild it from the selected fixture directory.'
+    }
 }
 
 if ($WorkflowName -eq 'opcua-ph') { Ensure-PhServer }
