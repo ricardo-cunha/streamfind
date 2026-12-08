@@ -13,7 +13,9 @@ sfcore:select_paths
     sf:category "workflow-input" ;
     sf:guidance "Provide paths as a JSON array of strings, for example [\"/data/run1.mzML\", \"/data/vendor-directory\"]. Connect selectedPaths to the file-path input of an import operation. This operation only publishes the selected paths; it does not scan directories or read the files." ;
     sf:has_parameter sfcore:paths_parameter ;
-    sf:has_output_port sfcore:selected_paths_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfcore:selected_paths_result,
+        sfcore:operation_success_signal_result .
 
 sfcore:write_table_csv
     a sf:operation ;
@@ -54,7 +56,9 @@ sfcore:read_csv
     sf:category "data-import" ;
     sf:guidance "Choose a CSV file with a header row. The reader infers the column names and data types at execution time, and the published table result can connect to a generic table input." ;
     sf:has_parameter sfcore:csv_input_path_parameter ;
-    sf:has_output_port sfcore:table_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfcore:table_result,
+        sfcore:operation_success_signal_result .
 
 sfcore:bind_table_rows
     a sf:operation ;
@@ -66,8 +70,12 @@ sfcore:bind_table_rows
     skos:definition "Append the rows of two published Arrow table results vertically after runtime validation that their column names and types match exactly." ;
     sf:category "table-binding" ;
     sf:guidance "Connect two Arrow table results with the same runtime schema. The result preserves the left table column order and contains all rows from both inputs." ;
-    sf:has_input_port sfcore:left_table_result, sfcore:right_table_result ;
-    sf:has_output_port sfcore:table_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfcore:left_table_result,
+        sfcore:right_table_result ;
+    sf:has_output_port
+        sfcore:table_result,
+        sfcore:operation_success_signal_result .
 
 sfcore:bind_table_columns
     a sf:operation ;
@@ -79,8 +87,12 @@ sfcore:bind_table_columns
     skos:definition "Concatenate columns from two published Arrow table results by row position after validating equal row counts and unique output column names." ;
     sf:category "table-binding" ;
     sf:guidance "Connect two Arrow table results with the same number of rows. Columns are appended horizontally by row position, preserving each input's row order; output column names must be unique across both inputs." ;
-    sf:has_input_port sfcore:left_table_result, sfcore:right_table_result ;
-    sf:has_output_port sfcore:table_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfcore:left_table_result,
+        sfcore:right_table_result ;
+    sf:has_output_port
+        sfcore:table_result,
+        sfcore:operation_success_signal_result .
 
 sfcore:filter_table_regex
     a sf:operation ;
@@ -98,4 +110,6 @@ sfcore:filter_table_regex
         sfcore:exclude_regex_parameter,
         sfcore:regex_ignore_case_parameter ;
     sf:has_input_port sfcore:table_result ;
-    sf:has_output_port sfcore:table_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfcore:table_result,
+        sfcore:operation_success_signal_result .

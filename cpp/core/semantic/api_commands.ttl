@@ -433,7 +433,10 @@ sfcore:update_operation
     sf:guidance "Fetch the latest workflow first. The patch can update operation, parameters, inputs, and/or canvas position. Edits may temporarily leave required ports unconnected; run validate_workflow before execution." ;
     sf:cli_syntax "streamfind workflow operation update --project-path <path> --operation-id <integer> --patch-file <json>" ;
     sf:from_plugin sfcore:streamfind ;
-    sf:has_parameter sfcore:project_path_parameter, sfcore:operation_id_parameter, sfcore:operation_patch_parameter ;
+    sf:has_parameter
+        sfcore:project_path_parameter,
+        sfcore:operation_id_parameter,
+        sfcore:operation_patch_parameter ;
     sf:returns sfcore:workflow_result ;
     sf:mutates_project true .
 
@@ -448,7 +451,9 @@ sfcore:remove_operation
     sf:guidance "Fetch the latest workflow first. Node IDs are stable integer identifiers; removing a node also removes its incoming and outgoing connections. The remaining graph may need additional connections before validation." ;
     sf:cli_syntax "streamfind workflow operation remove --project-path <path> --operation-id <integer>" ;
     sf:from_plugin sfcore:streamfind ;
-    sf:has_parameter sfcore:project_path_parameter, sfcore:operation_id_parameter ;
+    sf:has_parameter
+        sfcore:project_path_parameter,
+        sfcore:operation_id_parameter ;
     sf:returns sfcore:workflow_result ;
     sf:mutates_project true .
 
@@ -463,7 +468,14 @@ sfcore:update_connection
     sf:guidance "Fetch the latest workflow first and pass metadata.definition_revision and the connection_index from that same workflow. Use semantic port IDs from the operation definitions. Run validate_workflow after editing." ;
     sf:cli_syntax "streamfind workflow connection update --project-path <path> --connection-index <integer> --definition-revision <integer> --source-operation <integer> --source-port <id> --target-operation <integer> --target-port <id>" ;
     sf:from_plugin sfcore:streamfind ;
-    sf:has_parameter sfcore:project_path_parameter, sfcore:connection_index_parameter, sfcore:workflow_definition_revision_parameter, sfcore:source_operation_parameter, sfcore:source_port_parameter, sfcore:target_operation_parameter, sfcore:target_port_parameter ;
+    sf:has_parameter
+        sfcore:project_path_parameter,
+        sfcore:connection_index_parameter,
+        sfcore:workflow_definition_revision_parameter,
+        sfcore:source_operation_parameter,
+        sfcore:source_port_parameter,
+        sfcore:target_operation_parameter,
+        sfcore:target_port_parameter ;
     sf:returns sfcore:workflow_result ;
     sf:mutates_project true .
 
@@ -478,7 +490,10 @@ sfcore:remove_connection
     sf:guidance "Fetch the latest workflow first and pass metadata.definition_revision and the connection_index from that same workflow. The graph can remain incomplete until the needed connections are added again." ;
     sf:cli_syntax "streamfind workflow connection remove --project-path <path> --connection-index <integer> --definition-revision <integer>" ;
     sf:from_plugin sfcore:streamfind ;
-    sf:has_parameter sfcore:project_path_parameter, sfcore:connection_index_parameter, sfcore:workflow_definition_revision_parameter ;
+    sf:has_parameter
+        sfcore:project_path_parameter,
+        sfcore:connection_index_parameter,
+        sfcore:workflow_definition_revision_parameter ;
     sf:returns sfcore:workflow_result ;
     sf:mutates_project true .
 

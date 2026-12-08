@@ -13,7 +13,11 @@ sfram:read_raman_files
     skos:prefLabel "Read Raman files" ;
     skos:definition "Read supported Raman or infrared ASC, SIF, WIP, SMF, and WiTec text files. Detect technique and spectral-axis metadata from each file, apply standard units for recognized axes, and retain unknown where the source is inconclusive. Emit one analysis row per file, one spectra_table row per spectral coordinate with spectrum and acquisition-time metadata repeated on its points, and parsed source metadata." ;
     sf:has_parameter sfram:source_paths_parameter ;
-    sf:has_output_port sfram:analyses_result, sfram:spectra_result, sfram:source_metadata_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfram:analyses_result,
+        sfram:spectra_result,
+        sfram:source_metadata_result,
+        sfcore:operation_success_signal_result .
 
 sfram:raman_remove_analyses
     a sf:operation ;
@@ -24,8 +28,15 @@ sfram:raman_remove_analyses
     skos:prefLabel "Remove Raman analyses" ;
     skos:definition "Remove source analyses whose names exactly match a requested name or match a regular expression, filtering the corresponding rows from every supplied Raman table." ;
     sf:has_parameter sfcore:analysis_names_parameter ;
-    sf:has_input_port sfram:analyses_result, sfram:spectra_result, sfram:source_metadata_result ;
-    sf:has_output_port sfram:analyses_result, sfram:spectra_result, sfram:source_metadata_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfram:analyses_result,
+        sfram:spectra_result,
+        sfram:source_metadata_result ;
+    sf:has_output_port
+        sfram:analyses_result,
+        sfram:spectra_result,
+        sfram:source_metadata_result,
+        sfcore:operation_success_signal_result .
 
 sfram:normalize_spectra
     a sf:operation ;
@@ -39,7 +50,9 @@ sfram:normalize_spectra
         sfram:normalization_algorithm_parameter,
         sfram:lift_to_zero_parameter ;
     sf:has_input_port sfram:spectra_result ;
-    sf:has_output_port sfram:spectra_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfram:spectra_result,
+        sfcore:operation_success_signal_result .
 
 sfram:correct_spectra_baseline
     a sf:operation ;
@@ -55,7 +68,10 @@ sfram:correct_spectra_baseline
         sfram:baseline_differences_parameter,
         sfram:baseline_itermax_parameter ;
     sf:has_input_port sfram:spectra_result ;
-    sf:has_output_port sfram:spectra_result, sfram:baseline_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfram:spectra_result,
+        sfram:baseline_result,
+        sfcore:operation_success_signal_result .
 
 sfram:filter_spectral_range
     a sf:operation ;
@@ -70,7 +86,9 @@ sfram:filter_spectral_range
         sfram:maximum_spectral_coordinate_parameter,
         sfram:spectral_range_mode_parameter ;
     sf:has_input_port sfram:spectra_result ;
-    sf:has_output_port sfram:spectra_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfram:spectra_result,
+        sfcore:operation_success_signal_result .
 
 sfram:summarize_spectra
     a sf:operation ;
@@ -81,7 +99,9 @@ sfram:summarize_spectra
     skos:prefLabel "Summarize spectra" ;
     skos:definition "Group spectra_table points by spectrum_id and produce one summary row per spectrum, including frame metadata and the current point count." ;
     sf:has_input_port sfram:spectra_result ;
-    sf:has_output_port sfram:spectra_summary_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfram:spectra_summary_result,
+        sfcore:operation_success_signal_result .
 
 sfram:smooth_spectra
     a sf:operation ;
@@ -95,7 +115,9 @@ sfram:smooth_spectra
         sfram:smoothing_algorithm_parameter,
         sfram:smoothing_window_size_parameter ;
     sf:has_input_port sfram:spectra_result ;
-    sf:has_output_port sfram:spectra_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfram:spectra_result,
+        sfcore:operation_success_signal_result .
 
 sfram:smooth_spectra_savitzky_golay
     a sf:operation ;
@@ -109,4 +131,6 @@ sfram:smooth_spectra_savitzky_golay
         sfram:savitzky_golay_window_length_parameter,
         sfram:savitzky_golay_polynomial_order_parameter ;
     sf:has_input_port sfram:spectra_result ;
-    sf:has_output_port sfram:spectra_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfram:spectra_result,
+        sfcore:operation_success_signal_result .

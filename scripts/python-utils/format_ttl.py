@@ -8,9 +8,20 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CPP_ROOT = REPO_ROOT / "cpp"
 LIST_PREDICATES = {
     "sf:has_column",
+    "sf:has_input_port",
+    "sf:has_output_port",
     "sf:has_parameter",
     "sf:has_property",
 }
+PREFIX_DECLARATION = re.compile(r"^\s*@prefix\s+([A-Za-z][A-Za-z0-9_-]*):")
+PREFIXED_NAME = r"(?:{prefixes}):[^\s]+"
+SUBJECT_LITERAL = re.compile(
+    r'"""(?:\\.|[^\\])*?"""|\'\'\'(?:\\.|[^\\])*?\'\'\'|'
+    r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
+    re.DOTALL,
+)
+STREAMFIND_WORD = re.compile(r"\bstreamfind\b", re.IGNORECASE)
+LEGACY_R_PACKAGE = re.compile(r"\bR\s+package\b", re.IGNORECASE)
 
 
 def split_predicates(text):
@@ -69,34 +80,64 @@ def format_predicate(predicate):
     ]
 
 
-def is_subject_start(stripped):
+def get_declared_prefixes(lines):
+    """Return the prefixes declared by this Turtle document."""
+    return {
+        match.group(1)
+        for line in lines
+        if (match := PREFIX_DECLARATION.match(line)) is not None
+    }
+
+
+def is_subject_start(stripped, prefixes):
     """Return whether a line starts a subject declaration.
 
     Subject lines can be indented in hand-authored Turtle.  Predicate and
     object continuation lines must remain indented, so identify subjects by
     their prefixed name followed by a declaration predicate.
     """
+    if not prefixes:
+        return False
+    prefix_pattern = "|".join(re.escape(prefix) for prefix in sorted(prefixes))
     return bool(
         re.match(
-            r"^(?:sfcore|sfms|sfram|sfsensors):[^\s]+\s+(?:a|sf:|skos:)",
+            rf"^{PREFIXED_NAME.format(prefixes=prefix_pattern)}\s+(?:a|[A-Za-z][A-Za-z0-9_-]*:)",
             stripped,
         )
     )
 
 
-def is_subject_name(stripped):
-    return bool(re.match(r"^(?:sfcore|sfms|sfram|sfsensors):[^\s]+$", stripped))
+def is_subject_name(stripped, prefixes):
+    if not prefixes:
+        return False
+    prefix_pattern = "|".join(re.escape(prefix) for prefix in sorted(prefixes))
+    return bool(
+        re.match(rf"^{PREFIXED_NAME.format(prefixes=prefix_pattern)}$", stripped)
+    )
+
+
+def normalize_branding(text):
+    """Use lowercase streamfind in Turtle literals, except for the legacy R package."""
+    def normalize_literal(match):
+        literal = match.group(0)
+        if LEGACY_R_PACKAGE.search(literal):
+            return literal
+        return STREAMFIND_WORD.sub("streamfind", literal)
+
+    return SUBJECT_LITERAL.sub(normalize_literal, text)
 
 
 def format_file(path):
     output = []
-    lines = path.read_text().splitlines()
+    lines = normalize_branding(path.read_text()).splitlines()
+    prefixes = get_declared_prefixes(lines)
     index = 0
     while index < len(lines):
         line = lines[index]
         stripped = line.strip()
         predicate_name = stripped.split(None, 1)[0] if stripped else ""
-        if is_subject_name(stripped):
+        if not line[:1].isspace() and is_subject_name(stripped, prefixes):
+            subject_start = index
             declaration = stripped
             index += 1
             while index < len(lines):
@@ -104,6 +145,11 @@ def format_file(path):
                 if declaration.endswith("."):
                     break
                 index += 1
+            if '"""' in declaration or "'''" in declaration:
+                # Keep multiline SPARQL/query literals readable and intact.
+                output.extend(lines[subject_start:index + 1])
+                index += 1
+                continue
             subject, predicates = declaration.split(None, 1)
             parts = split_predicates(predicates)
             output.append(subject)
@@ -124,7 +170,7 @@ def format_file(path):
         if (
             not stripped
             or stripped.startswith("@prefix")
-            or (line[:1].isspace() and not is_subject_start(stripped))
+            or (line[:1].isspace() and not is_subject_start(stripped, prefixes))
             or ";" not in stripped
         ):
             output.append(line)

@@ -2267,6 +2267,7 @@ sfms:fragmentation_tree_minimum_mass_parameter
     sf:default "null" ;
     sf:example 100.0 ;
     sf:constraints "{\"minimum\":0}" .
+
 sfms:fragmentation_tree_maximum_mass_parameter
     a sf:parameter ;
     sf:asset_id "mass_spec.fragmentation_tree_maximum_mass_parameter" ;

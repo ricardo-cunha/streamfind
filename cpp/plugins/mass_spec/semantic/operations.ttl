@@ -14,7 +14,11 @@ sfms:read_mass_spec_files
     sf:project_entry true ;
     sf:guidance "Provide an array of supported mass-spectrometry file or vendor-directory paths. Replicate and blank labels are initially empty and can be assigned by subsequent operations." ;
     sf:has_parameter sfms:source_paths_parameter ;
-    sf:has_output_port sfms:analyses_result, sfms:spectra_headers_result, sfms:chromatograms_headers_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:analyses_result,
+        sfms:spectra_headers_result,
+        sfms:chromatograms_headers_result,
+        sfcore:operation_success_signal_result .
 
 sfms:read_csv_targets
     a sf:operation ;
@@ -25,7 +29,9 @@ sfms:read_csv_targets
     skos:definition "Read a mass/mz target CSV, validate numeric matching fields, ignore any chemical-identity columns, and publish a reusable targets_table artifact." ;
     sf:category "mass-spec-ingestion" ;
     sf:has_parameter sfms:targets_csv_path_parameter ;
-    sf:has_output_port sfms:targets_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:targets_result,
+        sfcore:operation_success_signal_result .
 
 sfms:read_csv_suspect_targets
     a sf:operation ;
@@ -36,7 +42,9 @@ sfms:read_csv_suspect_targets
     skos:definition "Read a suspect-target CSV with mass/mz-driven matching fields, normalize optional chemical structures with Open Babel, validate optional MS2 reference peaks, and publish a reusable suspect_targets_table artifact." ;
     sf:category "nta-identification" ;
     sf:has_parameter sfms:suspect_targets_csv_path_parameter ;
-    sf:has_output_port sfms:suspect_targets_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:suspect_targets_result,
+        sfcore:operation_success_signal_result .
 
 sfms:internal_standards_to_suspects
     a sf:operation ;
@@ -49,7 +57,9 @@ sfms:internal_standards_to_suspects
     sf:category "nta-identification" ;
     skos:guidance "Connect an internal_standards_table created by Find internal standards or Find internal standards with MetFrag. The operation is a semantic projection only: it preserves the shared suspect columns, including validated database MS2 and experimental MS2 fields, and emits them under the suspects_table contract for downstream suspect-target aggregation." ;
     sf:has_input_port sfms:internal_standards_result ;
-    sf:has_output_port sfms:suspects_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:suspects_result,
+        sfcore:operation_success_signal_result .
 
 sfms:suspects_to_suspect_targets
     a sf:operation ;
@@ -66,7 +76,9 @@ sfms:suspects_to_suspect_targets
         sfms:min_cosine_similarity_parameter,
         sfms:min_shared_fragments_parameter ;
     sf:has_input_port sfms:suspects_result ;
-    sf:has_output_port sfms:suspect_targets_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:suspect_targets_result,
+        sfcore:operation_success_signal_result .
 
 sfms:update_suspect_targets
     a sf:operation ;
@@ -82,8 +94,12 @@ sfms:update_suspect_targets
         sfms:mz_clust_parameter,
         sfms:min_cosine_similarity_parameter,
         sfms:min_shared_fragments_parameter ;
-    sf:has_input_port sfms:suspects_result, sfms:suspect_targets_result ;
-    sf:has_output_port sfms:suspect_targets_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:suspects_result,
+        sfms:suspect_targets_result ;
+    sf:has_output_port
+        sfms:suspect_targets_result,
+        sfcore:operation_success_signal_result .
 
 sfms:read_mol_suspect_target
     a sf:operation ;
@@ -97,7 +113,9 @@ sfms:read_mol_suspect_target
     sf:has_parameter
         sfms:mol_file_path_parameter,
         sfms:compound_name_parameter ;
-    sf:has_output_port sfms:suspect_targets_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:suspect_targets_result,
+        sfcore:operation_success_signal_result .
 
 sfms:remove_analyses
     a sf:operation ;
@@ -108,8 +126,12 @@ sfms:remove_analyses
     skos:definition "Read the analyses table and remove every analysis whose name matches at least one ECMAScript regular-expression pattern." ;
     sf:guidance "Provide analysis_names as exact names or regex patterns. Plain strings match one exact analysis name. Use ^prefix for a prefix batch, suffix$ for a suffix batch, or .*middle.* for text occurring anywhere in the name. Regex matching uses ECMAScript syntax, is case-sensitive, and uses regex search.\n\nExamples:\n[\"sample_exact\"]\nRemoves one exact analysis.\n\n[\"^QC_\"]\nRemoves all analyses beginning with QC_.\n\n[\"_blank$\"]\nRemoves all analyses ending with _blank.\n\n[\".*blank.*\"]\nRemoves all analyses containing blank anywhere in the name; because matching uses regex search, [\"blank\"] is equivalent." ;
     sf:has_parameter sfcore:analysis_names_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:chromatograms_headers_result ;
-    sf:has_output_port sfms:analyses_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:chromatograms_headers_result ;
+    sf:has_output_port
+        sfms:analyses_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_analyses
     a sf:operation ;
@@ -124,7 +146,9 @@ sfms:get_analyses
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
     sf:has_input_port sfms:analyses_result ;
-    sf:has_output_port sfms:analyses_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:analyses_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_analysis_names
     a sf:operation ;
@@ -138,7 +162,9 @@ sfms:get_analysis_names
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
     sf:has_input_port sfms:analyses_result ;
-    sf:has_output_port sfms:analysis_names_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:analysis_names_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_replicate_names
     a sf:operation ;
@@ -151,7 +177,9 @@ sfms:get_replicate_names
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
     sf:has_input_port sfms:analyses_result ;
-    sf:has_output_port sfms:replicate_names_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:replicate_names_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_blank_names
     a sf:operation ;
@@ -164,7 +192,9 @@ sfms:get_blank_names
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
     sf:has_input_port sfms:analyses_result ;
-    sf:has_output_port sfms:blank_names_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:blank_names_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_concentrations
     a sf:operation ;
@@ -177,7 +207,9 @@ sfms:get_concentrations
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
     sf:has_input_port sfms:analyses_result ;
-    sf:has_output_port sfms:concentrations_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:concentrations_result,
+        sfcore:operation_success_signal_result .
 
 sfms:set_replicate_names
     a sf:operation ;
@@ -188,7 +220,9 @@ sfms:set_replicate_names
     skos:definition "Replace replicate labels for all persisted analyses; the array must have one value per analysis." ;
     sf:has_parameter sfcore:replicate_names_parameter ;
     sf:has_input_port sfms:analyses_result ;
-    sf:has_output_port sfms:analyses_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:analyses_result,
+        sfcore:operation_success_signal_result .
 
 sfms:set_blank_names
     a sf:operation ;
@@ -199,7 +233,9 @@ sfms:set_blank_names
     skos:definition "Replace blank labels for all persisted analyses; the array must have one value per analysis." ;
     sf:has_parameter sfcore:blank_names_parameter ;
     sf:has_input_port sfms:analyses_result ;
-    sf:has_output_port sfms:analyses_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:analyses_result,
+        sfcore:operation_success_signal_result .
 
 sfms:set_concentrations
     a sf:operation ;
@@ -210,7 +246,9 @@ sfms:set_concentrations
     skos:definition "Replace analysis concentrations for all persisted analyses; the array must have one value per analysis." ;
     sf:has_parameter sfcore:concentrations_parameter ;
     sf:has_input_port sfms:analyses_result ;
-    sf:has_output_port sfms:analyses_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:analyses_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_spectra_headers
     a sf:operation ;
@@ -224,8 +262,12 @@ sfms:get_spectra_headers
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:spectra_headers_result ;
-    sf:has_output_port sfms:spectra_headers_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:spectra_headers_result ;
+    sf:has_output_port
+        sfms:spectra_headers_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_chromatograms_headers
     a sf:operation ;
@@ -237,8 +279,12 @@ sfms:get_chromatograms_headers
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:chromatograms_headers_result ;
-    sf:has_output_port sfms:chromatograms_headers_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:chromatograms_headers_result ;
+    sf:has_output_port
+        sfms:chromatograms_headers_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_spectra_tic
     a sf:operation ;
@@ -253,8 +299,12 @@ sfms:get_spectra_tic
         sfms:levels_parameter,
         sfms:rt_min_parameter,
         sfms:rt_max_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:spectra_headers_result ;
-    sf:has_output_port sfms:tic_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:spectra_headers_result ;
+    sf:has_output_port
+        sfms:tic_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_raw_spectra
     a sf:operation ;
@@ -274,8 +324,12 @@ sfms:get_raw_spectra
         sfms:charge_parameter,
         sfms:min_intensity_ms1_parameter,
         sfms:min_intensity_ms2_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:spectra_headers_result ;
-    sf:has_output_port sfms:spectra_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:spectra_headers_result ;
+    sf:has_output_port
+        sfms:spectra_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_raw_spectra_eic
     a sf:operation ;
@@ -293,8 +347,12 @@ sfms:get_raw_spectra_eic
         sfms:ppm_parameter,
         sfms:rt_tolerance_parameter,
         sfms:charge_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:spectra_headers_result ;
-    sf:has_output_port sfms:eic_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:spectra_headers_result ;
+    sf:has_output_port
+        sfms:eic_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_raw_spectra_ms1
     a sf:operation ;
@@ -313,8 +371,12 @@ sfms:get_raw_spectra_ms1
         sfms:mz_clust_parameter,
         sfms:presence_parameter,
         sfms:min_intensity_ms1_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:spectra_headers_result ;
-    sf:has_output_port sfms:ms1_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:spectra_headers_result ;
+    sf:has_output_port
+        sfms:ms1_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_raw_spectra_ms2
     a sf:operation ;
@@ -334,8 +396,12 @@ sfms:get_raw_spectra_ms2
         sfms:mz_clust_parameter,
         sfms:presence_parameter,
         sfms:min_intensity_ms2_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:spectra_headers_result ;
-    sf:has_output_port sfms:ms2_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:spectra_headers_result ;
+    sf:has_output_port
+        sfms:ms2_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_chromatograms
     a sf:operation ;
@@ -348,7 +414,9 @@ sfms:get_chromatograms
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
     sf:has_input_port sfms:chromatograms_result ;
-    sf:has_output_port sfms:chromatograms_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:chromatograms_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_raw_chromatograms
     a sf:operation ;
@@ -360,8 +428,12 @@ sfms:get_raw_chromatograms
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:chromatograms_headers_result ;
-    sf:has_output_port sfms:chromatograms_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:chromatograms_headers_result ;
+    sf:has_output_port
+        sfms:chromatograms_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_chromatogram_peaks
     a sf:operation ;
@@ -373,8 +445,12 @@ sfms:get_chromatogram_peaks
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:chromatogram_peaks_result ;
-    sf:has_output_port sfms:chromatogram_peaks_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:chromatogram_peaks_result ;
+    sf:has_output_port
+        sfms:chromatogram_peaks_result,
+        sfcore:operation_success_signal_result .
 
 sfms:mrm_calibration_and_quantification
     a sf:operation ;
@@ -396,7 +472,11 @@ sfms:mrm_calibration_and_quantification
         sfms:blank_max_response_parameter,
         sfms:carryover_max_response_parameter ;
     sf:has_input_port sfms:chromatogram_peaks_result ;
-    sf:has_output_port sfms:mrm_quantification_method_result, sfms:quantification_result, sfms:quantification_calibration_models_result, sfcore:operation_success_signal_result ;
+    sf:has_output_port
+        sfms:mrm_quantification_method_result,
+        sfms:quantification_result,
+        sfms:quantification_calibration_models_result,
+        sfcore:operation_success_signal_result ;
     sf:optional_output_port sfms:quantification_debug_result .
 
 sfms:mrm_calibration
@@ -419,7 +499,11 @@ sfms:mrm_calibration
         sfms:blank_max_response_parameter,
         sfms:carryover_max_response_parameter ;
     sf:has_input_port sfms:chromatogram_peaks_result ;
-    sf:has_output_port sfms:mrm_quantification_method_result, sfms:calibration_result, sfms:calibration_models_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:mrm_quantification_method_result,
+        sfms:calibration_result,
+        sfms:calibration_models_result,
+        sfcore:operation_success_signal_result .
 
 sfms:mrm_quantification
     a sf:operation ;
@@ -436,8 +520,14 @@ sfms:mrm_quantification
         sfms:qc_max_relative_error_parameter,
         sfms:blank_max_response_parameter,
         sfms:carryover_max_response_parameter ;
-    sf:has_input_port sfms:mrm_quantification_method_result, sfms:calibration_result, sfms:calibration_models_result, sfms:chromatogram_peaks_result ;
-    sf:has_output_port sfms:quantification_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:mrm_quantification_method_result,
+        sfms:calibration_result,
+        sfms:calibration_models_result,
+        sfms:chromatogram_peaks_result ;
+    sf:has_output_port
+        sfms:quantification_result,
+        sfcore:operation_success_signal_result .
 
 sfms:save_mrm_calibration
     a sf:operation ;
@@ -450,7 +540,10 @@ sfms:save_mrm_calibration
     skos:prefLabel "Save MRM calibration" ;
     skos:definition "Write calibration observations, fitted models, and the method as separate Arrow files with a versioned integrity manifest." ;
     sf:has_parameter sfms:mrm_calibration_directory_parameter ;
-    sf:has_input_port sfms:mrm_quantification_method_result, sfms:calibration_result, sfms:calibration_models_result ;
+    sf:has_input_port
+        sfms:mrm_quantification_method_result,
+        sfms:calibration_result,
+        sfms:calibration_models_result ;
     sf:has_output_port sfcore:operation_success_signal_result .
 
 sfms:load_mrm_calibration
@@ -464,7 +557,11 @@ sfms:load_mrm_calibration
     skos:prefLabel "Load MRM calibration" ;
     skos:definition "Verify the calibration manifest and publish its observation, model, and method Arrow tables as typed results." ;
     sf:has_parameter sfms:mrm_calibration_directory_parameter ;
-    sf:has_output_port sfms:mrm_quantification_method_result, sfms:calibration_result, sfms:calibration_models_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:mrm_quantification_method_result,
+        sfms:calibration_result,
+        sfms:calibration_models_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_features
     a sf:operation ;
@@ -480,7 +577,9 @@ sfms:get_features
         sfms:rt_tolerance_parameter,
         sfms:filtered_parameter ;
     sf:has_input_port sfms:features_result ;
-    sf:has_output_port sfms:features_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:features_result,
+        sfcore:operation_success_signal_result .
 
 sfms:drop_filtered_features
     a sf:operation ;
@@ -490,7 +589,9 @@ sfms:drop_filtered_features
     skos:prefLabel "Drop filtered features" ;
     skos:definition "Return a new features_table containing only feature rows not marked as filtered." ;
     sf:has_input_port sfms:features_result ;
-    sf:has_output_port sfms:features_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:features_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_suspects
     a sf:operation ;
@@ -506,7 +607,9 @@ sfms:get_suspects
         sfms:ppm_parameter,
         sfms:rt_tolerance_parameter ;
     sf:has_input_port sfms:suspects_result ;
-    sf:has_output_port sfms:suspects_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:suspects_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_internal_standards
     a sf:operation ;
@@ -522,7 +625,9 @@ sfms:get_internal_standards
         sfms:ppm_parameter,
         sfms:rt_tolerance_parameter ;
     sf:has_input_port sfms:internal_standards_result ;
-    sf:has_output_port sfms:internal_standards_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:internal_standards_result,
+        sfcore:operation_success_signal_result .
 
 sfms:get_transformation_products
     a sf:operation ;
@@ -536,7 +641,9 @@ sfms:get_transformation_products
         sfms:targets_parameter,
         sfms:ppm_parameter ;
     sf:has_input_port sfms:transformation_products_result ;
-    sf:has_output_port sfms:transformation_products_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:transformation_products_result,
+        sfcore:operation_success_signal_result .
 
 sfms:load_chromatograms
     a sf:operation ;
@@ -550,8 +657,12 @@ sfms:load_chromatograms
         sfms:chromatogram_id_regex_parameter,
         sfms:invert_parameter,
         sfms:ignore_case_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:chromatograms_headers_result ;
-    sf:has_output_port sfms:chromatograms_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:chromatograms_headers_result ;
+    sf:has_output_port
+        sfms:chromatograms_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:filter_chromatograms_retention_time
@@ -566,7 +677,9 @@ sfms:filter_chromatograms_retention_time
         sfms:rt_min_parameter,
         sfms:rt_max_parameter ;
     sf:has_input_port sfms:chromatograms_result ;
-    sf:has_output_port sfms:chromatograms_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:chromatograms_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:find_chromatogram_peaks
@@ -588,7 +701,9 @@ sfms:find_chromatogram_peaks
         sfms:min_snr_parameter,
         sfms:peak_trace_padding_seconds_parameter ;
     sf:has_input_port sfms:chromatograms_result ;
-    sf:has_output_port sfms:chromatogram_peaks_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:chromatogram_peaks_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:correct_chromatogram_baseline
@@ -606,7 +721,9 @@ sfms:correct_chromatogram_baseline
         sfms:asymmetry_penalty_parameter,
         sfms:max_iterations_parameter ;
     sf:has_input_port sfms:chromatograms_result ;
-    sf:has_output_port sfms:chromatograms_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:chromatograms_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:smooth_chromatograms
@@ -622,7 +739,9 @@ sfms:smooth_chromatograms
         sfms:window_size_parameter,
         sfms:poly_order_parameter ;
     sf:has_input_port sfms:chromatograms_result ;
-    sf:has_output_port sfms:chromatograms_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:chromatograms_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:find_features
@@ -652,7 +771,9 @@ sfms:find_features
         sfcore:debug_spec_idx_parameter ;
     sf:has_input_port sfms:analyses_result ;
     sf:optional_input_port sfms:spectra_headers_result ;
-    sf:has_output_port sfms:features_result, sfcore:operation_success_signal_result ;
+    sf:has_output_port
+        sfms:features_result,
+        sfcore:operation_success_signal_result ;
     sf:optional_output_port sfms:find_features_debug_result .
 
 
@@ -672,9 +793,13 @@ sfms:load_features_ms1
         sfms:min_traces_intensity_parameter,
         sfms:mz_clust_parameter,
         sfms:presence_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:features_result ;
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:features_result ;
     sf:optional_input_port sfms:spectra_headers_result ;
-    sf:has_output_port sfms:features_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:features_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:load_features_ms2
@@ -692,9 +817,13 @@ sfms:load_features_ms2
         sfms:isolation_window_parameter,
         sfms:mz_clust_parameter,
         sfms:presence_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:features_result ;
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:features_result ;
     sf:optional_input_port sfms:spectra_headers_result ;
-    sf:has_output_port sfms:features_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:features_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:subtract_blank
@@ -709,9 +838,13 @@ sfms:subtract_blank
         sfms:blank_threshold_parameter,
         sfms:rt_expand_parameter,
         sfms:mz_expand_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:features_result ;
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:features_result ;
     sf:optional_input_port sfms:spectra_headers_result ;
-    sf:has_output_port sfms:features_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:features_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:filter_features
@@ -753,7 +886,9 @@ sfms:filter_features
         sfms:remove_adducts_parameter,
         sfms:remove_losses_parameter ;
     sf:has_input_port sfms:features_result ;
-    sf:has_output_port sfms:features_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:features_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:filter_features_ms2
@@ -774,7 +909,9 @@ sfms:filter_features_ms2
         sfms:global_presence_threshold_parameter,
         sfms:remove_above_precursor_mz_parameter ;
     sf:has_input_port sfms:features_result ;
-    sf:has_output_port sfms:features_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:features_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:group_features
@@ -795,7 +932,9 @@ sfms:group_features
         sfcore:debug_analysis_parameter,
         sfms:debug_rt_parameter ;
     sf:has_input_port sfms:features_result ;
-    sf:has_output_port sfms:features_result, sfcore:operation_success_signal_result ;
+    sf:has_output_port
+        sfms:features_result,
+        sfcore:operation_success_signal_result ;
     sf:optional_output_port sfms:group_features_debug_result .
 
 
@@ -819,9 +958,13 @@ sfms:fill_features
         sfms:min_signal_to_noise_ratio_parameter,
         sfms:min_gaussian_fit_parameter,
         sfms:debug_feature_group_parameter ;
-    sf:has_input_port sfms:analyses_result, sfms:features_result ;
+    sf:has_input_port
+        sfms:analyses_result,
+        sfms:features_result ;
     sf:optional_input_port sfms:spectra_headers_result ;
-    sf:has_output_port sfms:features_result, sfcore:operation_success_signal_result ;
+    sf:has_output_port
+        sfms:features_result,
+        sfcore:operation_success_signal_result ;
     sf:optional_output_port sfms:fill_features_debug_result .
 
 
@@ -840,7 +983,9 @@ sfms:create_components
         sfcore:debug_analysis_parameter,
         sfms:debug_rt_parameter ;
     sf:has_input_port sfms:features_result ;
-    sf:has_output_port sfms:features_result, sfcore:operation_success_signal_result ;
+    sf:has_output_port
+        sfms:features_result,
+        sfcore:operation_success_signal_result ;
     sf:optional_output_port sfms:create_components_debug_result .
 
 
@@ -864,7 +1009,9 @@ sfms:annotate_components
         sfms:debug_component_parameter,
         sfcore:debug_analysis_parameter ;
     sf:has_input_port sfms:features_result ;
-    sf:has_output_port sfms:features_result, sfcore:operation_success_signal_result ;
+    sf:has_output_port
+        sfms:features_result,
+        sfcore:operation_success_signal_result ;
     sf:optional_output_port sfms:annotate_components_debug_result .
 
 
@@ -889,7 +1036,9 @@ sfms:suspect_screening
         sfms:isotope_ppm_parameter,
         sfms:filtered_parameter ;
     sf:has_input_port sfms:features_result ;
-    sf:has_output_port sfms:suspects_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:suspects_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:find_internal_standards
@@ -911,7 +1060,9 @@ sfms:find_internal_standards
         sfms:isotope_ppm_parameter,
         sfms:filtered_parameter ;
     sf:has_input_port sfms:features_result ;
-    sf:has_output_port sfms:internal_standards_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:internal_standards_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:enrich_internal_standards
@@ -922,8 +1073,12 @@ sfms:enrich_internal_standards
     skos:prefLabel "Enrich internal standards" ;
     skos:definition "Update internal-standard rows with feature group, component, and adduct context from the current features_table." ;
     sf:guidance "Use after group_features, create_components, or annotate_components when internal standards were created earlier. Rows are matched within each analysis by feature identity; unmatched rows remain unchanged. The operation mutates only the internal_standards_table projection and does not require suspect targets." ;
-    sf:has_input_port sfms:features_result, sfms:internal_standards_result ;
-    sf:has_output_port sfms:internal_standards_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:features_result,
+        sfms:internal_standards_result ;
+    sf:has_output_port
+        sfms:internal_standards_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:correct_matrix_suppression
@@ -937,8 +1092,12 @@ sfms:correct_matrix_suppression
     sf:has_parameter
         sfms:mp_rt_window_parameter,
         sfms:ref_blank_replicate_parameter ;
-    sf:has_input_port sfms:features_result, sfms:internal_standards_result ;
-    sf:has_output_port sfms:features_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:features_result,
+        sfms:internal_standards_result ;
+    sf:has_output_port
+        sfms:features_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:filter_suspects
@@ -957,8 +1116,12 @@ sfms:filter_suspects
         sfms:id_levels_parameter,
         sfms:min_shared_fragments_parameter,
         sfms:min_cosine_similarity_parameter ;
-    sf:has_input_port sfms:features_result, sfms:suspects_result ;
-    sf:has_output_port sfms:suspects_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:features_result,
+        sfms:suspects_result ;
+    sf:has_output_port
+        sfms:suspects_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:filter_internal_standards
@@ -979,7 +1142,9 @@ sfms:filter_internal_standards
         sfms:min_cosine_similarity_parameter,
         sfms:deduplicate_internal_standards_parameter ;
     sf:has_input_port sfms:internal_standards_result ;
-    sf:has_output_port sfms:internal_standards_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:internal_standards_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:assign_transformation_products
@@ -994,8 +1159,12 @@ sfms:assign_transformation_products
         sfms:transformation_products_parameter,
         sfms:chromatographic_phase_parameter,
         sfms:mzr_ms2_parameter ;
-    sf:has_input_port sfms:features_result, sfms:suspects_result ;
-    sf:has_output_port sfms:transformation_products_result, sfcore:operation_success_signal_result .
+    sf:has_input_port
+        sfms:features_result,
+        sfms:suspects_result ;
+    sf:has_output_port
+        sfms:transformation_products_result,
+        sfcore:operation_success_signal_result .
 
 
 sfms:metfrag_screening
@@ -1030,7 +1199,9 @@ sfms:metfrag_screening
         sfms:filtered_parameter,
         sfms:debug_parameter ;
     sf:has_input_port sfms:features_result ;
-    sf:has_output_port sfms:suspects_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:suspects_result,
+        sfcore:operation_success_signal_result .
 
 sfms:find_internal_standards_metfrag
     a sf:operation ;
@@ -1062,7 +1233,9 @@ sfms:find_internal_standards_metfrag
         sfms:filtered_parameter,
         sfms:debug_parameter ;
     sf:has_input_port sfms:features_result ;
-    sf:has_output_port sfms:internal_standards_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:internal_standards_result,
+        sfcore:operation_success_signal_result .
 
 sfms:fragment_suspect_targets
     a sf:operation ;
@@ -1079,7 +1252,9 @@ sfms:fragment_suspect_targets
         sfms:fragmenter_output_limit_mb_parameter,
         sfms:maximum_fragment_rows_parameter ;
     sf:has_input_port sfms:suspect_targets_result ;
-    sf:has_output_port sfms:fragmentation_tree_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:fragmentation_tree_result,
+        sfcore:operation_success_signal_result .
 
 sfms:fragmentation_to_suspect_targets
     a sf:operation ;
@@ -1092,7 +1267,9 @@ sfms:fragmentation_to_suspect_targets
     sf:guidance "Connect a MetFrag fragmentation_tree_table. Each fragment with a non-empty SMILES becomes one suspect target, with its fragment identifier appended to the source name. Open Babel canonicalizes the SMILES and derives formula, exact mass, InChI, InChIKey, and xLogP when available. Fragment parent/provenance fields remain in the source fragmentation artifact. The default retains at most two representative SMILES per formula to keep screening practical; set number_duplicate_formulas to another positive value for a controlled isomer set, or explicitly use zero to keep all rows." ;
     sf:has_parameter sfms:number_duplicate_formulas_parameter ;
     sf:has_input_port sfms:fragmentation_tree_result ;
-    sf:has_output_port sfms:suspect_targets_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:suspect_targets_result,
+        sfcore:operation_success_signal_result .
 
 sfms:expand_fragmentation_tree
     a sf:operation ;
@@ -1109,7 +1286,9 @@ sfms:expand_fragmentation_tree
         sfms:max_fragment_units_per_candidate_parameter,
         sfms:max_local_edit_candidates_parameter ;
     sf:has_input_port sfms:fragmentation_tree_result ;
-    sf:has_output_port sfms:fragmentation_tree_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:fragmentation_tree_result,
+        sfcore:operation_success_signal_result .
 
 sfms:filter_fragmentation_tree
     a sf:operation ;
@@ -1125,4 +1304,6 @@ sfms:filter_fragmentation_tree
         sfms:fragmentation_tree_maximum_mass_parameter,
         sfms:number_duplicate_formulas_parameter ;
     sf:has_input_port sfms:fragmentation_tree_result ;
-    sf:has_output_port sfms:fragmentation_tree_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfms:fragmentation_tree_result,
+        sfcore:operation_success_signal_result .

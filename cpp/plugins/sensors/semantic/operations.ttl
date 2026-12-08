@@ -19,7 +19,9 @@ sfsensors:explore_opcua_server
         sfsensors:timeout_seconds_parameter,
         sfsensors:max_depth_parameter,
         sfsensors:max_children_parameter ;
-    sf:has_output_port sfsensors:opcua_exploration_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfsensors:opcua_exploration_result,
+        sfcore:operation_success_signal_result .
 
 sfsensors:inspect_opcua_node
     a sf:operation ;
@@ -53,7 +55,9 @@ sfsensors:collect_opcua_data
         sfsensors:password_parameter,
         sfsensors:timeout_seconds_parameter,
         sfsensors:nodes_parameter ;
-    sf:has_output_port sfsensors:opcua_data_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfsensors:opcua_data_result,
+        sfcore:operation_success_signal_result .
 
 sfsensors:capture_opcua_timeseries
     a sf:operation ;
@@ -75,7 +79,9 @@ sfsensors:capture_opcua_timeseries
         sfsensors:max_samples_parameter,
         sfsensors:max_buffer_bytes_parameter,
         sfsensors:capture_id_parameter ;
-    sf:has_output_port sfsensors:sensor_timeseries_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfsensors:sensor_timeseries_result,
+        sfcore:operation_success_signal_result .
 
 sfsensors:capture_mqtt_timeseries
     a sf:operation ;
@@ -106,7 +112,9 @@ sfsensors:capture_mqtt_timeseries
         sfsensors:max_samples_parameter,
         sfsensors:max_buffer_bytes_parameter,
         sfsensors:capture_id_parameter ;
-    sf:has_output_port sfsensors:sensor_timeseries_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfsensors:sensor_timeseries_result,
+        sfcore:operation_success_signal_result .
 
 sfsensors:normalize_sensor_table
     a sf:operation ;
@@ -131,7 +139,9 @@ sfsensors:normalize_sensor_table
         sfsensors:status_code_column_parameter,
         sfsensors:time_origin_parameter,
         sfsensors:capture_id_parameter ;
-    sf:has_output_port sfsensors:sensor_timeseries_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfsensors:sensor_timeseries_result,
+        sfcore:operation_success_signal_result .
 
 sfsensors:validate_timeseries
     a sf:operation ;
@@ -143,7 +153,9 @@ sfsensors:validate_timeseries
     skos:prefLabel "Validate sensor time series" ;
     skos:definition "Validate a SENSOR_TIMESERIES_V1 result without changing it, reporting missing or invalid observations, quality and time-origin issues, duplicate timestamps, and per-signal out-of-order rows." ;
     sf:has_input_port sfsensors:sensor_timeseries_result ;
-    sf:has_output_port sfsensors:sensor_validation_report_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfsensors:sensor_validation_report_result,
+        sfcore:operation_success_signal_result .
 
 sfsensors:filter_timeseries
     a sf:operation ;
@@ -158,7 +170,9 @@ sfsensors:filter_timeseries
     sf:has_parameter
         sfsensors:start_time_parameter,
         sfsensors:end_time_parameter ;
-    sf:has_output_port sfsensors:sensor_timeseries_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfsensors:sensor_timeseries_result,
+        sfcore:operation_success_signal_result .
 
 sfsensors:resample_timeseries
     a sf:operation ;
@@ -173,7 +187,9 @@ sfsensors:resample_timeseries
     sf:has_parameter
         sfsensors:window_seconds_parameter,
         sfsensors:aggregation_parameter ;
-    sf:has_output_port sfsensors:sensor_timeseries_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfsensors:sensor_timeseries_result,
+        sfcore:operation_success_signal_result .
 
 sfsensors:rolling_statistics
     a sf:operation ;
@@ -188,7 +204,9 @@ sfsensors:rolling_statistics
     sf:has_parameter
         sfsensors:rolling_window_seconds_parameter,
         sfsensors:rolling_statistic_parameter ;
-    sf:has_output_port sfsensors:sensor_timeseries_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfsensors:sensor_timeseries_result,
+        sfcore:operation_success_signal_result .
 
 sfsensors:align_timeseries
     a sf:operation ;
@@ -203,7 +221,9 @@ sfsensors:align_timeseries
     sf:has_parameter
         sfsensors:reference_signal_parameter,
         sfsensors:tolerance_seconds_parameter ;
-    sf:has_output_port sfsensors:sensor_aligned_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfsensors:sensor_aligned_result,
+        sfcore:operation_success_signal_result .
 
 sfsensors:project_aligned_timeseries
     a sf:operation ;
@@ -216,4 +236,6 @@ sfsensors:project_aligned_timeseries
     skos:definition "Convert SENSOR_ALIGNED_V1 back to the canonical SENSOR_TIMESERIES_V1 contract using an explicit reference or observed time axis while retaining missing matches." ;
     sf:has_input_port sfsensors:sensor_aligned_result ;
     sf:has_parameter sfsensors:time_axis_parameter ;
-    sf:has_output_port sfsensors:sensor_timeseries_result, sfcore:operation_success_signal_result .
+    sf:has_output_port
+        sfsensors:sensor_timeseries_result,
+        sfcore:operation_success_signal_result .
