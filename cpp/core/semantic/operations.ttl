@@ -13,9 +13,7 @@ sfcore:select_paths
     sf:category "workflow-input" ;
     sf:guidance "Provide paths as a JSON array of strings, for example [\"/data/run1.mzML\", \"/data/vendor-directory\"]. Connect selectedPaths to the file-path input of an import operation. This operation only publishes the selected paths; it does not scan directories or read the files." ;
     sf:has_parameter sfcore:paths_parameter ;
-    sf:has_output_port
-        sfcore:selected_paths_result,
-        sfcore:operation_success_signal_result .
+    sf:has_output_port sfcore:selected_paths_result .
 
 sfcore:write_table_csv
     a sf:operation ;
@@ -28,8 +26,7 @@ sfcore:write_table_csv
     sf:category "data-export" ;
     sf:guidance "Connect a table output to the table input, choose a writable CSV path, and run the operation. The exporter preserves the table columns and values and writes a header row." ;
     sf:has_input_port sfcore:table_result ;
-    sf:has_parameter sfcore:csv_path_parameter ;
-    sf:has_output_port sfcore:operation_success_signal_result .
+    sf:has_parameter sfcore:csv_path_parameter .
 
 sfcore:write_json
     a sf:operation ;
@@ -42,8 +39,7 @@ sfcore:write_json
     sf:category "data-export" ;
     sf:guidance "Connect a JSON result, choose a writable JSON path, and run the operation. The result payload is written with readable indentation." ;
     sf:has_input_port sfcore:json_result ;
-    sf:has_parameter sfcore:json_path_parameter ;
-    sf:has_output_port sfcore:operation_success_signal_result .
+    sf:has_parameter sfcore:json_path_parameter .
 
 sfcore:read_csv
     a sf:operation ;
@@ -56,9 +52,7 @@ sfcore:read_csv
     sf:category "data-import" ;
     sf:guidance "Choose a CSV file with a header row. The reader infers the column names and data types at execution time, and the published table result can connect to a generic table input." ;
     sf:has_parameter sfcore:csv_input_path_parameter ;
-    sf:has_output_port
-        sfcore:table_result,
-        sfcore:operation_success_signal_result .
+    sf:has_output_port sfcore:table_result .
 
 sfcore:bind_table_rows
     a sf:operation ;
@@ -73,9 +67,7 @@ sfcore:bind_table_rows
     sf:has_input_port
         sfcore:left_table_result,
         sfcore:right_table_result ;
-    sf:has_output_port
-        sfcore:table_result,
-        sfcore:operation_success_signal_result .
+    sf:has_output_port sfcore:table_result .
 
 sfcore:bind_table_columns
     a sf:operation ;
@@ -90,9 +82,7 @@ sfcore:bind_table_columns
     sf:has_input_port
         sfcore:left_table_result,
         sfcore:right_table_result ;
-    sf:has_output_port
-        sfcore:table_result,
-        sfcore:operation_success_signal_result .
+    sf:has_output_port sfcore:table_result .
 
 sfcore:filter_table_regex
     a sf:operation ;
@@ -110,6 +100,4 @@ sfcore:filter_table_regex
         sfcore:exclude_regex_parameter,
         sfcore:regex_ignore_case_parameter ;
     sf:has_input_port sfcore:table_result ;
-    sf:has_output_port
-        sfcore:table_result,
-        sfcore:operation_success_signal_result .
+    sf:has_output_port sfcore:table_result .

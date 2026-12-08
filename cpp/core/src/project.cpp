@@ -1194,7 +1194,7 @@ namespace streamfind
                     continue;
                 }
                 if (emitted != nullptr) continue;
-                Json payload = port.semantic_contract == "operation_success_signal" ? Json(true) : result;
+                Json payload = result;
                 if (result.is_object()) {
                     if (result.contains(port.id)) payload = result.at(port.id);
                     else if (result.contains(port.semantic_contract)) payload = result.at(port.semantic_contract);
@@ -3065,6 +3065,14 @@ namespace streamfind
             if (complete_cached_outputs) {
                 Json cached_result = {{"emitted_results", Json::object()}};
                 for (const auto &artifact : cached_artifacts) {
+                    const auto output_port = artifact.value("output_port_id", artifact.value("contract_id", ""));
+                    const auto declared_port = std::find_if(
+                        executor->definition().output_ports.begin(), executor->definition().output_ports.end(),
+                        [&](const auto &port) {
+                            return output_port == port.id || output_port == port.semantic_contract ||
+                                   (output_port.size() > port.id.size() + 1 && output_port.ends_with("#" + port.id));
+                        });
+                    if (declared_port == executor->definition().output_ports.end()) continue;
                     Json reference = artifact.contains("result_id")
                         ? Json{{"result_id", artifact.value("result_id", "")},
                                {"payload_ref", artifact.value("payload_ref", "")}}
@@ -3076,7 +3084,7 @@ namespace streamfind
                         ? payload_value->get<std::string>() : std::string{};
                     if (!payload.empty() && payload != "null")
                         reference["payload"] = parse_json(payload, "cached result payload");
-                    cached_result["emitted_results"][artifact.value("output_port_id", "")] = std::move(reference);
+                    cached_result["emitted_results"][output_port] = std::move(reference);
                 }
                 bool service_cache = false;
                 {
@@ -3107,6 +3115,13 @@ namespace streamfind
                                       {"inputs", inputs}, {"result", cached_result}, {"cache_hit", true}});
                 for (const auto &artifact : cached_artifacts) {
                     const auto output_port = artifact.value("output_port_id", artifact.value("contract_id", ""));
+                    const auto declared_port = std::find_if(
+                        executor->definition().output_ports.begin(), executor->definition().output_ports.end(),
+                        [&](const auto &port) {
+                            return output_port == port.id || output_port == port.semantic_contract ||
+                                   (output_port.size() > port.id.size() + 1 && output_port.ends_with("#" + port.id));
+                        });
+                    if (declared_port == executor->definition().output_ports.end()) continue;
                     current_artifacts[operation.id][output_port] = artifact.contains("result_id")
                         ? Json{{"result_id", artifact.value("result_id", "")},
                                {"payload_ref", artifact.value("payload_ref", "")},

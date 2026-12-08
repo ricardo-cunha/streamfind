@@ -49,17 +49,6 @@ sfcore:right_table_result
     sf:port_id "right_table" ;
     sf:semantic_contract "table" .
 
-sfcore:operation_success_signal_result
-    a sf:result ;
-    sf:asset_id "streamfind.operation_success_signal_result" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Operation success signal" ;
-    skos:definition "Boolean result emitted for every operation to indicate whether it completed successfully." ;
-    sf:type sf:boolean ;
-    sf:port_id "operation_success_signal" ;
-    sf:semantic_contract "operation_success_signal" .
-
 sfcore:selected_paths_result
     a sf:result ;
     sf:asset_id "streamfind.selected_paths_result" ;

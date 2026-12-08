@@ -51,10 +51,7 @@ int main() {
             {"operation_version", "2"},
             {"cacheable", false},
             {"parameters", streamfind::Json::array()},
-            {"output_ports", streamfind::Json::array({
-                {{"id", "operation_success_signal"}, {"semantic_contract", "operation_success_signal"},
-                 {"schema", {{"type", "boolean"}}}}
-            })},
+            {"output_ports", streamfind::Json::array()},
             {"effects", streamfind::Json{{"reads", streamfind::Json::array()},
                                            {"writes", streamfind::Json::array()}}}}}),
         methods, operations);

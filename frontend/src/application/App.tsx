@@ -21,6 +21,7 @@ import {
 import WorkflowCanvas from './WorkflowCanvas';
 import { ProjectFolderPicker } from './ProjectFolderPicker';
 import { NotificationToasts } from './NotificationCenter';
+import { installOverlayStack } from './overlayStack';
 import { streamfindApiClient, type ProjectSession, type ServiceState } from '../framework/backend/streamfindApiClient';
 import type {
   BackendCapability,
@@ -2170,16 +2171,23 @@ function AppShell({
   const [ontologyWikiTerm, setOntologyWikiTerm] = useState<string | null>(null);
   const [projectPathCopied, setProjectPathCopied] = useState(false);
 
+  useEffect(() => installOverlayStack(), []);
+
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      if (ontologyWikiTerm !== null) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setOntologyWikiTerm(null);
+        return;
+      }
       setSettingsOpen(false);
       setBackendOpen(false);
-      setOntologyWikiTerm(null);
     };
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
-  }, []);
+  }, [ontologyWikiTerm]);
   const [projects, setProjects] = useState<ProjectSession[]>([]);
   const [capabilities, setCapabilities] = useState<ServiceCapabilities>({
     protocol_version: '1.0',

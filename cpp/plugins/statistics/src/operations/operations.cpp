@@ -152,12 +152,12 @@ double batch_numeric_value(const sdk::PluginProjectAccess::BatchView &batch,
 
 const Json &required_input(const Json &parameters) {
     const auto inputs = parameters.find("_inputs");
-    if (inputs == parameters.end() || !inputs->is_object() || !inputs->contains("table_input"))
-        throw std::invalid_argument("statistics operation requires a table_input generic table connection");
-    const auto &input = inputs->at("table_input");
+    if (inputs == parameters.end() || !inputs->is_object() || !inputs->contains("table"))
+        throw std::invalid_argument("statistics operation requires a table generic table connection");
+    const auto &input = inputs->at("table");
     if (!input.is_object() || !input.contains("result_ref") || !input.at("result_ref").is_string() ||
         input.at("result_ref").get<std::string>().empty())
-        throw std::invalid_argument("statistics table_input must identify a persisted table");
+        throw std::invalid_argument("statistics table must identify a persisted table");
     return input;
 }
 

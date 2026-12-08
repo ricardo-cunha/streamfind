@@ -88,11 +88,6 @@ OperationDefinition operation_definition(const Json &entry) {
         definition.input_ports.push_back(OperationDefinition::Port::from_json(port));
     for (const auto &port : entry.value("output_ports", Json::array()))
         definition.output_ports.push_back(OperationDefinition::Port::from_json(port));
-    bool has_success_signal = false;
-    for (const auto &port : definition.output_ports)
-        has_success_signal = has_success_signal || port.id == "operation_success_signal";
-    if (!has_success_signal)
-        throw std::invalid_argument("catalogue: operation is missing operation_success_signal: " + definition.id);
     if (definition.project_entry && !definition.input_ports.empty())
         throw std::invalid_argument("catalogue: project-entry operation has input ports: " + definition.id);
     return definition;

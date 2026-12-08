@@ -3,19 +3,6 @@
 @prefix sf: <https://streamfind.dev/vocabulary#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-sfstat:table_input_result
-    a sf:result ;
-    sf:asset_id "statistics.analysis.table_input_result" ;
-    sf:type sf:table ;
-    sf:from_plugin sfstat:statistics ;
-    sf:from_module sfstat:analysis ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Input table" ;
-    skos:definition "Any persisted table selected as the source of a statistics matrix." ;
-    sf:dynamic_schema true ;
-    sf:port_id "table_input" ;
-    sf:semantic_contract "table" .
-
 sfstat:pca_scores_result
     a sf:result ;
     sf:asset_id "statistics.analysis.pca_scores_result" ;

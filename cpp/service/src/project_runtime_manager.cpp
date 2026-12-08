@@ -2277,8 +2277,7 @@ Json ProjectRuntimeManager::run_operation(const std::string &session_id,
         for (const auto &port : operation->definition().output_ports) {
             // Success signals are run-local notifications, not reusable result
             // payloads. They are emitted again when a cached operation is reused.
-            if (port.optional || port.id == "operation_success_signal" ||
-                port.semantic_contract == "operation_success_signal") continue;
+            if (port.optional) continue;
             const auto found = std::any_of(cached_results.begin(), cached_results.end(), [&](const Json &result) {
                 const auto output_port = detail::json_string_or(result, "output_port_id",
                     detail::json_string_or(result, "contract_id"));

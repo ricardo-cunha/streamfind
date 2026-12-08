@@ -697,16 +697,21 @@ export class streamfindApiClient {
     return result.paths;
   }
 
-  async browseFileSystem(path = ''): Promise<{ path: string; entries: FileSystemEntry[] }> {
+  async browseFileSystem(path = ''): Promise<{ path: string; entries: FileSystemEntry[]; shortcuts?: FileSystemEntry[] }> {
     const response = await fetch(`${this.baseUrl}/projects/file-picker/browse`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ path }),
     });
-    const result = (await response.json()) as { path?: string; entries?: FileSystemEntry[]; error?: string };
+    const result = (await response.json()) as {
+      path?: string;
+      entries?: FileSystemEntry[];
+      shortcuts?: FileSystemEntry[];
+      error?: string;
+    };
     if (!response.ok || typeof result.path !== 'string' || !result.entries)
       throw new Error(result.error || `Filesystem browse failed (${response.status})`);
-    return { path: result.path, entries: result.entries };
+    return { path: result.path, entries: result.entries, shortcuts: result.shortcuts ?? [] };
   }
 
   async pickPaths(extensions: string[]): Promise<string[]> {

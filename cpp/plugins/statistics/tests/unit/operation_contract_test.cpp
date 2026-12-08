@@ -129,7 +129,7 @@ void require_near(double actual, double expected, double tolerance,
 Json base_parameters(const char *layout) {
     return {{"layout", layout}, {"sample_id_column", "sample"},
             {"preprocessing", "center"}, {"n_components", 1},
-            {"_inputs", {{"table_input", {{"result_ref", "source"}}}}}};
+            {"_inputs", {{"table", {{"result_ref", "source"}}}}}};
 }
 
 void test_registry_and_long_pca() {

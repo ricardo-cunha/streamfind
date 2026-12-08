@@ -528,7 +528,6 @@ Json project(const Graph &graph, const std::string &plugin) {
                                                 {"optional", optional}});
         }
         entry["output_ports"] = Json::array();
-        bool has_success_signal = false;
         const auto optional_output_ports = values(graph, subject, std::string(sf) + "optional_output_port");
         auto output_ports = values(graph, subject, std::string(sf) + "has_output_port");
         for (const auto &port : optional_output_ports) {
@@ -546,10 +545,6 @@ Json project(const Graph &graph, const std::string &plugin) {
             const auto semantic_contract = value(graph, port, std::string(sf) + "semantic_contract");
             if (value_kind == "table" && !has_type(graph, port, "result"))
                 throw std::runtime_error("table output port lacks a logical table contract: " + contract);
-            has_success_signal = has_success_signal ||
-                contract == "operation_success_signal" ||
-                port_id == "operation_success_signal" ||
-                semantic_contract == "operation_success_signal";
             const bool optional = std::any_of(optional_output_ports.begin(), optional_output_ports.end(), [&](const auto &candidate) {
                 return local(candidate) == contract;
             });
@@ -561,8 +556,6 @@ Json project(const Graph &graph, const std::string &plugin) {
                                              {"representations", Json::array({value_kind.empty() ? "json" : value_kind})},
                                              {"optional", optional}});
         }
-        if (kind == std::string("operation") && !has_success_signal)
-            throw std::runtime_error("operation is missing its declared boolean success output: " + subject);
         if (kind == std::string("method")) {
             entry["single_occurrence"] = boolean(graph, subject, std::string(sf) + "single_occurrence");
             entry["conditional_reads"] = Json::array();

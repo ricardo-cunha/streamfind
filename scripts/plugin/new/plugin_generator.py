@@ -203,7 +203,7 @@ ex:ping
     skos:prefLabel "Example ping" ;
     skos:definition "Confirm that the plugin can execute an operation." ;
     sf:category "example" ;
-    sf:has_output_port ex:examplePingResult, sfcore:operation_success_signal_result .
+    sf:has_output_port ex:examplePingResult .
 
 ex:examplePingResult
     a sf:result ;

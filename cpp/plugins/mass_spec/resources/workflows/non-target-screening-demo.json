@@ -708,7 +708,7 @@
       "source_operation": 22,
       "source_port": "table",
       "target_operation": 21,
-      "target_port": "table_input"
+      "target_port": "table"
     }
   ]
 }

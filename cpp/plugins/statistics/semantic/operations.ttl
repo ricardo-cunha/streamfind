@@ -23,13 +23,12 @@ sfstat:pca
         sfstat:n_components_parameter,
         sfstat:duplicate_aggregation_parameter,
         sfstat:missing_value_imputation_parameter ;
-    sf:has_input_port sfstat:table_input_result ;
+    sf:has_input_port sfcore:table_result ;
     sf:has_output_port
         sfstat:pca_scores_result,
         sfstat:pca_loadings_result,
         sfstat:pca_variance_result,
-        sfstat:pca_diagnostics_result,
-        sfcore:operation_success_signal_result .
+        sfstat:pca_diagnostics_result .
 
 sfstat:pls
     a sf:operation ;
@@ -53,14 +52,13 @@ sfstat:pls
         sfstat:response_columns_parameter,
         sfstat:duplicate_aggregation_parameter,
         sfstat:missing_value_imputation_parameter ;
-    sf:has_input_port sfstat:table_input_result ;
+    sf:has_input_port sfcore:table_result ;
     sf:has_output_port
         sfstat:pls_scores_result,
         sfstat:pls_loadings_result,
         sfstat:pls_coefficients_result,
         sfstat:pls_predictions_result,
-        sfstat:pls_diagnostics_result,
-        sfcore:operation_success_signal_result .
+        sfstat:pls_diagnostics_result .
 
 sfstat:fold_change
     a sf:operation ;
@@ -83,8 +81,7 @@ sfstat:fold_change
         sfstat:pseudocount_parameter,
         sfstat:duplicate_aggregation_parameter,
         sfstat:missing_value_imputation_parameter ;
-    sf:has_input_port sfstat:table_input_result ;
+    sf:has_input_port sfcore:table_result ;
     sf:has_output_port
         sfstat:fold_change_result,
-        sfstat:fold_change_diagnostics_result,
-        sfcore:operation_success_signal_result .
+        sfstat:fold_change_diagnostics_result .

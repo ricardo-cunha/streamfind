@@ -411,17 +411,26 @@ export default function CanvasShell({
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      // The application-level wiki can be opened above the workflow canvas.
+      // Let its handler dismiss that top layer before touching canvas state.
+      if (document.querySelector('.sf-ontology-wiki-layer')) return;
       if (artifactViewer) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
         setArtifactViewer(null);
         return;
       }
       if (jsonEditor || pathWizard || tableEditor) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
         setJsonEditor(null);
         setPathWizard(null);
         setTableEditor(null);
         return;
       }
       if (artifactCleanupNode && !artifactCleanupBusy) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
         setArtifactCleanupNode(null);
         return;
       }
@@ -434,6 +443,8 @@ export default function CanvasShell({
         return;
       }
       if (picker) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
         setPicker(null);
         return;
       }

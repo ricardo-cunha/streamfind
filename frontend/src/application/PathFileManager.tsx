@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { type FileSystemEntry, streamfindApiClient } from '../framework/backend/streamfindApiClient';
 
 type PathFileManagerProps = {
@@ -10,10 +10,9 @@ type PathFileManagerProps = {
   onProjectSelectionChange?: (path: string) => void;
 };
 
-type TreeNode = FileSystemEntry & { children?: TreeNode[]; expanded?: boolean; loading?: boolean };
-
 function pathSegments(path: string): Array<{ label: string; path: string }> {
   const normalized = path.replaceAll('/', '\\').replace(/[\\]+$/, '');
+  if (!normalized && path.startsWith('/')) return [{ label: 'File system', path: '/' }];
   if (!normalized) return [];
   const drive = /^[A-Za-z]:/.exec(normalized)?.[0];
   if (!drive) return [{ label: normalized, path: normalized }];
@@ -30,17 +29,6 @@ function pathSegments(path: string): Array<{ label: string; path: string }> {
   return result;
 }
 
-function treeNodes(entries: FileSystemEntry[]): TreeNode[] {
-  return entries.filter((entry) => entry.isDirectory).map((entry) => ({ ...entry }));
-}
-
-function updateTree(nodes: TreeNode[], path: string, update: (node: TreeNode) => TreeNode): TreeNode[] {
-  return nodes.map((node) => {
-    if (node.path === path) return update(node);
-    return node.children ? { ...node, children: updateTree(node.children, path, update) } : node;
-  });
-}
-
 function fileIcon(entry: FileSystemEntry): string {
   return entry.isDirectory ? 'fa-solid fa-folder sf-file-icon-folder' : 'fa-solid fa-file sf-file-icon-file';
 }
@@ -55,9 +43,8 @@ export function PathFileManager({
 }: PathFileManagerProps) {
   const [currentPath, setCurrentPath] = useState('');
   const [entries, setEntries] = useState<FileSystemEntry[]>([]);
-  const [tree, setTree] = useState<TreeNode[]>([]);
-  const [sidebarWidth, setSidebarWidth] = useState(280);
-  const [resizingSidebar, setResizingSidebar] = useState(false);
+  const [shortcuts, setShortcuts] = useState<FileSystemEntry[]>([]);
+  const [editingPath, setEditingPath] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +67,8 @@ export function PathFileManager({
         if (id !== requestId.current) return;
         setCurrentPath(result.path);
         setEntries(result.entries);
+        if (result.shortcuts) setShortcuts(result.shortcuts);
+        setEditingPath(null);
         setSearch('');
       })
       .catch((reason) => {
@@ -90,27 +79,6 @@ export function PathFileManager({
       });
   };
 
-  const loadTreeFolder = (node: TreeNode) => {
-    if (node.children) {
-      setTree((current) => updateTree(current, node.path, (item) => ({ ...item, expanded: !item.expanded })));
-      return;
-    }
-    setTree((current) => updateTree(current, node.path, (item) => ({ ...item, expanded: true, loading: true })));
-    void client
-      .browseFileSystem(node.path)
-      .then((result) => {
-        setTree((current) =>
-          updateTree(current, node.path, (item) => ({
-            ...item,
-            children: treeNodes(result.entries),
-            expanded: true,
-            loading: false,
-          })),
-        );
-      })
-      .catch(() => setTree((current) => updateTree(current, node.path, (item) => ({ ...item, loading: false }))));
-  };
-
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const id = ++requestId.current;
@@ -119,7 +87,7 @@ export function PathFileManager({
       void Promise.all([rootRequest, currentRequest])
         .then(([root, current]) => {
           if (id !== requestId.current) return;
-          setTree(treeNodes(root.entries));
+          setShortcuts(root.shortcuts ?? []);
           setCurrentPath(current.path);
           setEntries(current.entries);
           if (mode !== 'paths') {
@@ -137,30 +105,17 @@ export function PathFileManager({
     return () => window.clearTimeout(timer);
   }, [client, initialPath, initialSelection, mode, onProjectSelectionChange]);
 
-  useEffect(() => {
-    if (!resizingSidebar) return undefined;
-    const move = (event: PointerEvent) =>
-      setSidebarWidth((width) => Math.min(520, Math.max(180, width + event.movementX)));
-    const stop = () => setResizingSidebar(false);
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', stop, { once: true });
-    return () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', stop);
-    };
-  }, [resizingSidebar]);
-
   const visibleEntries = useMemo(() => {
     const query = mode === 'paths' ? search.trim().toLocaleLowerCase() : '';
     return entries
-      .filter((entry) => mode === 'paths' || (entry.isDirectory &&
-        (mode !== 'project-folder' || entry.name.toLocaleLowerCase().endsWith('.sf'))))
+      .filter((entry) => mode === 'paths' || entry.isDirectory)
       .filter((entry) => !query || entry.name.toLocaleLowerCase().includes(query))
       .sort((left, right) => {
         if (left.isDirectory !== right.isDirectory) return left.isDirectory ? -1 : 1;
         return left.name.localeCompare(right.name, undefined, { numeric: true, sensitivity: 'base' });
       });
   }, [entries, mode, search]);
+  const breadcrumbs = pathSegments(currentPath);
 
   const selectEntry = (entry: FileSystemEntry, event: MouseEvent, contextSelection = false) => {
     event.preventDefault();
@@ -183,50 +138,52 @@ export function PathFileManager({
     selectionAnchor.current = entry.path;
   };
 
-  const selectTreeFolder = (node: TreeNode) => {
-    loadPath(node.path);
-  };
-
-  const renderTree = (nodes: TreeNode[], depth = 0): ReactNode =>
-    nodes.map((node) => (
-      <div className="sf-file-tree-node" key={node.path}>
-        <div
-          className={`sf-file-tree-row${currentPath === node.path ? ' selected' : ''}`}
-          style={{ paddingLeft: `${8 + depth * 16}px` }}
-        >
-          <button
-            type="button"
-            className="sf-file-tree-toggle"
-            aria-label={`${node.expanded ? 'Collapse' : 'Expand'} ${node.name}`}
-            onClick={() => loadTreeFolder(node)}
-          >
-            <i className={`fa-solid fa-chevron-${node.expanded ? 'down' : 'right'}`} />
-          </button>
-          <button type="button" className="sf-file-tree-label" onClick={() => selectTreeFolder(node)}>
-            <i className="fa-solid fa-folder sf-file-icon-folder" /> {node.name.replace(/[\\/]$/, '')}
-          </button>
-          {node.loading ? <i className="fa-solid fa-spinner fa-spin sf-file-tree-loading" /> : null}
-        </div>
-        {node.expanded && node.children ? renderTree(node.children, depth + 1) : null}
-      </div>
-    ));
-
   return (
     <div className={`sf-windows-file-picker${mode !== 'paths' ? ' sf-folder-selection-file-picker' : ''}`}>
       <div className="sf-windows-toolbar">
-        <button type="button" aria-label="Refresh" disabled={loading} onClick={() => loadPath(currentPath)}>
+        <button
+          type="button"
+          aria-label="Refresh current folder"
+          title="Reload folders and files in the current folder"
+          disabled={loading}
+          onClick={() => loadPath(currentPath)}
+        >
           <i className="fa-solid fa-rotate-right" />
         </button>
-        <div className="sf-windows-address-bar" aria-label="Current folder">
-          {pathSegments(currentPath).map((segment) => (
-            <span className="sf-windows-breadcrumb" key={segment.path}>
-              <i className="fa-solid fa-chevron-right" />
-              <button type="button" onClick={() => loadPath(segment.path)}>
-                {segment.label}
-              </button>
-            </span>
-          ))}
-        </div>
+        {editingPath !== null ? (
+          <input
+            className="sf-windows-address-edit"
+            aria-label="Folder path"
+            autoFocus
+            value={editingPath}
+            onChange={(event) => setEditingPath(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                loadPath(editingPath.trim());
+              } else if (event.key === 'Escape') {
+                setEditingPath(null);
+              }
+            }}
+            onBlur={() => setEditingPath(null)}
+          />
+        ) : (
+          <div
+            className="sf-windows-address-bar"
+            aria-label="Current folder. Double-click to enter a path."
+            title="Double-click to edit this path"
+            onDoubleClick={() => setEditingPath(currentPath)}
+          >
+            {breadcrumbs.length ? breadcrumbs.map((segment) => (
+              <span className="sf-windows-breadcrumb" key={segment.path}>
+                <i className="fa-solid fa-chevron-right" />
+                <button type="button" onClick={() => loadPath(segment.path)}>
+                  {segment.label}
+                </button>
+              </span>
+            )) : <span className="sf-windows-address-placeholder">This PC</span>}
+          </div>
+        )}
         {mode === 'paths' ? (
           <label className="sf-windows-search">
             <i className="fa-solid fa-magnifying-glass" />
@@ -234,18 +191,28 @@ export function PathFileManager({
           </label>
         ) : null}
       </div>
-      <div className="sf-windows-content" style={{ gridTemplateColumns: `${sidebarWidth}px 6px minmax(0, 1fr)` }}>
-        <aside className="sf-windows-sidebar" aria-label="Folder tree">
-          <div className="sf-windows-sidebar-section">
-            {loading && !tree.length ? <span>Loading drives…</span> : renderTree(tree)}
-          </div>
+      <div className="sf-windows-content">
+        <aside className="sf-windows-sidebar" aria-label="Quick access folders">
+          {shortcuts.length ? (
+            <div className="sf-windows-sidebar-section sf-windows-quick-access">
+              <strong>Quick access</strong>
+              {shortcuts.map((shortcut) => (
+                <button
+                  type="button"
+                  className={currentPath === shortcut.path ? 'selected' : ''}
+                  key={shortcut.path}
+                  onClick={() => loadPath(shortcut.path)}
+                >
+                  <i className={`fa-solid ${
+                    shortcut.name === 'Home' ? 'fa-house' :
+                      shortcut.name === 'This PC' || shortcut.name === 'File system' ? 'fa-computer' : 'fa-folder'
+                  }`} />
+                  {shortcut.name}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </aside>
-        <button
-          type="button"
-          className="sf-file-tree-resizer"
-          aria-label="Resize folder tree"
-          onPointerDown={() => setResizingSidebar(true)}
-        />
         <main className="sf-windows-file-list" aria-label="Files and folders">
           <div className="sf-windows-file-list-header">
             <span>Name</span>
@@ -268,6 +235,12 @@ export function PathFileManager({
               onClick={(event) => {
                 if (mode !== 'paths') {
                   event.preventDefault();
+                  if (mode === 'project-folder' && !entry.name.toLocaleLowerCase().endsWith('.sf')) {
+                    setPendingPaths([]);
+                    onProjectSelectionChange?.('');
+                    selectionAnchor.current = null;
+                    return;
+                  }
                   setPendingPaths([entry.path]);
                   onProjectSelectionChange?.(entry.path);
                   selectionAnchor.current = entry.path;
@@ -277,7 +250,10 @@ export function PathFileManager({
               }}
               onContextMenu={mode !== 'paths' ? (event) => event.preventDefault() : (event) => selectEntry(entry, event, true)}
               onDoubleClick={() => {
-                if (mode === 'paths' && entry.isDirectory) loadPath(entry.path);
+                if (
+                  entry.isDirectory &&
+                  (mode !== 'project-folder' || !entry.name.toLocaleLowerCase().endsWith('.sf'))
+                ) loadPath(entry.path);
               }}
             >
               <span>
@@ -298,7 +274,7 @@ export function PathFileManager({
           <span className="sf-windows-selection-help">Shift-click or right-click to add a batch.</span>
           <button
             type="button"
-            className="sf-button"
+            className="sf-button primary"
             disabled={!pendingPaths.length}
             onClick={() => {
               onAddPaths(pendingPaths);

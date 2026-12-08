@@ -93,19 +93,19 @@
       "source_operation": 1,
       "source_port": "table",
       "target_operation": 2,
-      "target_port": "table_input"
+      "target_port": "table"
     },
     {
       "source_operation": 1,
       "source_port": "table",
       "target_operation": 3,
-      "target_port": "table_input"
+      "target_port": "table"
     },
     {
       "source_operation": 1,
       "source_port": "table",
       "target_operation": 4,
-      "target_port": "table_input"
+      "target_port": "table"
     }
   ]
 }

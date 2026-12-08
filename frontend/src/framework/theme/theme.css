@@ -296,7 +296,7 @@ button:active {
 .sf-ontology-wiki-layer {
   position: fixed;
   inset: 0;
-  z-index: 12;
+  z-index: 200;
   display: grid;
   place-items: center;
   padding: 24px;
@@ -811,7 +811,7 @@ h2 {
 .sf-dialog-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: 130;
   display: grid;
   place-items: center;
   padding: 10px;
@@ -982,7 +982,7 @@ h2 {
   }
 }
 .sf-canvas-confirmation-backdrop {
-  z-index: 40;
+  z-index: 140;
   background: color-mix(in srgb, var(--sf-surface) 58%, transparent);
   backdrop-filter: blur(5px);
 }
@@ -3359,7 +3359,7 @@ h2 {
 .sf-artifact-viewer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 140;
   display: grid;
   place-items: center;
   padding: 24px;
@@ -3972,7 +3972,7 @@ h2 {
 .sf-json-editor-overlay {
   position: absolute;
   inset: 0;
-  z-index: 20;
+  z-index: 140;
   display: grid;
   place-items: center;
   padding: 24px;
@@ -4059,6 +4059,66 @@ h2 {
   height: min(780px, calc(100vh - 48px));
   max-height: calc(100vh - 48px);
   grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.sf-path-wizard-modal .sf-windows-file-picker {
+  border: 0;
+  border-radius: 0;
+}
+.sf-path-wizard-modal .sf-windows-toolbar {
+  border-bottom-color: color-mix(in srgb, var(--sf-border) 65%, transparent);
+  background: var(--sf-surface-raised);
+}
+.sf-path-wizard-modal .sf-windows-address-bar,
+.sf-path-wizard-modal .sf-windows-search {
+  border-color: transparent;
+  background: transparent;
+}
+.sf-path-wizard-modal .sf-windows-address-bar:hover,
+.sf-path-wizard-modal .sf-windows-search:focus-within {
+  background: var(--sf-surface-hover);
+}
+.sf-path-wizard-modal .sf-windows-sidebar {
+  border-right-color: color-mix(in srgb, var(--sf-border) 75%, transparent);
+  background: var(--sf-surface-raised);
+}
+.sf-path-wizard-modal .sf-windows-file-list-header {
+  border-bottom-color: color-mix(in srgb, var(--sf-border) 65%, transparent);
+  background: var(--sf-surface-raised);
+}
+.sf-path-wizard-modal .sf-windows-quick-access {
+  padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--sf-border) 55%, transparent);
+}
+.sf-path-wizard-modal .sf-windows-quick-access button.selected {
+  background: color-mix(in srgb, var(--sf-accent) 15%, transparent);
+  color: var(--sf-text);
+}
+.sf-path-wizard-modal .sf-windows-file-row {
+  border-bottom-color: transparent;
+}
+.sf-path-wizard-modal .sf-windows-file-name-bar {
+  border-top-color: color-mix(in srgb, var(--sf-border) 65%, transparent);
+  background: var(--sf-surface-raised);
+}
+.sf-path-wizard-modal .sf-windows-file-name-bar > .sf-button {
+  min-height: 30px;
+  padding-inline: 12px;
+  border-radius: var(--sf-radius);
+}
+.sf-windows-address-placeholder {
+  color: var(--sf-text-muted);
+}
+.sf-windows-address-edit {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--sf-accent);
+  border-radius: var(--sf-radius);
+  outline: 0;
+  background: var(--sf-surface);
+  color: var(--sf-text);
+  font: inherit;
 }
 .sf-path-wizard-modal .sf-file-manager-wrapper {
   min-height: 0;
@@ -4346,8 +4406,7 @@ h2 {
 .sf-windows-toolbar > button:hover:not(:disabled),
 .sf-windows-command-bar button:hover,
 .sf-windows-address-root:hover,
-.sf-windows-breadcrumb button:hover,
-.sf-file-tree-row:hover {
+.sf-windows-breadcrumb button:hover {
   background: var(--sf-surface-hover);
 }
 .sf-windows-toolbar button:disabled {
@@ -4397,8 +4456,7 @@ h2 {
   color: var(--sf-text);
 }
 .sf-windows-file-row:hover,
-.sf-windows-file-row.selected,
-.sf-file-tree-row.selected {
+.sf-windows-file-row.selected {
   background: color-mix(in srgb, var(--sf-accent) 18%, transparent);
 }
 .sf-file-icon-folder {
@@ -4418,71 +4476,6 @@ h2 {
   border-color: var(--sf-border);
   background: var(--sf-surface);
   color: var(--sf-text);
-}
-.sf-file-tree-node {
-  min-width: max-content;
-}
-.sf-file-tree-row {
-  display: flex;
-  align-items: center;
-  min-height: 29px;
-  padding-top: 2px;
-  padding-right: 7px;
-  padding-bottom: 2px;
-  border-radius: 6px;
-}
-.sf-file-tree-row.selected {
-  color: var(--sf-text);
-}
-.sf-file-tree-toggle,
-.sf-file-tree-label {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.sf-file-tree-toggle {
-  width: 19px !important;
-  min-width: 19px;
-  flex: 0 0 19px;
-  padding: 0;
-  color: var(--sf-text-muted);
-  font-size: 0.62rem;
-}
-.sf-file-tree-label {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  width: auto !important;
-  flex: 0 1 auto;
-  gap: 7px;
-  padding: 2px 0;
-  text-align: left;
-  white-space: nowrap;
-}
-.sf-file-tree-label:hover {
-  color: var(--sf-accent);
-}
-.sf-file-tree-loading {
-  margin-left: 5px;
-  color: var(--sf-accent);
-  font-size: 0.7rem;
-}
-.sf-file-tree-resizer {
-  z-index: 1;
-  width: 6px;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  border-right: 1px solid var(--sf-border);
-  border-left: 1px solid transparent;
-  background: transparent;
-  cursor: col-resize;
-}
-.sf-file-tree-resizer:hover {
-  border-left-color: var(--sf-accent);
-  border-right-color: var(--sf-accent);
-  background: color-mix(in srgb, var(--sf-accent) 12%, transparent);
 }
 .sf-json-editor-modal > header,
 .sf-json-editor-modal > footer {

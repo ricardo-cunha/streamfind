@@ -269,7 +269,45 @@ std::vector<std::string> pick_paths(const std::vector<std::string> &extensions) 
 }
 #endif
 
+bool browsable_directory(const std::filesystem::path &path) {
+    std::error_code error;
+    const std::filesystem::directory_iterator probe(path, error);
+    (void)probe;
+    return !error;
+}
+
 Json browse_file_system(const std::string &requested_path) {
+    Json shortcuts = Json::array();
+    const auto add_shortcut = [&](const std::string &name, const std::filesystem::path &path) {
+        std::error_code error;
+        if (std::filesystem::is_directory(path, error) && !error && browsable_directory(path))
+            shortcuts.push_back(Json{{"name", name}, {"path", path_to_utf8(path)}, {"isDirectory", true}});
+    };
+#ifdef _WIN32
+    shortcuts.push_back(Json{{"name", "This PC"}, {"path", ""}, {"isDirectory", true}});
+    const auto add_known_folder = [&](const std::string &name, const KNOWNFOLDERID &folder_id) {
+        PWSTR raw_path = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderPath(folder_id, KF_FLAG_DEFAULT, nullptr, &raw_path))) {
+            add_shortcut(name, std::filesystem::path(raw_path));
+            CoTaskMemFree(raw_path);
+        }
+    };
+    add_known_folder("Home", FOLDERID_Profile);
+    add_known_folder("Documents", FOLDERID_Documents);
+    add_known_folder("Downloads", FOLDERID_Downloads);
+    add_known_folder("Desktop", FOLDERID_Desktop);
+    add_known_folder("Pictures", FOLDERID_Pictures);
+    add_known_folder("Music", FOLDERID_Music);
+    add_known_folder("Videos", FOLDERID_Videos);
+#else
+    add_shortcut("File system", std::filesystem::path("/"));
+    if (const char *home_value = std::getenv("HOME"); home_value && *home_value) {
+        const auto home = std::filesystem::path(home_value);
+        add_shortcut("Home", home);
+        for (const auto *name : {"Documents", "Downloads", "Desktop", "Pictures", "Music", "Videos"})
+            add_shortcut(name, home / name);
+    }
+#endif
 #ifdef _WIN32
     if (requested_path.empty()) {
         Json entries = Json::array();
@@ -279,7 +317,7 @@ Json browse_file_system(const std::string &requested_path) {
             const std::string drive{static_cast<char>('A' + index), ':', '\\'};
             entries.push_back(Json{{"name", drive}, {"path", drive}, {"isDirectory", true}});
         }
-        return Json{{"path", ""}, {"entries", std::move(entries)}};
+        return Json{{"path", ""}, {"entries", std::move(entries)}, {"shortcuts", std::move(shortcuts)}};
     }
 #endif
     const auto root = requested_path.empty() ? std::filesystem::current_path() : path_from_utf8(requested_path);
@@ -290,6 +328,7 @@ Json browse_file_system(const std::string &requested_path) {
         const auto status = entry.symlink_status();
         if (std::filesystem::is_symlink(status)) continue;
         const bool directory = std::filesystem::is_directory(status);
+        if (directory && !browsable_directory(entry.path())) continue;
         Json item{{"name", path_to_utf8(entry.path().filename())},
                   {"path", path_to_utf8(entry.path())},
                   {"isDirectory", directory}};
@@ -300,7 +339,7 @@ Json browse_file_system(const std::string &requested_path) {
         if (left.at("isDirectory") != right.at("isDirectory")) return left.at("isDirectory").get<bool>();
         return left.at("name").get<std::string>() < right.at("name").get<std::string>();
     });
-    return Json{{"path", root.string()}, {"entries", std::move(entries)}};
+    return Json{{"path", path_to_utf8(root)}, {"entries", std::move(entries)}, {"shortcuts", std::move(shortcuts)}};
 }
 void close_socket(std::intptr_t socket) {
 #ifdef _WIN32
