@@ -6,6 +6,7 @@
 #include "utils/chromatograms.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <functional>
 #include <map>
@@ -85,6 +86,117 @@ namespace streamfind::mass_spec::chromatograms
             return false;
         }
 
+        struct StringSelector
+        {
+            std::vector<std::string> exact;
+            std::vector<std::regex> patterns;
+            bool ignore_case = true;
+
+            bool matches(const std::string &value) const
+            {
+                if (exact.empty() && patterns.empty()) return true;
+                for (const auto &candidate : exact)
+                {
+                    if (!ignore_case && value == candidate) return true;
+                    if (ignore_case)
+                    {
+                        auto folded_value = value;
+                        auto folded_candidate = candidate;
+                        std::transform(folded_value.begin(), folded_value.end(), folded_value.begin(),
+                            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                        std::transform(folded_candidate.begin(), folded_candidate.end(), folded_candidate.begin(),
+                            [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+                        if (folded_value == folded_candidate) return true;
+                    }
+                }
+                return std::any_of(patterns.begin(), patterns.end(), [&](const auto &pattern) {
+                    return std::regex_search(value, pattern);
+                });
+            }
+        };
+
+        StringSelector selector(const Json &parameters, const char *key, const bool ignore_case,
+                                const bool plain_values_are_exact)
+        {
+            const auto values = parameters.value(key, Json::array());
+            if (!values.is_array())
+                throw std::invalid_argument(std::string(key) + " must be an array of strings");
+            auto flags = std::regex::ECMAScript;
+            if (ignore_case) flags |= std::regex::icase;
+            StringSelector result;
+            result.ignore_case = ignore_case;
+            for (const auto &value : values)
+            {
+                if (!value.is_string())
+                    throw std::invalid_argument(std::string(key) + " must contain only strings");
+                const auto pattern = value.get<std::string>();
+                if (plain_values_are_exact && pattern.find_first_of(R"(^$|()[]{}*+?\\)") == std::string::npos)
+                {
+                    result.exact.push_back(pattern);
+                    continue;
+                }
+                try
+                {
+                    result.patterns.emplace_back(pattern, flags);
+                }
+                catch (const std::regex_error &)
+                {
+                    throw std::invalid_argument(std::string("Invalid ") + key + " pattern: " + pattern);
+                }
+            }
+            return result;
+        }
+
+        utils::HeaderInfo header_info(const Json &row)
+        {
+            utils::HeaderInfo info;
+            info.chromatogram_id = utils::text(row, "chromatogram_id");
+            info.polarity = utils::integer(row, "polarity");
+            info.precursor_mz = utils::normalize_mz(utils::real(row, "precursor_mz"));
+            info.activation_ce = utils::real(row, "activation_ce");
+            info.product_mz = utils::normalize_mz(utils::real(row, "product_mz"));
+            info.signal_type = utils::text(row, "signal_type");
+            info.chromatogram_type = utils::text(row, "chromatogram_type");
+            info.detector = utils::text(row, "detector");
+            info.channel = utils::text(row, "channel");
+            info.wavelength_nm = utils::real(row, "wavelength_nm");
+            info.units = utils::text(row, "units");
+            return info;
+        }
+
+        Json reader_header_rows(const std::string &analysis,
+                                const ::mass_spec::reader::MASS_SPEC_CHROMATOGRAMS_HEADERS &headers)
+        {
+            const auto nullable_real = [](const std::vector<float> &values, const std::size_t index) -> Json {
+                if (index >= values.size() || !std::isfinite(values[index])) return nullptr;
+                return static_cast<double>(values[index]);
+            };
+            const auto string_at = [](const std::vector<std::string> &values, const std::size_t index) {
+                return index < values.size() ? values[index] : std::string{};
+            };
+            const auto int_at = [](const std::vector<int> &values, const std::size_t index) {
+                return index < values.size() ? values[index] : 0;
+            };
+            Json rows = Json::array();
+            for (std::size_t index = 0; index < headers.index.size(); ++index)
+            {
+                rows.push_back({
+                    {"analysis", analysis}, {"index", headers.index[index]},
+                    {"chromatogram_id", string_at(headers.chromatogram_id, index)},
+                    {"polarity", int_at(headers.polarity, index)},
+                    {"precursor_mz", nullable_real(headers.precursor_mz, index)},
+                    {"activation_ce", nullable_real(headers.activation_ce, index)},
+                    {"product_mz", nullable_real(headers.product_mz, index)},
+                    {"signal_type", string_at(headers.signal_type, index)},
+                    {"chromatogram_type", string_at(headers.chromatogram_type, index)},
+                    {"detector", string_at(headers.detector, index)},
+                    {"channel", string_at(headers.channel, index)},
+                    {"wavelength_nm", nullable_real(headers.wavelength_nm, index)},
+                    {"units", string_at(headers.units, index)}});
+            }
+            return rows;
+        }
+
         PointGroups read_point_groups(sdk::PluginProjectAccess &access, const Json &parameters)
         {
             PointGroups groups;
@@ -120,8 +232,9 @@ namespace streamfind::mass_spec::chromatograms
         PeakInputs read_peak_inputs(sdk::PluginProjectAccess &access, const Json &parameters)
         {
             PeakInputs result;
-            std::map<std::string, std::size_t> analysis_indices;
-            std::size_t next_analysis_index = 0;
+            const bool ignore_case = parameters.value("ignore_case", true);
+            const auto analysis_selector = selector(parameters, "analysis_name_regex", ignore_case, true);
+            const auto chromatogram_selector = selector(parameters, "chromatogram_id_regex", ignore_case, false);
             access.read_typed_batches(base::utils::input_table(parameters, "chromatograms_result"), point_columns, [&](const sdk::PluginProjectAccess::BatchView &batch) {
                     const auto analysis_col = batch.column_index("analysis");
                     const auto index_col = batch.column_index("index");
@@ -149,9 +262,9 @@ namespace streamfind::mass_spec::chromatograms
                     for (std::uint64_t row = 0; row < batch.row_count(); ++row)
                     {
                         const auto analysis = string_at(analysis_col, row);
-                        auto [analysis_it, inserted] = analysis_indices.emplace(analysis, next_analysis_index);
-                        if (inserted) ++next_analysis_index;
-                        if (!selected_analysis_name(parameters, analysis, analysis_it->second)) continue;
+                        if (!analysis_selector.matches(analysis)) continue;
+                        const auto chromatogram_id = string_at(id_col, row);
+                        if (!chromatogram_selector.matches(chromatogram_id)) continue;
                         const auto index = batch.is_null(index_col, row) ? 0 : static_cast<int>(batch.integer(index_col, row));
                         const auto raw_intensity = real_at(raw_col, row);
                         if (raw_intensity <= 0.0) continue;
@@ -234,63 +347,54 @@ namespace streamfind::mass_spec::chromatograms
         {
             const auto analysis_rows = base::utils::read_control_rows(
                 access, parameters, "analyses_result", {"analysis", "file_path", "analysis_index"}, "analysis");
-            const auto header_rows = base::utils::read_control_rows(
-                access, parameters, "chromatograms_headers_result", utils::header_columns(), "analysis");
-            const auto header_map = utils::make_header_map(header_rows);
+            const auto inputs = parameters.value("_inputs", Json::object());
+            const bool has_header_table = inputs.is_object() && inputs.contains("chromatograms_headers_result");
+            const auto header_rows = has_header_table
+                ? base::utils::read_control_rows(access, parameters, "chromatograms_headers_result", utils::header_columns(), "analysis")
+                : Json::array();
+            auto header_map = utils::make_header_map(header_rows);
             std::map<std::string, std::vector<Json>> headers_by_analysis;
             for (const auto &header : header_rows)
                 headers_by_analysis[utils::text(header, "analysis")].push_back(header);
             auto points = point_builder();
             std::size_t selected_chromatograms = 0;
-            const auto wanted = parameters.value("analysis_names", Json::array());
-            const auto patterns = parameters.value("chromatogram_id_regex", Json::array());
-            const bool invert = parameters.value("invert", false);
             const bool ignore_case = parameters.value("ignore_case", true);
+            const auto analysis_selector = selector(parameters, "analysis_name_regex", ignore_case, true);
+            const auto chromatogram_selector = selector(parameters, "chromatogram_id_regex", ignore_case, false);
 
             for (const auto &analysis_row : analysis_rows)
             {
                 const auto analysis = utils::text(analysis_row, "analysis");
-                if (!wanted.empty() && std::find(wanted.begin(), wanted.end(), analysis) == wanted.end())
+                if (!analysis_selector.matches(analysis))
                     continue;
                 ::mass_spec::reader::MASS_SPEC_FILE file(utils::text(analysis_row, "file_path"));
                 file.select_analysis(utils::integer(analysis_row, "analysis_index"));
                 std::vector<int> selected_indices;
                 std::vector<Json> selected_headers;
+                std::map<int, int> declared_lengths;
+                if (!has_header_table)
+                {
+                    const auto source_headers = file.get_chromatograms_headers();
+                    const auto source_rows = reader_header_rows(analysis, source_headers);
+                    for (std::size_t index = 0; index < source_headers.index.size(); ++index)
+                        if (index < source_headers.array_length.size())
+                            declared_lengths[source_headers.index[index]] = source_headers.array_length[index];
+                    auto &analysis_headers = headers_by_analysis[analysis];
+                    analysis_headers.insert(analysis_headers.end(), source_rows.begin(), source_rows.end());
+                    for (const auto &header : source_rows)
+                        header_map[{analysis, utils::integer(header, "index")}] = header_info(header);
+                }
                 const auto header_it = headers_by_analysis.find(analysis);
-                if (header_it == headers_by_analysis.end())
-                    continue;
+                if (header_it == headers_by_analysis.end()) continue;
                 for (const auto &header : header_it->second)
                 {
-                    bool match = patterns.empty();
-                    for (const auto &pattern : patterns)
-                    {
-                        try
-                        {
-                            auto flags = std::regex::ECMAScript;
-                            if (ignore_case)
-                                flags |= std::regex::icase;
-                            if (std::regex_search(utils::text(header, "chromatogram_id"), std::regex(pattern.get<std::string>(), flags)))
-                                match = true;
-                        }
-                        catch (const std::regex_error &)
-                        {
-                            throw std::invalid_argument("Invalid chromatogram_id_regex pattern");
-                        }
-                    }
-                    if (invert)
-                        match = !match;
-                    if (!match)
-                        continue;
+                    if (!chromatogram_selector.matches(utils::text(header, "chromatogram_id"))) continue;
                     ++selected_chromatograms;
                     selected_indices.push_back(utils::integer(header, "index"));
                     selected_headers.push_back(header);
                 }
                 if (selected_indices.empty())
                     continue;
-                const auto source_headers = file.get_chromatograms_headers(selected_indices);
-                if (source_headers.index != selected_indices ||
-                    source_headers.array_length.size() != selected_indices.size())
-                    throw std::runtime_error("Chromatogram headers do not match the selected index order for analysis '" + analysis + "'");
                 const auto arrays = file.get_chromatograms(selected_indices);
                 if (arrays.size() != selected_indices.size())
                     throw std::runtime_error("Chromatogram array count does not match the selected headers for analysis '" + analysis + "'");
@@ -300,15 +404,17 @@ namespace streamfind::mass_spec::chromatograms
                         throw std::runtime_error("Chromatogram must contain exactly a time and intensity array for analysis '" + analysis + "'");
                     const auto &times = arrays[selected][0];
                     const auto &intensities = arrays[selected][1];
-                    const auto declared_length = source_headers.array_length[selected];
+                    const auto selected_index = selected_indices[selected];
+                    const auto length_it = declared_lengths.find(selected_index);
+                    const auto declared_length = length_it == declared_lengths.end() ? -1 : length_it->second;
                     if (declared_length < -1 || times.size() != intensities.size() ||
                         (declared_length >= 0 && times.size() != static_cast<std::size_t>(declared_length)))
                         throw std::runtime_error("Chromatogram arrays do not match their declared length for analysis '" + analysis + "', index " +
-                                                 std::to_string(selected_indices[selected]));
+                                                 std::to_string(selected_index));
                     const auto count = times.size();
                     for (std::size_t j = 0; j < count; ++j)
                     {
-                        const auto index = utils::integer(selected_headers[selected], "index");
+                        const auto index = selected_index;
                         const auto header = header_map.find({analysis, index});
                         if (header == header_map.end())
                             points.append_row({analysis, static_cast<std::int64_t>(index), std::monostate{},
@@ -486,8 +592,6 @@ namespace streamfind::mass_spec::chromatograms
         int peak_id = 0;
         for (const auto &[key, group] : inputs.groups)
         {
-            if (!utils::selected_index(parameters, key.second))
-                continue;
             auto peaks = deduplicate_peaks(
                 utils::find_peaks(group, merge, merge_distance, min_height, min_distance, min_width, max_width, min_snr));
             for (auto &peak : peaks)

@@ -12,13 +12,13 @@ vi.mock('../../framework/visualization/VisualizationRenderer', () => ({
   ),
 }));
 
-const contracts = ['quantification_calibration_models_result', 'quantification_result'] as const;
+const contracts = ['mrm_calibration_models_result', 'mrm_quantification_result'] as const;
 
 const artifacts = contracts.map((contract, index) => ({
   result_id: `quant-${index}`,
   contract_id: contract,
   representation: 'table' as const,
-  producer_operation: 'mass_spec.chromatograms.mrm_calibration_and_quantification',
+  producer_operation: 'mass_spec.chromatograms.mrm_quantification',
   producer_instance: 'node-5',
   workflow_revision: 1,
   status: 'published' as const,
@@ -28,21 +28,22 @@ afterEach(() => cleanup());
 
 describe('QuantifySamplesViewer', () => {
   it('shows standalone sample results and opens the linked paired calibration tables', async () => {
-    const points: ResultRecord = { ...artifacts[1], result_id: 'points', contract_id: 'calibration_result',
+    const points: ResultRecord = { ...artifacts[1], result_id: 'points', contract_id: 'mrm_calibration_observations_result',
       producer_operation: 'mass_spec.chromatograms.mrm_calibration', producer_instance: 'calibration-node', run_id: 'selected-run' };
-    const models: ResultRecord = { ...artifacts[0], result_id: 'models', contract_id: 'calibration_models_result',
+    const models: ResultRecord = { ...artifacts[0], result_id: 'models', contract_id: 'mrm_calibration_models_result',
       producer_operation: 'mass_spec.chromatograms.mrm_calibration', producer_instance: 'calibration-node', run_id: 'selected-run' };
     const sample: ResultRecord = {
       ...artifacts[1], result_id: 'sample', producer_operation: 'mass_spec.chromatograms.mrm_quantification',
       provenance: { lineage_inputs: [
-        { result_id: points.result_id, source_port: points.contract_id, target_port: 'calibration_result' },
+        { result_id: points.result_id, source_port: points.contract_id, target_port: 'mrm_calibration_observations_result' },
       ] },
     };
     const rows: Record<string, Array<Record<string, unknown>>> = {
-      sample: [{ analysis: 'Sample 1', target_id: 'target', role: 'analyte', sample_type: 'unknown', final_concentration: 5 }],
-      points: [{ analysis: 'Reference 1', target_id: 'target', role: 'analyte', sample_type: 'calibrator',
+      sample: [{ analysis: 'Sample 1', target_id: 'target', role: 'analyte', sample_type: 'unknown',
+        peak_rt: 4, final_concentration: 5, concentration_unit: 'µg/L' }],
+      points: [{ analysis: 'Reference 1', target_id: 'target',
         normalization: 'none', nominal_concentration: 5, regression_concentration: 5,
-        response: 10, residual: 0.2, included: true, calibration_id: 'fit-1' }],
+        response: 10, residual: 0.2, included: true, concentration_unit: 'µg/L', calibration_id: 'fit-1' }],
       models: [{ target_id: 'target', calibration_id: 'fit-1', model: 'linear', weighting: 'none',
         intercept_mode: 'free', coefficient_0: 0.1, coefficient_1: 2, fit_status: 'ok',
         calibration_acceptance_status: 'accepted' }],
@@ -64,6 +65,7 @@ describe('QuantifySamplesViewer', () => {
       artifact: sample, pluginApi: { client } as FrontendPluginApi,
     }} />);
     expect(await screen.findByText('Sample 1')).toBeInTheDocument();
+    expect(screen.getByTestId('quantification-plot').textContent).toContain('Concentration [µg/L]');
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(resultQuery.mock.calls.map(([, request]) => request.result_id).sort()).toEqual(['sample']);
     fireEvent.click(screen.getByRole('button', { name: 'View calibration' }));
@@ -72,6 +74,7 @@ describe('QuantifySamplesViewer', () => {
     await waitFor(() => expect(screen.getAllByTestId('quantification-plot')).toHaveLength(2));
     const pairedCalibrationPlots = screen.getAllByTestId('quantification-plot').map((plot) => plot.textContent ?? '');
     expect(pairedCalibrationPlots[0]).toContain('Regression concentration (dilution corrected)');
+    expect(pairedCalibrationPlots[0]).toContain('Regression concentration (dilution corrected) [µg/L]');
     expect(pairedCalibrationPlots[0]).toContain('Response');
     expect(pairedCalibrationPlots[1]).toContain('Response residual');
     expect(pairedCalibrationPlots.join(' ')).not.toContain('internal-standard corrected');
@@ -80,11 +83,27 @@ describe('QuantifySamplesViewer', () => {
     expect(await screen.findByText('Sample 1')).toBeInTheDocument();
   });
 
-  it('loads sibling quantification tables and switches to result limits', async () => {
+  it('loads paired MRM calibration tables and uses the calibration concentration unit', async () => {
+    const calibrationRun = 'calibration-run';
+    const modelArtifact = {
+      ...artifacts[0],
+      result_id: 'calibration-models',
+      producer_operation: 'mass_spec.chromatograms.mrm_calibration',
+      run_id: calibrationRun,
+    };
+    const pointsArtifact = {
+      ...artifacts[0],
+      result_id: 'calibration-points',
+      contract_id: 'mrm_calibration_observations_result',
+      producer_operation: 'mass_spec.chromatograms.mrm_calibration',
+      run_id: calibrationRun,
+    };
+    const calibrationArtifacts = [modelArtifact, pointsArtifact] as ResultRecord[];
     const rows: Record<string, Record<string, string | null>[]> = {
-      quantification_calibration_models_result: [
+      mrm_calibration_models_result: [
         {
           target_id: 'diclofenac',
+          calibration_id: 'calibration-id',
           model: 'quadratic',
           coefficient_0: '1',
           coefficient_1: '2',
@@ -96,12 +115,13 @@ describe('QuantifySamplesViewer', () => {
           range_max: '10',
         },
       ],
-      quantification_result: [
+      mrm_quantification_result: [
         {
           analysis: 'cal-1',
           target_id: 'diclofenac',
           role: 'analyte',
           sample_type: 'calibrator',
+          concentration_unit: 'µg/L',
           normalization: 'internal_standard',
           nominal_concentration: '5',
           regression_concentration: '5',
@@ -162,6 +182,7 @@ describe('QuantifySamplesViewer', () => {
           internal_standard_status: 'matched',
           response_ratio: '15',
           final_concentration: '12',
+          concentration_unit: 'µg/L',
           accuracy_percent: '130',
           status: 'ok',
           flags: 'above_calibration_range',
@@ -175,6 +196,7 @@ describe('QuantifySamplesViewer', () => {
           nominal_concentration: '10',
           response_ratio: '14',
           final_concentration: '10',
+          concentration_unit: 'µg/L',
           accuracy_percent: '100',
           status: 'ok',
         },
@@ -186,6 +208,7 @@ describe('QuantifySamplesViewer', () => {
           role: 'analyte',
           response_ratio: '0',
           final_concentration: '0',
+          concentration_unit: 'µg/L',
           status: 'ok',
         },
         {
@@ -196,6 +219,7 @@ describe('QuantifySamplesViewer', () => {
           role: 'analyte',
           response_ratio: '8',
           final_concentration: '6',
+          concentration_unit: 'µg/L',
           status: 'ok',
         },
         {
@@ -209,54 +233,52 @@ describe('QuantifySamplesViewer', () => {
       ],
     };
     const resultQuery = vi.fn(async (_sessionId: string, request: { result_id: string; columns?: string[] }) => {
-      const artifact = artifacts.find((candidate) => candidate.result_id === request.result_id);
-      const contract = artifact?.contract_id ?? 'quantification_result';
+      const artifact = calibrationArtifacts.find((candidate) => candidate.result_id === request.result_id);
+      const contract = artifact?.contract_id ?? 'mrm_quantification_result';
+      const resultRows = contract === 'mrm_calibration_observations_result'
+        ? rows.mrm_quantification_result
+            .filter((row) => row.sample_type === 'calibrator')
+            .map((row) => ({ ...row, calibration_id: 'calibration-id' }))
+        : rows[contract];
       return {
         result_id: request.result_id,
         columns: [],
-        rows: rows[contract],
+        rows: resultRows,
         offset: 0,
         limit: 10000,
-        total_rows: rows[contract].length,
-        returned_rows: rows[contract].length,
+        total_rows: resultRows.length,
+        returned_rows: resultRows.length,
         mode: 'page' as const,
         has_more: false,
       };
     });
     const client = {
-      currentResults: vi.fn().mockResolvedValue(artifacts),
+      results: vi.fn().mockResolvedValue(calibrationArtifacts),
+      currentResults: vi.fn().mockResolvedValue(calibrationArtifacts),
       resultQuery,
     } as unknown as streamfindApiClient;
     const context: ViewerContext = {
       sessionId: 'session-1',
-      resultId: 'quant-0',
-      semanticType: 'quantification_calibration_models_result',
-      artifact: artifacts[0] as ResultRecord,
+      resultId: modelArtifact.result_id,
+      semanticType: 'mrm_calibration_models_result',
+      artifact: modelArtifact,
       pluginApi: { client } as FrontendPluginApi,
     };
 
     render(<QuantifySamplesViewer context={context} />);
 
     await waitFor(() => expect(screen.getAllByTestId('quantification-plot')).toHaveLength(2));
-    expect(screen.getByText('1 models · 6 quantification rows')).toBeInTheDocument();
-    expect(resultQuery.mock.calls.map(([, request]) => request.result_id).sort()).toEqual(['quant-0', 'quant-1']);
+    expect(screen.getByText('1 models · 1 quantification rows')).toBeInTheDocument();
+    expect(resultQuery.mock.calls.map(([, request]) => request.result_id).sort()).toEqual(['calibration-models', 'calibration-points']);
     expect(screen.getAllByRole('columnheader', { name: 'target_id' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole('columnheader', { name: 'peak_rt_start' }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('columnheader', { name: 'concentration_unit' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Target ID' })).not.toBeInTheDocument();
-    expect(resultQuery.mock.calls.some(([, request]) => request.columns?.includes('eic_rt'))).toBe(true);
-    expect(resultQuery.mock.calls.some(([, request]) => request.columns?.includes('qualifier_eic_rt'))).toBe(true);
-    expect(resultQuery.mock.calls.some(([, request]) => request.columns?.includes('internal_standard_eic_rt'))).toBe(
-      true,
-    );
-    expect(resultQuery.mock.calls.some(([, request]) => request.columns?.includes('peak_rt_start'))).toBe(true);
-    expect(resultQuery.mock.calls.some(([, request]) => request.columns?.includes('qualifier_peak_rt_end'))).toBe(true);
-    expect(screen.getByRole('img', { name: 'Quantifier EIC peak shape' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Qualifier EIC peak shape' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Internal standard EIC peak shape' })).toBeInTheDocument();
+    expect(resultQuery.mock.calls.some(([, request]) => request.columns?.includes('concentration_unit'))).toBe(true);
     expect(screen.queryByText('Calibration models')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('quantification-plot')[1].textContent?.toLowerCase()).toContain('residual');
     const calibrationPlot = screen.getAllByTestId('quantification-plot')[0].textContent ?? '';
-    expect(calibrationPlot).toContain('Regression concentration (dilution / internal-standard corrected)');
+    expect(calibrationPlot).toContain('Regression concentration (dilution corrected)');
+    expect(calibrationPlot).toContain('Regression concentration (dilution corrected) [µg/L]');
     expect(calibrationPlot).toContain('Response /<br>internal-standard ratio');
     expect(screen.getAllByTestId('quantification-plot')[1].textContent).toContain('Response ratio residual');
     expect(calibrationPlot).toContain('quadratic fit');
@@ -264,41 +286,5 @@ describe('QuantifySamplesViewer', () => {
     expect(calibrationPlot).not.toContain('"name":"diclofenac raw"');
     expect(calibrationPlot).not.toContain('"name":"diclofenac excluded"');
     expect(calibrationPlot).not.toContain('"name":"diclofenac quadratic fit"');
-    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
-    expect(screen.queryByText('QC, unknown & blank results')).not.toBeInTheDocument();
-    expect(screen.queryByText('cal-1')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Filter by Compound')).toBeInTheDocument();
-    expect(screen.getByLabelText('Filter by Sample type')).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('Filter by Compound'));
-    fireEvent.click(screen.getByLabelText('sulfamethoxazol'));
-    fireEvent.click(screen.getByLabelText('diclofenac'));
-    expect(screen.getByText('2 selected')).toBeInTheDocument();
-    expect(screen.getByText('sample-2')).toBeInTheDocument();
-    expect(screen.getByText('sample-1')).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText('Filter by Sample type'));
-    fireEvent.click(screen.getByLabelText('qc'));
-    fireEvent.click(screen.getByLabelText('unknown'));
-    fireEvent.click(screen.getByLabelText('blank'));
-    expect(screen.getByText('3 selected')).toBeInTheDocument();
-    expect(screen.getByText('above limit')).toBeInTheDocument();
-    expect(screen.queryByText('diclofenac_d4')).not.toBeInTheDocument();
-    expect(screen.getByTestId('quantification-plot').textContent).toContain('error_y');
-    expect(screen.getByTestId('quantification-plot').textContent).toContain('lower calibration limit');
-    expect(screen.getByTestId('quantification-plot').textContent).toContain('diamond');
-    expect(screen.getByTestId('quantification-plot').textContent).toContain('circle-open');
-    const resultRow = screen.getByText('sample-1').closest('tr');
-    expect(resultRow).not.toBeNull();
-    fireEvent.doubleClick(resultRow as HTMLElement);
-    expect(screen.getByRole('dialog', { name: 'Quantification row details' })).toBeInTheDocument();
-    expect(screen.queryByText('Peak inspection')).not.toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Quantifier EIC detail' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Qualifier EIC detail' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Internal standard EIC detail' })).toBeInTheDocument();
-    expect(screen.getAllByText('Integration start RT').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText('Integration end RT').length).toBeGreaterThanOrEqual(2);
-    expect(document.querySelectorAll('.is-boundary')).toHaveLength(6);
-    expect(screen.getByText('quantifier-channel')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Close row details' }));
-    expect(screen.queryByRole('dialog', { name: 'Quantification row details' })).not.toBeInTheDocument();
   });
 });

@@ -38,7 +38,7 @@
       "inputs": {},
       "operation": "mass_spec.chromatograms.load_chromatograms",
       "parameters": {
-        "analysis_names": [
+        "analysis_name_regex": [
           "201209_MM_2_0.1",
           "201209_MM_2_0.25",
           "201209_MM_2_0.5",
@@ -51,8 +51,7 @@
         "chromatogram_id_regex": [
           "^SRM.*name=(IF 154|IF 92|CP 140|CP 106|MTX 308|MTX 175|Eto 229|Eto 185|Gem 112|Gem 95|Doc 527|Doc 226|Pacl 569|Pacl 286)$"
         ],
-        "ignore_case": false,
-        "invert": false
+        "ignore_case": false
       },
       "position": {
         "x": 201.6547788873039,
@@ -64,8 +63,16 @@
       "inputs": {},
       "operation": "mass_spec.chromatograms.find_chromatogram_peaks",
       "parameters": {
-        "analysis_names": [],
-        "indices": [],
+        "analysis_name_regex": [
+          "201209_MM_2_0.1",
+          "201209_MM_2_0.25",
+          "201209_MM_2_0.5",
+          "201209_MM_2_2.5",
+          "201209_MM_2_100",
+          "201209_MM_2_Matrix",
+          "201209_MM_2_BLW",
+          "201209_MM_2_201207/90"
+        ],
         "max_peak_width": 30,
         "merge": true,
         "merge_distance": 5,
@@ -73,14 +80,17 @@
         "min_peak_height": 0,
         "min_peak_width": 0,
         "min_snr": 3,
-        "peak_trace_padding_seconds": 10
+        "peak_trace_padding_seconds": 10,
+        "chromatogram_id_regex": [
+          "^SRM.*name=(IF 154|IF 92|CP 140|CP 106|MTX 308|MTX 175|Eto 229|Eto 185|Gem 112|Gem 95|Doc 527|Doc 226|Pacl 569|Pacl 286)$"
+        ],
+        "ignore_case": false
       },
       "position": {
         "x": 497.9543509272469,
         "y": 136.08559201141233
       }
     },
-
     {
       "parameters": {
         "mrm_quantification_method": [
@@ -211,321 +221,286 @@
             "qualifier_mz_tolerance_ppm": 30
           }
         ],
-        "quant_sample_assignments": [
+        "mrm_calibration_analyses_assignments": [
           {
             "analysis": "201209_MM_2_0.1",
             "target_id": "if_154",
-            "sample_type": "calibrator",
             "calibration_level": 1,
             "nominal_concentration": 0.1,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.1",
             "target_id": "cp",
-            "sample_type": "calibrator",
             "calibration_level": 1,
             "nominal_concentration": 0.1,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.1",
             "target_id": "mtx",
-            "sample_type": "calibrator",
             "calibration_level": 1,
             "nominal_concentration": 0.1,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.1",
             "target_id": "eto",
-            "sample_type": "calibrator",
             "calibration_level": 1,
             "nominal_concentration": 0.1,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.1",
             "target_id": "gem",
-            "sample_type": "calibrator",
             "calibration_level": 1,
             "nominal_concentration": 0.1,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.1",
             "target_id": "doc",
-            "sample_type": "calibrator",
             "calibration_level": 1,
             "nominal_concentration": 0.1,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.1",
             "target_id": "paclitaxel",
-            "sample_type": "calibrator",
             "calibration_level": 1,
             "nominal_concentration": 0.1,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.25",
             "target_id": "if_154",
-            "sample_type": "calibrator",
             "calibration_level": 2,
             "nominal_concentration": 0.25,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.25",
             "target_id": "cp",
-            "sample_type": "calibrator",
             "calibration_level": 2,
             "nominal_concentration": 0.25,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.25",
             "target_id": "mtx",
-            "sample_type": "calibrator",
             "calibration_level": 2,
             "nominal_concentration": 0.25,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.25",
             "target_id": "eto",
-            "sample_type": "calibrator",
             "calibration_level": 2,
             "nominal_concentration": 0.25,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.25",
             "target_id": "gem",
-            "sample_type": "calibrator",
             "calibration_level": 2,
             "nominal_concentration": 0.25,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.25",
             "target_id": "doc",
-            "sample_type": "calibrator",
             "calibration_level": 2,
             "nominal_concentration": 0.25,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.25",
             "target_id": "paclitaxel",
-            "sample_type": "calibrator",
             "calibration_level": 2,
             "nominal_concentration": 0.25,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.5",
             "target_id": "if_154",
-            "sample_type": "calibrator",
             "calibration_level": 3,
             "nominal_concentration": 0.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.5",
             "target_id": "cp",
-            "sample_type": "calibrator",
             "calibration_level": 3,
             "nominal_concentration": 0.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.5",
             "target_id": "mtx",
-            "sample_type": "calibrator",
             "calibration_level": 3,
             "nominal_concentration": 0.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.5",
             "target_id": "eto",
-            "sample_type": "calibrator",
             "calibration_level": 3,
             "nominal_concentration": 0.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.5",
             "target_id": "gem",
-            "sample_type": "calibrator",
             "calibration_level": 3,
             "nominal_concentration": 0.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.5",
             "target_id": "doc",
-            "sample_type": "calibrator",
             "calibration_level": 3,
             "nominal_concentration": 0.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_0.5",
             "target_id": "paclitaxel",
-            "sample_type": "calibrator",
             "calibration_level": 3,
             "nominal_concentration": 0.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_2.5",
             "target_id": "if_154",
-            "sample_type": "calibrator",
             "calibration_level": 4,
             "nominal_concentration": 2.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_2.5",
             "target_id": "cp",
-            "sample_type": "calibrator",
             "calibration_level": 4,
             "nominal_concentration": 2.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_2.5",
             "target_id": "mtx",
-            "sample_type": "calibrator",
             "calibration_level": 4,
             "nominal_concentration": 2.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_2.5",
             "target_id": "eto",
-            "sample_type": "calibrator",
             "calibration_level": 4,
             "nominal_concentration": 2.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_2.5",
             "target_id": "gem",
-            "sample_type": "calibrator",
             "calibration_level": 4,
             "nominal_concentration": 2.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_2.5",
             "target_id": "doc",
-            "sample_type": "calibrator",
             "calibration_level": 4,
             "nominal_concentration": 2.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_2.5",
             "target_id": "paclitaxel",
-            "sample_type": "calibrator",
             "calibration_level": 4,
             "nominal_concentration": 2.5,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_100",
             "target_id": "if_154",
-            "sample_type": "calibrator",
             "calibration_level": 5,
             "nominal_concentration": 100,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_100",
             "target_id": "cp",
-            "sample_type": "calibrator",
             "calibration_level": 5,
             "nominal_concentration": 100,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_100",
             "target_id": "mtx",
-            "sample_type": "calibrator",
             "calibration_level": 5,
             "nominal_concentration": 100,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_100",
             "target_id": "eto",
-            "sample_type": "calibrator",
             "calibration_level": 5,
             "nominal_concentration": 100,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_100",
             "target_id": "gem",
-            "sample_type": "calibrator",
             "calibration_level": 5,
             "nominal_concentration": 100,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_100",
             "target_id": "doc",
-            "sample_type": "calibrator",
             "calibration_level": 5,
             "nominal_concentration": 100,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_100",
             "target_id": "paclitaxel",
-            "sample_type": "calibrator",
             "calibration_level": 5,
             "nominal_concentration": 100,
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           }
         ]
       },
@@ -539,153 +514,153 @@
     },
     {
       "parameters": {
-        "quant_sample_assignments": [
+        "mrm_quantification_analyses_assignments": [
           {
             "analysis": "201209_MM_2_Matrix",
             "target_id": "if_154",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_Matrix",
             "target_id": "cp",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_Matrix",
             "target_id": "mtx",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_Matrix",
             "target_id": "eto",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_Matrix",
             "target_id": "gem",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_Matrix",
             "target_id": "doc",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_Matrix",
             "target_id": "paclitaxel",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_BLW",
             "target_id": "if_154",
             "sample_type": "blank",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_BLW",
             "target_id": "cp",
             "sample_type": "blank",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_BLW",
             "target_id": "mtx",
             "sample_type": "blank",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_BLW",
             "target_id": "eto",
             "sample_type": "blank",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_BLW",
             "target_id": "gem",
             "sample_type": "blank",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_BLW",
             "target_id": "doc",
             "sample_type": "blank",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_BLW",
             "target_id": "paclitaxel",
             "sample_type": "blank",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_201207/90",
             "target_id": "if_154",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_201207/90",
             "target_id": "cp",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_201207/90",
             "target_id": "mtx",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_201207/90",
             "target_id": "eto",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_201207/90",
             "target_id": "gem",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_201207/90",
             "target_id": "doc",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           },
           {
             "analysis": "201209_MM_2_201207/90",
             "target_id": "paclitaxel",
             "sample_type": "unknown",
             "dilution_factor": 1,
-            "exclude": false
+            "concentration_unit": "µg/L"
           }
         ]
       },
@@ -698,7 +673,7 @@
       "operation": "mass_spec.chromatograms.mrm_quantification"
     }
   ],
-  "connections":     [
+  "connections": [
     {
       "source_operation": 1,
       "source_port": "analyses_result",
@@ -730,16 +705,16 @@
       "source_port": "chromatogram_peaks_result"
     },
     {
-      "target_port": "calibration_result",
+      "target_port": "mrm_calibration_observations_result",
       "target_operation": 6,
       "source_operation": 5,
-      "source_port": "calibration_result"
+      "source_port": "mrm_calibration_observations_result"
     },
     {
-      "target_port": "calibration_models_result",
+      "target_port": "mrm_calibration_models_result",
       "target_operation": 6,
       "source_operation": 5,
-      "source_port": "calibration_models_result"
+      "source_port": "mrm_calibration_models_result"
     },
     {
       "source_operation": 5,

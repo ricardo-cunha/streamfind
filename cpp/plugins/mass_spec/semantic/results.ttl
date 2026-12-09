@@ -12,15 +12,6 @@ sfms:find_features_debug_result
     skos:definition "Structured in-artifact diagnostic payload produced by mass-spec feature detection when debug selectors are enabled." ;
     sf:type sf:json .
 
-sfms:quantification_debug_result
-    a sf:result ;
-    sf:asset_id "mass_spec.quantification_debug_result" ;
-    sf:from_plugin sfms:mass_spec ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantification debug result" ;
-    skos:definition "Structured in-artifact diagnostic payload produced by the complete quantification workflow when debug selectors are enabled." ;
-    sf:type sf:json .
-
 sfms:create_components_debug_result
     a sf:result ;
     sf:asset_id "mass_spec.create_components_debug_result" ;
@@ -264,42 +255,55 @@ sfms:mrm_quantification_method_result
         sfms:ratio_tolerance_column,
         sfms:enabled_column .
 
-sfms:quantification_analyses_result
+sfms:mrm_calibration_assignments_result
     a sf:result ;
-    sf:asset_id "mass_spec.chromatograms.quantification_analyses_result" ;
+    sf:asset_id "mass_spec.chromatograms.mrm_calibration_assignments_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantification analyses table" ;
-    skos:definition "Project-specific analysis and sample-role assignments supplying only calibrator, QC, blank, zero, and unknown concentration context required by quantification." ;
+    skos:prefLabel "MRM calibration analysis assignments" ;
+    skos:definition "Calibrator-only analysis, target, concentration, dilution, unit, and calibration-level assignments for MRM calibration." ;
     sf:has_column
         sfms:analysis_name_column,
         sfms:quant_target_id_column,
-        sfms:sample_type_column,
         sfms:calibration_level_column,
         sfms:nominal_concentration_column,
         sfms:dilution_factor_column,
-        sfms:exclude_column .
+        sfms:concentration_unit_column .
 
-sfms:quantification_result
+sfms:mrm_quantification_assignments_result
     a sf:result ;
-    sf:asset_id "mass_spec.chromatograms.quantification_result" ;
+    sf:asset_id "mass_spec.chromatograms.mrm_quantification_assignments_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantification table" ;
-    skos:definition "Unified analyte per-analysis quantification rows containing selected quantifier, qualifier, and assigned internal-standard peak responses, compact EIC arrays, calibration-point diagnostics, and final concentration results." ;
+    skos:prefLabel "MRM quantification analysis assignments" ;
+    skos:definition "Quantification analysis, target, sample type, concentration, dilution, and unit assignments for MRM quantification." ;
     sf:has_column
         sfms:analysis_name_column,
         sfms:quant_target_id_column,
-        sfms:quant_role_column,
-        sfms:sample_type_column,
-        sfms:calibration_level_column,
+        sfms:mrm_quantification_sample_type_column,
         sfms:nominal_concentration_column,
         sfms:dilution_factor_column,
-        sfms:exclude_column,
+        sfms:concentration_unit_column .
+
+sfms:mrm_quantification_result
+    a sf:result ;
+    sf:asset_id "mass_spec.chromatograms.mrm_quantification_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:from_module sfms:chromatograms ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "MRM quantification results" ;
+    skos:definition "One result row per assigned analyte and analysis, with selected MRM transition responses, optional qualifier and internal-standard diagnostics, calculated and dilution-corrected concentrations, concentration units, and QC accuracy status." ;
+    sf:has_column
+        sfms:analysis_name_column,
+        sfms:quant_target_id_column,
+        sfms:mrm_quantification_sample_type_column,
+        sfms:nominal_concentration_column,
+        sfms:dilution_factor_column,
         sfms:internal_standard_id_column,
         sfms:normalization_column,
         sfms:chromatogram_index_column,
@@ -348,12 +352,6 @@ sfms:quantification_result
         sfms:internal_standard_status_column,
         sfms:candidate_count_column,
         sfms:qualifier_status_column,
-        sfms:included_column,
-        sfms:back_calculated_concentration_column,
-        sfms:regression_concentration_column,
-        sfms:residual_column,
-        sfms:relative_residual_column,
-        sfms:exclusion_reason_column,
         sfms:rt_error_column,
         sfms:calculated_concentration_column,
         sfms:final_concentration_column,
@@ -362,76 +360,23 @@ sfms:quantification_result
         sfms:accuracy_percent_column,
         sfms:flags_column,
         sfms:calibration_range_status_column,
-        sfms:calibration_level_status_column,
-        sfms:calibration_replicate_count_column,
         sfms:qc_status_column,
-        sfms:blank_status_column,
-        sfms:carryover_status_column,
         sfms:dilution_status_column .
 
-sfms:quantification_calibration_models_result
+sfms:mrm_calibration_observations_result
     a sf:result ;
-    sf:asset_id "mass_spec.chromatograms.quantification_calibration_models_result" ;
-    sf:type sf:table ;
-    sf:from_plugin sfms:mass_spec ;
-    sf:from_module sfms:chromatograms ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration models table" ;
-    skos:definition "Persisted calibration model coefficients and fit diagnostics for each configured analyte." ;
-    sf:has_column
-        sfms:quant_target_id_column,
-        sfms:calibration_model_column,
-        sfms:weighting_column,
-        sfms:intercept_mode_column,
-        sfms:coefficient0_column,
-        sfms:coefficient1_column,
-        sfms:coefficient2_column,
-        sfms:coefficient3_column,
-        sfms:r_squared_column,
-        sfms:adjusted_r_squared_column,
-        sfms:rmse_column,
-        sfms:n_points_column,
-        sfms:range_min_column,
-        sfms:range_max_column,
-        sfms:calibration_limit_min_column,
-        sfms:calibration_limit_max_column,
-        sfms:calibration_distinct_levels_column,
-        sfms:min_replicates_per_level_column,
-        sfms:max_replicates_per_level_column,
-        sfms:replicate_mode_column,
-        sfms:replicate_status_column,
-        sfms:calibration_acceptance_status_column,
-        sfms:calibration_plugin_status_column,
-        sfms:monotonicity_status_column,
-        sfms:fit_status_column .
-
-sfms:calibration_result
-    a sf:result ;
-    sf:asset_id "mass_spec.chromatograms.calibration_result" ;
+    sf:asset_id "mass_spec.chromatograms.mrm_calibration_observations_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "MRM calibration observations" ;
-    skos:definition "Reference peak observations, calibration point diagnostics, and QC results for an MRM calibration, linked to its fitted models by calibration_id." ;
+    skos:definition "One analyte calibrator observation per assigned analysis and target, with nominal and regression concentrations, measured response, back-calculation diagnostics, and the calibration_id linking it to fitted models. QC and non-calibrator samples are not included." ;
     sf:has_column
-        sfms:analysis_name_column,
         sfms:quant_target_id_column,
-        sfms:quant_role_column,
-        sfms:sample_type_column,
-        sfms:calibration_level_column,
-        sfms:nominal_concentration_column,
-        sfms:dilution_factor_column,
-        sfms:exclude_column,
-        sfms:internal_standard_id_column,
+        sfms:analysis_name_column,
         sfms:normalization_column,
-        sfms:chromatogram_index_column,
         sfms:peak_id_column,
-        sfms:quant_peak_rt_column,
-        sfms:quant_peak_rt_start_column,
-        sfms:quant_peak_rt_end_column,
-        sfms:quant_peak_area_column,
-        sfms:quant_peak_height_column,
         sfms:eic_size_column,
         sfms:eic_rt_column,
         sfms:eic_intensity_column,
@@ -441,67 +386,33 @@ sfms:calibration_result
         sfms:internal_standard_eic_size_column,
         sfms:internal_standard_eic_rt_column,
         sfms:internal_standard_eic_intensity_column,
-        sfms:quantifier_chromatogram_id_column,
-        sfms:qualifier_chromatogram_id_column,
-        sfms:qualifier_chromatogram_index_column,
-        sfms:qualifier_peak_id_column,
-        sfms:qualifier_peak_rt_column,
-        sfms:qualifier_peak_rt_start_column,
-        sfms:qualifier_peak_rt_end_column,
-        sfms:qualifier_peak_area_column,
-        sfms:qualifier_peak_height_column,
-        sfms:internal_standard_peak_rt_column,
-        sfms:internal_standard_peak_rt_start_column,
-        sfms:internal_standard_peak_rt_end_column,
-        sfms:internal_standard_peak_area_column,
-        sfms:internal_standard_peak_height_column,
-        sfms:qualifier_rt_error_column,
-        sfms:qualifier_candidate_count_column,
-        sfms:candidate_peak_ids_column,
-        sfms:qualifier_candidate_peak_ids_column,
-        sfms:response_metric_column,
+        sfms:calibration_level_column,
+        sfms:nominal_concentration_column,
+        sfms:concentration_unit_column,
+        sfms:regression_concentration_column,
+        sfms:dilution_factor_column,
         sfms:response_column,
         sfms:internal_standard_response_column,
         sfms:internal_standard_concentration_column,
         sfms:response_ratio_column,
-        sfms:qualifier_response_column,
-        sfms:qualifier_ratio_column,
-        sfms:quantification_status_column,
-        sfms:quantifier_status_column,
-        sfms:internal_standard_status_column,
-        sfms:candidate_count_column,
-        sfms:qualifier_status_column,
         sfms:included_column,
         sfms:back_calculated_concentration_column,
-        sfms:regression_concentration_column,
         sfms:residual_column,
         sfms:relative_residual_column,
         sfms:exclusion_reason_column,
-        sfms:rt_error_column,
-        sfms:calculated_concentration_column,
-        sfms:final_concentration_column,
-        sfms:concentration_unit_column,
-        sfms:qualifier_ratio_pass_column,
-        sfms:accuracy_percent_column,
-        sfms:flags_column,
-        sfms:calibration_range_status_column,
-        sfms:calibration_level_status_column,
         sfms:calibration_replicate_count_column,
-        sfms:qc_status_column,
-        sfms:blank_status_column,
-        sfms:carryover_status_column,
-        sfms:dilution_status_column,
+        sfms:calibration_level_status_column,
         sfms:mrm_calibration_id_column .
 
-sfms:calibration_models_result
+sfms:mrm_calibration_models_result
     a sf:result ;
-    sf:asset_id "mass_spec.chromatograms.calibration_models_result" ;
+    sf:asset_id "mass_spec.chromatograms.mrm_calibration_models_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "MRM calibration models" ;
-    skos:definition "One fitted model per target, linked to calibration observations by calibration_id." ;
+    skos:definition "One fitted model per calibrated analyte target, including fit diagnostics and the method signature, linked to its calibrator observations by calibration_id." ;
     sf:has_column
         sfms:mrm_calibration_id_column,
         sfms:mrm_method_signature_column,

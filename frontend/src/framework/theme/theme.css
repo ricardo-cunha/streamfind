@@ -3362,17 +3362,17 @@ h2 {
   z-index: 140;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: 16px;
   background: color-mix(in srgb, var(--sf-overlay) 52%, transparent);
 }
 .sf-artifact-viewer {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 14px;
-  width: 95vw;
-  height: 95vh;
-  max-width: 95vw;
-  max-height: 95vh;
+  width: calc(100vw - 32px);
+  height: calc(100vh - 32px);
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
   min-height: 0;
   padding: 18px;
   border: 1px solid var(--sf-border);
@@ -3385,7 +3385,6 @@ h2 {
 }
 .sf-artifact-viewer.wide {
   grid-template-rows: auto minmax(0, 1fr);
-  width: 95vw;
 }
 .sf-viewer-error-boundary {
   display: flex;
@@ -4038,12 +4037,12 @@ h2 {
 .sf-json-editor-modal {
   display: grid;
   grid-template-rows: auto minmax(260px, 1fr) auto;
-  width: min(720px, calc(100vw - 48px));
-  height: min(680px, calc(100vh - 48px));
-  min-width: min(420px, calc(100vw - 48px));
-  min-height: min(360px, calc(100vh - 48px));
-  max-width: calc(100vw - 48px);
-  max-height: calc(100vh - 48px);
+  width: calc(50vw - 16px);
+  height: calc(50vh - 16px);
+  min-width: min(420px, calc(100vw - 32px));
+  min-height: min(360px, calc(100vh - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
   gap: 14px;
   padding: 16px;
   border: 1px solid var(--sf-border);
@@ -4055,9 +4054,6 @@ h2 {
   resize: both;
 }
 .sf-path-wizard-modal {
-  width: min(1200px, calc(100vw - 48px));
-  height: min(780px, calc(100vh - 48px));
-  max-height: calc(100vh - 48px);
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 .sf-path-wizard-modal .sf-windows-file-picker {
@@ -4526,9 +4522,6 @@ h2 {
   display: grid;
   gap: 5px;
 }
-.sf-table-editor-modal {
-  width: min(980px, 100%);
-}
 .sf-table-editor-content {
   min-height: 260px;
   overflow: auto;
@@ -4589,4 +4582,87 @@ h2 {
 .sf-project-path-preview {
   overflow-wrap: anywhere;
   color: var(--sf-text-muted);
+}
+
+/* Canonical sizing contract for application viewers and editors. Keep this
+   after component styling so extension CSS cannot silently shrink a viewer. */
+:root {
+  --sf-modal-gutter: 16px;
+  --sf-modal-large-width: calc(100vw - 32px);
+  --sf-modal-large-height: calc(100vh - 32px);
+  --sf-modal-editor-width: calc(50vw - 16px);
+  --sf-modal-editor-height: calc(50vh - 16px);
+}
+
+:root .sf-artifact-viewer-backdrop {
+  padding: var(--sf-modal-gutter);
+}
+
+:root .sf-artifact-viewer-backdrop > .sf-artifact-viewer {
+  box-sizing: border-box;
+  width: var(--sf-modal-large-width);
+  height: var(--sf-modal-large-height);
+  max-width: var(--sf-modal-large-width);
+  max-height: var(--sf-modal-large-height);
+  min-width: 0;
+  min-height: 0;
+}
+
+:root .sf-json-editor-overlay {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  padding: var(--sf-modal-gutter);
+}
+
+:root .sf-json-editor-overlay > .sf-json-editor-modal {
+  box-sizing: border-box;
+  width: var(--sf-modal-editor-width);
+  height: var(--sf-modal-editor-height);
+  min-width: min(420px, var(--sf-modal-large-width));
+  min-height: min(320px, var(--sf-modal-large-height));
+  max-width: var(--sf-modal-large-width);
+  max-height: var(--sf-modal-large-height);
+  resize: both;
+}
+
+:root .sf-ontology-wiki-layer > .sf-ontology-wiki,
+:root .sf-quantification-detail-backdrop > .sf-quantification-detail-modal,
+:root .sf-suspect-modal-backdrop > .sf-suspect-modal,
+:root .sf-suspects-explorer-modal-backdrop > .sf-suspects-explorer-modal {
+  box-sizing: border-box;
+  width: var(--sf-modal-large-width);
+  height: var(--sf-modal-large-height);
+  max-width: var(--sf-modal-large-width);
+  max-height: var(--sf-modal-large-height);
+  min-width: 0;
+  min-height: 0;
+}
+
+:root .sf-canvas-picker.sf-operation-deck {
+  position: fixed;
+  inset: var(--sf-modal-gutter);
+  width: var(--sf-modal-large-width);
+  height: var(--sf-modal-large-height);
+  max-width: var(--sf-modal-large-width);
+  max-height: var(--sf-modal-large-height);
+}
+
+:root .sf-dialog.sf-workflow-demo-dialog,
+:root .sf-dialog.sf-project-preview {
+  box-sizing: border-box;
+  width: var(--sf-modal-large-width);
+  height: var(--sf-modal-large-height);
+  max-width: var(--sf-modal-large-width);
+  max-height: var(--sf-modal-large-height);
+  min-width: 0;
+  min-height: 0;
+}
+
+:root .sf-ontology-wiki-layer,
+:root .sf-quantification-detail-backdrop,
+:root .sf-suspect-modal-backdrop,
+:root .sf-suspects-explorer-modal-backdrop {
+  box-sizing: border-box;
+  padding: var(--sf-modal-gutter);
 }

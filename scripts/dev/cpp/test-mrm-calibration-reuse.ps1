@@ -15,34 +15,36 @@ $projectDir = Join-Path $root 'tmp/projects'
 New-Item -ItemType Directory -Force -Path $projectDir | Out-Null
 $stamp = [Guid]::NewGuid().ToString('N').Substring(0, 10)
 $bundle = Join-Path $projectDir "mrm-calibration-bundle-$stamp"
-$workflowFile = Join-Path $root 'scripts/workflows/resources/quantification-sciex-mix1.workflow.json'
+$workflowFile = Join-Path $root 'cpp/plugins/mass_spec/resources/workflows/mrm-calibration.json'
 
 function New-Workflow {
     $workflow = Get-Content -LiteralPath $workflowFile -Raw | ConvertFrom-Json -AsHashtable
     $workflow.metadata.name = 'Mix1 MRM calibration reuse validation'
     $workflow.operations[0].parameters.source_paths = @($raw)
-    $combined = $workflow.operations | Where-Object operation -eq 'mass_spec.chromatograms.mrm_calibration_and_quantification' | Select-Object -First 1
-    $plan = $combined.parameters
-    $assignments = @($combined.parameters.quant_sample_assignments)
+    $calibration = $workflow.operations | Where-Object operation -eq 'mass_spec.chromatograms.mrm_calibration' | Select-Object -First 1
+    $quantification = $workflow.operations | Where-Object operation -eq 'mass_spec.chromatograms.mrm_quantification' | Select-Object -First 1
+    $plan = $calibration.parameters
+    $references = @($calibration.parameters.mrm_calibration_analyses_assignments)
+    $samples = @($quantification.parameters.mrm_quantification_analyses_assignments)
     foreach ($row in $plan.mrm_quantification_method) {
         [void]$row.Remove('name')
         if ($row.target_id -eq 'diclofenac' -and $row.role -eq 'analyte') { $row.regression_model = 'wagner' }
         if ($row.target_id -eq 'sulfamethoxazol' -and $row.role -eq 'analyte') { $row.regression_model = 'linear' }
     }
-    $assignments = @($assignments | Where-Object { $_.analysis -notmatch 'wasser|flush' })
-    $combined.parameters.quant_sample_assignments = $assignments
-    $references = @($assignments | Where-Object { $_.sample_type -in @('calibrator','qc','zero') })
-    $samples = @($assignments | Where-Object { $_.sample_type -in @('unknown','blank') })
+    $references = @($references | Where-Object { $_.analysis -notmatch 'wasser|flush' })
+    $samples = @($samples | Where-Object { $_.analysis -notmatch 'wasser|flush' })
+    $workflow.operations = @($workflow.operations | Where-Object { $_.id -notin @(5, 6) })
+    $workflow.connections = @($workflow.connections | Where-Object { $_.source_operation -notin @(5, 6) -and $_.target_operation -notin @(5, 6) })
     $workflow.operations += @(
-        @{ id = 6; operation = 'mass_spec.chromatograms.mrm_calibration'; inputs = @{}; parameters = @{ mrm_quantification_method = $plan.mrm_quantification_method; quant_sample_assignments = $references; transition_tolerance_ppm = 30.0 }; position = @{ x = 1500; y = 350 } },
-        @{ id = 7; operation = 'mass_spec.chromatograms.mrm_quantification'; inputs = @{}; parameters = @{ quant_sample_assignments = $samples }; position = @{ x = 2000; y = 350 } }
+        @{ id = 6; operation = 'mass_spec.chromatograms.mrm_calibration'; inputs = @{}; parameters = @{ mrm_quantification_method = $plan.mrm_quantification_method; mrm_calibration_analyses_assignments = $references; transition_tolerance_ppm = 30.0 }; position = @{ x = 1500; y = 350 } },
+        @{ id = 7; operation = 'mass_spec.chromatograms.mrm_quantification'; inputs = @{}; parameters = @{ mrm_quantification_analyses_assignments = $samples }; position = @{ x = 2000; y = 350 } }
     )
     $workflow.connections += @(
         @{ source_operation = 3; source_port = 'chromatogram_peaks_result'; target_operation = 6; target_port = 'chromatogram_peaks_result' },
         @{ source_operation = 3; source_port = 'chromatogram_peaks_result'; target_operation = 7; target_port = 'chromatogram_peaks_result' },
         @{ source_operation = 6; source_port = 'mrm_quantification_method_result'; target_operation = 7; target_port = 'mrm_quantification_method_result' },
-        @{ source_operation = 6; source_port = 'calibration_result'; target_operation = 7; target_port = 'calibration_result' },
-        @{ source_operation = 6; source_port = 'calibration_models_result'; target_operation = 7; target_port = 'calibration_models_result' }
+        @{ source_operation = 6; source_port = 'mrm_calibration_observations_result'; target_operation = 7; target_port = 'mrm_calibration_observations_result' },
+        @{ source_operation = 6; source_port = 'mrm_calibration_models_result'; target_operation = 7; target_port = 'mrm_calibration_models_result' }
     )
     foreach ($branch in @(
         @{ filter = 8; calibration = 10; quantification = $null; assignments = $references; calibration_input = 6; y = 800 },
@@ -57,24 +59,24 @@ function New-Workflow {
         }
         $workflow.connections += @{ source_operation = 3; source_port = 'chromatogram_peaks_result'; target_operation = $branch.filter; target_port = 'table' }
         if ($null -ne $branch.calibration) {
-            $workflow.operations += @{ id = $branch.calibration; operation = 'mass_spec.chromatograms.mrm_calibration'; inputs = @{}; parameters = @{ mrm_quantification_method = $plan.mrm_quantification_method; quant_sample_assignments = $references; transition_tolerance_ppm = 30.0 }; position = @{ x = 2000; y = $branch.y } }
+            $workflow.operations += @{ id = $branch.calibration; operation = 'mass_spec.chromatograms.mrm_calibration'; inputs = @{}; parameters = @{ mrm_quantification_method = $plan.mrm_quantification_method; mrm_calibration_analyses_assignments = $references; transition_tolerance_ppm = 30.0 }; position = @{ x = 2000; y = $branch.y } }
             $workflow.connections += @(
                 @{ source_operation = $branch.filter; source_port = 'table'; target_operation = $branch.calibration; target_port = 'chromatogram_peaks_result' }
             )
         }
         if ($null -ne $branch.quantification) {
-            $workflow.operations += @{ id = $branch.quantification; operation = 'mass_spec.chromatograms.mrm_quantification'; inputs = @{}; parameters = @{ quant_sample_assignments = $samples }; position = @{ x = 2500; y = $branch.y } }
+            $workflow.operations += @{ id = $branch.quantification; operation = 'mass_spec.chromatograms.mrm_quantification'; inputs = @{}; parameters = @{ mrm_quantification_analyses_assignments = $samples }; position = @{ x = 2500; y = $branch.y } }
             $workflow.connections += @(
                 @{ source_operation = $branch.filter; source_port = 'table'; target_operation = $branch.quantification; target_port = 'chromatogram_peaks_result' },
-                @{ source_operation = $branch.calibration_input; source_port = 'calibration_result'; target_operation = $branch.quantification; target_port = 'calibration_result' },
-                @{ source_operation = $branch.calibration_input; source_port = 'calibration_models_result'; target_operation = $branch.quantification; target_port = 'calibration_models_result' },
+                @{ source_operation = $branch.calibration_input; source_port = 'mrm_calibration_observations_result'; target_operation = $branch.quantification; target_port = 'mrm_calibration_observations_result' },
+                @{ source_operation = $branch.calibration_input; source_port = 'mrm_calibration_models_result'; target_operation = $branch.quantification; target_port = 'mrm_calibration_models_result' },
                 @{ source_operation = $branch.calibration_input; source_port = 'mrm_quantification_method_result'; target_operation = $branch.quantification; target_port = 'mrm_quantification_method_result' }
             )
         }
     }
     $workflow.operations += @{ id = 14; operation = 'mass_spec.chromatograms.save_mrm_calibration'; inputs = @{};
         parameters = @{ calibration_directory = $bundle }; position = @{ x = 2000; y = 1650 } }
-    foreach ($port in @('calibration_result', 'calibration_models_result', 'mrm_quantification_method_result')) {
+    foreach ($port in @('mrm_calibration_observations_result', 'mrm_calibration_models_result', 'mrm_quantification_method_result')) {
         $producer = 6
         $workflow.connections += @{ source_operation = $producer; source_port = $port; target_operation = 14; target_port = $port }
     }
@@ -224,10 +226,10 @@ try {
         $manifest.files.PSObject.Properties.Name.Count -ne 3) {
         throw "Expected a versioned integrity manifest for $bundle"
     }
-    $baseline = @(Get-ResultRows $project 4 'quantification_result' $columns |
+    $baseline = @(Get-ResultRows $project 4 'mrm_quantification_result' $columns |
         Where-Object { $_.sample_type -in @('unknown','blank') } | Sort-Object analysis,target_id)
-    $directRows = @(Get-ResultRows $project 7 'quantification_result' $columns | Sort-Object analysis,target_id)
-    $regexRows = @(Get-ResultRows $project 13 'quantification_result' $columns | Sort-Object analysis,target_id)
+    $directRows = @(Get-ResultRows $project 7 'mrm_quantification_result' $columns | Sort-Object analysis,target_id)
+    $regexRows = @(Get-ResultRows $project 13 'mrm_quantification_result' $columns | Sort-Object analysis,target_id)
     if (!$directRows.Count -or $directRows.Count -ne $regexRows.Count -or $directRows.Count -ne $baseline.Count) {
         throw "Unexpected result counts: baseline=$($baseline.Count), direct=$($directRows.Count), regex=$($regexRows.Count)"
     }
@@ -249,21 +251,21 @@ try {
     if ($missingAfterReopen.Count) {
         throw "Project reopen lost published result IDs: $($missingAfterReopen -join ', ')"
     }
-    foreach ($port in @('quantification_result','calibration_result','calibration_models_result','mrm_quantification_method_result')) {
+    foreach ($port in @('mrm_quantification_result','mrm_calibration_observations_result','mrm_calibration_models_result','mrm_quantification_method_result')) {
         $published = @($reopenedInventory | Where-Object {
             [string]$_.producer_instance -in @('4','5','6','7','10','13','14') -and
             [string]$_.contract_id -eq $port -and [string]$_.status -eq 'published'
         })
         if ($published.Count -eq 0) { throw "Project reopen lost the published $port results." }
     }
-    $reopenedDirect = @(Get-ResultRows $project 7 'quantification_result' $columns | Sort-Object analysis,target_id)
+    $reopenedDirect = @(Get-ResultRows $project 7 'mrm_quantification_result' $columns | Sort-Object analysis,target_id)
     $reopenedJson = @($reopenedDirect | ForEach-Object { $_ | Select-Object $columns | ConvertTo-Json -Compress })
     if ($reopenedDirect.Count -ne $directRows.Count -or @(Compare-Object $directJson $reopenedJson).Count) {
         throw 'Direct quantification rows changed after closing and reopening the project handle.'
     }
     Write-Host "Project close and reattach preserved $($reopenedDirect.Count) direct quantification rows and calibration results."
-    $calibration = @(Get-ResultRows $project 6 'calibration_models_result' @('target_id','model','fit_status','calibration_id'))
-    $regexCalibration = @(Get-ResultRows $project 10 'calibration_models_result' @('target_id','model','fit_status','calibration_id'))
+    $calibration = @(Get-ResultRows $project 6 'mrm_calibration_models_result' @('target_id','model','fit_status','calibration_id'))
+    $regexCalibration = @(Get-ResultRows $project 10 'mrm_calibration_models_result' @('target_id','model','fit_status','calibration_id'))
     $expectedModels = @{ diclofenac = 'wagner'; sulfamethoxazol = 'linear' }
     foreach ($models in @($calibration,$regexCalibration)) {
         $distinctModels = @($models | Group-Object target_id | ForEach-Object { $_.Group[0] })
@@ -282,14 +284,14 @@ try {
     $workflow.operations = @($workflow.operations | Where-Object id -in @(1, 2, 3))
     $workflow.connections = @($workflow.connections | Where-Object { $_.source_operation -le 3 -and $_.target_operation -le 3 })
     $sourceWorkflow = New-Workflow
-    $assignments = @($sourceWorkflow.operations | Where-Object id -eq 7 | ForEach-Object { $_.parameters.quant_sample_assignments })
+    $assignments = @($sourceWorkflow.operations | Where-Object id -eq 7 | ForEach-Object { $_.parameters.mrm_quantification_analyses_assignments })
     $workflow.operations += @(
         @{ id = 15; operation = 'mass_spec.chromatograms.load_mrm_calibration'; inputs = @{};
            parameters = @{ calibration_directory = $bundle }; position = @{ x = 1700; y = 450 } },
         @{ id = 16; operation = 'mass_spec.chromatograms.mrm_quantification'; inputs = @{};
-           parameters = @{ quant_sample_assignments = $assignments }; position = @{ x = 2050; y = 450 } }
+           parameters = @{ mrm_quantification_analyses_assignments = $assignments }; position = @{ x = 2050; y = 450 } }
     )
-    foreach ($port in @('calibration_result', 'calibration_models_result', 'mrm_quantification_method_result')) {
+    foreach ($port in @('mrm_calibration_observations_result', 'mrm_calibration_models_result', 'mrm_quantification_method_result')) {
         $workflow.connections += @{ source_operation = 15; source_port = $port; target_operation = 16; target_port = $port }
     }
     $workflow.connections += @{
@@ -304,7 +306,7 @@ try {
     if ($loadedState.state -ne 'completed') {
         throw "Disk calibration use failed: $($loadedState | ConvertTo-Json -Depth 24 -Compress)"
     }
-    $loadedRows = @(Get-ResultRows $fresh 16 'quantification_result' $columns | Sort-Object analysis,target_id)
+    $loadedRows = @(Get-ResultRows $fresh 16 'mrm_quantification_result' $columns | Sort-Object analysis,target_id)
     $loadedJson = @($loadedRows | ForEach-Object { $_ | Select-Object $columns | ConvertTo-Json -Compress })
     if ($loadedRows.Count -ne $directRows.Count -or @(Compare-Object $directJson $loadedJson).Count) {
         throw 'Disk calibration results differ from the directly connected results.'
@@ -325,11 +327,11 @@ try {
         [IO.File]::WriteAllText($manifestPath, $originalManifest)
     }
 
-    $differentMethod = $sourceWorkflow.operations | Where-Object operation -eq 'mass_spec.chromatograms.mrm_calibration_and_quantification' | ForEach-Object { $_.parameters.mrm_quantification_method }
+    $differentMethod = $sourceWorkflow.operations | Where-Object operation -eq 'mass_spec.chromatograms.mrm_calibration' | ForEach-Object { $_.parameters.mrm_quantification_method }
     $differentMethod | Where-Object role -eq 'analyte' | ForEach-Object { $_.response_metric = 'height' }
-    $mismatchReferences = @($sourceWorkflow.operations | Where-Object id -eq 6 | ForEach-Object { $_.parameters.quant_sample_assignments })
+    $mismatchReferences = @($sourceWorkflow.operations | Where-Object id -eq 6 | ForEach-Object { $_.parameters.mrm_calibration_analyses_assignments })
     $workflow.operations += @{ id = 17; operation = 'mass_spec.chromatograms.mrm_calibration';
-        inputs = @{}; parameters = @{ mrm_quantification_method = $differentMethod; quant_sample_assignments = $mismatchReferences; transition_tolerance_ppm = 30.0 } }
+        inputs = @{}; parameters = @{ mrm_quantification_method = $differentMethod; mrm_calibration_analyses_assignments = $mismatchReferences; transition_tolerance_ppm = 30.0 } }
     $workflow.connections = @($workflow.connections | Where-Object { $_.target_operation -ne 16 -or $_.target_port -ne 'mrm_quantification_method_result' })
     $workflow.connections += @(
         @{ source_operation = 3; source_port = 'chromatogram_peaks_result'; target_operation = 17; target_port = 'chromatogram_peaks_result' },

@@ -338,6 +338,10 @@ try {
         $assignments = Get-QuantificationAssignments -AnalysisNames $analysisNames `
             -AnalyteId 'fixture_analyte' -InternalStandardId 'fixture_internal_standard'
 
+        $calibrationAssignments = @($assignments | Where-Object sample_type -eq 'calibrator')
+        $quantificationAssignments = @($assignments | Where-Object sample_type -ne 'calibrator')
+        foreach ($row in $calibrationAssignments) { [void]$row.Remove('sample_type'); [void]$row.Remove('exclude'); $row.concentration_unit = 'µg/L' }
+        foreach ($row in $quantificationAssignments) { [void]$row.Remove('exclude'); $row.concentration_unit = 'µg/L' }
         $workflow = @{
             metadata = @{
                 name = 'Test quantification sciex fixtures'
@@ -351,14 +355,18 @@ try {
                 @{ id = 1; operation = 'mass_spec.base.read_mass_spec_files'; parameters = @{ source_paths = @($sourcePath) }; inputs = @{}; position = @{} },
                 @{ id = 2; operation = 'mass_spec.chromatograms.load_chromatograms'; parameters = @{ analysis_names = @(); chromatogram_id_regex = $chromatogramPatterns; invert = $false; ignore_case = $false }; inputs = @{}; position = @{} },
                 @{ id = 3; operation = 'mass_spec.chromatograms.find_chromatogram_peaks'; parameters = @{ analysis_names = @(); indices = @(); min_snr = 0.0; min_peak_height = 0.0; peak_trace_padding_seconds = 5.0 }; inputs = @{}; position = @{} },
-                @{ id = 5; operation = 'mass_spec.chromatograms.mrm_calibration_and_quantification'; parameters = @{ mrm_quantification_method = $method; quant_sample_assignments = $assignments; minimum_calibration_points = 3; require_qualifier = $false; qc_max_relative_error = 20.0 }; inputs = @{}; position = @{} }
+                @{ id = 5; operation = 'mass_spec.chromatograms.mrm_calibration'; parameters = @{ mrm_quantification_method = $method; mrm_calibration_analyses_assignments = $calibrationAssignments; minimum_calibration_points = 3; require_qualifier = $false }; inputs = @{}; position = @{} },
+                @{ id = 6; operation = 'mass_spec.chromatograms.mrm_quantification'; parameters = @{ mrm_quantification_analyses_assignments = $quantificationAssignments; require_qualifier = $false; qc_max_relative_error = 20.0 }; inputs = @{}; position = @{} }
             )
             connections = @(
                 @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 2; target_port = 'analyses_result' },
                 @{ source_operation = 1; source_port = 'chromatograms_headers_result'; target_operation = 2; target_port = 'chromatograms_headers_result' },
                 @{ source_operation = 2; source_port = 'chromatograms_result'; target_operation = 3; target_port = 'chromatograms_result' },
                 @{ source_operation = 3; source_port = 'chromatogram_peaks_result'; target_operation = 5; target_port = 'chromatogram_peaks_result' },
-                @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 5; target_port = 'analyses_result' }
+                @{ source_operation = 3; source_port = 'chromatogram_peaks_result'; target_operation = 6; target_port = 'chromatogram_peaks_result' },
+                @{ source_operation = 5; source_port = 'mrm_quantification_method_result'; target_operation = 6; target_port = 'mrm_quantification_method_result' },
+                @{ source_operation = 5; source_port = 'mrm_calibration_observations_result'; target_operation = 6; target_port = 'mrm_calibration_observations_result' },
+                @{ source_operation = 5; source_port = 'mrm_calibration_models_result'; target_operation = 6; target_port = 'mrm_calibration_models_result' }
             )
         }
         $workflowRevision = (Invoke-McpTool $process $script:requestId 'get_workflow' @{ project_path = $database }).metadata.definition_revision
@@ -374,13 +382,13 @@ try {
         Wait-Workflow $process $database $workflow
 
         $methodRows = Invoke-ResultRows $process $database 5 @('target_id', 'role', 'internal_standard_id', 'quantifier_precursor_mz', 'quantifier_product_mz') 'mrm_quantification_method_result'
-        $assignmentRows = Invoke-ResultRows $process $database 5 @('analysis', 'target_id', 'sample_type') 'quantification_result'
+        $assignmentRows = Invoke-ResultRows $process $database 5 @('analysis', 'target_id', 'sample_type') 'mrm_quantification_result'
         $responseRows = Invoke-ResultRows $process $database 5 @(
             'analysis', 'target_id', 'response', 'response_ratio', 'status', 'qualifier_status',
             'quantifier_chromatogram_id', 'qualifier_chromatogram_id', 'qualifier_chromatogram_index',
             'qualifier_peak_id', 'qualifier_peak_rt', 'qualifier_peak_area', 'qualifier_peak_height',
             'qualifier_rt_error', 'qualifier_candidate_count'
-        ) 'quantification_result'
+        ) 'mrm_quantification_result'
         if ($methodRows.Count -ne 2) { throw "Expected two horizontal method rows for $sourcePath, found $($methodRows.Count)" }
         if ($assignmentRows.Count -ne ($analysisNames.Count * 2)) {
             throw "Expected $($analysisNames.Count * 2) assignment rows for $sourcePath, found $($assignmentRows.Count)"

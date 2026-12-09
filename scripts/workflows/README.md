@@ -18,6 +18,11 @@ the direct-response variant. Both MRM workflows resolve `example-data:` assets
 from the shared `streamfind.data` checkout and fail if a referenced file is
 missing. Data defaults to `<user>/.streamfind/streamfind.data/data`; use
 `STREAMFIND_EXAMPLE_DATA_ROOT` or `STREAMFIND_HOME` to select another location.
+The default internal-standard workflow template is
+`cpp/plugins/mass_spec/resources/workflows/mrm-calibration.json`; its method,
+analysis assignments, peak-search settings, and canvas positions are kept in
+sync with the multi-compound development project. `sfdev workflows
+quantification` builds from this same template.
 The OPC UA pH meter workflow uses `opc.tcp://localhost:4841`, reads pH
 (`ns=7;i=6113`) and temperature (`ns=7;i=6118`), and captures a short time
 series. Creating the project does not start the OPC UA server.

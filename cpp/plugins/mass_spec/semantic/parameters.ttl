@@ -267,7 +267,7 @@ sfms:mrm_quantification_method_parameter
     skos:inScheme sfcore:scheme ;
     sf:parameter_name "mrm_quantification_method" ;
     skos:prefLabel "MRM quantification method" ;
-    skos:definition "Editable horizontal MRM quantification method rows with one row per analyte or internal standard. Configure this table directly on MRM calibration or the combined MRM calibration-and-quantification operation. MRM calibration validates and publishes the normalized method table for connection to MRM quantification and save MRM calibration; load MRM calibration also publishes the stored method table. Each analyte row can select regression_model linear, linear_through_zero, mean_response_factor, quadratic, power, wagner, or hill; choose weighting none, 1/x, 1/x2, 1/y, 1/y2, ln x, or ln y; set intercept_mode to free or forced_zero where applicable; and optionally assign a directly linked internal_standard_id. Transition selection uses precursor_mz and product_mz with optional polarity and m/z tolerance. With internal-standard normalization, calibration uses x = analyte nominal concentration / (dilution factor × assigned internal-standard nominal concentration) and y = analyte response / internal-standard response. Without an internal standard, x = nominal concentration / dilution factor and y is the analyte response. Internal-standard rows have no regression model or weighting. Sample assignments are configured separately on calibration and quantification operations. If rt is omitted or null, response extraction selects the strongest matching peak by response_metric (area by default, or height)." ;
+    skos:definition "One method row per analyte or internal-standard target. MRM calibration validates and publishes this table for MRM quantification and calibration-bundle operations. Each analyte requires a quantifier precursor/product m/z transition and regression model; an optional qualifier transition, retention-time window, polarity, and target-specific m/z tolerance can further constrain peak selection. An analyte can reference one method row with role internal_standard. Calibration and quantification use separate analysis-assignment tables and the same concentration unit. When rt is omitted, the strongest matching peak by response_metric (area by default, or height) is selected." ;
     sf:guidance "Regression equations: linear y=m*x+b; linear_through_zero y=m*x; mean_response_factor y=m*x where m is the weighted mean of y/x and zero-concentration points are ignored; quadratic y=a2*x^2+a1*x+a0; power y=a*x^p (positive x and y required); wagner ln(y)=a2*ln(x)^2+a1*ln(x)+a0 (positive x and y required); hill y=(a+b*x^n)/(c+x^n), an iterative saturating model. Weight options are point weights: none=1; 1/x=1/max(|x|,1e-5); 1/x2=1/max(x^2,1e-10); 1/y=1/max(|y|,1e-8); 1/y2=1/max(y^2,1e-16); ln x=max(|ln(x)|,|ln(1e-5)|), rejecting negative x; ln y=max(|ln(y)|,|ln(1e-8)|), rejecting negative y. Example: {\"target_id\":\"ciprofloxacin\",\"role\":\"analyte\",\"internal_standard_id\":\"ciprofloxacin_d8\",\"normalization\":\"internal_standard\",\"regression_model\":\"hill\",\"weighting\":\"1/x2\",\"intercept_mode\":\"free\"}. Select models using fit diagnostics, residuals, monotonicity, calibration range, and back-calculated accuracy; R squared alone is insufficient." ;
     sf:type sf:table ;
     sf:data_contract sfms:mrm_quantification_method_result ;
@@ -289,18 +289,20 @@ sfms:mrm_transition_tolerance_parameter
     sf:example "20.0" ;
     sf:constraints "{\"exclusiveMinimum\":0}" .
 
-sfms:mrm_require_calibration_qc_parameter
+sfms:mrm_calibration_analyses_assignments_parameter
     a sf:parameter ;
-    sf:asset_id "mass_spec.mrm_require_calibration_qc_parameter" ;
+    sf:asset_id "mass_spec.mrm_calibration_analyses_assignments_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Require calibration QC" ;
-    skos:definition "Require a passing calibration QC for each fitted target before the model can be applied." ;
-    sf:parameter_name "require_calibration_qc" ;
-    sf:type sf:boolean ;
-    sf:required false ;
-    sf:default "false" ;
-    sf:example "true" .
+    skos:prefLabel "MRM calibration analysis assignments" ;
+    sf:parameter_name "mrm_calibration_analyses_assignments" ;
+    skos:definition "Assign at least one calibrator row per analysis and target in the chromatogram peaks table. Provide a positive integer calibration_level, non-negative nominal_concentration, positive dilution_factor, and non-empty concentration_unit. Every row must use the same unit, and target_id must exist in the MRM method. Use the same analysis and calibration level for an internal-standard target required by the analyte method. Delete a row to omit that calibrator. Unmatched analyses or transitions are reported in the calibration observations." ;
+    sf:type sf:table ;
+    sf:data_contract sfms:mrm_calibration_assignments_result ;
+    sf:required true ;
+    sf:default "[]" ;
+    sf:constraints "{\"minItems\":1}" ;
+    sf:example "[{\"analysis\":\"cal_5ugL\",\"target_id\":\"caffeine\",\"calibration_level\":5,\"nominal_concentration\":5.0,\"dilution_factor\":1.0,\"concentration_unit\":\"µg/L\"},{\"analysis\":\"cal_5ugL\",\"target_id\":\"caffeine_d9\",\"calibration_level\":5,\"nominal_concentration\":10.0,\"dilution_factor\":1.0,\"concentration_unit\":\"µg/L\"}]" .
 
 sfms:mrm_quantification_analyses_assignments_parameter
     a sf:parameter ;
@@ -308,13 +310,14 @@ sfms:mrm_quantification_analyses_assignments_parameter
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "MRM quantification analysis assignments" ;
-    sf:parameter_name "quant_sample_assignments" ;
-    skos:definition "Editable MRM sample assignments keyed by analysis names in the chromatogram peaks table. Set sample_type to blank, zero, calibrator, qc, or unknown; provide nominal_concentration for calibrators and QCs; and use a positive dilution_factor to restore the original sample concentration. When an analyte uses an internal standard, assign that internal-standard target in the same analysis with its positive nominal concentration. Set exclude=true to omit a calibrator observation from model fitting. MRM operations resolve analysis names and transition matches from chromatogram peaks; an assigned name absent from those peaks is reported as not found, and calibration still requires enough matched calibrators to fit a model." ;
+    sf:parameter_name "mrm_quantification_analyses_assignments" ;
+    skos:definition "Assign at least one row per analysis and target to quantify. sample_type must be blank, zero, qc, or unknown; QC rows require a positive nominal_concentration. Provide a positive dilution_factor and non-empty concentration_unit on every row. All units must match the connected MRM calibration, and target_id must exist in its method. For an analyte using internal-standard normalization, assign its internal-standard target in the same analysis. Remove a row to omit it. Unmatched analyses or transitions are reported in the MRM quantification results." ;
     sf:type sf:table ;
-    sf:data_contract sfms:quantification_analyses_result ;
+    sf:data_contract sfms:mrm_quantification_assignments_result ;
     sf:required true ;
     sf:default "[]" ;
-    sf:example "[{\"analysis\":\"cal_5ugL\",\"target_id\":\"caffeine\",\"sample_type\":\"calibrator\",\"calibration_level\":5,\"nominal_concentration\":5.0,\"dilution_factor\":1.0},{\"analysis\":\"cal_5ugL\",\"target_id\":\"caffeine_d9\",\"sample_type\":\"calibrator\",\"nominal_concentration\":10.0,\"dilution_factor\":1.0}]" .
+    sf:constraints "{\"minItems\":1}" ;
+    sf:example "[{\"analysis\":\"sample_01\",\"target_id\":\"caffeine\",\"sample_type\":\"unknown\",\"dilution_factor\":1.0,\"concentration_unit\":\"µg/L\"},{\"analysis\":\"qc_5ugL\",\"target_id\":\"caffeine\",\"sample_type\":\"qc\",\"nominal_concentration\":5.0,\"dilution_factor\":1.0,\"concentration_unit\":\"µg/L\"}]" .
 
 sfms:mrm_calibration_directory_parameter
     a sf:parameter ;
@@ -342,7 +345,8 @@ sfms:minimum_calibration_points_parameter
     sf:required false ;
     sf:default_required true ;
     sf:default 3 ;
-    sf:example 3 .
+    sf:example 3 ;
+    sf:constraints "{\"minimum\":2}" .
 
 sfms:require_qualifier_parameter
     a sf:parameter ;
@@ -365,40 +369,13 @@ sfms:qc_max_relative_error_parameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "QC maximum relative error percent" ;
     sf:parameter_name "qc_max_relative_error" ;
-    skos:definition "Maximum absolute deviation from 100 percent allowed for QC accuracy." ;
+    skos:definition "Maximum absolute deviation from 100 percent allowed for QC accuracy. Set to zero to require exactly 100 percent accuracy." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;
     sf:default 20.0 ;
-    sf:example 20.0 .
-
-sfms:blank_max_response_parameter
-    a sf:parameter ;
-    sf:asset_id "mass_spec.blank_max_response_parameter" ;
-    sf:from_plugin sfms:mass_spec ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Blank maximum normalized response" ;
-    sf:parameter_name "blank_max_response" ;
-    skos:definition "Optional maximum response or internal-standard response ratio accepted for blank samples. When omitted, blank status remains not_evaluated." ;
-    sf:type sf:real ;
-    sf:required false ;
-    sf:default_required true ;
-    sf:default -1.0 ;
-    sf:example -1.0 .
-
-sfms:carryover_max_response_parameter
-    a sf:parameter ;
-    sf:asset_id "mass_spec.carryover_max_response_parameter" ;
-    sf:from_plugin sfms:mass_spec ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Carryover maximum normalized response" ;
-    sf:parameter_name "carryover_max_response" ;
-    skos:definition "Optional maximum response or internal-standard response ratio accepted for a blank after a preceding matched sample. When omitted, carryover status remains not_evaluated." ;
-    sf:type sf:real ;
-    sf:required false ;
-    sf:default_required true ;
-    sf:default -1.0 ;
-    sf:example -1.0 .
+    sf:example 20.0 ;
+    sf:constraints "{\"minimum\":0}" .
 
 sfms:targets_csv_path_parameter
     a sf:parameter ;
@@ -610,31 +587,32 @@ sfms:chromatogram_id_regex_parameter
     sf:items sfcore:string_item_parameter ;
     sf:example "[\"^TIC.*\"]" .
 
+sfms:analysis_name_regex_parameter
+    a sf:parameter ;
+    sf:asset_id "mass_spec.analysis_name_regex_parameter" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Analysis name regular expressions" ;
+    sf:parameter_name "analysis_name_regex" ;
+    skos:definition "Optional analysis selectors. Plain values, including names with periods, select exact analysis names. Values containing regular-expression syntax such as anchors, quantifiers, groups, character classes, or escapes select names using ECMAScript regex search. Use ^sample1$ for an anchored exact match or ^QC_.*$ for a prefix pattern. An empty array selects all analyses." ;
+    sf:type sf:array ;
+    sf:required false ;
+    sf:default "[]" ;
+    sf:items sfcore:string_item_parameter ;
+    sf:example "[\"sample1\",\"^QC_.*$\"]" .
+
 sfms:ignore_case_parameter
     a sf:parameter ;
     sf:asset_id "mass_spec.ignore_case_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Ignore chromatogram ID case" ;
+    skos:prefLabel "Ignore selector case" ;
     sf:parameter_name "ignore_case" ;
-    skos:definition "Whether chromatogram ID matching ignores case." ;
+    skos:definition "Whether analysis-name and chromatogram ID regular-expression selectors ignore case." ;
     sf:type sf:boolean ;
     sf:required false ;
-    sf:default false ;
+    sf:default true ;
     sf:example true .
-
-sfms:invert_parameter
-    a sf:parameter ;
-    sf:asset_id "mass_spec.invert_parameter" ;
-    sf:from_plugin sfms:mass_spec ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Invert chromatogram ID selection" ;
-    sf:parameter_name "invert" ;
-    skos:definition "Keep chromatograms that do not match the supplied regular expressions." ;
-    sf:type sf:boolean ;
-    sf:required false ;
-    sf:default false ;
-    sf:example false .
 
 sfms:filtered_parameter
     a sf:parameter ;

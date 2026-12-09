@@ -67,7 +67,6 @@ const sdk::CapabilityRegistry &capabilities() {
         {"mass_spec.chromatograms.find_chromatogram_peaks", sdk::CapabilityKind::Operation, &chromatograms::find_chromatogram_peaks},
         {"mass_spec.chromatograms.correct_chromatogram_baseline", sdk::CapabilityKind::Operation, &chromatograms::correct_chromatogram_baseline},
         {"mass_spec.chromatograms.smooth_chromatograms", sdk::CapabilityKind::Operation, &chromatograms::smooth_chromatograms},
-        {"mass_spec.chromatograms.mrm_calibration_and_quantification", sdk::CapabilityKind::Operation, &quantification::quantify},
         {"mass_spec.chromatograms.mrm_calibration", sdk::CapabilityKind::Operation, &quantification::mrm_calibration},
         {"mass_spec.chromatograms.mrm_quantification", sdk::CapabilityKind::Operation, &quantification::mrm_quantification},
         {"mass_spec.chromatograms.save_mrm_calibration", sdk::CapabilityKind::Operation, &quantification::save_mrm_calibration},

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "viewer",
-  "id": "native.viewer.mass_spec.calibration_models_result.mrm_calibration",
+  "id": "native.viewer.mass_spec.mrm_calibration_models_result.mrm_calibration",
   "name": "MRM calibration models viewer",
   "version": "1.0.0",
   "apiVersion": "1.0",
@@ -9,6 +9,6 @@
   "source": "src/plugins/mass-spec/viewers/calibrationModelsTableResults/index.ts",
   "plugins": ["mass_spec"],
   "artifactContracts": [
-    "https://streamfind.dev/catalogue/plugins/mass_spec#calibration_models_result"
+    "https://streamfind.dev/catalogue/plugins/mass_spec#mrm_calibration_models_result"
   ]
 }

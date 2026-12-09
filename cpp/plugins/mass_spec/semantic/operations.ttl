@@ -401,83 +401,51 @@ sfms:get_chromatogram_peaks
         sfms:chromatogram_peaks_result ;
     sf:has_output_port sfms:chromatogram_peaks_result .
 
-sfms:mrm_calibration_and_quantification
-    a sf:operation ;
-    sf:asset_id "mass_spec.chromatograms.mrm_calibration_and_quantification" ;
-    sf:operation_version "3" ;
-    sf:from_plugin sfms:mass_spec ;
-    sf:from_module sfms:chromatograms ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM calibration and quantification" ;
-    skos:definition "Configure the MRM method and sample assignments as operation parameters, then use chromatogram peaks as the source of analysis names and quantifier/qualifier transition matches. Calculate analyte-to-internal-standard response ratios, fit calibration models, and quantify calibrators, QCs, and unknowns in one operation. Assigned analyses or transitions absent from the peak table receive not-found statuses. For internal-standard normalization, regress response ratio against nominal analyte concentration divided by dilution and assigned internal-standard concentration, then restore those concentration scales when back-calculating. Review fit status, monotonicity, residuals, calibration range, and QC diagnostics before interpreting results." ;
-    sf:has_parameter
-        sfcore:debug_analysis_parameter,
-        sfms:mrm_quantification_method_parameter,
-        sfms:mrm_transition_tolerance_parameter,
-        sfms:mrm_quantification_analyses_assignments_parameter,
-        sfms:minimum_calibration_points_parameter,
-        sfms:require_qualifier_parameter,
-        sfms:qc_max_relative_error_parameter,
-        sfms:blank_max_response_parameter,
-        sfms:carryover_max_response_parameter ;
-    sf:has_input_port sfms:chromatogram_peaks_result ;
-    sf:has_output_port
-        sfms:mrm_quantification_method_result,
-        sfms:quantification_result,
-        sfms:quantification_calibration_models_result ;
-    sf:optional_output_port sfms:quantification_debug_result .
-
 sfms:mrm_calibration
     a sf:operation ;
     sf:asset_id "mass_spec.chromatograms.mrm_calibration" ;
-    sf:operation_version "4" ;
+    sf:operation_version "7" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "MRM calibration" ;
-    skos:definition "Configure the MRM quantification method directly on this operation, then resolve assigned analysis names and transition matches from the chromatogram peaks table. Fit matched calibrants, evaluate reference samples, and publish the normalized method table, calibration observations, and per-target models. Assigned analyses or transitions absent from the peak table receive not-found statuses; enough matched calibration points are still required to fit a model. Connect the method-table output to MRM quantification or save MRM calibration." ;
+    skos:definition "Fit analyte calibration models from assigned calibrator analyses and configured tandem mass-spectrometry MRM precursor-to-product transitions. This operation publishes calibrator observations, back-calculation diagnostics, the effective MRM method, and one model per analyte target. QC and other sample types belong to MRM quantification. Assigned analyses or transitions without matching chromatogram peaks receive not-found statuses. Connect the method and calibration outputs to MRM quantification or save the calibration bundle." ;
     sf:has_parameter
         sfms:mrm_quantification_method_parameter,
-        sfms:mrm_quantification_analyses_assignments_parameter,
+        sfms:mrm_calibration_analyses_assignments_parameter,
         sfms:mrm_transition_tolerance_parameter,
         sfms:minimum_calibration_points_parameter,
-        sfms:mrm_require_calibration_qc_parameter,
-        sfms:require_qualifier_parameter,
-        sfms:qc_max_relative_error_parameter,
-        sfms:blank_max_response_parameter,
-        sfms:carryover_max_response_parameter ;
+        sfms:require_qualifier_parameter ;
     sf:has_input_port sfms:chromatogram_peaks_result ;
     sf:has_output_port
         sfms:mrm_quantification_method_result,
-        sfms:calibration_result,
-        sfms:calibration_models_result .
+        sfms:mrm_calibration_observations_result,
+        sfms:mrm_calibration_models_result .
 
 sfms:mrm_quantification
     a sf:operation ;
     sf:asset_id "mass_spec.chromatograms.mrm_quantification" ;
-    sf:operation_version "3" ;
+    sf:operation_version "6" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "MRM quantification" ;
-    skos:definition "Use the fitted calibration signature to verify that the connected MRM quantification method is the method used to fit the models, then check its configured transitions against chromatogram peaks for each assigned analysis. Select responses for assigned unknowns, blanks, and sample QCs; report assigned analyses or transitions absent from the peak table as not found. Quantify using the validated method, fitted models, and calibration observations." ;
+    skos:definition "Apply fitted MRM calibration models to assigned blank, zero, QC, and unknown analyses. The method signature must match the method used for calibration, and analyte responses are selected from the configured precursor-to-product transitions in chromatogram peaks. Results include calculated and dilution-corrected concentration in the calibration unit; QC rows also report accuracy and pass/fail status. This operation quantifies MRM data only; other detector signals use separate operations." ;
     sf:has_parameter
         sfms:mrm_quantification_analyses_assignments_parameter,
         sfms:require_qualifier_parameter,
-        sfms:qc_max_relative_error_parameter,
-        sfms:blank_max_response_parameter,
-        sfms:carryover_max_response_parameter ;
+        sfms:qc_max_relative_error_parameter ;
     sf:has_input_port
         sfms:mrm_quantification_method_result,
-        sfms:calibration_result,
-        sfms:calibration_models_result,
+        sfms:mrm_calibration_observations_result,
+        sfms:mrm_calibration_models_result,
         sfms:chromatogram_peaks_result ;
-    sf:has_output_port sfms:quantification_result .
+    sf:has_output_port sfms:mrm_quantification_result .
 
 sfms:save_mrm_calibration
     a sf:operation ;
     sf:asset_id "mass_spec.chromatograms.save_mrm_calibration" ;
-    sf:operation_version "2" ;
+    sf:operation_version "3" ;
     sf:cacheable false ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
@@ -487,13 +455,13 @@ sfms:save_mrm_calibration
     sf:has_parameter sfms:mrm_calibration_directory_parameter ;
     sf:has_input_port
         sfms:mrm_quantification_method_result,
-        sfms:calibration_result,
-        sfms:calibration_models_result .
+        sfms:mrm_calibration_observations_result,
+        sfms:mrm_calibration_models_result .
 
 sfms:load_mrm_calibration
     a sf:operation ;
     sf:asset_id "mass_spec.chromatograms.load_mrm_calibration" ;
-    sf:operation_version "2" ;
+    sf:operation_version "3" ;
     sf:cacheable false ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
@@ -503,8 +471,8 @@ sfms:load_mrm_calibration
     sf:has_parameter sfms:mrm_calibration_directory_parameter ;
     sf:has_output_port
         sfms:mrm_quantification_method_result,
-        sfms:calibration_result,
-        sfms:calibration_models_result .
+        sfms:mrm_calibration_observations_result,
+        sfms:mrm_calibration_models_result .
 
 sfms:get_features
     a sf:operation ;
@@ -583,16 +551,16 @@ sfms:load_chromatograms
     sf:asset_id "mass_spec.chromatograms.load_chromatograms" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
+    sf:operation_version "2" ;
     skos:prefLabel "Load chromatograms" ;
-    skos:definition "Read chromatogram signal arrays from the native reader and persist the selected points as a self-describing chromatograms_table artifact. Each point stores retention time, raw and processed intensity, and the selected channel metadata. Use chromatogram_id_regex to select specific channels, such as MRM or DAD wavelengths." ;
+    skos:definition "Read chromatogram signal arrays from the native reader and persist the selected points as a self-describing chromatograms_table artifact. Each point stores retention time, raw and processed intensity, and channel metadata. When chromatograms_headers_table is connected, its headers are used for matching and output metadata; otherwise headers are read from each source file. Select analyses and chromatograms with the regular-expression parameters." ;
+    sf:guidance "Provide analysis_name_regex as exact names or ECMAScript regular-expression patterns. Plain names match exactly; regex patterns use regex search. Connect the optional chromatograms headers table when its metadata should be reused instead of rereading headers from files. The operation still reads chromatogram signal arrays from each analysis source file. chromatogram_id_regex selects channels such as MRM transitions or DAD wavelengths. ignore_case applies to both selector types. Use regex constructs such as negative lookahead to exclude matching chromatogram IDs." ;
     sf:has_parameter
-        sfms:analysis_names_parameter,
+        sfms:analysis_name_regex_parameter,
         sfms:chromatogram_id_regex_parameter,
-        sfms:invert_parameter,
         sfms:ignore_case_parameter ;
-    sf:has_input_port
-        sfms:analyses_result,
-        sfms:chromatograms_headers_result ;
+    sf:has_input_port sfms:analyses_result ;
+    sf:optional_input_port sfms:chromatograms_headers_result ;
     sf:has_output_port sfms:chromatograms_result .
 
 
@@ -616,11 +584,13 @@ sfms:find_chromatogram_peaks
     sf:asset_id "mass_spec.chromatograms.find_chromatogram_peaks" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
+    sf:operation_version "2" ;
     skos:prefLabel "Find chromatogram peaks" ;
     skos:definition "Detect and integrate chromatographic peaks from the processed self-describing chromatogram signal (intensity column). Expects intensity to reflect any prior baseline correction and smoothing. The algorithm uses Savitzky-Golay smoothing and first-derivative zero-crossing detection to locate peak apices, then publishes self-describing peak rows with channel metadata and optional EIC arrays covering rt_start minus and rt_end plus peak_trace_padding_seconds. Detector-independent: works for MRM, DAD, UV, EIC, and TIC chromatograms." ;
     sf:has_parameter
-        sfms:analysis_names_parameter,
-        sfms:indices_parameter,
+        sfms:analysis_name_regex_parameter,
+        sfms:chromatogram_id_regex_parameter,
+        sfms:ignore_case_parameter,
         sfms:merge_parameter,
         sfms:merge_distance_parameter,
         sfms:min_peak_height_parameter,

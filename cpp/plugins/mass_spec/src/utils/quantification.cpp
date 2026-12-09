@@ -2,6 +2,7 @@
 
 #include <set>
 #include <sstream>
+#include <cmath>
 
 namespace streamfind::mass_spec::quantification::utils
 {
@@ -218,12 +219,14 @@ std::vector<ValidationError> validate_assignments(const nlohmann::json &assignme
             errors.push_back({path + ".sample_type", "has an unsupported value"});
         if ((sample_type == "calibrator" || sample_type == "qc") &&
             (!row.contains("nominal_concentration") || !row.at("nominal_concentration").is_number() ||
-             row.at("nominal_concentration").get<double>() < 0.0))
-            errors.push_back({path + ".nominal_concentration", "is required and must be non-negative for calibrators and QCs"});
+             !std::isfinite(row.at("nominal_concentration").get<double>()) ||
+             row.at("nominal_concentration").get<double>() < 0.0 ||
+             (sample_type == "qc" && row.at("nominal_concentration").get<double>() == 0.0)))
+            errors.push_back({path + ".nominal_concentration", sample_type == "qc"
+                ? "is required and must be greater than zero for QCs"
+                : "is required and must be non-negative for calibrators"});
         if (row.contains("dilution_factor") && (!row.at("dilution_factor").is_number() || row.at("dilution_factor").get<double>() <= 0.0))
             errors.push_back({path + ".dilution_factor", "must be greater than zero"});
-        if (row.contains("exclude") && !row.at("exclude").is_boolean())
-            errors.push_back({path + ".exclude", "must be boolean"});
         if (has_analysis && has_target)
         {
             const auto key = row.at("analysis").get<std::string>() + "\n" + target_id;

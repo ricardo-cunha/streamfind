@@ -317,6 +317,7 @@ namespace streamfind::mass_spec::base
         for (const auto &source_path_value : source_paths)
         {
             const std::filesystem::path path = source_path_value;
+            const std::string file_stem = path.stem().string();
             ::mass_spec::reader::MASS_SPEC_FILE file(path.string());
             const std::string replicate;
             const std::string blank;
@@ -325,9 +326,9 @@ namespace streamfind::mass_spec::base
             {
                 file.select_analysis(descriptor.analysis_index);
                 const auto summary = file.get_summary();
-                const std::string analysis = descriptor.name.empty()
-                    ? path.stem().string()
-                    : path.stem().string() + "_" + descriptor.name;
+                const std::string analysis = descriptor.name.empty() || descriptor.name == file_stem
+                    ? file_stem
+                    : file_stem + "_" + descriptor.name;
                 analysis_rows.push_back({analysis, std::to_string(descriptor.analysis_index),
                                          descriptor.source_analysis_number
                                              ? std::optional<std::string>(std::to_string(*descriptor.source_analysis_number))

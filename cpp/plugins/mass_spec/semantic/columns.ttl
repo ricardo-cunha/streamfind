@@ -12,7 +12,8 @@ sfms:analysis_name_column
     skos:definition "Analysis identifier." ;
     sf:column_name "analysis" ;
     sf:type sf:string ;
-    sf:storage_type "VARCHAR" .
+    sf:storage_type "VARCHAR" ;
+    sf:constraints "{\"minLength\":1}" .
 
 sfms:analysis_index_column
     a sf:column ;
@@ -1962,7 +1963,8 @@ sfms:quant_target_id_column
     sf:column_name "target_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
-    sf:required true .
+    sf:required true ;
+    sf:constraints "{\"minLength\":1}" .
 
 sfms:quant_role_column
     a sf:column ;
@@ -2034,7 +2036,9 @@ sfms:concentration_unit_column
     skos:definition "Unit used for nominal and calculated concentrations." ;
     sf:column_name "concentration_unit" ;
     sf:type sf:string ;
-    sf:storage_type "VARCHAR" .
+    sf:storage_type "VARCHAR" ;
+    sf:required true ;
+    sf:constraints "{\"minLength\":1}" .
 
 sfms:regression_model_column
     a sf:column ;
@@ -2654,7 +2658,7 @@ sfms:internal_standard_concentration_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Internal-standard nominal concentration" ;
-    skos:definition "Positive nominal concentration assigned to the directly linked internal standard in this analysis; used to normalize the calibration concentration coordinate and restore concentration when back-calculating." ;
+    skos:definition "Nominal concentration assigned to the linked internal standard for this analysis. Internal-standard normalization uses the measured analyte-to-standard response ratio; this concentration is retained as assignment metadata and does not scale the calibration concentration coordinate or calculated analyte concentration." ;
     sf:column_name "internal_standard_concentration" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
@@ -2665,7 +2669,7 @@ sfms:regression_concentration_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Regression concentration" ;
-    skos:definition "Concentration coordinate used by the calibration fit: nominal concentration divided by dilution factor, and also divided by assigned internal-standard concentration when internal-standard normalization is enabled." ;
+    skos:definition "Concentration coordinate used by the calibration fit, calculated as nominal analyte concentration divided by dilution factor. Internal-standard normalization changes the response coordinate only." ;
     sf:column_name "regression_concentration" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
@@ -2713,7 +2717,7 @@ sfms:quantifier_status_column
     sf:column_name "quantifier_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
-    sf:constraints "matched|analysis_not_found|peak_not_found|channel_mismatch|ambiguous_channel" .
+    sf:constraints "matched|analysis_not_found|peak_not_found|channel_mismatch" .
 
 sfms:internal_standard_status_column
     a sf:column ;
@@ -2725,7 +2729,7 @@ sfms:internal_standard_status_column
     sf:column_name "internal_standard_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
-    sf:constraints "not_evaluated|not_applicable|not_required|not_assigned|matched|analysis_not_found|peak_not_found|channel_mismatch|ambiguous_channel|invalid_concentration" .
+    sf:constraints "not_evaluated|not_applicable|not_required|not_assigned|matched|analysis_not_found|peak_not_found|channel_mismatch|invalid_concentration" .
 
 sfms:candidate_count_column
     a sf:column ;
@@ -2748,19 +2752,19 @@ sfms:qualifier_status_column
     sf:column_name "qualifier_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
-    sf:constraints "not_configured|matched|analysis_not_found|peak_not_found|channel_mismatch|ambiguous_channel|pass|ratio_out_of_range" .
+    sf:constraints "not_configured|matched|analysis_not_found|peak_not_found|channel_mismatch|pass|ratio_out_of_range" .
 
-sfms:sample_type_column
+sfms:mrm_quantification_sample_type_column
     a sf:column ;
-    sf:asset_id "mass_spec.sample_type_column" ;
+    sf:asset_id "mass_spec.mrm_quantification_sample_type_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantification sample type" ;
-    skos:definition "Sample role used for quantification: blank, zero, calibrator, QC, or unknown." ;
+    skos:prefLabel "MRM quantification sample type" ;
+    skos:definition "Quantification sample role for MRM sample assignments: blank, zero, QC, or unknown." ;
     sf:column_name "sample_type" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
-    sf:constraints "blank|zero|calibrator|qc|unknown" ;
+    sf:constraints "blank|zero|qc|unknown" ;
     sf:required true .
 
 sfms:calibration_level_column
@@ -2772,7 +2776,8 @@ sfms:calibration_level_column
     skos:definition "Ordered calibration level for a calibrator sample." ;
     sf:column_name "calibration_level" ;
     sf:type sf:integer ;
-    sf:storage_type "INTEGER" .
+    sf:storage_type "INTEGER" ;
+    sf:constraints "{\"minimum\":1}" .
 
 sfms:nominal_concentration_column
     a sf:column ;
@@ -2783,7 +2788,8 @@ sfms:nominal_concentration_column
     skos:definition "Known concentration assigned to a calibrator or QC sample." ;
     sf:column_name "nominal_concentration" ;
     sf:type sf:real ;
-    sf:storage_type "DOUBLE" .
+    sf:storage_type "DOUBLE" ;
+    sf:constraints "{\"minimum\":0}" .
 
 sfms:dilution_factor_column
     a sf:column ;
@@ -2794,18 +2800,8 @@ sfms:dilution_factor_column
     skos:definition "Positive factor applied to the calculated concentration." ;
     sf:column_name "dilution_factor" ;
     sf:type sf:real ;
-    sf:storage_type "DOUBLE" .
-
-sfms:exclude_column
-    a sf:column ;
-    sf:asset_id "mass_spec.exclude_column" ;
-    sf:from_plugin sfms:mass_spec ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Exclude from calibration" ;
-    skos:definition "Whether the sample assignment is excluded from calibration fitting." ;
-    sf:column_name "exclude" ;
-    sf:type sf:boolean ;
-    sf:storage_type "BOOLEAN" .
+    sf:storage_type "DOUBLE" ;
+    sf:constraints "{\"exclusiveMinimum\":0}" .
 
 sfms:quantifier_polarity_column
     a sf:column ;
@@ -3289,30 +3285,6 @@ sfms:qc_status_column
     skos:prefLabel "QC status" ;
     skos:definition "Typed QC accuracy status for a QC row." ;
     sf:column_name "qc_status" ;
-    sf:type sf:string ;
-    sf:storage_type "VARCHAR" ;
-    sf:constraints "not_applicable|not_evaluated|pass|failed" .
-
-sfms:blank_status_column
-    a sf:column ;
-    sf:asset_id "mass_spec.blank_status_column" ;
-    sf:from_plugin sfms:mass_spec ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Blank status" ;
-    skos:definition "Typed blank response status when a blank-response threshold is configured." ;
-    sf:column_name "blank_status" ;
-    sf:type sf:string ;
-    sf:storage_type "VARCHAR" ;
-    sf:constraints "not_applicable|not_evaluated|pass|failed" .
-
-sfms:carryover_status_column
-    a sf:column ;
-    sf:asset_id "mass_spec.carryover_status_column" ;
-    sf:from_plugin sfms:mass_spec ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Carryover status" ;
-    skos:definition "Typed carryover status for a blank following a preceding matched sample response." ;
-    sf:column_name "carryover_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
     sf:constraints "not_applicable|not_evaluated|pass|failed" .

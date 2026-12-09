@@ -68,7 +68,7 @@ try {
         -Catalogue (Join-Path $package 'core/catalogue.duckdb')
     Initialize-Mcp $mcp | Out-Null
     $script:toolId = 2
-    $template = Get-Content (Join-Path $root 'scripts/workflows/resources/quantification-sciex-mix1.workflow.json') `
+    $template = Get-Content (Join-Path $root 'cpp/plugins/mass_spec/resources/workflows/mrm-calibration.json') `
         -Raw | ConvertFrom-Json -AsHashtable
     $template.metadata.name = 'MRM calibration bundle contract validation'
     $template.operations = @(@{
@@ -89,7 +89,7 @@ try {
     $valid = Invoke-WorkflowRun
     if ($valid.state -ne 'completed') { throw "Valid calibration bundle did not load: $($valid | ConvertTo-Json -Depth 20 -Compress)" }
     $inventory = @(Invoke-Tool 'get_result_inventory' @{ project_path = $projectPath })
-    foreach ($contract in @('mrm_quantification_method_result', 'calibration_result', 'calibration_models_result')) {
+    foreach ($contract in @('mrm_quantification_method_result', 'mrm_calibration_observations_result', 'mrm_calibration_models_result')) {
         if (@($inventory | Where-Object { $_.contract_id -eq $contract -and $_.status -eq 'published' }).Count -eq 0) {
             throw "Valid bundle did not publish $contract."
         }

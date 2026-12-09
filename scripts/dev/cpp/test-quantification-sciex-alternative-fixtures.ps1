@@ -134,6 +134,10 @@ foreach ($case in $cases) {
         enabled = $true
     }
 
+    $calibrationAssignments = @($assignments | Where-Object sample_type -eq 'calibrator')
+    $quantificationAssignments = @($assignments | Where-Object sample_type -ne 'calibrator')
+    foreach ($row in $calibrationAssignments) { [void]$row.Remove('sample_type'); [void]$row.Remove('exclude'); $row.concentration_unit = 'µg/L' }
+    foreach ($row in $quantificationAssignments) { [void]$row.Remove('exclude'); $row.concentration_unit = 'µg/L' }
     $workflow = [ordered]@{
         metadata = [ordered]@{
             schema_version = 3
@@ -147,14 +151,18 @@ foreach ($case in $cases) {
             @{ id = 1; operation = 'mass_spec.base.read_mass_spec_files'; parameters = @{ source_paths = @($case.source) }; inputs = @{}; position = @{ x = 700; y = 650 } },
             @{ id = 2; operation = 'mass_spec.chromatograms.load_chromatograms'; parameters = @{ analysis_names = @(); chromatogram_id_regex = @($case.quantifier_regex, $case.qualifier_regex); invert = $false; ignore_case = $false }; inputs = @{}; position = @{ x = 1150; y = 550 } },
             @{ id = 3; operation = 'mass_spec.chromatograms.find_chromatogram_peaks'; parameters = @{ analysis_names = @(); indices = @(); merge = $true; merge_distance = 5; min_peak_height = 0; min_snr = 5; peak_trace_padding_seconds = 5 }; inputs = @{}; position = @{ x = 1550; y = 650 } },
-            @{ id = 5; operation = 'mass_spec.chromatograms.mrm_calibration_and_quantification'; parameters = @{ mrm_quantification_method = @($method); quant_sample_assignments = $assignments; minimum_calibration_points = 3; require_qualifier = $false; qc_max_relative_error = 20 }; inputs = @{}; position = @{ x = 1950; y = 850 } }
+            @{ id = 5; operation = 'mass_spec.chromatograms.mrm_calibration'; parameters = @{ mrm_quantification_method = @($method); mrm_calibration_analyses_assignments = $calibrationAssignments; minimum_calibration_points = 3; require_qualifier = $false }; inputs = @{}; position = @{ x = 1950; y = 850 } },
+            @{ id = 6; operation = 'mass_spec.chromatograms.mrm_quantification'; parameters = @{ mrm_quantification_analyses_assignments = $quantificationAssignments; require_qualifier = $false; qc_max_relative_error = 20 }; inputs = @{}; position = @{ x = 2250; y = 850 } }
         )
         connections = @(
             @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 2; target_port = 'analyses_result' },
             @{ source_operation = 1; source_port = 'chromatograms_headers_result'; target_operation = 2; target_port = 'chromatograms_headers_result' },
             @{ source_operation = 2; source_port = 'chromatograms_result'; target_operation = 3; target_port = 'chromatograms_result' },
             @{ source_operation = 3; source_port = 'chromatogram_peaks_result'; target_operation = 5; target_port = 'chromatogram_peaks_result' },
-            @{ source_operation = 1; source_port = 'analyses_result'; target_operation = 5; target_port = 'analyses_result' }
+            @{ source_operation = 3; source_port = 'chromatogram_peaks_result'; target_operation = 6; target_port = 'chromatogram_peaks_result' },
+            @{ source_operation = 5; source_port = 'mrm_quantification_method_result'; target_operation = 6; target_port = 'mrm_quantification_method_result' },
+            @{ source_operation = 5; source_port = 'mrm_calibration_observations_result'; target_operation = 6; target_port = 'mrm_calibration_observations_result' },
+            @{ source_operation = 5; source_port = 'mrm_calibration_models_result'; target_operation = 6; target_port = 'mrm_calibration_models_result' }
         )
     }
     $workflow.metadata.definition_revision = [int](Invoke-Json "$Endpoint/projects/$session/workflow").workflow.metadata.definition_revision
@@ -182,9 +190,9 @@ do {
 
 foreach ($case in $cases) {
     $session = "quantification-sciex-$($case.key)"
-    $model = @(Get-Rows $session 'quantification_calibration_models_result' 100)[0]
-    $quantification = @(Get-Rows $session 'quantification_result')
-    $points = @($quantification | Where-Object { $_.sample_type -eq 'calibrator' -and $_.role -eq 'analyte' })
+    $model = @(Get-Rows $session 'mrm_calibration_models_result' 5)[0]
+    $points = @(Get-Rows $session 'mrm_calibration_observations_result' 5)
+    $quantification = @(Get-Rows $session 'mrm_quantification_result' 6)
     $results = @($quantification | Where-Object { $_.role -eq 'analyte' })
     Write-Output "--- $session"
     $model | Select-Object target_id,fit_status,n_points,coefficient_0,coefficient_1,r_squared,range_min,range_max | ConvertTo-Json -Depth 4

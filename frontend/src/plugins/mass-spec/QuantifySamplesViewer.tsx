@@ -17,9 +17,9 @@ type PlotTheme = { text: string; grid: string; background: string };
 type Tab = 'calibration' | 'results';
 type Metric = 'final_concentration' | 'response_ratio' | 'response';
 
-const CALIBRATION_POINT_CONTRACT = 'calibration_result';
-const CALIBRATION_MODEL_CONTRACTS = ['calibration_models_result', 'quantification_calibration_models_result'] as const;
-const QUANTIFICATION_CONTRACT = 'quantification_result';
+const CALIBRATION_POINT_CONTRACT = 'mrm_calibration_observations_result';
+const CALIBRATION_MODEL_CONTRACTS = ['mrm_calibration_models_result'] as const;
+const QUANTIFICATION_CONTRACT = 'mrm_quantification_result';
 const CONTRACTS = [CALIBRATION_POINT_CONTRACT, ...CALIBRATION_MODEL_CONTRACTS, QUANTIFICATION_CONTRACT] as const;
 const MODEL_COLUMNS = [
   'target_id',
@@ -51,18 +51,14 @@ const MODEL_COLUMNS = [
 const CALIBRATION_COLUMNS = [
   'target_id',
   'analysis',
+  'normalization',
+  'peak_id',
   'eic',
   'qualifier_eic',
   'internal_standard_eic',
-  'peak_id',
-  'peak_rt_start',
-  'peak_rt_end',
-  'qualifier_peak_rt_start',
-  'qualifier_peak_rt_end',
-  'internal_standard_peak_rt_start',
-  'internal_standard_peak_rt_end',
   'calibration_level',
   'nominal_concentration',
+  'concentration_unit',
   'regression_concentration',
   'dilution_factor',
   'internal_standard_concentration',
@@ -76,8 +72,6 @@ const CALIBRATION_COLUMNS = [
   'exclusion_reason',
   'calibration_level_status',
   'calibration_replicate_count',
-  'candidate_peak_ids',
-  'qualifier_candidate_peak_ids',
 ];
 const QUANTIFICATION_QUERY_COLUMNS = [
   'analysis',
@@ -150,8 +144,6 @@ const QUANTIFICATION_QUERY_COLUMNS = [
   'calibration_level_status',
   'calibration_replicate_count',
   'qc_status',
-  'blank_status',
-  'carryover_status',
   'dilution_status',
 ];
 const MRM_CALIBRATION_QUERY_COLUMNS = [...new Set([
@@ -200,8 +192,6 @@ const QUANTIFICATION_COLUMNS = [
   'qualifier_status',
   'calibration_range_status',
   'qc_status',
-  'blank_status',
-  'carryover_status',
   'dilution_status',
   'flags',
 ];
@@ -221,6 +211,13 @@ function theme(): PlotTheme {
 function text(row: QuantRow | undefined, column: string): string {
   const value = row?.[column];
   return value === null || value === undefined ? '' : String(value);
+}
+
+function isAnalyteRow(row: QuantRow): boolean {
+  const role = text(row, 'role').trim().toLowerCase();
+  // The published MRM calibration and quantification result contracts contain
+  // analyte rows only and intentionally omit the intermediate assignment role.
+  return !role || role === 'analyte';
 }
 
 function number(row: QuantRow | undefined, column: string): number | null {
@@ -456,7 +453,7 @@ function nominalConcentration(row: QuantRow): number | null {
 }
 
 function isDisplayedResultRow(row: QuantRow): boolean {
-  return text(row, 'role') === 'analyte' && ['qc', 'unknown', 'blank'].includes(text(row, 'sample_type').toLowerCase());
+  return isAnalyteRow(row) && ['qc', 'unknown', 'blank'].includes(text(row, 'sample_type').toLowerCase());
 }
 
 function color(index: number): string {
@@ -523,23 +520,34 @@ function calibrationNormalization(models: QuantRow[], points: QuantRow[]): Calib
   return modes.has('internal_standard') ? 'internal_standard' : 'none';
 }
 
-function calibrationAxisLabels(normalization: CalibrationNormalization) {
+function concentrationUnit(rows: QuantRow[]): string | null {
+  const units = [...new Set(rows.map((row) => text(row, 'concentration_unit').trim()).filter(Boolean))];
+  if (units.length === 1) return units[0];
+  if (units.length > 1) return 'mixed units';
+  return null;
+}
+
+function withConcentrationUnit(label: string, unit: string | null): string {
+  return unit ? `${label} [${unit}]` : label;
+}
+
+function calibrationAxisLabels(normalization: CalibrationNormalization, unit: string | null) {
   if (normalization === 'internal_standard') {
     return {
-      concentration: 'Regression concentration (dilution / internal-standard corrected)',
+      concentration: withConcentrationUnit('Regression concentration (dilution corrected)', unit),
       response: 'Response /<br>internal-standard ratio',
       residual: 'Response ratio residual',
     };
   }
   if (normalization === 'mixed') {
     return {
-      concentration: 'Regression concentration',
+      concentration: withConcentrationUnit('Regression concentration (dilution corrected)', unit),
       response: 'Calibration response',
       residual: 'Fit residual',
     };
   }
   return {
-    concentration: 'Regression concentration (dilution corrected)',
+    concentration: withConcentrationUnit('Regression concentration (dilution corrected)', unit),
     response: 'Response',
     residual: 'Response residual',
   };
@@ -550,8 +558,9 @@ function reportedConcentrationScale(rows: QuantRow[], targetId: string): number 
     .filter(
       (row) =>
         text(row, 'target_id') === targetId &&
-        text(row, 'role') === 'analyte' &&
-        text(row, 'sample_type') === 'calibrator',
+        isAnalyteRow(row) &&
+        (text(row, 'sample_type') === 'calibrator' ||
+          (!text(row, 'sample_type') && number(row, 'regression_concentration') !== null)),
     )
     .map((row) => {
       const nominal = number(row, 'nominal_concentration');
@@ -562,13 +571,12 @@ function reportedConcentrationScale(rows: QuantRow[], targetId: string): number 
     .sort((left, right) => left - right);
   if (!scales.length) {
     const sampleScales = rows
-      .filter((row) => text(row, 'target_id') === targetId && text(row, 'role') === 'analyte')
+      .filter((row) => text(row, 'target_id') === targetId && isAnalyteRow(row))
       .map((row) => {
         const normalization = text(row, 'normalization');
         const dilution = number(row, 'dilution_factor');
-        const standard = normalization === 'internal_standard' ? number(row, 'internal_standard_concentration') : 1;
         return (normalization === 'none' || normalization === 'internal_standard') &&
-          dilution !== null && dilution > 0 && standard !== null && standard > 0 ? dilution * standard : null;
+          dilution !== null && dilution > 0 ? dilution : null;
       });
     const first = sampleScales[0];
     return first != null && sampleScales.every((scale) => scale === first) ? first : null;
@@ -605,7 +613,11 @@ function calibrationSpec(
   plotTheme: PlotTheme,
 ): VisualizationSpec | null {
   const selected = target === '__all__' ? models : models.filter((row) => text(row, 'target_id') === target);
-  const axisLabels = calibrationAxisLabels(calibrationNormalization(selected, points));
+  const targetPoints = points.filter((row) => selected.some((model) => text(model, 'target_id') === text(row, 'target_id')));
+  const axisLabels = calibrationAxisLabels(
+    calibrationNormalization(selected, points),
+    concentrationUnit(targetPoints),
+  );
   const traces: PlotlyTrace[] = [];
   selected.forEach((model, modelIndex) => {
     const targetId = text(model, 'target_id');
@@ -699,7 +711,11 @@ function calibrationResidualSpec(
   plotTheme: PlotTheme,
 ): VisualizationSpec | null {
   const selected = target === '__all__' ? models : models.filter((row) => text(row, 'target_id') === target);
-  const axisLabels = calibrationAxisLabels(calibrationNormalization(selected, points));
+  const targetPoints = points.filter((row) => selected.some((model) => text(model, 'target_id') === text(row, 'target_id')));
+  const axisLabels = calibrationAxisLabels(
+    calibrationNormalization(selected, points),
+    concentrationUnit(targetPoints),
+  );
   const traces: PlotlyTrace[] = [];
   selected.forEach((model, modelIndex) => {
     const targetId = text(model, 'target_id');
@@ -925,7 +941,9 @@ function resultsSpec(
   });
   if (!traces.length) return null;
   const yTitle =
-    metric === 'final_concentration' ? 'Concentration' : metric === 'response_ratio' ? 'Response ratio' : 'Response';
+    metric === 'final_concentration'
+      ? withConcentrationUnit('Concentration', concentrationUnit(selected))
+      : metric === 'response_ratio' ? 'Response ratio' : 'Response';
   return {
     schema: 'streamfind.visualization/v1',
     visualization_id: 'mass_spec.quantification_results_viewer',
@@ -1040,8 +1058,6 @@ function DataTable({
                       'calibration_range_status',
                       'calibration_level_status',
                       'qc_status',
-                      'blank_status',
-                      'carryover_status',
                       'dilution_status',
                       'calibration_acceptance_status',
                       'replicate_status',
@@ -1107,8 +1123,6 @@ const ROW_DETAIL_METRICS: DetailMetric[] = [
   { label: 'Calibration range status', column: 'calibration_range_status' },
   { label: 'Calibration level status', column: 'calibration_level_status' },
   { label: 'QC status', column: 'qc_status' },
-  { label: 'Blank status', column: 'blank_status' },
-  { label: 'Carryover status', column: 'carryover_status' },
   { label: 'Dilution status', column: 'dilution_status' },
 ];
 
@@ -1238,7 +1252,7 @@ function QuantificationView({ context, onOpenCalibration }: ViewerComponentProps
 }) {
   const artifact = context.artifact;
   const contract = localArtifactContract(artifact?.contract_id ?? '');
-  const calibrationOnly = contract === CALIBRATION_POINT_CONTRACT || contract === 'calibration_models_result';
+  const calibrationOnly = contract === CALIBRATION_POINT_CONTRACT || contract === 'mrm_calibration_models_result';
   const resultsOnly = artifact?.producer_operation === 'mass_spec.chromatograms.mrm_quantification';
   const artifactRef = useRef(artifact);
   artifactRef.current = artifact;
@@ -1284,7 +1298,7 @@ function QuantificationView({ context, onOpenCalibration }: ViewerComponentProps
         if (calibrationOnly) {
           const selectedContract = localArtifactContract(currentArtifact.contract_id);
           const siblingContract = selectedContract === CALIBRATION_POINT_CONTRACT
-            ? 'calibration_models_result' : CALIBRATION_POINT_CONTRACT;
+            ? 'mrm_calibration_models_result' : CALIBRATION_POINT_CONTRACT;
           const matching = inventory.filter((candidate) =>
             Boolean(currentArtifact.run_id) &&
             candidate.run_id === currentArtifact.run_id &&
@@ -1298,8 +1312,12 @@ function QuantificationView({ context, onOpenCalibration }: ViewerComponentProps
         } else if (resultsOnly) {
           const lineage = currentArtifact.provenance?.lineage_inputs ?? [];
           const pointsId = lineage.find((edge) => edge.target_port === CALIBRATION_POINT_CONTRACT)?.result_id;
+          const modelsId = lineage.find((edge) => edge.target_port === 'mrm_calibration_models_result')?.result_id;
           const calibration = inventory.find((record) => record.result_id === pointsId);
-          siblings = [];
+          const calibrationModels = inventory.find((record) => record.result_id === modelsId);
+          siblings = [currentArtifact];
+          if (calibration) siblings.push(calibration);
+          if (calibrationModels) siblings.push(calibrationModels);
           if (!cancelled) setLinkedCalibration(calibration);
         }
         if (!siblings.some((candidate) => candidate.result_id === resultId))
@@ -1308,7 +1326,7 @@ function QuantificationView({ context, onOpenCalibration }: ViewerComponentProps
           siblings.map(async (candidate) => {
             const localContract = localArtifactContract(candidate.contract_id);
             const contract = localContract === CALIBRATION_POINT_CONTRACT
-              ? 'quantification_table'
+              ? resultsOnly ? 'quantification_calibration_points_table' : 'quantification_table'
               : CALIBRATION_MODEL_CONTRACTS.includes(localContract as (typeof CALIBRATION_MODEL_CONTRACTS)[number])
                 ? 'quantification_calibration_models_table'
                 : localContract === QUANTIFICATION_CONTRACT ? 'quantification_table' : localContract;
@@ -1374,8 +1392,12 @@ function QuantificationView({ context, onOpenCalibration }: ViewerComponentProps
 
   const models = useMemo(() => tables.quantification_calibration_models_table ?? [], [tables]);
   const quantification = useMemo(() => tables.quantification_table ?? [], [tables]);
+  const calibrationPointsForResults = useMemo(
+    () => resultsOnly ? tables.quantification_calibration_points_table ?? [] : quantification,
+    [quantification, resultsOnly, tables],
+  );
   const analyteQuantification = useMemo(
-    () => quantification.filter((row) => text(row, 'role') === 'analyte'),
+    () => quantification.filter(isAnalyteRow),
     [quantification],
   );
   const filterOptions = useMemo(
@@ -1406,15 +1428,13 @@ function QuantificationView({ context, onOpenCalibration }: ViewerComponentProps
   const points = useMemo(
     () =>
       filteredQuantification.filter(
-        (row) => text(row, 'role') === 'analyte' && text(row, 'sample_type') === 'calibrator',
+        (row) => calibrationOnly || (isAnalyteRow(row) && text(row, 'sample_type') === 'calibrator'),
       ),
-    [filteredQuantification],
+    [calibrationOnly, filteredQuantification],
   );
   const resultRows = useMemo(() => filteredQuantification.filter(isDisplayedResultRow), [filteredQuantification]);
-  const referenceRows = calibrationOnly
-    ? filteredQuantification.filter((row) => text(row, 'role') === 'analyte')
-    : points;
-  const results = useMemo(() => resultRows.filter((row) => text(row, 'role') === 'analyte'), [resultRows]);
+  const referenceRows = calibrationOnly ? filteredQuantification : points;
+  const results = useMemo(() => resultRows.filter(isAnalyteRow), [resultRows]);
   const plotTheme = useMemo(() => theme(), []);
   const calibrationPlot = useMemo(
     () => calibrationSpec(visibleModels, points, '__all__', resultId, plotTheme),
@@ -1425,8 +1445,8 @@ function QuantificationView({ context, onOpenCalibration }: ViewerComponentProps
     [points, plotTheme, resultId, visibleModels],
   );
   const resultPlot = useMemo(
-    () => resultsSpec(results, quantification, visibleModels, '__all__', metric, accuracyLimit, resultId, plotTheme),
-    [accuracyLimit, metric, plotTheme, quantification, resultId, results, visibleModels],
+    () => resultsSpec(results, calibrationPointsForResults, visibleModels, '__all__', metric, accuracyLimit, resultId, plotTheme),
+    [accuracyLimit, calibrationPointsForResults, metric, plotTheme, resultId, results, visibleModels],
   );
   const handlePlotPointClick = (point: VisualizationPointClick) => {
     const key = plotRowKey(point.customdata);
@@ -1546,9 +1566,11 @@ function QuantificationView({ context, onOpenCalibration }: ViewerComponentProps
             <DataTable title="Calibration models" rows={visibleModels} columns={MODEL_COLUMNS} showHeader={false} />
           </div>
           <DataTable
-            title={calibrationOnly ? 'Calibration and QC observations' : 'Raw calibration points'}
+            title={calibrationOnly ? 'Calibration observations' : 'Raw calibration points'}
             rows={referenceRows}
-            columns={calibrationOnly ? [...CALIBRATION_COLUMNS, 'sample_type', 'qc_status'] : CALIBRATION_COLUMNS}
+            columns={calibrationOnly
+              ? ['target_id', 'analysis', 'normalization', 'peak_id', 'eic', 'qualifier_eic', 'internal_standard_eic', ...CALIBRATION_COLUMNS.slice(7)]
+              : CALIBRATION_COLUMNS}
             selectedRowKey={selectedRowKey}
             onRowSelect={setSelectedRowKey}
             onRowOpen={setDetailRow}

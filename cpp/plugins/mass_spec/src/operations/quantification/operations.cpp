@@ -78,7 +78,10 @@ void emit_typed_rows(sdk::PluginProjectAccess &access, const std::string &contra
 {
     sdk::TableBatchBuilder output(table_schema(columns, types));
     for (const auto &row : rows) output.append_row(row);
-    output.emit(access, contract);
+    try { output.emit(access, contract); }
+    catch (const std::exception &error) {
+        throw std::runtime_error("Failed to emit " + contract + ": " + error.what());
+    }
 }
 
 std::size_t column_index(const std::vector<std::string> &columns, const std::string &name)
@@ -322,7 +325,6 @@ PeakSelection select_peak(const Json &method, const std::string &prefix, const s
     const auto expected_rt = has_rt ? number_value(method, "rt") : 0.0;
     const auto rt_tolerance = has_value(method, "rt_tolerance")
         ? number_value(method, "rt_tolerance") : 30.0;
-    std::set<int> eligible_channels;
     for (auto it = peaks_by_chromatogram.lower_bound({analysis, std::numeric_limits<int>::min()});
          it != peaks_by_chromatogram.end() && it->first.first == analysis; ++it)
     {
@@ -332,22 +334,12 @@ PeakSelection select_peak(const Json &method, const std::string &prefix, const s
             channel_matches = true;
             if (has_rt && std::abs(number_value(peak, "rt") - expected_rt) > rt_tolerance) continue;
             candidates.push_back(peak);
-            if (method.value("mrm_only", false)) eligible_channels.insert(it->first.second);
         }
     }
     if (candidates.empty())
     {
         PeakSelection result;
         result.status = channel_matches ? "peak_not_found" : "channel_mismatch";
-        return result;
-    }
-    if (eligible_channels.size() > 1)
-    {
-        PeakSelection result;
-        result.status = "ambiguous_channel";
-        result.candidates = static_cast<int>(candidates.size());
-        for (const auto &candidate : candidates)
-            if (candidate.peak_id) result.candidate_peak_ids.push_back(*candidate.peak_id);
         return result;
     }
     // The retention-time window limits eligibility; it must not make a
@@ -390,7 +382,7 @@ double response_value(const PeakRecord &peak, const Json &method)
 
 const std::vector<std::string> quantification_columns{
     "analysis", "target_id", "role", "sample_type", "calibration_level", "nominal_concentration",
-    "dilution_factor", "exclude", "internal_standard_id", "normalization", "chromatogram_index", "peak_id", "peak_rt",
+    "dilution_factor", "internal_standard_id", "normalization", "chromatogram_index", "peak_id", "peak_rt",
     "peak_rt_start", "peak_rt_end", "peak_area", "peak_height", "eic_size", "eic_rt", "eic_intensity", "qualifier_eic_size", "qualifier_eic_rt",
     "qualifier_eic_intensity", "internal_standard_eic_size", "internal_standard_eic_rt", "internal_standard_eic_intensity",
     "quantifier_chromatogram_id", "qualifier_chromatogram_id", "qualifier_chromatogram_index", "qualifier_peak_id",
@@ -402,7 +394,7 @@ const std::vector<std::string> quantification_columns{
     "back_calculated_concentration", "regression_concentration", "residual", "relative_residual", "exclusion_reason", "rt_error", "calculated_concentration",
     "final_concentration", "concentration_unit", "qualifier_ratio_pass", "accuracy_percent", "flags",
     "calibration_range_status", "calibration_level_status", "calibration_replicate_count",
-    "qc_status", "blank_status", "carryover_status", "dilution_status"};
+    "qc_status", "dilution_status"};
 
 const std::vector<std::string> quantification_types{
     "string", // analysis
@@ -412,7 +404,6 @@ const std::vector<std::string> quantification_types{
     "integer", // calibration_level
     "real", // nominal_concentration
     "real", // dilution_factor
-    "boolean", // exclude
     "string", // internal_standard_id
     "string", // normalization
     "integer", // chromatogram_index
@@ -478,10 +469,26 @@ const std::vector<std::string> quantification_types{
     "string", // calibration_level_status
     "integer", // calibration_replicate_count
     "string", // qc_status
-    "string", // blank_status
-    "string", // carryover_status
     "string" // dilution_status
 };
+
+const std::vector<std::string> mrm_quantification_output_columns = [] {
+    const std::set<std::string> calibration_only{
+        "role", "calibration_level", "included", "back_calculated_concentration", "regression_concentration",
+        "residual", "relative_residual", "exclusion_reason", "calibration_level_status", "calibration_replicate_count"};
+    std::vector<std::string> columns;
+    for (const auto &column : quantification_columns)
+        if (!calibration_only.contains(column)) columns.push_back(column);
+    return columns;
+}();
+const std::vector<std::string> mrm_quantification_output_types = [] {
+    std::vector<std::string> types;
+    for (std::size_t index = 0; index < quantification_columns.size(); ++index)
+        if (std::find(mrm_quantification_output_columns.begin(), mrm_quantification_output_columns.end(), quantification_columns[index]) !=
+            mrm_quantification_output_columns.end())
+            types.push_back(quantification_types[index]);
+    return types;
+}();
 
 void set_eic_columns(TypedRow &row, const std::string &prefix, const PeakRecord &peak)
 {
@@ -537,26 +544,13 @@ void set_channel_provenance(TypedRow &row, const std::string &prefix, const Peak
 }
 
 std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &access, const Json &parameters,
-                           std::vector<Json> *method_output = nullptr,
                            const Json *inline_method = nullptr, const Json *inline_assignments = nullptr)
 {
-    std::string stage = "opening debug session";
+    std::string stage = "reading input tables";
     try
     {
-    const auto debug_analysis = parameters.contains("debug_analysis") && parameters.at("debug_analysis").is_string()
-        ? parameters.at("debug_analysis").get<std::string>() : std::string{};
-    auto debug = sdk::DebugSession::open(
-        "", "mass_spec.chromatograms.mrm_calibration_and_quantification", access.operation_instance(),
-        sdk::DebugOptions{debug_analysis, 0.0, -1});
-    const auto debug_line = [&](const std::string &message)
-    {
-        if (debug.enabled()) debug.write_line(message);
-    };
     access.report_progress(0.0, "Quantification: loading input tables");
     stage = "reading mrm_quantification_method_result";
-    debug_line("=== Quantification Debug Log ===");
-    debug_line("Debug analysis: " + (debug_analysis.empty() ? std::string{"<all analyses>"} : debug_analysis));
-    debug_line("Loading mrm_quantification_method_result");
     access.report_progress(0.01, "Quantification: reading method table");
     std::vector<Json> method;
     try
@@ -580,17 +574,15 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
     {
         throw std::invalid_argument(std::string("reading mrm_quantification_method_result: ") + error.what());
     }
-    debug_line("mrm_quantification_method_result rows: " + std::to_string(method.size()));
     access.report_progress(0.06, "Read quantification method table (" + std::to_string(method.size()) + " rows)");
     access.report_progress(0.08, "Loaded quantification method (" + std::to_string(method.size()) + " rows)");
-    debug_line("Loading quantification sample assignments");
     stage = "reading quantification sample assignments";
     std::vector<Json> assignments;
     try
     {
         const auto rows = inline_assignments ? *inline_assignments : base::utils::read_control_rows(
             access, parameters, "quant_sample_assignments",
-            {"analysis", "target_id", "sample_type", "calibration_level", "nominal_concentration", "dilution_factor", "exclude"}, "analysis");
+            {"analysis", "target_id", "sample_type", "nominal_concentration", "dilution_factor", "concentration_unit"}, "analysis");
         if (!rows.is_array()) throw std::runtime_error("reader returned a non-array row set");
         for (const auto &row : rows)
         {
@@ -602,7 +594,6 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
     {
         throw std::invalid_argument(std::string("reading quantification sample assignments: ") + error.what());
     }
-    debug_line("quantification sample assignment rows: " + std::to_string(assignments.size()));
     access.report_progress(0.12, "Read quantification assignment table (" + std::to_string(assignments.size()) + " rows)");
     access.report_progress(0.14, "Loaded quantification assignments (" + std::to_string(assignments.size()) + " rows)");
     std::map<std::string, Json> methods;
@@ -616,7 +607,6 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
                                         " references target_id not present in mrm_quantification_method_result: " + target_id);
     }
 
-    debug_line("Validated enabled methods: " + std::to_string(methods.size()));
     stage = "counting chromatogram_peaks_result rows";
     access.report_progress(0.20, "Validated quantification method and assignments");
     std::map<std::pair<std::string, int>, std::vector<detail::PeakRecord>> peaks_by_chromatogram;
@@ -626,7 +616,6 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
         assigned_analyses.insert(assignment.at("analysis").get<std::string>());
     const auto peak_table = base::utils::input_table(parameters, "chromatogram_peaks_result");
     const auto peak_count = access.count_rows(peak_table);
-    debug_line("chromatogram_peaks_result input: " + peak_table + ", rows: " + std::to_string(peak_count));
     access.report_progress(0.25, "Reading chromatogram peak table (" + std::to_string(peak_count) + " rows)");
     stage = "reading chromatogram_peaks_result";
     const std::vector<std::string> quantification_peak_columns{
@@ -702,8 +691,6 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
     {
         throw std::invalid_argument(std::string("reading chromatogram_peaks_result: ") + error.what());
     }
-    debug_line("Peak table snapshot returned: rows=" + std::to_string(peak_row_count) +
-               ", retained chromatograms=" + std::to_string(peaks_by_chromatogram.size()));
     access.report_progress(0.60, "Peak table read completed (" + std::to_string(peak_row_count) +
                            " rows; " + std::to_string(peaks_by_chromatogram.size()) +
                            " chromatograms retained)");
@@ -712,14 +699,12 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
     std::map<std::string, std::size_t> result_indices;
     std::vector<detail::TypedRow> output;
     std::size_t processed_assignments = 0;
-    std::size_t skipped_water_blanks = 0;
     for (const auto &assignment : assignments)
     {
         const auto analysis = assignment.value("analysis", std::string{});
         const auto target_id = assignment.value("target_id", std::string{});
         if (detail::is_water_blank(assignment))
         {
-            ++skipped_water_blanks;
             continue;
         }
         try
@@ -729,9 +714,6 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
             const auto &target = method_it->second;
             auto quantifier = detail::select_peak(target, "quantifier", analysis, peaks_by_chromatogram);
             if (!available_analyses.contains(analysis)) quantifier.status = "analysis_not_found";
-            if (debug.enabled() && (debug_analysis.empty() || debug_analysis == analysis))
-                debug_line("Analysis " + analysis + ", target " + target_id + ": quantifier=" + quantifier.status +
-                           ", candidates=" + std::to_string(quantifier.candidates));
         detail::TypedRow row(detail::quantification_columns.size(), std::monostate{});
         const auto role = target.value("role", std::string{});
         const auto normalization = target.value("normalization", std::string{"none"});
@@ -743,8 +725,9 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
             detail::set_cell(row, detail::quantification_columns, "calibration_level", assignment.at("calibration_level").get<std::int64_t>());
         if (assignment.contains("nominal_concentration") && !assignment.at("nominal_concentration").is_null())
             detail::set_cell(row, detail::quantification_columns, "nominal_concentration", assignment.at("nominal_concentration").get<double>());
+        detail::set_cell(row, detail::quantification_columns, "concentration_unit",
+                         assignment.at("concentration_unit").get<std::string>());
         detail::set_cell(row, detail::quantification_columns, "dilution_factor", assignment.value("dilution_factor", 1.0));
-        detail::set_cell(row, detail::quantification_columns, "exclude", assignment.value("exclude", false));
         if (target.contains("internal_standard_id") && !target.at("internal_standard_id").is_null())
             detail::set_cell(row, detail::quantification_columns, "internal_standard_id", target.at("internal_standard_id").get<std::string>());
         detail::set_cell(row, detail::quantification_columns, "normalization", normalization);
@@ -764,10 +747,6 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
                          sample_type == "calibrator" ? std::string("not_evaluated") : std::string("not_applicable"));
         detail::set_cell(row, detail::quantification_columns, "qc_status",
                          sample_type == "qc" ? std::string("not_evaluated") : std::string("not_applicable"));
-        detail::set_cell(row, detail::quantification_columns, "blank_status",
-                         sample_type == "blank" ? std::string("not_evaluated") : std::string("not_applicable"));
-        detail::set_cell(row, detail::quantification_columns, "carryover_status",
-                         sample_type == "blank" ? std::string("not_evaluated") : std::string("not_applicable"));
         const auto dilution_factor = assignment.value("dilution_factor", 1.0);
         detail::set_cell(row, detail::quantification_columns, "dilution_status",
                          role != "analyte" ? std::string("not_applicable") :
@@ -786,9 +765,6 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
         {
             auto qualifier = detail::select_peak(target, "qualifier", analysis, peaks_by_chromatogram);
             if (!available_analyses.contains(analysis)) qualifier.status = "analysis_not_found";
-            if (debug.enabled() && (debug_analysis.empty() || debug_analysis == analysis))
-                debug_line("Analysis " + analysis + ", target " + target_id + ": qualifier=" + qualifier.status +
-                           ", candidates=" + std::to_string(qualifier.candidates));
             detail::set_cell(row, detail::quantification_columns, "qualifier_status", qualifier.status);
             detail::set_cell(row, detail::quantification_columns, "qualifier_candidate_count",
                              static_cast<std::int64_t>(qualifier.candidates));
@@ -840,8 +816,6 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
     }
     try
     {
-        debug_line("Peak selection completed; output rows: " + std::to_string(output.size()) +
-                   ", Wasser blanks skipped: " + std::to_string(skipped_water_blanks));
         access.report_progress(0.82, "Calculating internal-standard responses");
         for (auto &row : output)
         {
@@ -890,7 +864,6 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
             if (detail::row_text(row, detail::quantification_columns, "role") != "internal_standard")
                 analyte_responses.push_back(std::move(row));
         output = std::move(analyte_responses);
-        debug_line("Internal-standard response calculation completed; published rows: " + std::to_string(output.size()));
         stage = "assembling quantification_table";
         access.report_progress(0.90, "Quantification response rows assembled; continuing calibration");
     }
@@ -898,20 +871,11 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
     {
         throw std::invalid_argument(std::string("response table assembly: ") + error.what());
     }
-    debug_line("=== End Quantification Response Extraction Debug Log ===");
-    if (debug.enabled())
-        access.emit_result("quantification_debug_result", Json{
-            {"schema", "streamfind.mass_spec.chromatograms.mrm_calibration_and_quantification_debug/v1"},
-            {"enabled", true},
-            {"operation", "mass_spec.chromatograms.mrm_calibration_and_quantification"},
-            {"analysis", debug_analysis},
-            {"log_text", debug.text()}}.dump());
-    if (method_output != nullptr) *method_output = method;
     return output;
     }
     catch (const std::exception &error)
     {
-        throw std::invalid_argument("mass_spec.chromatograms.mrm_calibration_and_quantification response extraction at " + stage + ": " + error.what());
+        throw std::invalid_argument("MRM response extraction at " + stage + ": " + error.what());
     }
 }
 
@@ -932,16 +896,6 @@ const std::vector<std::string> calibration_model_columns{
 const std::vector<std::string> calibration_model_types{
     "string", "string", "string", "string", "real", "real", "real", "real", "real", "real", "real", "integer",
     "real", "real", "real", "real", "integer", "integer", "integer", "string", "string", "string", "string", "string", "string"};
-const std::vector<std::string> mrm_calibration_columns = [] {
-    auto columns = quantification_columns;
-    columns.push_back("calibration_id");
-    return columns;
-}();
-const std::vector<std::string> mrm_calibration_types = [] {
-    auto types = quantification_types;
-    types.push_back("string");
-    return types;
-}();
 const std::vector<std::string> mrm_calibration_models_columns = [] {
     std::vector<std::string> columns{"calibration_id", "method_signature", "transition_tolerance_ppm"};
     columns.insert(columns.end(), calibration_model_columns.begin(), calibration_model_columns.end());
@@ -958,22 +912,28 @@ const std::vector<std::string> calibration_point_columns{
     "relative_residual", "exclusion_reason", "replicate_count", "level_status"};
 const std::vector<std::string> calibration_point_types{
     "string", "string", "integer", "integer", "real", "real", "real", "real", "real", "real", "real", "boolean", "real", "real", "real", "string", "integer", "string"};
+const std::vector<std::string> mrm_calibration_columns{
+    "target_id", "analysis", "normalization", "peak_id", "eic_size", "eic_rt", "eic_intensity",
+    "qualifier_eic_size", "qualifier_eic_rt", "qualifier_eic_intensity",
+    "internal_standard_eic_size", "internal_standard_eic_rt", "internal_standard_eic_intensity",
+    "calibration_level", "nominal_concentration", "concentration_unit", "regression_concentration",
+    "dilution_factor", "response", "internal_standard_response", "internal_standard_concentration", "response_ratio",
+    "included", "back_calculated_concentration", "residual", "relative_residual", "exclusion_reason",
+    "calibration_replicate_count", "calibration_level_status", "calibration_id"};
+const std::vector<std::string> mrm_calibration_types{
+    "string", "string", "string", "integer",
+    "integer", "array", "array", "integer", "array", "array", "integer", "array", "array",
+    "integer", "real", "string",
+    "real", "real", "real", "real", "real", "real", "boolean", "real", "real", "real", "string",
+    "integer", "string", "string"};
 
-double regression_concentration(const TypedRow &row, const Json &method)
+double regression_concentration(const TypedRow &row)
 {
     const auto concentration = row_number(row, quantification_columns, "nominal_concentration");
     const auto dilution = row_number(row, quantification_columns, "dilution_factor", 1.0);
     if (!std::isfinite(concentration) || !std::isfinite(dilution) || dilution <= 0.0)
         return std::numeric_limits<double>::quiet_NaN();
-    auto denominator = dilution;
-    if (text_value(method, "normalization") == "internal_standard")
-    {
-        const auto is_concentration = row_number(row, quantification_columns, "internal_standard_concentration");
-        if (!std::isfinite(is_concentration) || is_concentration <= 0.0)
-            return std::numeric_limits<double>::quiet_NaN();
-        denominator *= is_concentration;
-    }
-    return concentration / denominator;
+    return concentration / dilution;
 }
 
 double response_for_calibration(const TypedRow &row, const Json &method)
@@ -988,13 +948,12 @@ std::string calibration_exclusion_reason(const TypedRow &row, const Json &method
 {
     if (row_text(row, quantification_columns, "role") != "analyte") return "not_analyte";
     if (row_text(row, quantification_columns, "sample_type") != "calibrator") return "not_calibrator";
-    if (row_boolean(row, quantification_columns, "exclude")) return "excluded_by_assignment";
     if (!std::isfinite(row_number(row, quantification_columns, "nominal_concentration"))) return "missing_nominal_concentration";
     if (row_text(row, quantification_columns, "status") != "matched") return "response_status_" + row_text(row, quantification_columns, "status");
     if (text_value(method, "normalization") == "internal_standard" &&
         row_text(row, quantification_columns, "internal_standard_status") != "matched")
         return "internal_standard_" + row_text(row, quantification_columns, "internal_standard_status");
-    const auto concentration = regression_concentration(row, method);
+    const auto concentration = regression_concentration(row);
     const auto model = text_value(method, "regression_model");
     const auto response = response_for_calibration(row, method);
     if (!std::isfinite(concentration)) return "invalid_regression_concentration";
@@ -1082,7 +1041,7 @@ CalibrationFit fit_target(const std::string &target_id, const Json &method,
             const auto value = row_number(row, quantification_columns, field);
             if (std::isfinite(value)) set_cell(point, calibration_point_columns, field, value);
         }
-        const auto regression_x = regression_concentration(row, method);
+        const auto regression_x = regression_concentration(row);
         if (std::isfinite(regression_x))
             set_cell(point, calibration_point_columns, "regression_concentration", regression_x);
         set_cell(point, calibration_point_columns, "included", false);
@@ -1251,10 +1210,7 @@ CalibrationFit fit_target(const std::string &target_id, const Json &method,
             predicted = calibration::predict_hill(*hill_fit, x);
         }
         const auto dilution = row_number(point, calibration_point_columns, "dilution_factor", 1.0);
-        const auto is_concentration = text_value(method, "normalization") == "internal_standard"
-            ? row_number(point, calibration_point_columns, "internal_standard_concentration") : 1.0;
-        const auto concentration_scale = dilution * is_concentration;
-        const auto back_calculated = inverse.concentration * concentration_scale;
+        const auto back_calculated = inverse.concentration * dilution;
         set_cell(point, calibration_point_columns, "back_calculated_concentration", back_calculated);
         const auto residual = y - predicted;
         set_cell(point, calibration_point_columns, "residual", residual);
@@ -1302,12 +1258,10 @@ std::pair<std::vector<TypedRow>, std::vector<TypedRow>> fit_quantification_calib
 
 void quantify_samples(const std::map<std::string, Json> &methods,
                       std::vector<TypedRow> &responses, const std::vector<TypedRow> &models,
-                      const bool require_qualifier, const double max_qc_error,
-                      const double blank_max_response, const double carryover_max_response)
+                      const bool require_qualifier, const double max_qc_error)
 {
     std::map<std::string, const TypedRow *> model_by_target;
     for (const auto &model : models) model_by_target[row_text(model, calibration_model_columns, "target_id")] = &model;
-    std::map<std::string, double> previous_response_by_target;
     for (auto &row : responses)
     {
         if (row_text(row, quantification_columns, "role") != "analyte") continue;
@@ -1321,32 +1275,6 @@ void quantify_samples(const std::map<std::string, Json> &methods,
         if (std::isfinite(peak_rt) && std::isfinite(method_rt))
             set_cell(row, quantification_columns, "rt_error", peak_rt - method_rt);
         std::vector<std::string> flags;
-        const auto normalized_response = text_value(method, "normalization") == "internal_standard"
-            ? row_number(row, quantification_columns, "response_ratio")
-            : row_number(row, quantification_columns, "response");
-        if (sample_type == "blank" && std::isfinite(normalized_response))
-        {
-            if (std::isfinite(blank_max_response))
-            {
-                const auto blank_pass = normalized_response <= blank_max_response;
-                set_cell(row, quantification_columns, "blank_status", blank_pass ? std::string("pass") : std::string("failed"));
-                if (!blank_pass) flags.push_back("blank_response_above_limit");
-            }
-            if (std::isfinite(carryover_max_response))
-            {
-                const auto previous = previous_response_by_target.find(target_id);
-                const auto carryover_pass = previous == previous_response_by_target.end() || normalized_response <= carryover_max_response;
-                set_cell(row, quantification_columns, "carryover_status", carryover_pass ? std::string("pass") : std::string("failed"));
-                if (!carryover_pass) flags.push_back("carryover_above_limit");
-            }
-        }
-        else if (sample_type != "blank" && std::isfinite(normalized_response) &&
-                 row_text(row, quantification_columns, "quantifier_status") == "matched")
-            previous_response_by_target[target_id] = normalized_response;
-        if (!std::isfinite(blank_max_response) && sample_type == "blank")
-            set_cell(row, quantification_columns, "blank_status", std::string("not_evaluated"));
-        if (!std::isfinite(carryover_max_response) && sample_type == "blank")
-            set_cell(row, quantification_columns, "carryover_status", std::string("not_evaluated"));
         const auto qualifier_status = row_text(row, quantification_columns, "qualifier_status");
         if (qualifier_status == "pass") set_cell(row, quantification_columns, "qualifier_ratio_pass", true);
         else if (qualifier_status != "not_configured" && qualifier_status != "matched" && !qualifier_status.empty()) {
@@ -1431,16 +1359,6 @@ void quantify_samples(const std::map<std::string, Json> &methods,
             }
             else
             {
-                const auto is_concentration = text_value(method, "normalization") == "internal_standard"
-                    ? row_number(row, quantification_columns, "internal_standard_concentration") : 1.0;
-                if (!std::isfinite(is_concentration) || is_concentration <= 0.0)
-                {
-                    set_cell(row, quantification_columns, "internal_standard_status", std::string("invalid_concentration"));
-                    set_cell(row, quantification_columns, "status", std::string("internal_standard_invalid_concentration"));
-                    flags.push_back("invalid_internal_standard_concentration");
-                    continue;
-                }
-                const auto calculated = inverse.concentration * is_concentration;
                 const auto dilution = row_number(row, quantification_columns, "dilution_factor", 1.0);
                 if (!std::isfinite(dilution) || dilution <= 0.0)
                 {
@@ -1449,8 +1367,8 @@ void quantify_samples(const std::map<std::string, Json> &methods,
                 }
                 else
                     set_cell(row, quantification_columns, "dilution_status", dilution == 1.0 ? std::string("not_applied") : std::string("applied"));
-                const auto final_value = calculated * dilution;
-                set_cell(row, quantification_columns, "calculated_concentration", calculated);
+                const auto final_value = inverse.concentration * dilution;
+                set_cell(row, quantification_columns, "calculated_concentration", inverse.concentration);
                 set_cell(row, quantification_columns, "final_concentration", final_value);
                 std::string status = inverse.status;
                 set_cell(row, quantification_columns, "calibration_range_status",
@@ -1488,38 +1406,15 @@ void quantify_samples(const std::map<std::string, Json> &methods,
 }
 }
 
-static void attach_calibration_points(std::vector<detail::TypedRow> &responses,
-                                      const std::vector<detail::TypedRow> &points)
-{
-    using namespace detail;
-    std::map<std::pair<std::string, std::string>, std::size_t> response_by_key;
-    for (std::size_t index = 0; index < responses.size(); ++index)
-        response_by_key[{row_text(responses[index], quantification_columns, "analysis"),
-                         row_text(responses[index], quantification_columns, "target_id")}] = index;
-    for (const auto &point : points) {
-        const auto key = std::make_pair(row_text(point, calibration_point_columns, "analysis"),
-                                        row_text(point, calibration_point_columns, "target_id"));
-        const auto found = response_by_key.find(key);
-        if (found == response_by_key.end()) continue;
-        auto &response = responses[found->second];
-        for (const auto *field : {"regression_concentration", "included", "back_calculated_concentration",
-                                  "residual", "relative_residual", "exclusion_reason"})
-            set_cell(response, quantification_columns, field, get_cell(point, calibration_point_columns, field));
-    }
-}
-
 static void apply_models(const std::map<std::string, Json> &methods,
                          std::vector<detail::TypedRow> &responses,
                          const std::vector<detail::TypedRow> &models, const Json &parameters)
 {
-    const auto threshold = [&](const char *key) {
-        const auto it = parameters.find(key);
-        return it != parameters.end() && it->is_number() && it->get<double>() >= 0.0
-            ? it->get<double>() : std::numeric_limits<double>::quiet_NaN();
-    };
+    const auto maximum_qc_error = parameters.value("qc_max_relative_error", 20.0);
+    if (!std::isfinite(maximum_qc_error) || maximum_qc_error < 0.0)
+        throw std::invalid_argument("qc_max_relative_error must be a finite non-negative percentage.");
     detail::quantify_samples(methods, responses, models, parameters.value("require_qualifier", false),
-                             parameters.value("qc_max_relative_error", 20.0),
-                             threshold("blank_max_response"), threshold("carryover_max_response"));
+                             maximum_qc_error);
 }
 
 class CalibrationDigest {
@@ -1556,49 +1451,6 @@ static Json mrm_control_rows(sdk::PluginProjectAccess &, const Json &,
                             const char *, const std::vector<std::string> &);
 static Json normalize_mrm_method(Json rows, double tolerance);
 
-Json quantify(sdk::PluginProjectAccess &access, const Json &parameters)
-{
-    std::string stage = "response extraction";
-    try
-    {
-        std::vector<Json> method_rows;
-        const auto method = normalize_mrm_method(
-            mrm_control_rows(access, parameters, "mrm_quantification_method", detail::quantification_method_columns),
-            parameters.value("transition_tolerance_ppm", 20.0));
-        auto assignments = mrm_control_rows(access, parameters, "quant_sample_assignments",
-            {"analysis", "target_id", "sample_type", "calibration_level", "nominal_concentration", "dilution_factor", "exclude"});
-        detail::reject(utils::validate_assignments(assignments));
-        auto responses = extract_response_rows(access, parameters, &method_rows, &method, &assignments);
-        stage = "building enabled method index";
-        const auto methods = detail::enabled_methods(method_rows);
-        stage = "reading quantification parameters";
-        const auto minimum_points = parameters.value("minimum_calibration_points", 3);
-        stage = "fitting calibration models";
-        access.report_progress(0.92, "Fitting quantification calibration models");
-        const auto calibration = detail::fit_quantification_calibration(methods, responses, minimum_points);
-        const auto &models = calibration.first;
-        const auto &points = calibration.second;
-        attach_calibration_points(responses, points);
-        stage = "publishing calibration models";
-        detail::emit_typed_rows(access, "quantification_calibration_models_result",
-                                detail::calibration_model_columns, detail::calibration_model_types, models);
-        stage = "quantifying samples";
-        access.report_progress(0.96, "Applying calibration models to samples");
-        apply_models(methods, responses, models, parameters);
-        stage = "publishing quantification table";
-        detail::emit_typed_rows(access, "quantification_result", detail::quantification_columns,
-                                detail::quantification_types, responses);
-        detail::emit_mrm_method_rows(access, Json(method_rows));
-        access.report_progress(1.0, "Quantification workflow completed");
-        return Json{{"status", "finished"}, {"responses", responses.size()}, {"models", models.size()},
-                    {"points", points.size()}, {"results", responses.size()}, {"rows", responses.size()}};
-    }
-    catch (const std::exception &error)
-    {
-        throw std::invalid_argument("mass_spec.chromatograms.mrm_calibration_and_quantification at " + stage + ": " + error.what());
-    }
-}
-
 static Json normalize_mrm_method(Json rows, double tolerance)
 {
     if (!rows.is_array() || rows.empty())
@@ -1615,11 +1467,12 @@ static Json normalize_mrm_method(Json rows, double tolerance)
         for (auto it = row.begin(); it != row.end();) {
             const auto known_column = std::find(detail::quantification_method_columns.begin(),
                                                 detail::quantification_method_columns.end(), it.key());
-            if (it->is_null() || (known_column == detail::quantification_method_columns.end() && it.key() != "mrm_only"))
+            if (it->is_null())
                 it = row.erase(it);
+            else if (known_column == detail::quantification_method_columns.end())
+                throw std::invalid_argument("MRM method row contains unsupported field: " + it.key());
             else ++it;
         }
-        row["mrm_only"] = true;
         for (const auto &column : real_columns) {
             const auto value = row.find(column);
             if (value != row.end() && value->is_number())
@@ -1654,20 +1507,61 @@ static Json mrm_control_rows(sdk::PluginProjectAccess &access, const Json &param
 
 static Json mrm_assignments(sdk::PluginProjectAccess &access, const Json &parameters, bool calibration)
 {
-    auto assignments = mrm_control_rows(access, parameters, "quant_sample_assignments",
-        {"analysis", "target_id", "sample_type", "calibration_level", "nominal_concentration", "dilution_factor", "exclude"});
-    if (assignments.is_array())
-        for (auto &row : assignments) {
-            if (!row.is_object()) continue;
-            for (auto it = row.begin(); it != row.end();) {
-                if (it->is_null()) it = row.erase(it);
-                else ++it;
-            }
+    const auto parameter = calibration ? "mrm_calibration_analyses_assignments"
+                                       : "mrm_quantification_analyses_assignments";
+    auto assignments = mrm_control_rows(access, parameters, parameter,
+        calibration
+            ? std::vector<std::string>{"analysis", "target_id", "calibration_level", "nominal_concentration", "dilution_factor", "concentration_unit"}
+            : std::vector<std::string>{"analysis", "target_id", "sample_type", "calibration_level", "nominal_concentration", "dilution_factor", "concentration_unit"});
+    if (!assignments.is_array())
+        throw std::invalid_argument(std::string(parameter) + " must be an array of assignment rows.");
+    if (assignments.empty())
+        throw std::invalid_argument(std::string(parameter) + " must contain at least one assignment row.");
+    std::string concentration_unit;
+    for (std::size_t i = 0; i < assignments.size(); ++i) {
+        auto &row = assignments.at(i);
+        const auto path = std::string(parameter) + "[" + std::to_string(i) + "]";
+        if (!row.is_object()) throw std::invalid_argument(path + " must be an object.");
+        if (calibration && row.contains("sample_type"))
+            throw std::invalid_argument(path + " must not contain sample_type; every assignment is a calibrator.");
+        if (!calibration && row.contains("calibration_level"))
+            throw std::invalid_argument(path + " must not contain calibration_level; it is only valid for calibrators.");
+        const std::set<std::string> allowed_fields = calibration
+            ? std::set<std::string>{"analysis", "target_id", "calibration_level", "nominal_concentration", "dilution_factor", "concentration_unit"}
+            : std::set<std::string>{"analysis", "target_id", "sample_type", "nominal_concentration", "dilution_factor", "concentration_unit"};
+        for (auto it = row.begin(); it != row.end(); ++it)
+            if (!allowed_fields.contains(it.key()))
+                throw std::invalid_argument(path + " contains unsupported field " + it.key() + ".");
+        for (auto it = row.begin(); it != row.end();) {
+            if (it->is_null()) it = row.erase(it);
+            else ++it;
         }
+        const auto unit = row.find("concentration_unit");
+        if (unit == row.end() || !unit->is_string() ||
+            unit->get<std::string>().find_first_not_of(" \t\r\n") == std::string::npos)
+            throw std::invalid_argument(path + ".concentration_unit is required and must be a non-empty string.");
+        const auto value = unit->get<std::string>();
+        if (std::isspace(static_cast<unsigned char>(value.front())) ||
+            std::isspace(static_cast<unsigned char>(value.back())))
+            throw std::invalid_argument(path + ".concentration_unit must not start or end with whitespace.");
+        if (concentration_unit.empty()) concentration_unit = value;
+        else if (value != concentration_unit)
+            throw std::invalid_argument(std::string(parameter) + " rows must all use the same concentration_unit.");
+        const auto dilution = row.find("dilution_factor");
+        if (dilution == row.end() || !dilution->is_number() ||
+            !std::isfinite(dilution->get<double>()) || dilution->get<double>() <= 0.0)
+            throw std::invalid_argument(path + ".dilution_factor is required and must be finite and greater than zero.");
+        if (calibration) {
+            if (!row.contains("calibration_level") || !row.at("calibration_level").is_number_integer() ||
+                row.at("calibration_level").get<std::int64_t>() < 1)
+                throw std::invalid_argument(path + ".calibration_level is required and must be a positive integer.");
+            row["sample_type"] = "calibrator";
+        }
+    }
     detail::reject(utils::validate_assignments(assignments));
     for (const auto &row : assignments) {
         const auto role = row.at("sample_type").get<std::string>();
-        if ((calibration && role == "unknown") || (!calibration && role == "calibrator"))
+        if ((calibration && role != "calibrator") || (!calibration && role == "calibrator"))
             throw std::invalid_argument("Analysis role " + role + " is invalid for this MRM operation.");
     }
     return assignments;
@@ -1677,35 +1571,19 @@ Json mrm_calibration(sdk::PluginProjectAccess &access, const Json &parameters)
 {
     using namespace detail;
     const auto tolerance = parameters.value("transition_tolerance_ppm", 20.0);
+    const auto minimum_points = parameters.value("minimum_calibration_points", 3);
+    if (minimum_points < 2)
+        throw std::invalid_argument("minimum_calibration_points must be at least 2.");
     auto method = normalize_mrm_method(
         mrm_control_rows(access, parameters, "mrm_quantification_method", quantification_method_columns), tolerance);
     const auto signature = mrm_method_signature(method, tolerance);
     auto assignments = mrm_assignments(access, parameters, true);
     const auto methods = enabled_methods(method.get<std::vector<Json>>());
-    auto responses = extract_response_rows(access, parameters, nullptr, &method, &assignments);
-    auto [models, points] = fit_quantification_calibration(methods, responses,
-                                                           parameters.value("minimum_calibration_points", 3));
+    auto responses = extract_response_rows(access, parameters, &method, &assignments);
+    auto [models, points] = fit_quantification_calibration(methods, responses, minimum_points);
     if (models.empty()) throw std::invalid_argument("MRM calibration requires an enabled analyte.");
-    if (responses.empty()) throw std::invalid_argument("MRM calibration requires assigned reference analyses.");
-    attach_calibration_points(responses, points);
-    apply_models(methods, responses, models, parameters);
-    if (parameters.value("require_calibration_qc", false)) {
-        for (auto &model : models) {
-            const auto target = row_text(model, calibration_model_columns, "target_id");
-            bool evaluated = false;
-            bool passed = true;
-            for (const auto &row : responses) {
-                if (row_text(row, quantification_columns, "target_id") != target ||
-                    row_text(row, quantification_columns, "sample_type") != "qc") continue;
-                evaluated = true;
-                passed = passed && row_text(row, quantification_columns, "qc_status") == "pass";
-            }
-            if (row_text(model, calibration_model_columns, "calibration_acceptance_status") == "accepted" &&
-                (!evaluated || !passed))
-                set_cell(model, calibration_model_columns, "calibration_acceptance_status",
-                         std::string(evaluated ? "qc_failed" : "qc_missing"));
-        }
-    }
+    if (responses.empty()) throw std::invalid_argument("MRM calibration requires assigned calibrator analyses.");
+    if (points.empty()) throw std::invalid_argument("MRM calibration produced no calibrator observations.");
 
     std::random_device random;
     std::ostringstream identity;
@@ -1722,20 +1600,67 @@ Json mrm_calibration(sdk::PluginProjectAccess &access, const Json &parameters)
         row.insert(row.end(), model.begin(), model.end());
         model_rows.push_back(std::move(row));
     }
-    for (auto &row : responses) row.emplace_back(calibration_id);
-    emit_typed_rows(access, "calibration_result", mrm_calibration_columns, mrm_calibration_types, responses);
-    emit_typed_rows(access, "calibration_models_result", mrm_calibration_models_columns,
+    std::vector<TypedRow> observation_rows;
+    observation_rows.reserve(points.size());
+    for (const auto &point : points) {
+        TypedRow row;
+        row.reserve(mrm_calibration_columns.size());
+        for (const auto &column : mrm_calibration_columns) {
+            if (column == "calibration_id") continue;
+            if (column == "concentration_unit") {
+                const auto target = row_text(point, calibration_point_columns, "target_id");
+                const auto analysis = row_text(point, calibration_point_columns, "analysis");
+                const auto assignment = std::find_if(assignments.begin(), assignments.end(), [&](const Json &candidate) {
+                    return text_value(candidate, "target_id") == target && text_value(candidate, "analysis") == analysis;
+                });
+                if (assignment == assignments.end())
+                    throw std::logic_error("calibration point has no matching concentration-unit assignment");
+                row.emplace_back(assignment->at("concentration_unit").get<std::string>());
+                continue;
+            }
+            if (column == "normalization") {
+                const auto target = row_text(point, calibration_point_columns, "target_id");
+                const auto method_row = std::find_if(method.begin(), method.end(), [&](const Json &candidate) {
+                    return text_value(candidate, "target_id") == target;
+                });
+                row.emplace_back(method_row == method.end() ? std::string("none") : text_value(*method_row, "normalization"));
+                continue;
+            }
+            if (column == "eic_size" || column == "eic_rt" || column == "eic_intensity" ||
+                column == "qualifier_eic_size" || column == "qualifier_eic_rt" || column == "qualifier_eic_intensity" ||
+                column == "internal_standard_eic_size" || column == "internal_standard_eic_rt" ||
+                column == "internal_standard_eic_intensity") {
+                const auto target = row_text(point, calibration_point_columns, "target_id");
+                const auto analysis = row_text(point, calibration_point_columns, "analysis");
+                const auto response = std::find_if(responses.begin(), responses.end(), [&](const TypedRow &candidate) {
+                    return row_text(candidate, quantification_columns, "target_id") == target &&
+                           row_text(candidate, quantification_columns, "analysis") == analysis;
+                });
+                row.push_back(response == responses.end()
+                    ? sdk::TableBatchBuilder::Cell{std::monostate{}}
+                    : get_cell(*response, quantification_columns, column));
+                continue;
+            }
+            const auto &source_column = column == "calibration_replicate_count" ? "replicate_count"
+                : column == "calibration_level_status" ? "level_status" : column;
+            row.push_back(get_cell(point, calibration_point_columns, source_column));
+        }
+        row.emplace_back(calibration_id);
+        observation_rows.push_back(std::move(row));
+    }
+    emit_typed_rows(access, "mrm_calibration_observations_result", mrm_calibration_columns, mrm_calibration_types, observation_rows);
+    emit_typed_rows(access, "mrm_calibration_models_result", mrm_calibration_models_columns,
                     mrm_calibration_models_types, model_rows);
     emit_mrm_method_rows(access, method);
     return {{"status", "finished"}, {"calibration_id", calibration_id},
-            {"models", models.size()}, {"reference_rows", responses.size()}};
+            {"models", models.size()}, {"calibrator_rows", observation_rows.size()}};
 }
 
 Json mrm_quantification(sdk::PluginProjectAccess &access, const Json &parameters)
 {
     using namespace detail;
-    const auto observations = base::utils::read_control_rows(access, parameters, "calibration_result", mrm_calibration_columns);
-    const auto stored_models = base::utils::read_control_rows(access, parameters, "calibration_models_result", mrm_calibration_models_columns);
+    const auto observations = base::utils::read_control_rows(access, parameters, "mrm_calibration_observations_result", mrm_calibration_columns);
+    const auto stored_models = base::utils::read_control_rows(access, parameters, "mrm_calibration_models_result", mrm_calibration_models_columns);
     const auto method_rows = base::utils::read_control_rows(access, parameters, "mrm_quantification_method_result",
                                                              quantification_method_columns);
     if (observations.empty()) throw std::invalid_argument("The MRM calibration observations table is empty.");
@@ -1743,6 +1668,11 @@ Json mrm_quantification(sdk::PluginProjectAccess &access, const Json &parameters
     if (method_rows.empty()) throw std::invalid_argument("The MRM quantification method table is empty.");
     const auto calibration_id = stored_models.front().at("calibration_id").get<std::string>();
     if (calibration_id.empty()) throw std::invalid_argument("The MRM calibration ID is missing.");
+    const auto calibration_unit = observations.front().value("concentration_unit", std::string{});
+    if (calibration_unit.empty()) throw std::invalid_argument("The MRM calibration concentration unit is missing.");
+    for (const auto &row : observations)
+        if (row.value("concentration_unit", std::string{}) != calibration_unit)
+            throw std::invalid_argument("MRM calibration observations contain inconsistent concentration units.");
     Json method = Json::array();
     for (const auto &row : method_rows) method.push_back(row);
     const auto tolerance = stored_models.front().at("transition_tolerance_ppm").get<double>();
@@ -1786,9 +1716,22 @@ Json mrm_quantification(sdk::PluginProjectAccess &access, const Json &parameters
     }
     if (model_rows_by_target.empty()) throw std::invalid_argument("Calibration models table contains no target rows.");
     auto assignments = mrm_assignments(access, parameters, false);
-    auto responses = extract_response_rows(access, parameters, nullptr, &method, &assignments);
+    for (const auto &row : assignments)
+        if (row.at("concentration_unit").get<std::string>() != calibration_unit)
+            throw std::invalid_argument("MRM quantification assignment concentration_unit must match the calibration unit " + calibration_unit + ".");
+    auto responses = extract_response_rows(access, parameters, &method, &assignments);
     apply_models(methods, responses, models, parameters);
-    emit_typed_rows(access, "quantification_result", quantification_columns, quantification_types, responses);
+    std::vector<TypedRow> output_rows;
+    output_rows.reserve(responses.size());
+    for (const auto &response : responses) {
+        TypedRow output;
+        output.reserve(mrm_quantification_output_columns.size());
+        for (const auto &column : mrm_quantification_output_columns)
+            output.push_back(response.at(column_index(quantification_columns, column)));
+        output_rows.push_back(std::move(output));
+    }
+    emit_typed_rows(access, "mrm_quantification_result", mrm_quantification_output_columns,
+                    mrm_quantification_output_types, output_rows);
     return {{"status", "finished"}, {"calibration_id", calibration_id}, {"rows", responses.size()}};
 }
 
@@ -1805,15 +1748,15 @@ static T calibration_arrow_value(arrow::Result<T> result)
 }
 
 static constexpr std::array calibration_files{
-    std::pair{"calibration_result", "calibration.arrow"},
-    std::pair{"calibration_models_result", "calibration-models.arrow"},
+    std::pair{"mrm_calibration_observations_result", "calibration.arrow"},
+    std::pair{"mrm_calibration_models_result", "calibration-models.arrow"},
     std::pair{"mrm_quantification_method_result", "quantification-method.arrow"}
 };
 
 static const std::vector<std::string> &calibration_file_columns(const std::string &port)
 {
-    if (port == "calibration_result") return detail::mrm_calibration_columns;
-    if (port == "calibration_models_result") return detail::mrm_calibration_models_columns;
+    if (port == "mrm_calibration_observations_result") return detail::mrm_calibration_columns;
+    if (port == "mrm_calibration_models_result") return detail::mrm_calibration_models_columns;
     return detail::quantification_method_columns;
 }
 
@@ -1855,7 +1798,7 @@ Json save_mrm_calibration(sdk::PluginProjectAccess &access, const Json &paramete
     const auto directory_argument = parameters.at("calibration_directory").get<std::string>();
     if (directory_argument.empty()) throw std::invalid_argument("Choose a calibration directory.");
     const auto directory = std::filesystem::u8path(directory_argument);
-    const auto models = base::utils::read_control_rows(access, parameters, "calibration_models_result",
+    const auto models = base::utils::read_control_rows(access, parameters, "mrm_calibration_models_result",
                                                        mrm_calibration_models_columns);
     if (models.empty()) throw std::invalid_argument("Cannot save empty calibration models.");
     const auto tolerance = models.front().at("transition_tolerance_ppm").get<double>();
@@ -1942,7 +1885,7 @@ Json load_mrm_calibration(sdk::PluginProjectAccess &access, const Json &paramete
             auto batch = calibration_arrow_value(reader->ReadRecordBatch(i));
             if (port != "mrm_quantification_method_result")
                 identity = calibration_file_identity(batch, std::move(identity));
-            if (std::string_view(port) == "calibration_models_result") {
+            if (std::string_view(port) == "mrm_calibration_models_result") {
                 const auto column = batch->GetColumnByName("method_signature");
                 if (!column || column->type_id() != arrow::Type::STRING)
                     throw std::invalid_argument("Calibration models are missing the method signature.");

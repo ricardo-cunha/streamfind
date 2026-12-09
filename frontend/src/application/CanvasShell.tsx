@@ -10,6 +10,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type CSSProperties,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { streamfindApiClient, type ResultRecord, type ProjectSession } from '../framework/backend/streamfindApiClient';
 import type { JsonValue, streamfindEvent, WorkflowMetadata } from '../framework/backend/protocol';
 import { LoadingLogo } from '../framework/ui/LoadingLogo';
@@ -357,7 +358,11 @@ export default function CanvasShell({
       setStatusState(message);
       appendLog(
         message,
-        message.toLowerCase().includes('failed') || message.toLowerCase().includes('error') ? 'error' : 'info',
+        ['failed', 'error', 'invalid', 'could not be loaded'].some((marker) =>
+          message.toLowerCase().includes(marker),
+        )
+          ? 'error'
+          : 'info',
       );
     },
     [appendLog],
@@ -775,7 +780,6 @@ export default function CanvasShell({
         setWorkflowState(state.state);
         updateActiveWorker(state.worker ?? null);
         if (state.progress) setWorkflowProgress(state.progress);
-        resetActivityLog();
         const result = await client.workflowEvents(project.session_id, 0, 20000);
         if (!active) return;
         const latestWorkflowStart = result.events.reduce(
@@ -793,19 +797,25 @@ export default function CanvasShell({
       active = false;
     };
   }, [
-    appendLog,
     applyWorkflowEvent,
     client,
     project.session_id,
-    resetActivityLog,
     surface,
     updateActiveWorker,
     workflowLoaded,
   ]);
 
   useEffect(() => {
-    if (surface !== 'workflow' || !client || typeof client.workflowDefinition !== 'function') return undefined;
+    if (surface !== 'workflow') return undefined;
+    if (!client || typeof client.workflowDefinition !== 'function') {
+      resetActivityLog();
+      setLoadedWorkflowKey(workflowLoadKey);
+      setStatus('Workflow could not be loaded because the service client is unavailable.');
+      return undefined;
+    }
     let active = true;
+    resetActivityLog();
+    appendLog('Loading the saved workflow definition.');
     // The workflow definition and the published-result snapshot are
     // independent reads. Start them together so large result stores do not
     // delay the canvas after the definition has already arrived.
@@ -820,7 +830,10 @@ export default function CanvasShell({
         if (result.workflow.metadata) set_workflow_metadata(result.workflow.metadata);
         setSavedWorkflowFingerprint(workflowFingerprint(result.workflow));
         if (!result.valid) {
-          setStatus(`Saved workflow is invalid: ${result.diagnostics.map((item) => item.message).join('; ')}`);
+          const diagnostics = result.diagnostics.map((item) => item.message).filter(Boolean);
+          setStatus(
+            `Saved workflow is invalid: ${diagnostics.length ? diagnostics.join('; ') : 'the service returned no diagnostic details.'}`,
+          );
           await artifactRefresh;
           if (!active) return;
           setLoadedWorkflowKey(workflowLoadKey);
@@ -870,17 +883,29 @@ export default function CanvasShell({
         await artifactRefresh;
         if (!active) return;
         setLoadedWorkflowKey(workflowLoadKey);
+        setStatus(`Saved workflow loaded: ${loadedNodes.length} operation(s), ${loadedEdges.length} connection(s).`);
       })
       .catch((error) => {
         if (active) {
           setLoadedWorkflowKey(workflowLoadKey);
-          setStatus(error instanceof Error ? error.message : 'Workflow could not be loaded.');
+          const detail = error instanceof Error ? error.message : 'Unknown service error.';
+          setStatus(`Workflow could not be loaded: ${detail}`);
         }
       });
     return () => {
       active = false;
     };
-  }, [capabilities.operations, client, project.session_id, refreshArtifacts, setStatus, surface, workflowLoadKey]);
+  }, [
+    appendLog,
+    capabilities.operations,
+    client,
+    project.session_id,
+    refreshArtifacts,
+    resetActivityLog,
+    setStatus,
+    surface,
+    workflowLoadKey,
+  ]);
 
   useLayoutEffect(() => {
     if (!workflowLoaded || !nodes.length || initialViewportFittedRef.current) return undefined;
@@ -3159,8 +3184,8 @@ export default function CanvasShell({
           );
         })}
       </div>
-      {metadataEditorOpen ? (
-        <div className="sf-json-editor-overlay" onMouseDown={() => setMetadataEditorOpen(false)}>
+      {metadataEditorOpen ? createPortal((
+        <div className="sf-json-editor-overlay" onMouseDown={(event) => { event.stopPropagation(); setMetadataEditorOpen(false); }}>
           <section className="sf-json-editor-modal" onMouseDown={(event) => event.stopPropagation()}>
             <header>
               <div>
@@ -3196,7 +3221,7 @@ export default function CanvasShell({
             </footer>
           </section>
         </div>
-      ) : null}
+      ), document.body) : null}
       {artifactCleanupNode ? (
         <div
           className="sf-dialog-backdrop sf-canvas-confirmation-backdrop"
@@ -3242,8 +3267,8 @@ export default function CanvasShell({
           </section>
         </div>
       ) : null}
-      {tableEditor ? (
-        <div className="sf-json-editor-overlay" onMouseDown={() => setTableEditor(null)}>
+      {tableEditor ? createPortal((
+        <div className="sf-json-editor-overlay" onMouseDown={(event) => { event.stopPropagation(); setTableEditor(null); }}>
           <section
             className="sf-json-editor-modal sf-table-editor-modal"
             onMouseDown={(event) => event.stopPropagation()}
@@ -3420,9 +3445,9 @@ export default function CanvasShell({
             </footer>
           </section>
         </div>
-      ) : null}
-      {jsonEditor ? (
-        <div className="sf-json-editor-overlay" onMouseDown={() => setJsonEditor(null)}>
+      ), document.body) : null}
+      {jsonEditor ? createPortal((
+        <div className="sf-json-editor-overlay" onMouseDown={(event) => { event.stopPropagation(); setJsonEditor(null); }}>
           <section className="sf-json-editor-modal" onMouseDown={(event) => event.stopPropagation()}>
             <header>
               <div>
@@ -3483,9 +3508,9 @@ export default function CanvasShell({
             </footer>
           </section>
         </div>
-      ) : null}
-      {pathWizard && pathWizardNode ? (
-        <div className="sf-json-editor-overlay" onMouseDown={() => setPathWizard(null)}>
+      ), document.body) : null}
+      {pathWizard && pathWizardNode ? createPortal((
+        <div className="sf-json-editor-overlay" onMouseDown={(event) => { event.stopPropagation(); setPathWizard(null); }}>
           <section
             className="sf-json-editor-modal sf-path-wizard-modal"
             onMouseDown={(event) => event.stopPropagation()}
@@ -3526,7 +3551,7 @@ export default function CanvasShell({
             </footer>
           </section>
         </div>
-      ) : null}
+      ), document.body) : null}
       {picker ? (
         <div className="sf-canvas-picker sf-operation-deck" onMouseDown={(event) => event.stopPropagation()}>
           <div className="sf-operation-deck-heading">
