@@ -58,7 +58,7 @@ const row = {
 afterEach(() => cleanup());
 
 describe('ChromatogramPeaksViewer', () => {
-  it('queries the peak-table schema and creates independent EIC fills for each peak', async () => {
+  it('queries the peak-table schema and batches independent EIC fill paths per chromatogram', async () => {
     const secondRow = {
       ...row,
       peak_id: '2',
@@ -114,8 +114,8 @@ describe('ChromatogramPeaksViewer', () => {
       ]),
     );
     const spec = JSON.parse(screen.getByTestId('peak-plot').textContent ?? '') as VisualizationSpec;
-    const lineHovertemplate = String((spec.payload.data[2] as { hovertemplate?: unknown }).hovertemplate);
-    const peakHovertemplate = String((spec.payload.data[3] as { hovertemplate?: unknown }).hovertemplate);
+    const lineHovertemplate = String((spec.payload.data[1] as { hovertemplate?: unknown }).hovertemplate);
+    const peakHovertemplate = String((spec.payload.data[2] as { hovertemplate?: unknown }).hovertemplate);
     for (const hovertemplate of [lineHovertemplate, peakHovertemplate]) {
       expect(hovertemplate).not.toContain(row.chromatogram_id);
       expect(hovertemplate).toContain('%{customdata[23]}');
@@ -135,15 +135,11 @@ describe('ChromatogramPeaksViewer', () => {
     expect(spec.payload.data[0]).toMatchObject({
       type: 'scatter',
       fill: 'toself',
-      x: [4, 5, 6, 7, 7, 6, 5, 4],
-      y: [10, 110, 5, 40, 40, 5, 20, 10],
+      x: [4, 5, 6, 7, 7, 6, 5, 4, null, 7, 8, 9, 10, 10, 9, 8, 7, null],
+      y: [10, 110, 5, 40, 40, 5, 20, 10, null, 40, 90, 5, 30, 30, 5, 36.666666666666664, 40, null],
     });
+    expect(spec.payload.data.filter((trace) => trace.fill === 'toself')).toHaveLength(1);
     expect(spec.payload.data[1]).toMatchObject({
-      type: 'scatter',
-      fill: 'toself',
-      x: [7, 8, 9, 10, 10, 9, 8, 7],
-    });
-    expect(spec.payload.data[2]).toMatchObject({
       type: 'scattergl',
       x: [4, 5, 6, 7, 8, 9, 10],
       y: [10, 110, 5, 40, 90, 5, 30],
@@ -248,7 +244,7 @@ describe('ChromatogramPeaksViewer', () => {
 
     await waitFor(() => expect(screen.getByTestId('peak-plot')).toBeInTheDocument());
     const spec = JSON.parse(screen.getByTestId('peak-plot').textContent ?? '') as VisualizationSpec;
-    const line = spec.payload.data[2] as unknown as {
+    const line = spec.payload.data[1] as unknown as {
       x: Array<number | null>;
       y: Array<number | null>;
       customdata: Array<string[] | null>;

@@ -301,6 +301,14 @@ type ParsedPeak = {
   integrated: { x: number[]; y: number[]; baseline: number[] } | null;
 };
 
+type PeakWindow = {
+  row: PeakRow;
+  start: number;
+  end: number;
+  apex: number;
+  order: number;
+};
+
 function parsePeakRows(rows: PeakRow[]): ParsedPeak[] {
   const parsed: ParsedPeak[] = [];
   for (const row of rows) {
@@ -344,9 +352,7 @@ function medianInterval(intervals: number[]): number {
   if (!intervals.length) return 0;
   const sorted = [...intervals].sort((left, right) => left - right);
   const middle = Math.floor(sorted.length / 2);
-  return intervals.length % 2
-    ? sorted[middle]
-    : (sorted[middle - 1] + sorted[middle]) / 2;
+  return intervals.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 type PeakPlotGroup = {
@@ -355,7 +361,7 @@ type PeakPlotGroup = {
   legendKey: string;
   color: string;
   integrations: Array<{ x: number[]; y: number[]; baseline: number[] }>;
-  peakRows: PeakRow[];
+  peakWindows: PeakWindow[];
   linePoints: Map<number, number>;
   sampleIntervals: number[];
   lineX: Array<number | null>;
@@ -374,6 +380,7 @@ function makePeakSpec(
 ): VisualizationSpec {
   const groups = new Map<string, PeakPlotGroup>();
   const legendGroups = new Set<string>();
+  const hoverDataByRow = new Map<PeakRow, string[]>();
   const orderedPeaks = [...peaks].sort((left, right) => number(left.row, 'rt') - number(right.row, 'rt'));
   for (const peak of orderedPeaks) {
     const { row, x, y, integrated } = peak;
@@ -401,7 +408,7 @@ function makePeakSpec(
         legendKey,
         color: '',
         integrations: [],
-        peakRows: [],
+        peakWindows: [],
         linePoints: new Map(),
         sampleIntervals: [],
         lineX: [],
@@ -413,7 +420,18 @@ function makePeakSpec(
       };
       groups.set(chromatogramKey, group);
     }
-    group.peakRows.push(row);
+    const peakStart = Number(row.rt_start);
+    const peakEnd = Number(row.rt_end);
+    const peakApex = Number(row.rt);
+    if (Number.isFinite(peakStart) && Number.isFinite(peakEnd) && peakEnd >= peakStart && Number.isFinite(peakApex)) {
+      group.peakWindows.push({
+        row,
+        start: peakStart,
+        end: peakEnd,
+        apex: peakApex,
+        order: group.peakWindows.length,
+      });
+    }
     for (let index = 1; index < x.length; index += 1) {
       const interval = x[index] - x[index - 1];
       if (Number.isFinite(interval) && interval > 0) group.sampleIntervals.push(interval);
@@ -422,6 +440,7 @@ function makePeakSpec(
       if (!group.linePoints.has(x[index])) group.linePoints.set(x[index], y[index]);
     }
     const hoverData = peakHoverData(row);
+    hoverDataByRow.set(row, hoverData);
     if (integrated) group.integrations.push(integrated);
     group.apexX.push(number(row, 'rt'));
     group.apexY.push(number(row, 'height') || maxFinite(y));
@@ -431,26 +450,50 @@ function makePeakSpec(
   // Peak rows carry padded EIC windows, so the same chromatogram samples can
   // appear in several rows. Plot each sample once and attach peak details only
   // to the integration window that actually contains the hovered retention
-  // time. This prevents a padded tail point from borrowing another peak's apex.
+  // time. Sweep sorted windows alongside the sorted samples instead of
+  // filtering and sorting every peak row for every sample.
   for (const group of groups.values()) {
     const points = [...group.linePoints.entries()].sort(([left], [right]) => left - right);
+    const windows = [...group.peakWindows].sort((left, right) => left.start - right.start || left.order - right.order);
+    const activeWindows: PeakWindow[] = [];
+    let nextWindow = 0;
+    const traceContextHoverData = peakHoverData(group.row, false);
     const typicalSampleInterval = medianInterval(group.sampleIntervals);
     for (let index = 0; index < points.length; index += 1) {
       const [time, intensity] = points[index];
-      if (index > 0 && typicalSampleInterval > 0 &&
-          time - points[index - 1][0] > Math.max(0.1, 3 * typicalSampleInterval)) {
+      if (
+        index > 0 &&
+        typicalSampleInterval > 0 &&
+        time - points[index - 1][0] > Math.max(0.1, 3 * typicalSampleInterval)
+      ) {
         // Padded EIC windows can be disjoint. Keep each acquisition segment
         // separate so Plotly does not draw an artificial line through a gap.
         group.lineX.push(null);
         group.lineY.push(null);
         group.lineData.push(null);
       }
-      const owner = group.peakRows
-        .filter((row) => time >= number(row, 'rt_start') - 1e-9 && time <= number(row, 'rt_end') + 1e-9)
-        .sort((left, right) => Math.abs(number(left, 'rt') - time) - Math.abs(number(right, 'rt') - time))[0];
+      while (nextWindow < windows.length && windows[nextWindow].start <= time + 1e-9) {
+        activeWindows.push(windows[nextWindow]);
+        nextWindow += 1;
+      }
+      for (let activeIndex = activeWindows.length - 1; activeIndex >= 0; activeIndex -= 1) {
+        if (activeWindows[activeIndex].end < time - 1e-9) activeWindows.splice(activeIndex, 1);
+      }
+      let owner: PeakWindow | undefined;
+      let ownerDistance = Number.POSITIVE_INFINITY;
+      for (const candidate of activeWindows) {
+        const distance = Math.abs(candidate.apex - time);
+        if (
+          distance < ownerDistance ||
+          (distance === ownerDistance && candidate.order < (owner?.order ?? Number.POSITIVE_INFINITY))
+        ) {
+          owner = candidate;
+          ownerDistance = distance;
+        }
+      }
       group.lineX.push(time);
       group.lineY.push(intensity);
-      group.lineData.push(peakHoverData(owner ?? group.row, Boolean(owner)));
+      group.lineData.push(owner ? (hoverDataByRow.get(owner.row) ?? traceContextHoverData) : traceContextHoverData);
     }
   }
 
@@ -458,20 +501,35 @@ function makePeakSpec(
   for (const group of groups.values()) group.color = legendColors.get(group.legendKey) ?? 'var(--sf-accent)';
 
   const traces: PlotlyTrace[] = [];
-  // Give every peak its own SVG polygon. Each fill follows that peak's EIC
-  // between its boundaries and returns along a baseline clipped below the EIC.
-  // Independent traces prevent Plotly from joining separated peak polygons.
+  // Keep each peak as an independent closed subpath, but batch all of a
+  // chromatogram's fill geometry into one SVG trace. Null separators prevent
+  // Plotly from connecting neighboring peak polygons while avoiding one trace
+  // per peak, which is costly for large filtered result sets.
   for (const group of groups.values()) {
+    const fillX: Array<number | null> = [];
+    const fillY: Array<number | null> = [];
     for (const integration of group.integrations) {
       const baseline = integration.baseline.map((value, index) => Math.min(value, integration.y[index]));
+      for (let index = 0; index < integration.x.length; index += 1) {
+        fillX.push(integration.x[index]);
+        fillY.push(integration.y[index]);
+      }
+      for (let index = integration.x.length - 1; index >= 0; index -= 1) {
+        fillX.push(integration.x[index]);
+        fillY.push(baseline[index]);
+      }
+      fillX.push(null);
+      fillY.push(null);
+    }
+    if (fillX.length) {
       traces.push({
         type: 'scatter',
         mode: 'lines',
         showlegend: false,
         legendgroup: group.legendKey,
         line: { color: group.color, width: 0 },
-        x: [...integration.x, ...[...integration.x].reverse()],
-        y: [...integration.y, ...baseline.reverse()],
+        x: fillX,
+        y: fillY,
         fill: 'toself',
         fillcolor: withAlpha(group.color, 0.28),
         connectgaps: false,
