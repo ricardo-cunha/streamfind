@@ -913,16 +913,27 @@ const std::vector<std::string> calibration_point_columns{
 const std::vector<std::string> calibration_point_types{
     "string", "string", "integer", "integer", "real", "real", "real", "real", "real", "real", "real", "boolean", "real", "real", "real", "string", "integer", "string"};
 const std::vector<std::string> mrm_calibration_columns{
-    "target_id", "analysis", "normalization", "peak_id", "eic_size", "eic_rt", "eic_intensity",
+    "target_id", "analysis", "normalization", "internal_standard_id",
+    "peak_id", "peak_rt", "peak_rt_start", "peak_rt_end", "peak_area", "peak_height",
+    "eic_size", "eic_rt", "eic_intensity",
+    "qualifier_peak_id", "qualifier_peak_rt", "qualifier_peak_rt_start", "qualifier_peak_rt_end",
+    "qualifier_peak_area", "qualifier_peak_height",
     "qualifier_eic_size", "qualifier_eic_rt", "qualifier_eic_intensity",
+    "internal_standard_peak_rt", "internal_standard_peak_rt_start", "internal_standard_peak_rt_end",
+    "internal_standard_peak_area", "internal_standard_peak_height",
     "internal_standard_eic_size", "internal_standard_eic_rt", "internal_standard_eic_intensity",
     "calibration_level", "nominal_concentration", "concentration_unit", "regression_concentration",
     "dilution_factor", "response", "internal_standard_response", "internal_standard_concentration", "response_ratio",
     "included", "back_calculated_concentration", "residual", "relative_residual", "exclusion_reason",
     "calibration_replicate_count", "calibration_level_status", "calibration_id"};
 const std::vector<std::string> mrm_calibration_types{
-    "string", "string", "string", "integer",
-    "integer", "array", "array", "integer", "array", "array", "integer", "array", "array",
+    "string", "string", "string", "string",
+    "integer", "real", "real", "real", "real", "real",
+    "integer", "array", "array",
+    "integer", "real", "real", "real", "real", "real",
+    "integer", "array", "array",
+    "real", "real", "real", "real", "real",
+    "integer", "array", "array",
     "integer", "real", "string",
     "real", "real", "real", "real", "real", "real", "boolean", "real", "real", "real", "string",
     "integer", "string", "string"};
@@ -1626,10 +1637,22 @@ Json mrm_calibration(sdk::PluginProjectAccess &access, const Json &parameters)
                 row.emplace_back(method_row == method.end() ? std::string("none") : text_value(*method_row, "normalization"));
                 continue;
             }
-            if (column == "eic_size" || column == "eic_rt" || column == "eic_intensity" ||
+            const bool is_eic_column =
+                column == "eic_size" || column == "eic_rt" || column == "eic_intensity" ||
                 column == "qualifier_eic_size" || column == "qualifier_eic_rt" || column == "qualifier_eic_intensity" ||
                 column == "internal_standard_eic_size" || column == "internal_standard_eic_rt" ||
-                column == "internal_standard_eic_intensity") {
+                column == "internal_standard_eic_intensity";
+            const bool is_peak_observation_column =
+                column == "internal_standard_id" ||
+                column == "peak_rt" || column == "peak_rt_start" || column == "peak_rt_end" ||
+                column == "peak_area" || column == "peak_height" ||
+                column == "qualifier_peak_id" || column == "qualifier_peak_rt" ||
+                column == "qualifier_peak_rt_start" || column == "qualifier_peak_rt_end" ||
+                column == "qualifier_peak_area" || column == "qualifier_peak_height" ||
+                column == "internal_standard_peak_rt" || column == "internal_standard_peak_rt_start" ||
+                column == "internal_standard_peak_rt_end" || column == "internal_standard_peak_area" ||
+                column == "internal_standard_peak_height";
+            if (is_eic_column || is_peak_observation_column) {
                 const auto target = row_text(point, calibration_point_columns, "target_id");
                 const auto analysis = row_text(point, calibration_point_columns, "analysis");
                 const auto response = std::find_if(responses.begin(), responses.end(), [&](const TypedRow &candidate) {

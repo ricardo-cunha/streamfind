@@ -72,6 +72,16 @@ const CALIBRATION_COLUMNS = [
   'exclusion_reason',
   'calibration_level_status',
   'calibration_replicate_count',
+  'peak_rt',
+  'peak_rt_start',
+  'peak_rt_end',
+  'qualifier_peak_id',
+  'qualifier_peak_rt',
+  'qualifier_peak_rt_start',
+  'qualifier_peak_rt_end',
+  'internal_standard_peak_rt',
+  'internal_standard_peak_rt_start',
+  'internal_standard_peak_rt_end',
 ];
 const QUANTIFICATION_QUERY_COLUMNS = [
   'analysis',
@@ -357,12 +367,15 @@ function EicDetailPlot({ row, prefix, label }: { row: QuantRow; prefix: string; 
   const window = integrationWindow(row, prefix);
   const windowStartX = window ? Math.max(padding.left, mapX(window[0])) : padding.left;
   const windowEndX = window ? Math.min(width - padding.right, mapX(window[1])) : padding.left;
+  const integrationDescription = window
+    ? `, integrated from ${format(String(window[0]), 3)} to ${format(String(window[1]), 3)}`
+    : ', integration boundaries unavailable';
   return (
     <svg
       className="sf-quantification-detail-eic"
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label={`${label} detail`}
+      aria-label={`${label} detail${integrationDescription}`}
     >
       {window && windowEndX > windowStartX && (
         <clipPath id={clipId}>
@@ -402,9 +415,6 @@ function EicDetailPlot({ row, prefix, label }: { row: QuantRow; prefix: string; 
       </text>
       <text x={padding.left - 8} y={baselineY + 4} textAnchor="end" className="is-axis-label">
         0
-      </text>
-      <text x={width - padding.right} y={height - 9} textAnchor="end" className="is-axis-label">
-        {window ? `integrated ${format(String(window[0]), 3)}–${format(String(window[1]), 3)}` : 'integration boundaries unavailable'}
       </text>
     </svg>
   );

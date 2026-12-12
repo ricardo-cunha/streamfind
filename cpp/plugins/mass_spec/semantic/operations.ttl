@@ -445,7 +445,7 @@ sfms:mrm_quantification
 sfms:save_mrm_calibration
     a sf:operation ;
     sf:asset_id "mass_spec.chromatograms.save_mrm_calibration" ;
-    sf:operation_version "3" ;
+    sf:operation_version "4" ;
     sf:cacheable false ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
@@ -461,7 +461,7 @@ sfms:save_mrm_calibration
 sfms:load_mrm_calibration
     a sf:operation ;
     sf:asset_id "mass_spec.chromatograms.load_mrm_calibration" ;
-    sf:operation_version "3" ;
+    sf:operation_version "4" ;
     sf:cacheable false ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
@@ -551,7 +551,7 @@ sfms:load_chromatograms
     sf:asset_id "mass_spec.chromatograms.load_chromatograms" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
-    sf:operation_version "2" ;
+    sf:operation_version "4" ;
     skos:prefLabel "Load chromatograms" ;
     skos:definition "Read chromatogram signal arrays from the native reader and persist the selected points as a self-describing chromatograms_table artifact. Each point stores retention time, raw and processed intensity, and channel metadata. When chromatograms_headers_table is connected, its headers are used for matching and output metadata; otherwise headers are read from each source file. Select analyses and chromatograms with the regular-expression parameters." ;
     sf:guidance "Provide analysis_name_regex as exact names or ECMAScript regular-expression patterns. Plain names match exactly; regex patterns use regex search. Connect the optional chromatograms headers table when its metadata should be reused instead of rereading headers from files. The operation still reads chromatogram signal arrays from each analysis source file. chromatogram_id_regex selects channels such as MRM transitions or DAD wavelengths. ignore_case applies to both selector types. Use regex constructs such as negative lookahead to exclude matching chromatogram IDs." ;
@@ -584,9 +584,9 @@ sfms:find_chromatogram_peaks
     sf:asset_id "mass_spec.chromatograms.find_chromatogram_peaks" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
-    sf:operation_version "2" ;
+    sf:operation_version "12" ;
     skos:prefLabel "Find chromatogram peaks" ;
-    skos:definition "Detect and integrate chromatographic peaks from the processed self-describing chromatogram signal (intensity column). Expects intensity to reflect any prior baseline correction and smoothing. The algorithm uses Savitzky-Golay smoothing and first-derivative zero-crossing detection to locate peak apices, then publishes self-describing peak rows with channel metadata and optional EIC arrays covering rt_start minus and rt_end plus peak_trace_padding_seconds. Detector-independent: works for MRM, DAD, UV, EIC, and TIC chromatograms." ;
+    skos:definition "Detect and integrate chromatographic peaks from the processed self-describing chromatogram signal (intensity column). Expects intensity to reflect any prior baseline correction and smoothing. Savitzky-Golay smoothing and first-derivative zero crossings locate candidates; measured intensity and source-baseline-corrected raw intensity refine apices, boundaries, and valley resolution. Each boundary estimates local background from its own flank, excludes neighboring material-peak support, and walks down the signal until it remains near background; the falling edge allows a longer walk to capture asymmetric tails. When neighboring candidate windows overlap or nearly touch, material peaks with an inter-apex valley at or below 50% of the smaller apex share the deepest trough as their boundary. A low tail ripple below 5% of the neighboring apex that remains within the stronger peak's assigned support and has no resolving valley stays with that peak. For other material peaks, merge combines candidates only when their apex separation is within merge_distance and their source-baseline-corrected valley remains above 40% of the smaller apex; a deeper valley preserves both peaks. A merged peak's trailing boundary is trimmed at a deep trough before a material, distant rebound when the rebound is separated from the apex by more than 1.5 times merge_distance. The default merge_distance is 6 seconds, which covers unresolved Gemcitabine calibrant shoulders while keeping the maximum separation explicit. A nonzero min_peak_distance explicitly filters closer candidates to the stronger apex before merging; its default of zero leaves nearby-peak handling to the merge and valley rules. Peak RT and height use the strongest intensity-column sample within the assigned interval. Area is the trapezoidal processed-signal area above a straight line between boundary intensities; raw_area is the area under the nonnegative raw trace and baseline_area is the area under the nonnegative source baseline over the same interval. raw_height is the maximum raw trace value in the interval. Nonfinite, zero-width, and zero-net-area candidates are not published as integrated peaks. Zero-intensity points are retained so chromatogram time grids and boundary geometry remain intact. Publishes self-describing peak rows with channel metadata and optional EIC arrays covering rt_start minus and rt_end plus peak_trace_padding_seconds. Detector-independent: works for MRM, DAD, UV, EIC, and TIC chromatograms." ;
     sf:has_parameter
         sfms:analysis_name_regex_parameter,
         sfms:chromatogram_id_regex_parameter,

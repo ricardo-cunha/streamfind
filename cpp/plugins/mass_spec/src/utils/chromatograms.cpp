@@ -425,6 +425,10 @@ std::vector<Peak> find_peaks(
 
     const auto &rt = chrom.rt;
     const auto &intensity = chrom.intensity;
+    const auto &raw_intensity = chrom.raw_intensity.size() == chrom.rt.size()
+        ? chrom.raw_intensity
+        : chrom.intensity;
+    const bool has_source_baseline = chrom.baseline.size() == chrom.rt.size();
     const std::size_t n = rt.size();
     if (n < 5) return {};
 
@@ -452,15 +456,29 @@ std::vector<Peak> find_peaks(
         }
         baseline = smooth_bl;
     }
+    // Savitzky-Golay smoothing can overshoot below zero in low-count regions.
+    // A negative inferred baseline inflates the corrected noise floor and
+    // delays boundary detection, so clamp this non-negative signal baseline.
+    for (auto &value : baseline) value = std::max(0.0, value);
 
-    // Step 3: Corrected signal = smoothed - baseline.
+    // Step 3: Corrected signal = smoothed - baseline. Keep a parallel trace
+    // corrected only by the input chromatogram's source baseline for candidate
+    // resolution and boundary walks, so adaptive smoothing cannot erase a long
+    // descending tail.
     std::vector<double> corrected(n);
+    std::vector<double> resolution_signal(n);
     for (std::size_t i = 0; i < n; ++i) {
         corrected[i] = smoothed[i] - baseline[i];
         if (corrected[i] < 0.0) corrected[i] = 0.0;
+        const double source_signal = raw_intensity[i];
+        const double source_baseline = has_source_baseline ? chrom.baseline[i] : 0.0;
+        resolution_signal[i] = std::max(0.0, source_signal - source_baseline);
     }
 
     double max_corrected = corrected.empty() ? 0.0 : *std::max_element(corrected.begin(), corrected.end());
+    double max_resolution_signal = resolution_signal.empty() ? 0.0 :
+        *std::max_element(resolution_signal.begin(), resolution_signal.end());
+    const double resolution_signal_floor = percentile(resolution_signal, 0.10);
 
     // Step 4: Detect peaks using first-derivative zero crossings.
     // A peak apex is where d1 crosses from positive to negative.
@@ -471,94 +489,317 @@ std::vector<Peak> find_peaks(
         std::size_t end_idx = 0;
         double apex_rt = 0.0;
         double height = 0.0;
+        std::size_t cluster_left_idx = 0;
+        std::size_t cluster_right_idx = 0;
+        bool merged = false;
     };
 
     std::vector<RawPeak> raw;
+
+    const auto resolution_half_height_width_for = [&](const std::size_t peak_apex, const int direction) {
+        const double half_height = resolution_signal[peak_apex] * 0.5;
+        for (std::ptrdiff_t offset = direction;
+             (direction < 0 && static_cast<std::ptrdiff_t>(peak_apex) + offset >= 0) ||
+             (direction > 0 && peak_apex + static_cast<std::size_t>(offset) < n);
+             offset += direction) {
+            const auto index = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(peak_apex) + offset);
+            if (std::abs(rt[index] - rt[peak_apex]) > max_peak_width) break;
+            if (resolution_signal[index] <= half_height) return std::abs(rt[index] - rt[peak_apex]);
+        }
+        return 0.0;
+    };
+
+    // Walk outward from an apex to a sustained local-baseline threshold.
+    // Reusing this for primary and supplemental candidates keeps their windows
+    // consistent. The falling edge uses a lower threshold and longer
+    // persistence than the rising edge so a tail can recover from brief gaps
+    // and small trailing maxima without pulling the leading boundary outward.
+    constexpr double boundary_height_fraction = 0.005;
+    constexpr double leading_boundary_height_fraction = 0.02;
+    constexpr double material_neighbor_height_fraction = 0.05;
+    // A valley is considered resolving for merge decisions only when it falls
+    // to 40% or less of
+    // the smaller apex. This retains the shallow 808.19 calibrant signal as
+    // one reported peak while preserving peaks with a clear trough.
+    constexpr double resolved_valley_fraction = 0.40;
+    const auto walk_to_base = [&](const std::size_t peak_apex, const int direction,
+                                  const std::size_t ignored_apex) {
+        const double local_step = std::max(
+            rt[peak_apex] - rt[peak_apex - 1], rt[peak_apex + 1] - rt[peak_apex]);
+        const double raw_peak_height = resolution_signal[peak_apex];
+        const double half_height_width = resolution_half_height_width_for(peak_apex, direction);
+        std::size_t current_cluster_left = peak_apex;
+        std::size_t current_cluster_right = peak_apex;
+        for (const auto &candidate : raw) {
+            if (candidate.apex_idx == peak_apex) {
+                current_cluster_left = candidate.cluster_left_idx;
+                current_cluster_right = candidate.cluster_right_idx;
+                break;
+            }
+        }
+        // A chromatographic tail can remain well above baseline long after it
+        // has fallen below half height. Let the falling flank walk to a
+        // sustained baseline crossing, while reserving the leading support
+        // within max_peak_width so the combined integration window respects
+        // the configured maximum width.
+        const double left_support = std::min(
+            max_peak_width,
+            std::max(2.0 * resolution_half_height_width_for(peak_apex, -1), 5.0 * local_step));
+        double walk_limit = direction > 0
+            ? std::max(local_step, max_peak_width - left_support)
+            : left_support;
+
+        // Do not walk through a neighboring material apex. A later valley
+        // pass assigns the shared trough as the boundary between the peaks.
+        for (const auto &neighbor : raw) {
+            if (neighbor.apex_idx == peak_apex || neighbor.apex_idx == ignored_apex)
+                continue;
+            if ((direction > 0 && neighbor.cluster_left_idx <= current_cluster_right) ||
+                (direction < 0 && neighbor.cluster_right_idx >= current_cluster_left))
+                continue;
+
+            const auto left_apex = direction > 0 ? current_cluster_right : neighbor.cluster_right_idx;
+            const auto right_apex = direction > 0 ? neighbor.cluster_left_idx : current_cluster_left;
+            if (left_apex > right_apex) continue;
+            const double current_edge_height = resolution_signal[
+                direction > 0 ? current_cluster_right : current_cluster_left];
+            const double neighbor_edge_height = resolution_signal[
+                direction > 0 ? neighbor.cluster_left_idx : neighbor.cluster_right_idx];
+            if (neighbor_edge_height < current_edge_height * material_neighbor_height_fraction)
+                continue;
+            double valley_height = resolution_signal[left_apex];
+            for (std::size_t point = left_apex; point <= right_apex; ++point)
+                valley_height = std::min(valley_height, resolution_signal[point]);
+            const double smaller_apex = std::min(current_edge_height, neighbor_edge_height);
+            if (valley_height > smaller_apex * resolved_valley_fraction) continue;
+
+            const double neighbor_edge_rt = rt[direction > 0 ? neighbor.cluster_left_idx : neighbor.cluster_right_idx];
+            walk_limit = std::min(walk_limit, std::abs(neighbor_edge_rt - rt[peak_apex]));
+        }
+
+        // Estimate local background from the outer part of this flank, while
+        // excluding the signal support of any neighboring material peak. A
+        // close peak's shoulder must not raise this peak's stop threshold.
+        const double leading_half_width = std::max(
+            resolution_half_height_width_for(peak_apex, -1),
+            resolution_half_height_width_for(peak_apex, 1));
+        const double background_start = std::max(4.0 * leading_half_width, 6.0 * local_step);
+        const double background_end = std::min(
+            max_peak_width, std::max(8.0 * leading_half_width, 16.0 * local_step));
+        std::vector<double> flank_background;
+        for (std::ptrdiff_t offset = direction;
+             (direction < 0 && static_cast<std::ptrdiff_t>(peak_apex) + offset >= 0) ||
+             (direction > 0 && peak_apex + static_cast<std::size_t>(offset) < n);
+             offset += direction) {
+            const auto index = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(peak_apex) + offset);
+            const double distance = std::abs(rt[index] - rt[peak_apex]);
+            if (distance > background_end) break;
+            if (distance < background_start) continue;
+
+            bool inside_neighbor_support = false;
+            for (const auto &neighbor : raw) {
+                if (neighbor.apex_idx == peak_apex || neighbor.apex_idx == ignored_apex)
+                    continue;
+                if ((direction < 0 && neighbor.apex_idx >= peak_apex) ||
+                    (direction > 0 && neighbor.apex_idx <= peak_apex))
+                    continue;
+
+                const double neighbor_half_width = std::max(
+                    resolution_half_height_width_for(neighbor.apex_idx, -1),
+                    resolution_half_height_width_for(neighbor.apex_idx, 1));
+                const double neighbor_step = std::max(
+                    rt[neighbor.apex_idx] - rt[neighbor.apex_idx - 1],
+                    rt[neighbor.apex_idx + 1] - rt[neighbor.apex_idx]);
+                const double neighbor_support = std::min(
+                    max_peak_width,
+                    std::max(8.0 * neighbor_half_width, 16.0 * neighbor_step));
+                if (std::abs(rt[index] - rt[neighbor.apex_idx]) <= neighbor_support) {
+                    inside_neighbor_support = true;
+                    break;
+                }
+            }
+            if (!inside_neighbor_support) flank_background.push_back(resolution_signal[index]);
+        }
+        const double local_background = flank_background.size() >= 4
+            ? percentile(std::move(flank_background), 0.90)
+            : resolution_signal_floor;
+        const double relative_threshold = direction > 0
+            ? boundary_height_fraction
+            : leading_boundary_height_fraction;
+        const std::size_t required_below_samples = direction > 0 ? 4 : 2;
+        const double stop_threshold = local_background + raw_peak_height * relative_threshold;
+        const double tail_trough_threshold = raw_peak_height * 0.05;
+        const double tail_rebound_threshold = std::max(local_background, raw_peak_height * 0.02);
+
+        std::size_t boundary = peak_apex;
+        std::size_t first_below = peak_apex;
+        std::size_t consecutive_below = 0;
+        std::size_t tail_trough = peak_apex;
+        double tail_trough_height = std::numeric_limits<double>::infinity();
+        bool entered_low_tail = false;
+        for (std::ptrdiff_t offset = direction;
+             (direction < 0 && static_cast<std::ptrdiff_t>(peak_apex) + offset >= 0) ||
+             (direction > 0 && peak_apex + static_cast<std::size_t>(offset) < n);
+             offset += direction) {
+            const auto index = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(peak_apex) + offset);
+            if (std::abs(rt[index] - rt[peak_apex]) > walk_limit) break;
+            const double value = resolution_signal[index];
+            boundary = index;
+            if (direction > 0) {
+                if (value <= tail_trough_threshold) {
+                    if (!entered_low_tail || value < tail_trough_height) {
+                        tail_trough = index;
+                        tail_trough_height = value;
+                    }
+                    entered_low_tail = true;
+                } else if (entered_low_tail &&
+                           value - tail_trough_height >= tail_rebound_threshold) {
+                    // End a long integration at the low point before a
+                    // material rebound. Shallow shoulders remain integrated
+                    // because their intervening trough stays above 5% of the
+                    // peak; baseline noise cannot chain the falling tail.
+                    return tail_trough;
+                }
+            }
+            if (value <= stop_threshold) {
+                if (consecutive_below == 0) first_below = index;
+                ++consecutive_below;
+                if (consecutive_below >= required_below_samples) return first_below;
+                continue;
+            }
+            consecutive_below = 0;
+        }
+        return consecutive_below > 0 ? first_below : boundary;
+    };
+
+    const auto merge_close_candidates = [&]() {
+        if (!merge || raw.size() <= 1) return;
+        std::vector<RawPeak> merged;
+        merged.push_back(raw[0]);
+        for (std::size_t i = 1; i < raw.size(); ++i) {
+            auto &back = merged.back();
+            const auto left_edge = back.cluster_right_idx;
+            const auto right_edge = raw[i].cluster_left_idx;
+            if (left_edge > right_edge) {
+                merged.push_back(raw[i]);
+                continue;
+            }
+            const double peak_distance = rt[raw[i].apex_idx] - rt[back.apex_idx];
+            if (peak_distance <= merge_distance) {
+                const double left_height = resolution_signal[back.apex_idx];
+                const double right_height = resolution_signal[raw[i].apex_idx];
+                const double larger_peak_height = std::max(left_height, right_height);
+                const double smaller_peak_height = std::min(left_height, right_height);
+                if (smaller_peak_height < larger_peak_height * boundary_height_fraction) {
+                    // A sub-boundary-level fluctuation is part of the stronger
+                    // peak; it must not chain its wider relative window into it.
+                    const auto cluster_left = back.cluster_left_idx;
+                    const auto boundary_start = back.start_idx;
+                    if (raw[i].height > back.height) back = raw[i];
+                    back.start_idx = boundary_start;
+                    back.end_idx = raw[i].end_idx;
+                    back.cluster_left_idx = cluster_left;
+                    back.cluster_right_idx = raw[i].cluster_right_idx;
+                    continue;
+                }
+
+                double valley_min = resolution_signal[left_edge];
+                for (std::size_t j = left_edge; j <= right_edge && j < n; ++j)
+                    valley_min = std::min(valley_min, resolution_signal[j]);
+                if (valley_min > smaller_peak_height * resolved_valley_fraction) {
+                    // A chain of low background wiggles must not extend a
+                    // merged peak indefinitely. Only fold a shallow-valley
+                    // shoulder into its representative when it remains at
+                    // least 5% of that representative's measured apex.
+                    if (right_height < resolution_signal[back.apex_idx] * material_neighbor_height_fraction)
+                        continue;
+                    back.merged = true;
+                    // Shallow valley: represent this unresolved pair by its
+                    // taller apex and recompute its boundaries below.
+                    back.end_idx = raw[i].end_idx;
+                    back.cluster_right_idx = raw[i].cluster_right_idx;
+                    if (raw[i].height > back.height) {
+                        back.apex_idx = raw[i].apex_idx;
+                        back.apex_rt = raw[i].apex_rt;
+                        back.height = raw[i].height;
+                    }
+                    continue;
+                }
+            }
+            merged.push_back(raw[i]);
+        }
+        raw = std::move(merged);
+
+    };
 
     // Find peaks via first-derivative sign changes (positive → negative).
     for (std::size_t i = 1; i + 1 < n; ++i) {
         // First derivative zero crossing: d1[i-1] > 0, d1[i] <= 0 (or d1[i+1] < 0).
         if (!(d1[i - 1] > 0.0 && d1[i] <= 0.0)) continue;
 
-        // Refine apex to the actual maximum of corrected signal in ±5 window.
+        // Refine the derivative crossing locally. An 11-scan search can cross
+        // a real inter-peak trough and re-anchor a smaller peak to its taller
+        // neighbor when the sampling interval is coarse.
+        constexpr std::size_t apex_refinement_radius = 3;
         std::size_t apex = i;
         double best = corrected[i];
-        for (std::size_t j = (i > 5 ? i - 5 : 0); j <= std::min(i + 5, n - 1); ++j) {
+        for (std::size_t j = (i > apex_refinement_radius ? i - apex_refinement_radius : 0);
+             j <= std::min(i + apex_refinement_radius, n - 1); ++j) {
             if (corrected[j] > best) { best = corrected[j]; apex = j; }
         }
 
         if (best < min_peak_height) continue;
         if (best < max_corrected * 0.005) continue;  // Skip peaks < 0.5% of max.
 
-        // Phase 1: Walk to inflection points (d2 zero crossings).
-        std::size_t left_infl = (apex > 0) ? apex - 1 : 0;
-        for (std::size_t j = apex; j > 0; --j) {
-            if (d2[j] < 0.0 && d2[j - 1] >= 0.0) { left_infl = j - 1; break; }
-            if (corrected[j] <= corrected[j - 1] && j < apex) { left_infl = j; break; }
-        }
-        std::size_t right_infl = (apex + 1 < n) ? apex + 1 : n - 1;
-        for (std::size_t j = apex; j + 1 < n; ++j) {
-            if (d2[j] < 0.0 && d2[j + 1] >= 0.0) { right_infl = j + 1; break; }
-            if (corrected[j] <= corrected[j + 1] && j > apex) { right_infl = j; break; }
-        }
+        const auto left = walk_to_base(apex, -1, n);
+        const auto right = walk_to_base(apex, 1, n);
 
-        // Phase 2: Extend boundaries to the peak base.
-        // KEY INSIGHT: Use the CORRECTED signal for boundary detection.
-        // The corrected signal is baseline-subtracted, so it naturally reaches
-        // zero at the peak base. Walk outward until corrected drops to <2% of
-        // peak height — this gives true valley-to-valley integration.
-        //
-        // Allow small local rises in corrected (noise) as long as the overall
-        // trend is toward zero. Use a "running minimum" approach: track the
-        // lowest corrected value seen so far, and stop when the signal rises
-        // significantly above that minimum (indicating a true valley to a
-        // separate peak).
-
-        // Sigma estimate from inflection distance.
-        double sigma_est = std::max(0.1, rt[apex] - rt[left_infl]);
-        // Max walk: at least 60s or 8× sigma — peaks can be broad.
-        double max_walk_time = std::max(60.0, 8.0 * sigma_est);
-        // Stop threshold: 2% of peak height on the corrected signal.
-        double corr_stop = corrected[apex] * 0.02;
-
-        // Walk LEFT on corrected signal.
-        std::size_t left = left_infl;
-        {
-            double running_min = corrected[left_infl];
-            for (std::size_t k = left_infl; k > 0; --k) {
-                if (rt[apex] - rt[k] > max_walk_time) break;
-                double val = corrected[k];
-                if (val < running_min) running_min = val;
-                // Stop if corrected drops to near-zero (peak base reached).
-                if (val <= corr_stop) { left = k; break; }
-                // Stop if corrected rises significantly above the running minimum
-                // AND we're past the inflection point (true valley to next peak).
-                if (k < left_infl && val > running_min * 3.0 && val > corrected[apex] * 0.15) break;
-                left = k;
-            }
-        }
-
-        // Walk RIGHT on corrected signal.
-        std::size_t right = right_infl;
-        {
-            double running_min = corrected[right_infl];
-            for (std::size_t k = right_infl; k + 1 < n; ++k) {
-                if (rt[k] - rt[apex] > max_walk_time) break;
-                double val = corrected[k];
-                if (val < running_min) running_min = val;
-                if (val <= corr_stop) { right = k; break; }
-                if (k > right_infl && val > running_min * 3.0 && val > corrected[apex] * 0.15) break;
-                right = k;
-            }
-        }
-
-        raw.push_back({apex, left, right, rt[apex], corrected[apex]});
+        raw.push_back({apex, left, right, rt[apex], corrected[apex], apex, apex});
     }
 
     if (raw.empty()) return {};
 
     // Step 5: Sort by retention time.
     std::sort(raw.begin(), raw.end(), [](const auto &a, const auto &b) { return a.apex_rt < b.apex_rt; });
+
+    // The smoothed derivative can emit two apexes for one sampled peak when
+    // noise shifts the zero crossing by a few scans. Remove those duplicates
+    // independently of the user merge option: merge controls unresolved
+    // neighboring peaks, while two candidates with overlapping half-height
+    // support and no intervening valley are the same detected peak.
+    {
+        std::vector<RawPeak> unique_apices;
+        unique_apices.reserve(raw.size());
+        for (const auto &candidate : raw) {
+            if (unique_apices.empty()) {
+                unique_apices.push_back(candidate);
+                continue;
+            }
+
+            auto &previous = unique_apices.back();
+            const double distance = candidate.apex_rt - previous.apex_rt;
+            const double scan_step = std::max(
+                rt[previous.apex_idx + 1] - rt[previous.apex_idx],
+                rt[candidate.apex_idx + 1] - rt[candidate.apex_idx]);
+            const bool within_same_sampled_apex = distance <= 3.0 * scan_step;
+
+            double valley_height = resolution_signal[previous.apex_idx];
+            for (std::size_t point = previous.apex_idx;
+                 point <= candidate.apex_idx && point < n; ++point)
+                valley_height = std::min(valley_height, resolution_signal[point]);
+            const double smaller_apex = std::min(
+                resolution_signal[previous.apex_idx], resolution_signal[candidate.apex_idx]);
+            const bool no_resolving_valley = valley_height > smaller_apex * resolved_valley_fraction;
+
+            if (within_same_sampled_apex && no_resolving_valley) {
+                if (resolution_signal[candidate.apex_idx] > resolution_signal[previous.apex_idx])
+                    previous = candidate;
+                continue;
+            }
+            unique_apices.push_back(candidate);
+        }
+        raw = std::move(unique_apices);
+    }
 
     // Step 6: Minimum distance filter — keep taller peak when two are too close.
     {
@@ -573,47 +814,22 @@ std::vector<Peak> find_peaks(
         raw = std::move(filtered);
     }
 
-    // Step 7: Smart merge — merge when valley between peaks is not deep enough.
-    // Use the RAW signal valley depth relative to the smaller peak's HALF-HEIGHT.
-    // This correctly handles cases where the valley raw value is between the two
-    // peak heights (valley above smaller peak apex but below half-height).
-    if (merge && raw.size() > 1) {
-        std::vector<RawPeak> merged;
-        merged.push_back(raw[0]);
-        for (std::size_t i = 1; i < raw.size(); ++i) {
-            auto &back = merged.back();
-            double pk_diff = raw[i].apex_rt - back.apex_rt;
-            if (pk_diff <= merge_distance) {
-                // Find minimum RAW signal between the two peaks.
-                double valley_raw_min = intensity[back.apex_idx];
-                for (std::size_t j = back.apex_idx; j <= raw[i].apex_idx && j < n; ++j)
-                    valley_raw_min = std::min(valley_raw_min, intensity[j]);
-                // Compare valley to half-height of the smaller peak.
-                double raw_smaller = std::min(intensity[back.apex_idx], intensity[raw[i].apex_idx]);
-                double half_height = raw_smaller * 0.5;
-                // Merge only if valley is above half-height of smaller peak.
-                // If valley drops below half-height, peaks are clearly separate.
-                if (valley_raw_min > half_height) {
-                    // Merge: extend boundaries, keep taller apex.
-                    back.start_idx = std::min(back.start_idx, raw[i].start_idx);
-                    back.end_idx = std::max(back.end_idx, raw[i].end_idx);
-                    if (raw[i].height > back.height) {
-                        back.apex_idx = raw[i].apex_idx;
-                        back.apex_rt = raw[i].apex_rt;
-                        back.height = raw[i].height;
-                    }
-                    continue;
-                }
-            }
-            merged.push_back(raw[i]);
-        }
-        raw = std::move(merged);
+    // Candidate detection is complete, so recalculate each flank with the
+    // neighboring apexes available to mask their signal from background.
+    for (auto &peak : raw) {
+        peak.start_idx = walk_to_base(peak.apex_idx, -1, n);
+        peak.end_idx = walk_to_base(peak.apex_idx, 1, n);
     }
 
-    // Step 7b: Add missed peaks via corrected-signal local maxima.
-    // The first-derivative approach may miss smaller peaks within a broad peak.
-    // Find additional local maxima of the corrected signal that are not already
-    // covered by existing peaks, and add them if they meet the height criteria.
+    // Merge nearby candidates with shallow valleys in the measured signal.
+    // The configured apex distance is a strict upper bound in retention-time
+    // units; acquisition spacing does not extend it.
+    merge_close_candidates();
+
+    // Step 7b: Recover sampled raw-signal maxima hidden inside an over-wide
+    // primary window. Smoothed local maxima on a falling shoulder can be false
+    // apices; use the measured baseline-corrected samples and require a real
+    // valley before splitting a covered window into separate peaks.
     {
         std::vector<bool> covered(n, false);
         for (const auto &rp : raw)
@@ -622,31 +838,58 @@ std::vector<Peak> find_peaks(
 
         std::vector<RawPeak> extra;
         for (std::size_t i = 2; i + 2 < n; ++i) {
-            if (covered[i]) continue;
-            if (corrected[i] <= corrected[i - 1] || corrected[i] <= corrected[i + 1]) continue;
-            if (corrected[i] < min_peak_height) continue;
-            if (corrected[i] < max_corrected * 0.005) continue;
-            // Find boundaries: walk left/right to valley or covered region.
-            std::size_t left = i;
-            for (std::size_t j = i; j > 0; --j) {
-                if (covered[j] && j < i) { left = j + 1; break; }
-                if (corrected[j] <= corrected[i] * 0.02) { left = j; break; }
-                left = j;
+            if (!(resolution_signal[i] > resolution_signal[i - 1] &&
+                  resolution_signal[i] >= resolution_signal[i + 1])) continue;
+            if (resolution_signal[i] < min_peak_height) continue;
+            if (resolution_signal[i] < max_resolution_signal * 0.005) continue;
+
+            bool covered_by_peak = false;
+            bool distinct_from_covered_peak = false;
+            for (const auto &existing : raw) {
+                if (i < existing.start_idx || i > existing.end_idx) continue;
+                covered_by_peak = true;
+                const auto left = std::min(i, existing.apex_idx);
+                const auto right = std::max(i, existing.apex_idx);
+                double valley_height = resolution_signal[left];
+                for (std::size_t point = left; point <= right; ++point)
+                    valley_height = std::min(valley_height, resolution_signal[point]);
+                const double smaller_apex = std::min(
+                    resolution_signal[existing.apex_idx], resolution_signal[i]);
+                const bool deep_valley = valley_height <= smaller_apex * resolved_valley_fraction;
+                const double apex_distance = std::abs(rt[i] - rt[existing.apex_idx]);
+                const double existing_half_width = std::max(
+                    resolution_half_height_width_for(existing.apex_idx, -1),
+                    resolution_half_height_width_for(existing.apex_idx, 1));
+                const double candidate_half_width = std::max(
+                    resolution_half_height_width_for(i, -1), resolution_half_height_width_for(i, 1));
+                const bool separated_by_width = apex_distance >
+                    0.5 * (existing_half_width + candidate_half_width);
+                const double scan_step = std::max(
+                    rt[existing.apex_idx + 1] - rt[existing.apex_idx],
+                    rt[i + 1] - rt[i]);
+                const bool separated_by_samples = apex_distance >= 4.0 * scan_step;
+                const bool outside_merge_distance = apex_distance > merge_distance;
+                if (deep_valley || (separated_by_samples &&
+                    ((!merge) || (separated_by_width && outside_merge_distance)))) {
+                    distinct_from_covered_peak = true;
+                    break;
+                }
             }
-            std::size_t right = i;
-            for (std::size_t j = i; j + 1 < n; ++j) {
-                if (covered[j] && j > i) { right = j - 1; break; }
-                if (corrected[j] <= corrected[i] * 0.02) { right = j; break; }
-                right = j;
-            }
-            extra.push_back({i, left, right, rt[i], corrected[i]});
+            if (covered_by_peak && !distinct_from_covered_peak && merge) continue;
+
+            // Let the common valley and merge passes decide whether this raw
+            // maximum is a separate peak; clipping to a broad smoothed window
+            // can otherwise put the left boundary after its true apex.
+            std::size_t left = walk_to_base(i, -1, n);
+            std::size_t right = walk_to_base(i, 1, n);
+            extra.push_back({i, left, right, rt[i], resolution_signal[i], i, i});
         }
-        // Add extras that don't overlap existing peaks.
+        // Exact duplicates from the derivative detector are removed below.
         for (const auto &ep : extra) {
-            bool overlaps = false;
+            bool duplicate_apex = false;
             for (const auto &rp : raw)
-                if (ep.start_idx <= rp.end_idx && ep.end_idx >= rp.start_idx) { overlaps = true; break; }
-            if (!overlaps) raw.push_back(ep);
+                if (ep.apex_idx == rp.apex_idx) { duplicate_apex = true; break; }
+            if (!duplicate_apex) raw.push_back(ep);
         }
     }
 
@@ -670,86 +913,369 @@ std::vector<Peak> find_peaks(
             kept.start_idx = std::min(kept.start_idx, candidate.start_idx);
             kept.end_idx = std::max(kept.end_idx, candidate.end_idx);
             kept.height = std::max(kept.height, candidate.height);
+            kept.cluster_left_idx = std::min(kept.cluster_left_idx, candidate.cluster_left_idx);
+            kept.cluster_right_idx = std::max(kept.cluster_right_idx, candidate.cluster_right_idx);
+            kept.start_idx = walk_to_base(kept.apex_idx, -1, n);
+            kept.end_idx = walk_to_base(kept.apex_idx, 1, n);
             continue;
         }
         unique_raw.push_back(candidate);
     }
     raw = std::move(unique_raw);
 
-    // Step 8: Build final peaks with full metrics.
-    // All reported properties (height, area, S/N) are computed from the
-    // ORIGINAL raw chromatogram data — not the smoothed/corrected signal
-    // used only for peak detection and boundary finding.
+    // Supplemental candidates can reveal unresolved shoulders after the first
+    // merge pass, so apply the same criteria to the complete candidate set.
+    merge_close_candidates();
+
+    // Assign the deepest inter-apex trough to both material neighboring peaks.
+    // A short gap is measured in acquisition intervals, not in candidate width,
+    // so distant peaks cannot pull each other's integration boundary outward.
+    // Sub-5% maxima remain part of the dominant peak's tail.
+    const auto share_neighbor_boundaries = [&]() {
+        constexpr double boundary_split_valley_fraction = 0.50;
+        for (std::size_t index = 0; index + 1 < raw.size(); ++index) {
+            auto &left_peak = raw[index];
+            auto &right_peak = raw[index + 1];
+
+            const auto left_edge = left_peak.cluster_right_idx;
+            const auto right_edge = right_peak.cluster_left_idx;
+            if (left_edge > right_edge) continue;
+            const double left_height = resolution_signal[left_peak.apex_idx];
+            const double right_height = resolution_signal[right_peak.apex_idx];
+            const double larger_height = std::max(left_height, right_height);
+            const double smaller_height = std::min(left_height, right_height);
+            if (smaller_height < larger_height * material_neighbor_height_fraction) continue;
+
+            std::size_t valley = left_edge;
+            double valley_height = resolution_signal[valley];
+            for (std::size_t point = left_edge; point <= right_edge && point < n; ++point) {
+                if (resolution_signal[point] < valley_height) {
+                    valley = point;
+                    valley_height = resolution_signal[point];
+                }
+            }
+            const bool distinct_valley = valley_height <= smaller_height * boundary_split_valley_fraction;
+            const bool overlapping_windows = left_peak.end_idx >= right_peak.start_idx;
+            const double interval_gap = rt[right_peak.start_idx] - rt[left_peak.end_idx];
+            const double nearby_gap_limit = 6.0 * std::max(
+                rt[left_peak.apex_idx + 1] - rt[left_peak.apex_idx],
+                rt[right_peak.apex_idx + 1] - rt[right_peak.apex_idx]);
+            const bool nearby_gap = interval_gap <= nearby_gap_limit;
+            if (!distinct_valley || (!overlapping_windows && !nearby_gap)) continue;
+
+            left_peak.end_idx = valley;
+            right_peak.start_idx = valley;
+        }
+    };
+    share_neighbor_boundaries();
+
+    // Re-anchor candidate apices to original samples, then recalculate their
+    // local walks. Reapply trough sharing afterward so those walks cannot undo
+    // a shared valley between distinct neighboring peaks.
+    std::vector<std::size_t> best_apices(raw.size());
+    for (std::size_t index = 0; index < raw.size(); ++index) {
+        best_apices[index] = raw[index].apex_idx;
+        std::size_t search_start = raw[index].start_idx;
+        std::size_t search_end = raw[index].end_idx;
+        if (index > 0) {
+            const auto midpoint = (raw[index - 1].cluster_right_idx + raw[index].cluster_left_idx) / 2;
+            search_start = std::max(search_start, midpoint);
+        }
+        if (index + 1 < raw.size()) {
+            const auto midpoint = (raw[index].cluster_right_idx + raw[index + 1].cluster_left_idx) / 2;
+            search_end = std::min(search_end, midpoint);
+        }
+        if (index > 0) search_start = std::min(search_end, search_start + 1);
+        for (std::size_t point = search_start; point <= search_end; ++point)
+            if (point > 0 && point + 1 < n && intensity[point] > intensity[best_apices[index]])
+                best_apices[index] = point;
+    }
+    for (std::size_t index = 0; index < raw.size(); ++index) {
+        raw[index].apex_idx = best_apices[index];
+        raw[index].apex_rt = rt[best_apices[index]];
+        raw[index].height = corrected[best_apices[index]];
+    }
+    std::sort(raw.begin(), raw.end(), [](const RawPeak &left, const RawPeak &right) {
+        return left.apex_rt < right.apex_rt;
+    });
+    std::vector<RawPeak> reanchored_unique;
+    reanchored_unique.reserve(raw.size());
+    for (const auto &candidate : raw) {
+        if (!reanchored_unique.empty() &&
+            (candidate.apex_idx == reanchored_unique.back().apex_idx ||
+             std::abs(candidate.apex_rt - reanchored_unique.back().apex_rt) <= 1e-6)) {
+            auto &kept = reanchored_unique.back();
+            kept.start_idx = std::min(kept.start_idx, candidate.start_idx);
+            kept.end_idx = std::max(kept.end_idx, candidate.end_idx);
+            kept.height = std::max(kept.height, candidate.height);
+            kept.cluster_left_idx = std::min(kept.cluster_left_idx, candidate.cluster_left_idx);
+            kept.cluster_right_idx = std::max(kept.cluster_right_idx, candidate.cluster_right_idx);
+            continue;
+        }
+        reanchored_unique.push_back(candidate);
+    }
+    raw = std::move(reanchored_unique);
+    {
+        // Re-anchoring to the raw trace may move two smoothed candidates onto
+        // the same sampled peak. Repeat the apex de-duplication after that
+        // refinement, using the same unsmoothed signal and valley criteria.
+        std::vector<RawPeak> unique_apices;
+        unique_apices.reserve(raw.size());
+        for (const auto &candidate : raw) {
+            if (unique_apices.empty()) {
+                unique_apices.push_back(candidate);
+                continue;
+            }
+
+            auto &previous = unique_apices.back();
+            const double distance = candidate.apex_rt - previous.apex_rt;
+            const double scan_step = std::max(
+                rt[previous.apex_idx + 1] - rt[previous.apex_idx],
+                rt[candidate.apex_idx + 1] - rt[candidate.apex_idx]);
+            const bool within_same_sampled_apex = distance <= 3.0 * scan_step;
+
+            double valley_height = resolution_signal[previous.apex_idx];
+            for (std::size_t point = previous.apex_idx;
+                 point <= candidate.apex_idx && point < n; ++point)
+                valley_height = std::min(valley_height, resolution_signal[point]);
+            const double smaller_apex = std::min(
+                resolution_signal[previous.apex_idx], resolution_signal[candidate.apex_idx]);
+            const bool no_resolving_valley = valley_height > smaller_apex * resolved_valley_fraction;
+
+            if (within_same_sampled_apex && no_resolving_valley) {
+                const auto cluster_left = std::min(previous.cluster_left_idx, candidate.cluster_left_idx);
+                const auto cluster_right = std::max(previous.cluster_right_idx, candidate.cluster_right_idx);
+                const auto boundary_start = std::min(previous.start_idx, candidate.start_idx);
+                const auto boundary_end = std::max(previous.end_idx, candidate.end_idx);
+                if (resolution_signal[candidate.apex_idx] > resolution_signal[previous.apex_idx])
+                    previous = candidate;
+                previous.cluster_left_idx = cluster_left;
+                previous.cluster_right_idx = cluster_right;
+                previous.start_idx = boundary_start;
+                previous.end_idx = boundary_end;
+                continue;
+            }
+            unique_apices.push_back(candidate);
+        }
+        raw = std::move(unique_apices);
+    }
+
+    // Apex re-anchoring can expose shallow tail shoulders that were not
+    // adjacent in the first smoothed-candidate pass. Consolidate those here,
+    // using the final raw-sample apices and the same valley-depth definition.
+    // Deep valleys remain separate even when their integration windows overlap.
+    if (merge && raw.size() > 1) {
+        std::vector<RawPeak> consolidated;
+        consolidated.reserve(raw.size());
+        for (const auto &candidate : raw) {
+            if (consolidated.empty()) {
+                consolidated.push_back(candidate);
+                continue;
+            }
+
+            auto &previous = consolidated.back();
+            const auto left_apex = previous.apex_idx;
+            const auto right_apex = candidate.apex_idx;
+            if (left_apex >= right_apex) {
+                consolidated.push_back(candidate);
+                continue;
+            }
+            const double peak_distance = rt[right_apex] - rt[left_apex];
+            double valley_height = resolution_signal[left_apex];
+            for (std::size_t point = left_apex; point <= right_apex; ++point)
+                valley_height = std::min(valley_height, resolution_signal[point]);
+            const double smaller_apex = std::min(
+                resolution_signal[left_apex], resolution_signal[right_apex]);
+            const double larger_apex = std::max(
+                resolution_signal[left_apex], resolution_signal[right_apex]);
+
+            // A low tail ripple that remains inside the larger peak's already
+            // assigned support is not a second reported peak. Keep this
+            // cleanup independent of merge_distance: that parameter governs
+            // material neighboring peaks, while this handles a small,
+            // unresolved shoulder embedded in one integration window.
+            const bool candidate_apex_in_previous_window =
+                candidate.apex_idx <= previous.end_idx;
+            const bool no_resolving_valley =
+                valley_height > smaller_apex * resolved_valley_fraction;
+            if (candidate_apex_in_previous_window && no_resolving_valley &&
+                smaller_apex < larger_apex * material_neighbor_height_fraction) {
+                previous.merged = true;
+                continue;
+            }
+
+            if (peak_distance > merge_distance) {
+                consolidated.push_back(candidate);
+                continue;
+            }
+            if (valley_height <= smaller_apex * resolved_valley_fraction) {
+                consolidated.push_back(candidate);
+                continue;
+            }
+
+            if (smaller_apex < larger_apex * material_neighbor_height_fraction)
+                continue;
+            const auto cluster_left = previous.cluster_left_idx;
+            const auto cluster_right = candidate.cluster_right_idx;
+            const auto boundary_start = std::min(previous.start_idx, candidate.start_idx);
+            const auto boundary_end = std::max(previous.end_idx, candidate.end_idx);
+            if (candidate.height > previous.height) previous = candidate;
+            previous.merged = true;
+            previous.cluster_left_idx = cluster_left;
+            previous.cluster_right_idx = cluster_right;
+            previous.start_idx = boundary_start;
+            previous.end_idx = boundary_end;
+        }
+        raw = std::move(consolidated);
+    }
+
+    for (auto &peak : raw) {
+        if (peak.cluster_left_idx == peak.cluster_right_idx) {
+            peak.start_idx = walk_to_base(peak.apex_idx, -1, n);
+            peak.end_idx = walk_to_base(peak.apex_idx, 1, n);
+        }
+    }
+    share_neighbor_boundaries();
+
+    // A weak, distant response may not survive candidate filtering but can
+    // still pull a merged peak's trailing walk far beyond a deep return to
+    // baseline. Once a merged cluster has ended, trim at the lowest point
+    // before a material, well-separated rebound when that rebound is itself
+    // resolved from the merged apex. This refines integration geometry only:
+    // it does not add or remove a reported apex.
+    if (merge && merge_distance > 0.0) {
+        constexpr double distant_rebound_distance_factor = 1.5;
+        constexpr double distant_rebound_height_fraction = 0.05;
+        constexpr double rebound_valley_fraction = 0.50;
+        for (auto &peak : raw) {
+            if (!peak.merged || peak.end_idx <= peak.apex_idx + 1) continue;
+
+            const double apex_height = resolution_signal[peak.apex_idx];
+            const double minimum_rebound_height = apex_height * distant_rebound_height_fraction;
+            const double minimum_rebound_distance = merge_distance * distant_rebound_distance_factor;
+            std::size_t valley_search_start = peak.apex_idx + 1;
+            const double valley_search_time = rt[peak.apex_idx] + merge_distance;
+            while (valley_search_start < peak.end_idx && rt[valley_search_start] < valley_search_time)
+                ++valley_search_start;
+            if (valley_search_start >= peak.end_idx) continue;
+
+            for (std::size_t rebound = peak.apex_idx + 1;
+                 rebound + 1 < peak.end_idx && rebound + 1 < n; ++rebound) {
+                if (!(resolution_signal[rebound] > resolution_signal[rebound - 1] &&
+                      resolution_signal[rebound] >= resolution_signal[rebound + 1])) continue;
+                if (rt[rebound] - rt[peak.apex_idx] <= minimum_rebound_distance ||
+                    resolution_signal[rebound] < minimum_rebound_height) continue;
+
+                std::size_t trough = valley_search_start;
+                double trough_height = resolution_signal[trough];
+                for (std::size_t point = valley_search_start + 1;
+                     point <= rebound; ++point) {
+                    if (resolution_signal[point] < trough_height) {
+                        trough = point;
+                        trough_height = resolution_signal[point];
+                    }
+                }
+
+                if (trough_height <= resolution_signal[rebound] * rebound_valley_fraction) {
+                    peak.end_idx = trough;
+                    break;
+                }
+            }
+        }
+    }
+
+    // Step 8: Build final peaks with full metrics. Peak height and net area
+    // use the processed intensity column. Raw height/area and baseline area
+    // are reported separately from the corresponding source traces.
     std::vector<Peak> peaks;
-    int peak_id = 0;
 
     for (const auto &rp : raw) {
-        double pk_width = rt[rp.end_idx] - rt[rp.start_idx];
-        if (pk_width < min_peak_width || pk_width > max_peak_width) continue;
+        std::size_t integration_start_idx = rp.start_idx;
+        std::size_t integration_end_idx = rp.end_idx;
+
+        const std::size_t best_idx = rp.apex_idx;
+        const double best_intensity = intensity[best_idx];
+        double pk_width = rt[integration_end_idx] - rt[integration_start_idx];
+        if (!(pk_width > 0.0) || !std::isfinite(pk_width) ||
+            pk_width < min_peak_width || pk_width > max_peak_width) continue;
 
         Peak pk;
         pk.chromatogram_index = chrom.chromatogram_index;
-        pk.peak_id = ++peak_id;
-        pk.rt_start = rt[rp.start_idx];
-        pk.rt_end = rt[rp.end_idx];
+        pk.rt_start = rt[integration_start_idx];
+        pk.rt_end = rt[integration_end_idx];
         pk.width = pk_width;
-        pk.number_points = static_cast<int>(rp.end_idx - rp.start_idx + 1);
-
-        // Find apex on the RAW signal within the detected boundaries.
-        std::size_t best_idx = rp.apex_idx;
-        double best_raw = intensity[rp.apex_idx];
-        for (std::size_t j = rp.start_idx; j <= rp.end_idx; ++j) {
-            if (intensity[j] > best_raw) { best_raw = intensity[j]; best_idx = j; }
-        }
+        pk.number_points = static_cast<int>(integration_end_idx - integration_start_idx + 1);
 
         pk.rt = rt[best_idx];
-        pk.raw_height = best_raw;
-        pk.height = best_raw;  // Primary height from raw signal.
+        pk.raw_height = *std::max_element(
+            raw_intensity.begin() + static_cast<std::ptrdiff_t>(integration_start_idx),
+            raw_intensity.begin() + static_cast<std::ptrdiff_t>(integration_end_idx + 1));
+        pk.height = best_intensity;
 
-        // Area: integrate raw signal with linear baseline from peak edges.
-        // This is the standard chromatographic integration approach.
+        // Net area integrates processed intensity above a straight-line
+        // baseline joining the values at the assigned boundaries.
         {
-            double bl_left = intensity[rp.start_idx];
-            double bl_right = intensity[rp.end_idx];
+            double bl_left = intensity[integration_start_idx];
+            double bl_right = intensity[integration_end_idx];
             double area = 0.0;
-            for (std::size_t i = rp.start_idx + 1; i <= rp.end_idx && i < rt.size(); ++i) {
-                double t = static_cast<double>(i - rp.start_idx) / static_cast<double>(rp.end_idx - rp.start_idx);
+            for (std::size_t i = integration_start_idx + 1; i <= integration_end_idx && i < rt.size(); ++i) {
+                double t = static_cast<double>(i - integration_start_idx) / static_cast<double>(integration_end_idx - integration_start_idx);
                 double bl = bl_left + t * (bl_right - bl_left);
+                const double previous_t = static_cast<double>(i - 1 - integration_start_idx) /
+                    static_cast<double>(integration_end_idx - integration_start_idx);
+                const double previous_bl = bl_left + previous_t * (bl_right - bl_left);
                 double y = std::max(0.0, intensity[i] - bl);
-                double y_prev = std::max(0.0, intensity[i - 1] - bl_left);
+                double y_prev = std::max(0.0, intensity[i - 1] - previous_bl);
                 area += (rt[i] - rt[i - 1]) * (y_prev + y) * 0.5;
             }
             pk.area = area;
         }
-        pk.raw_area = pk.area;  // Same — both from raw.
-        pk.baseline_area = 0.0;  // Baseline already subtracted via linear baseline.
+        double raw_area = 0.0;
+        double baseline_area = 0.0;
+        for (std::size_t i = integration_start_idx + 1;
+             i <= integration_end_idx && i < rt.size(); ++i) {
+            const double dt = rt[i] - rt[i - 1];
+            const double raw_left = std::max(0.0, raw_intensity[i - 1]);
+            const double raw_right = std::max(0.0, raw_intensity[i]);
+            raw_area += dt * (raw_left + raw_right) * 0.5;
+            if (has_source_baseline) {
+                const double baseline_left = std::max(0.0, chrom.baseline[i - 1]);
+                const double baseline_right = std::max(0.0, chrom.baseline[i]);
+                baseline_area += dt * (baseline_left + baseline_right) * 0.5;
+            }
+        }
+        pk.raw_area = raw_area;
+        pk.baseline_area = baseline_area;
+        if (!(pk.area > 0.0) || !std::isfinite(pk.area) ||
+            !std::isfinite(pk.raw_area) || !std::isfinite(pk.baseline_area))
+            continue;
 
-        // FWHM from raw intensity with local linear baseline.
+        // FWHM from processed intensity with the same linear boundary baseline.
         {
-            double bl_left = intensity[rp.start_idx];
-            double bl_right = intensity[rp.end_idx];
+            double bl_left = intensity[integration_start_idx];
+            double bl_right = intensity[integration_end_idx];
             double local_max = 0.0;
             std::size_t local_apex = best_idx;
-            for (std::size_t k = rp.start_idx; k <= rp.end_idx; ++k) {
-                double t = static_cast<double>(k - rp.start_idx) / static_cast<double>(rp.end_idx - rp.start_idx);
+            for (std::size_t k = integration_start_idx; k <= integration_end_idx; ++k) {
+                double t = static_cast<double>(k - integration_start_idx) / static_cast<double>(integration_end_idx - integration_start_idx);
                 double bl = bl_left + t * (bl_right - bl_left);
                 double corr = std::max(0.0, intensity[k] - bl);
                 if (corr > local_max) { local_max = corr; local_apex = k; }
             }
             double half = local_max * 0.5;
             double left_fwhm = rt[local_apex], right_fwhm = rt[local_apex];
-            for (std::size_t k = local_apex; k > rp.start_idx; --k) {
-                double t1 = static_cast<double>(k - rp.start_idx) / static_cast<double>(rp.end_idx - rp.start_idx);
-                double t2 = static_cast<double>(k - 1 - rp.start_idx) / static_cast<double>(rp.end_idx - rp.start_idx);
+            for (std::size_t k = local_apex; k > integration_start_idx; --k) {
+                double t1 = static_cast<double>(k - integration_start_idx) / static_cast<double>(integration_end_idx - integration_start_idx);
+                double t2 = static_cast<double>(k - 1 - integration_start_idx) / static_cast<double>(integration_end_idx - integration_start_idx);
                 double c1 = std::max(0.0, intensity[k] - (bl_left + t1 * (bl_right - bl_left)));
                 double c2 = std::max(0.0, intensity[k - 1] - (bl_left + t2 * (bl_right - bl_left)));
                 if (c2 <= half && c1 > half) {
                     left_fwhm = rt[k - 1] + (half - c2) / (c1 - c2) * (rt[k] - rt[k - 1]); break;
                 }
             }
-            for (std::size_t k = local_apex; k < rp.end_idx; ++k) {
-                double t1 = static_cast<double>(k - rp.start_idx) / static_cast<double>(rp.end_idx - rp.start_idx);
-                double t2 = static_cast<double>(k + 1 - rp.start_idx) / static_cast<double>(rp.end_idx - rp.start_idx);
+            for (std::size_t k = local_apex; k < integration_end_idx; ++k) {
+                double t1 = static_cast<double>(k - integration_start_idx) / static_cast<double>(integration_end_idx - integration_start_idx);
+                double t2 = static_cast<double>(k + 1 - integration_start_idx) / static_cast<double>(integration_end_idx - integration_start_idx);
                 double c1 = std::max(0.0, intensity[k] - (bl_left + t1 * (bl_right - bl_left)));
                 double c2 = std::max(0.0, intensity[k + 1] - (bl_left + t2 * (bl_right - bl_left)));
                 if (c2 <= half && c1 > half) {
@@ -759,22 +1285,22 @@ std::vector<Peak> find_peaks(
             pk.fwhm = std::max(0.0, right_fwhm - left_fwhm);
         }
 
-        // S/N is the raw apex intensity divided by the maximum local
-        // background outside the detected peak boundaries.
-        pk.noise = calculate_noise(intensity, rp.start_idx, rp.end_idx);
-        pk.snr = pk.noise > 0.0 ? best_raw / pk.noise : 0.0;
+        // S/N uses processed apex intensity and the local processed-signal
+        // noise estimate outside the detected peak boundaries.
+        pk.noise = calculate_noise(intensity, integration_start_idx, integration_end_idx);
+        pk.snr = pk.noise > 0.0 ? best_intensity / pk.noise : 0.0;
 
-        // Tailing factor from raw signal.
+        // Tailing factor from processed intensity.
         pk.tailing_factor = calculate_tailing_factor(rt, intensity, best_idx, pk.rt);
 
-        // Asymmetry at 10% height — from raw signal.
+        // Asymmetry at 10% of processed apex intensity.
         {
-            const double ten_pct = best_raw * 0.1;
+            const double ten_pct = best_intensity * 0.1;
             double t_left = pk.rt_start, t_right = pk.rt_end;
-            for (std::size_t j = best_idx; j > rp.start_idx; --j)
+            for (std::size_t j = best_idx; j > integration_start_idx; --j)
                 if (intensity[j - 1] <= ten_pct && intensity[j] > ten_pct) {
                     t_left = linear_interpolate({rt[j - 1], rt[j]}, {intensity[j - 1], intensity[j]}, ten_pct); break; }
-            for (std::size_t j = best_idx; j < rp.end_idx; ++j)
+            for (std::size_t j = best_idx; j < integration_end_idx; ++j)
                 if (intensity[j + 1] <= ten_pct && intensity[j] > ten_pct) {
                     t_right = linear_interpolate({rt[j], rt[j + 1]}, {intensity[j], intensity[j + 1]}, ten_pct); break; }
             double a = pk.rt - t_left, b = t_right - pk.rt;
@@ -784,11 +1310,13 @@ std::vector<Peak> find_peaks(
         pk.plates = (pk.fwhm > 0.0 && pk.rt > 0.0)
             ? 5.54 * (pk.rt / pk.fwhm) * (pk.rt / pk.fwhm) : 0.0;
         pk.sharpness = (pk.width > 0.0) ? (pk.height / pk.width) : 0.0;
-        pk.gaussian_r2 = calculate_gaussian_r2(rt, intensity, rp.start_idx, rp.end_idx, pk.rt, pk.height);
+        pk.gaussian_r2 = calculate_gaussian_r2(rt, intensity, integration_start_idx,
+                                               integration_end_idx, pk.rt, pk.height);
 
         // S/N filter.
         if (pk.snr <= min_snr) continue;
 
+        pk.peak_id = static_cast<int>(peaks.size()) + 1;
         peaks.push_back(pk);
     }
 

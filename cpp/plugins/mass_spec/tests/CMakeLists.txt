@@ -56,6 +56,16 @@ add_test(NAME streamfind_mass_spec_sciex_tof_polarity_contract
 set_tests_properties(streamfind_mass_spec_sciex_tof_polarity_contract PROPERTIES
     LABELS "mass_spec;reader;sciex")
 
+add_executable(streamfind_mass_spec_sciex_analysis_name_contract
+    unit/sciex_analysis_name_contract.cpp)
+target_include_directories(streamfind_mass_spec_sciex_analysis_name_contract PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../src")
+target_compile_features(streamfind_mass_spec_sciex_analysis_name_contract PRIVATE cxx_std_20)
+add_test(NAME streamfind_mass_spec_sciex_analysis_name_contract
+    COMMAND streamfind_mass_spec_sciex_analysis_name_contract)
+set_tests_properties(streamfind_mass_spec_sciex_analysis_name_contract PROPERTIES
+    LABELS "mass_spec;reader;sciex")
+
 add_executable(streamfind_mass_spec_filter_reason_contract
     unit/filter_reason_contract.cpp)
 target_include_directories(streamfind_mass_spec_filter_reason_contract PRIVATE

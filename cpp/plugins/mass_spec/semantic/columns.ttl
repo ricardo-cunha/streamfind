@@ -1948,7 +1948,7 @@ sfms:peak_id_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Peak ID" ;
-    skos:definition "Sequential peak identifier within a chromatogram." ;
+    skos:definition "Sequential integer identifier assigned to each accepted integrated peak row in the operation output; it is contiguous after filtering and does not reset for each chromatogram." ;
     sf:column_name "peak_id" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
@@ -2921,7 +2921,7 @@ sfms:peak_height_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Peak height" ;
-    skos:definition "Maximum intensity of the chromatographic peak." ;
+    skos:definition "Maximum intensity-column value within the assigned peak interval. This value is taken before the straight-line boundary baseline used to calculate area is subtracted." ;
     sf:column_name "height" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
@@ -2932,7 +2932,7 @@ sfms:peak_raw_height_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Raw peak height" ;
-    skos:definition "Maximum raw intensity of the chromatographic peak before baseline correction." ;
+    skos:definition "Maximum raw-intensity value within the assigned peak interval, before source-baseline correction." ;
     sf:column_name "raw_height" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
@@ -2943,7 +2943,7 @@ sfms:area_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Area" ;
-    skos:definition "Integrated signal area represented by the row." ;
+    skos:definition "Trapezoidal area of max(0, intensity minus the straight line joining the intensity values at rt_start and rt_end), integrated across the assigned interval." ;
     sf:column_name "area" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
@@ -2954,7 +2954,7 @@ sfms:peak_raw_area_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Raw peak area" ;
-    skos:definition "Integrated area of the chromatographic peak using raw intensity." ;
+    skos:definition "Trapezoidal area under the nonnegative raw-intensity trace across the assigned peak interval, without baseline subtraction." ;
     sf:column_name "raw_area" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
@@ -2965,7 +2965,7 @@ sfms:peak_baseline_area_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Baseline area" ;
-    skos:definition "Area under the baseline within the peak boundaries." ;
+    skos:definition "Trapezoidal area under the nonnegative source-baseline trace across the assigned peak interval; zero when no source baseline is available." ;
     sf:column_name "baseline_area" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .

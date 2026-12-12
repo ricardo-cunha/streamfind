@@ -94,7 +94,7 @@ function withAlpha(hex: string, alpha: number): string {
   if (normalized.length !== 6) {
     const hsl = hex.match(/^hsl\(\s*(-?\d+(?:\.\d+)?)\s+([\d.]+)%\s+([\d.]+)%\s*\)$/i);
     if (!hsl) return hex;
-    const hue = ((Number(hsl[1]) % 360) + 360) % 360 / 360;
+    const hue = (((Number(hsl[1]) % 360) + 360) % 360) / 360;
     const saturation = Math.max(0, Math.min(100, Number(hsl[2]))) / 100;
     const lightness = Math.max(0, Math.min(100, Number(hsl[3]))) / 100;
     const channel = (offset: number) => {
@@ -164,7 +164,7 @@ function hoverNumber(row: PeakRow, column: string, digits = 3): string {
   return value.toLocaleString('en-US', { maximumFractionDigits: digits, useGrouping: false });
 }
 
-function peakHoverData(row: PeakRow): string[] {
+function peakHoverData(row: PeakRow, includePeakDetails = true): string[] {
   const analysis = escapeHoverText(text(row, 'analysis') || '(unassigned)');
   const channelDetails = [
     text(row, 'chromatogram_type'),
@@ -181,14 +181,29 @@ function peakHoverData(row: PeakRow): string[] {
     hoverNumber(row, 'product_mz', 4),
     channelDetails,
     hoverNumber(row, 'wavelength_nm', 1),
-    escapeHoverText(text(row, 'peak_id')),
-    hoverNumber(row, 'rt', 2),
-    hoverNumber(row, 'rt_start', 2),
-    hoverNumber(row, 'rt_end', 2),
-    hoverNumber(row, 'area'),
-    hoverNumber(row, 'height'),
-    hoverNumber(row, 'noise'),
-    hoverNumber(row, 'snr', 2),
+    includePeakDetails ? escapeHoverText(text(row, 'peak_id')) : '—',
+    includePeakDetails ? hoverNumber(row, 'rt', 2) : '—',
+    includePeakDetails ? hoverNumber(row, 'rt_start', 2) : '—',
+    includePeakDetails ? hoverNumber(row, 'rt_end', 2) : '—',
+    includePeakDetails ? hoverNumber(row, 'area') : '—',
+    includePeakDetails ? hoverNumber(row, 'height') : '—',
+    includePeakDetails ? hoverNumber(row, 'noise') : '—',
+    includePeakDetails ? hoverNumber(row, 'snr', 2) : '—',
+    includePeakDetails ? hoverNumber(row, 'width', 2) : '—',
+    includePeakDetails ? hoverNumber(row, 'fwhm', 2) : '—',
+    includePeakDetails ? hoverNumber(row, 'asymmetry', 2) : '—',
+    includePeakDetails ? hoverNumber(row, 'sharpness', 2) : '—',
+    includePeakDetails ? hoverNumber(row, 'number_points', 0) : '—',
+    includePeakDetails
+      ? escapeHoverText(text(row, 'integration_status') || '(not available)')
+      : 'outside peak integration boundaries',
+    includePeakDetails ? escapeHoverText(text(row, 'integration_algorithm') || '(not available)') : '—',
+    includePeakDetails ? hoverNumber(row, 'raw_area') : '—',
+    includePeakDetails ? hoverNumber(row, 'baseline_area') : '—',
+    includePeakDetails ? hoverNumber(row, 'raw_height') : '—',
+    includePeakDetails
+      ? `Peak ID ${escapeHoverText(text(row, 'peak_id'))}`
+      : 'Trace context (outside integration boundaries)',
   ];
 }
 
@@ -196,15 +211,18 @@ function peakHoverTemplate(): string {
   // Keep the Plotly extra field empty: it otherwise renders the full SCIEX
   // chromatogram ID as a second, green hover line.
   return [
-    '<b>%{customdata[0]}</b>',
+    '<b>%{customdata[0]}</b> · <b>%{customdata[23]}</b>',
     'Q1 → Q3: %{customdata[1]} → %{customdata[2]}',
     'Channel: %{customdata[3]}',
     'Wavelength: %{customdata[4]} nm',
-    'Peak: %{customdata[5]}',
-    'Peak RT: %{customdata[6]} s · window %{customdata[7]}–%{customdata[8]} s',
-    'Area: %{customdata[9]} · Height: %{customdata[10]}',
-    'Noise: %{customdata[11]} · S/N: %{customdata[12]}',
-    'RT: %{x:.2f} s · Intensity: %{y:.4~f}<extra></extra>',
+    'Peak apex RT: %{customdata[6]} s',
+    'Integration boundaries: %{customdata[7]}–%{customdata[8]} s · Width: %{customdata[13]} s',
+    'Net area: %{customdata[9]} · Peak height: %{customdata[10]}',
+    'FWHM: %{customdata[14]} s · Noise: %{customdata[11]} · S/N: %{customdata[12]}',
+    'Asymmetry: %{customdata[15]} · Sharpness: %{customdata[16]}',
+    'Integration: %{customdata[18]} · %{customdata[19]}',
+    'Points: %{customdata[17]} · Raw area: %{customdata[20]} · Baseline area: %{customdata[21]} · Raw height: %{customdata[22]}',
+    'Cursor RT: %{x:.2f} s · Intensity: %{y:.4~f}<extra></extra>',
   ].join('<br>');
 }
 
@@ -223,7 +241,11 @@ function interpolateAt(x: number[], y: number[], target: number): number | null 
   return null;
 }
 
-function boundedPeakTrace(row: PeakRow, x: number[], y: number[]): { x: number[]; y: number[] } | null {
+function boundedPeakTrace(
+  row: PeakRow,
+  x: number[],
+  y: number[],
+): { x: number[]; y: number[]; baseline: number[] } | null {
   const start = Number(row.rt_start);
   const end = Number(row.rt_end);
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
@@ -240,7 +262,9 @@ function boundedPeakTrace(row: PeakRow, x: number[], y: number[]): { x: number[]
   }
   windowX.push(end);
   windowY.push(endY);
-  return { x: windowX, y: windowY };
+  const width = end - start;
+  const baseline = windowX.map((time) => startY + ((time - start) / width) * (endY - startY));
+  return { x: windowX, y: windowY, baseline };
 }
 
 function downsamplePeakTrace(x: number[], y: number[], maximumPoints: number): { x: number[]; y: number[] } {
@@ -274,7 +298,7 @@ type ParsedPeak = {
   row: PeakRow;
   x: number[];
   y: number[];
-  integrated: { x: number[]; y: number[] } | null;
+  integrated: { x: number[]; y: number[]; baseline: number[] } | null;
 };
 
 function parsePeakRows(rows: PeakRow[]): ParsedPeak[] {
@@ -293,16 +317,36 @@ function parsePeakRows(rows: PeakRow[]): ParsedPeak[] {
     if (!fullX.length) continue;
     const integratedFull = boundedPeakTrace(row, fullX, fullY);
     const trace = downsamplePeakTrace(fullX, fullY, MAX_POINTS_PER_PEAK);
+    const integrated = integratedFull
+      ? downsamplePeakTrace(integratedFull.x, integratedFull.y, MAX_POINTS_PER_PEAK)
+      : null;
+    const integratedBaseline =
+      integrated && integratedFull
+        ? integrated.x.map((time) => {
+            const fraction =
+              (time - integratedFull.x[0]) / (integratedFull.x[integratedFull.x.length - 1] - integratedFull.x[0]);
+            return (
+              integratedFull.y[0] + fraction * (integratedFull.y[integratedFull.y.length - 1] - integratedFull.y[0])
+            );
+          })
+        : null;
     parsed.push({
       row,
       x: trace.x,
       y: trace.y,
-      integrated: integratedFull
-        ? downsamplePeakTrace(integratedFull.x, integratedFull.y, MAX_POINTS_PER_PEAK)
-        : null,
+      integrated: integrated && integratedBaseline ? { ...integrated, baseline: integratedBaseline } : null,
     });
   }
   return parsed;
+}
+
+function medianInterval(intervals: number[]): number {
+  if (!intervals.length) return 0;
+  const sorted = [...intervals].sort((left, right) => left - right);
+  const middle = Math.floor(sorted.length / 2);
+  return intervals.length % 2
+    ? sorted[middle]
+    : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 type PeakPlotGroup = {
@@ -310,11 +354,13 @@ type PeakPlotGroup = {
   label: string;
   legendKey: string;
   color: string;
+  integrations: Array<{ x: number[]; y: number[]; baseline: number[] }>;
+  peakRows: PeakRow[];
+  linePoints: Map<number, number>;
+  sampleIntervals: number[];
   lineX: Array<number | null>;
   lineY: Array<number | null>;
-  lineSnr: Array<number | null>;
-  fillX: Array<number | null>;
-  fillY: Array<number | null>;
+  lineData: Array<string[] | null>;
   apexX: number[];
   apexY: number[];
   apexData: string[][];
@@ -336,6 +382,15 @@ function makePeakSpec(
     const chromatogramKey = [
       text(row, 'analysis'),
       text(row, 'chromatogram_index') || text(row, 'index') || text(row, 'chromatogram_id'),
+      text(row, 'chromatogram_id'),
+      text(row, 'channel'),
+      text(row, 'polarity'),
+      text(row, 'signal_type'),
+      text(row, 'chromatogram_type'),
+      text(row, 'detector'),
+      text(row, 'wavelength_nm'),
+      text(row, 'precursor_mz'),
+      text(row, 'product_mz'),
       legendKey,
     ].join('\n');
     let group = groups.get(chromatogramKey);
@@ -345,43 +400,85 @@ function makePeakSpec(
         label: legendLabel,
         legendKey,
         color: '',
+        integrations: [],
+        peakRows: [],
+        linePoints: new Map(),
+        sampleIntervals: [],
         lineX: [],
         lineY: [],
-        lineSnr: [],
-        fillX: [],
-        fillY: [],
+        lineData: [],
         apexX: [],
         apexY: [],
         apexData: [],
       };
       groups.set(chromatogramKey, group);
     }
-    if (group.lineX.length) {
-      group.lineX.push(null);
-      group.lineY.push(null);
-      group.lineSnr.push(null);
+    group.peakRows.push(row);
+    for (let index = 1; index < x.length; index += 1) {
+      const interval = x[index] - x[index - 1];
+      if (Number.isFinite(interval) && interval > 0) group.sampleIntervals.push(interval);
     }
-    group.lineX.push(...x);
-    group.lineY.push(...y);
-    const snr = Number(text(row, 'snr'));
-    for (let index = 0; index < x.length; index += 1) group.lineSnr.push(Number.isFinite(snr) ? snr : null);
-    if (integrated) {
-      if (group.fillX.length) {
-        group.fillX.push(null);
-        group.fillY.push(null);
-      }
-      group.fillX.push(...integrated.x);
-      group.fillY.push(...integrated.y);
+    for (let index = 0; index < x.length; index += 1) {
+      if (!group.linePoints.has(x[index])) group.linePoints.set(x[index], y[index]);
     }
+    const hoverData = peakHoverData(row);
+    if (integrated) group.integrations.push(integrated);
     group.apexX.push(number(row, 'rt'));
     group.apexY.push(number(row, 'height') || maxFinite(y));
-    group.apexData.push(peakHoverData(row));
+    group.apexData.push(hoverData);
+  }
+
+  // Peak rows carry padded EIC windows, so the same chromatogram samples can
+  // appear in several rows. Plot each sample once and attach peak details only
+  // to the integration window that actually contains the hovered retention
+  // time. This prevents a padded tail point from borrowing another peak's apex.
+  for (const group of groups.values()) {
+    const points = [...group.linePoints.entries()].sort(([left], [right]) => left - right);
+    const typicalSampleInterval = medianInterval(group.sampleIntervals);
+    for (let index = 0; index < points.length; index += 1) {
+      const [time, intensity] = points[index];
+      if (index > 0 && typicalSampleInterval > 0 &&
+          time - points[index - 1][0] > Math.max(0.1, 3 * typicalSampleInterval)) {
+        // Padded EIC windows can be disjoint. Keep each acquisition segment
+        // separate so Plotly does not draw an artificial line through a gap.
+        group.lineX.push(null);
+        group.lineY.push(null);
+        group.lineData.push(null);
+      }
+      const owner = group.peakRows
+        .filter((row) => time >= number(row, 'rt_start') - 1e-9 && time <= number(row, 'rt_end') + 1e-9)
+        .sort((left, right) => Math.abs(number(left, 'rt') - time) - Math.abs(number(right, 'rt') - time))[0];
+      group.lineX.push(time);
+      group.lineY.push(intensity);
+      group.lineData.push(peakHoverData(owner ?? group.row, Boolean(owner)));
+    }
   }
 
   const legendColors = colorsForLegendKeys([...groups.values()].map((group) => group.legendKey));
   for (const group of groups.values()) group.color = legendColors.get(group.legendKey) ?? 'var(--sf-accent)';
 
   const traces: PlotlyTrace[] = [];
+  // Give every peak its own SVG polygon. Each fill follows that peak's EIC
+  // between its boundaries and returns along a baseline clipped below the EIC.
+  // Independent traces prevent Plotly from joining separated peak polygons.
+  for (const group of groups.values()) {
+    for (const integration of group.integrations) {
+      const baseline = integration.baseline.map((value, index) => Math.min(value, integration.y[index]));
+      traces.push({
+        type: 'scatter',
+        mode: 'lines',
+        showlegend: false,
+        legendgroup: group.legendKey,
+        line: { color: group.color, width: 0 },
+        x: [...integration.x, ...[...integration.x].reverse()],
+        y: [...integration.y, ...baseline.reverse()],
+        fill: 'toself',
+        fillcolor: withAlpha(group.color, 0.28),
+        connectgaps: false,
+        hoverinfo: 'skip',
+      });
+    }
+  }
   for (const group of groups.values()) {
     const showLegend = !legendGroups.has(group.legendKey);
     legendGroups.add(group.legendKey);
@@ -394,28 +491,9 @@ function makePeakSpec(
       line: { color: group.color, width: 1.8 },
       x: group.lineX,
       y: group.lineY,
-      customdata: group.lineSnr,
-      hovertemplate:
-        `<b>${escapeHoverText(text(group.row, 'analysis') || '(unassigned)')}</b><br>` +
-        `Q1 → Q3: ${hoverNumber(group.row, 'precursor_mz', 4)} → ${hoverNumber(group.row, 'product_mz', 4)}<br>` +
-        `Wavelength: ${hoverNumber(group.row, 'wavelength_nm', 1)} nm<br>` +
-        'S/N: %{customdata:.2f}<br>RT: %{x:.2f} s · Intensity: %{y:.4~f}<extra></extra>',
+      customdata: group.lineData,
+      hovertemplate: peakHoverTemplate(),
     });
-    if (group.fillX.length) {
-      traces.push({
-        type: 'scattergl',
-        mode: 'lines',
-        name: `${group.label} integrated area`,
-        showlegend: false,
-        legendgroup: group.legendKey,
-        line: { color: group.color, width: 0 },
-        fill: 'tozeroy',
-        fillcolor: withAlpha(group.color, 0.21),
-        x: group.fillX,
-        y: group.fillY,
-        hovertemplate: '<extra></extra>',
-      });
-    }
     traces.push({
       type: 'scattergl',
       mode: 'markers',
@@ -557,9 +635,19 @@ export function ChromatogramPeaksViewer({ context }: ViewerComponentProps) {
           'rt_start',
           'rt_end',
           'height',
+          'raw_height',
           'area',
+          'raw_area',
+          'baseline_area',
+          'width',
+          'fwhm',
           'noise',
           'snr',
+          'asymmetry',
+          'sharpness',
+          'number_points',
+          'integration_status',
+          'integration_algorithm',
           'eic_rt',
           'eic_intensity',
         ],
@@ -594,7 +682,7 @@ export function ChromatogramPeaksViewer({ context }: ViewerComponentProps) {
   }, [activeFilters, client, context.sessionId, pageOffset, queryKey, resultId]);
 
   const rows = currentData?.rows ?? EMPTY_PEAK_ROWS;
-  const displayedFilters = dataMatchesQuery ? filters : data?.filters ?? filters;
+  const displayedFilters = dataMatchesQuery ? filters : (data?.filters ?? filters);
   const visibleRows = useMemo(() => filterRows(rows, displayedFilters), [displayedFilters, rows]);
   const parsedPeaks = useMemo(() => parsePeakRows(visibleRows), [visibleRows]);
   const theme = useMemo(() => getPlotTheme(), [themeRevision]);

@@ -13,6 +13,7 @@
 #include <regex>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -225,8 +226,9 @@ namespace streamfind::mass_spec::chromatograms
 
         struct PeakInputs
         {
-            std::map<PointKey, ChromatogramData> groups;
-            utils::HeaderMap headers;
+            using PeakKey = std::tuple<std::string, int, std::string>;
+            std::map<PeakKey, ChromatogramData> groups;
+            std::map<PeakKey, utils::HeaderInfo> headers;
         };
 
         PeakInputs read_peak_inputs(sdk::PluginProjectAccess &access, const Json &parameters)
@@ -266,17 +268,21 @@ namespace streamfind::mass_spec::chromatograms
                         const auto chromatogram_id = string_at(id_col, row);
                         if (!chromatogram_selector.matches(chromatogram_id)) continue;
                         const auto index = batch.is_null(index_col, row) ? 0 : static_cast<int>(batch.integer(index_col, row));
+                        const auto rt = real_at(rt_col, row);
                         const auto raw_intensity = real_at(raw_col, row);
-                        if (raw_intensity <= 0.0) continue;
-                        const PointKey key{analysis, index};
+                        const auto baseline = real_at(baseline_col, row);
+                        const auto intensity = real_at(intensity_col, row);
+                        if (!std::isfinite(rt) || !std::isfinite(raw_intensity) ||
+                            !std::isfinite(baseline) || !std::isfinite(intensity)) continue;
+                        const PeakInputs::PeakKey key{analysis, index, chromatogram_id};
                         auto &group = result.groups[key];
                         group.chromatogram_index = index;
-                        group.rt.push_back(real_at(rt_col, row));
+                        group.rt.push_back(rt);
                         group.raw_intensity.push_back(raw_intensity);
-                        group.baseline.push_back(real_at(baseline_col, row));
-                        group.intensity.push_back(real_at(intensity_col, row));
+                        group.baseline.push_back(baseline);
+                        group.intensity.push_back(intensity);
                         utils::HeaderInfo header;
-                        header.chromatogram_id = string_at(id_col, row);
+                        header.chromatogram_id = chromatogram_id;
                         header.polarity = batch.is_null(polarity_col, row) ? 0 : static_cast<int>(batch.integer(polarity_col, row));
                         header.precursor_mz = utils::normalize_mz(real_at(precursor_col, row));
                         header.activation_ce = real_at(activation_col, row);
@@ -567,9 +573,9 @@ namespace streamfind::mass_spec::chromatograms
             throw std::logic_error("chromatogram peak output types do not match the canonical table schema");
         const auto inputs = read_peak_inputs(access, parameters);
         const bool merge = parameters.value("merge", true);
-        const double merge_distance = parameters.value("merge_distance", 45.0);
+        const double merge_distance = parameters.value("merge_distance", 6.0);
         const double min_height = parameters.value("min_peak_height", 0.0);
-        const double min_distance = parameters.value("min_peak_distance", 10.0);
+        const double min_distance = parameters.value("min_peak_distance", 0.0);
         const double min_width = parameters.value("min_peak_width", 5.0);
         const double max_width = parameters.value("max_peak_width", 120.0);
         const double min_snr = parameters.value("min_snr", 10.0);
@@ -618,7 +624,8 @@ namespace streamfind::mass_spec::chromatograms
                                          : sdk::TableBatchBuilder::Cell(value);
                 };
                 std::vector<sdk::TableBatchBuilder::Cell> values{
-                    key.first, static_cast<std::int64_t>(key.second), static_cast<std::int64_t>(peak.peak_id)};
+                    std::get<0>(key), static_cast<std::int64_t>(std::get<1>(key)),
+                    static_cast<std::int64_t>(peak.peak_id)};
                 if (header == inputs.headers.end())
                 {
                     values.insert(values.end(), {std::monostate{}, std::monostate{}, std::monostate{}, std::monostate{},
@@ -643,7 +650,7 @@ namespace streamfind::mass_spec::chromatograms
                 values.emplace_back(std::move(eic_intensity));
                 values.emplace_back(std::move(eic_raw_intensity));
                 values.emplace_back(std::move(eic_baseline));
-                values.emplace_back(std::string("streamfind.integration.v1"));
+                values.emplace_back(std::string("streamfind.integration.v8"));
                 values.emplace_back(std::string("integrated"));
                 values.emplace_back(false);
                 output.append_row(values);

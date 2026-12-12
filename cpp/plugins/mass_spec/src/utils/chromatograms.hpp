@@ -49,7 +49,7 @@ std::vector<double> als_baseline(const std::vector<double> &, double = 1e6, doub
 std::vector<double> moving_average_smooth(const std::vector<double> &, int = 5);
 double median_absolute_deviation(const std::vector<double> &);
 double normalize_mz(double);
-std::vector<Peak> find_peaks(const ChromatogramData &, bool = true, double = 45.0, double = 0.0, double = 10.0, double = 5.0, double = 120.0, double = 10.0);
+std::vector<Peak> find_peaks(const ChromatogramData &, bool = true, double = 6.0, double = 0.0, double = 0.0, double = 5.0, double = 120.0, double = 10.0);
 double trapezoidal_area(const std::vector<double> &, const std::vector<double> &);
 double calculate_fwhm(const std::vector<double> &, const std::vector<double> &, std::size_t, double);
 double calculate_noise(const std::vector<double> &, std::size_t, std::size_t);

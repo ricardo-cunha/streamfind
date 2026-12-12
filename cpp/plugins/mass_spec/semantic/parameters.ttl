@@ -1842,7 +1842,7 @@ sfms:merge_parameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Merge peaks" ;
     sf:parameter_name "merge" ;
-    skos:definition "Whether to merge nearby chromatographic peaks." ;
+    skos:definition "Whether to combine candidates whose apexes are within merge_distance and whose source-baseline-corrected inter-apex valley remains above 40% of the smaller apex height. A valley at or below 40% keeps both peaks separate; a merged pair is reported once at its stronger apex." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default true ;
@@ -1855,11 +1855,11 @@ sfms:merge_distance_parameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Merge distance" ;
     sf:parameter_name "merge_distance" ;
-    skos:definition "Maximum distance between peak apices for merging, in retention-time units." ;
+    skos:definition "Maximum apex-to-apex separation, in retention-time seconds, at which a shallow-valley pair may merge. The valley must remain above 40% of the smaller apex height; the configured distance is applied directly." ;
     sf:type sf:real ;
     sf:required false ;
-    sf:default 5.0 ;
-    sf:example 5.0 .
+    sf:default 6.0 ;
+    sf:example 6.0 .
 
 sfms:min_peak_height_parameter
     a sf:parameter ;
@@ -1881,11 +1881,11 @@ sfms:min_peak_distance_parameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Minimum peak distance" ;
     sf:parameter_name "min_peak_distance" ;
-    skos:definition "Minimum distance between adjacent peak apices, in retention-time units." ;
+    skos:definition "Optional minimum separation between candidate peak apices, in retention-time seconds. Candidates closer than this are reduced to the stronger apex before merging; the default of 0 leaves nearby-peak handling to the Merge peaks setting and inter-apex valley." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.0 ;
-    sf:example 10.0 .
+    sf:example 0.0 .
 
 sfms:min_peak_width_parameter
     a sf:parameter ;
