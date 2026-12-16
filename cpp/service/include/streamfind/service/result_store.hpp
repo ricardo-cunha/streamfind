@@ -80,7 +80,7 @@ public:
     ResultStoreInspection initialize(bool verify_payloads = false);
     /** Remove only empty run/staging directories left by completed leases. */
     void cleanup_empty_runs() const;
-    /** Return integrity-validated published result descriptors. */
+    /** Return manifest-validated descriptors without parsing published payloads. */
     Json published_results() const;
     /** Return one checksum-validated reusable result, or null on a miss. */
     Json find_cached_result(const std::string &computation_key) const;
@@ -96,6 +96,8 @@ public:
 
     /** Return a format-neutral descriptor without exposing the payload path. */
     Json describe_result(const std::string &result_id) const;
+    /** Return a manifest-validated descriptor without parsing payload contents. */
+    Json describe_result_metadata(const std::string &result_id) const;
 
     /** Read/write one digest-bound per-batch numeric range index for a declared navigation column. */
     Json read_range_statistics(const std::string &result_id, const std::string &column) const;

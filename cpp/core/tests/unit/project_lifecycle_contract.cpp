@@ -3,6 +3,7 @@
 #include "../support/tmp_projects.hpp"
 
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <algorithm>
 #include <atomic>
@@ -40,6 +41,44 @@ streamfind::OperationRunner test_runner(streamfind::Project &project,
 }
 
 int run() {
+    std::ifstream generated_catalogue_file(STREAMFIND_TEST_CATALOGUE_PATH);
+    if (!generated_catalogue_file) {
+        std::cerr << "generated semantic catalogue was not available to the contract test\n";
+        return 1;
+    }
+    const auto generated_catalogue = streamfind::Json::parse(generated_catalogue_file);
+    const auto &catalogue_entries = generated_catalogue.at("entries");
+    const auto find_operation = [&](const std::string &id) -> const streamfind::Json * {
+        const auto found = std::find_if(catalogue_entries.begin(), catalogue_entries.end(),
+            [&](const auto &entry) { return entry.value("canonical_id", std::string{}) == id; });
+        return found == catalogue_entries.end() ? nullptr : &*found;
+    };
+    const auto *read_csv = find_operation("streamfind.inputs.read_csv");
+    const auto *select_paths = find_operation("streamfind.inputs.select_paths");
+    if (!read_csv || !select_paths) {
+        std::cerr << "workflow artifact contract operations were missing from the generated catalogue\n";
+        return 1;
+    }
+    const auto read_csv_port = std::find_if(read_csv->at("output_ports").begin(),
+        read_csv->at("output_ports").end(), [](const auto &port) { return port.value("id", "") == "table"; });
+    const auto paths_port = std::find_if(select_paths->at("output_ports").begin(),
+        select_paths->at("output_ports").end(), [](const auto &port) {
+            return port.value("id", "") == "selected_paths_result";
+        });
+    if (read_csv_port == read_csv->at("output_ports").end() ||
+        !read_csv_port->at("schema").value("x-streamfind-dynamic-schema", false) ||
+        paths_port == select_paths->at("output_ports").end() ||
+        !paths_port->at("schema").contains("x-streamfind-axes") ||
+        paths_port->at("schema").value("x-streamfind-nullable", true) ||
+        paths_port->at("schema").value("x-streamfind-element-nullable", true) ||
+        paths_port->at("schema").value("x-streamfind-array-layout", "") != "row_major" ||
+        paths_port->at("schema").at("x-streamfind-axes").size() != 1 ||
+        paths_port->at("schema").at("x-streamfind-axes").at(0).value("id", "") != "item" ||
+        paths_port->at("schema").at("x-streamfind-axes").at(0).value("kind", "") != "index") {
+        std::cerr << "generated catalogue omitted dynamic-schema or array-axis artifact metadata\n";
+        return 1;
+    }
+
     bool string_ids_rejected = false;
     try {
         static_cast<void>(streamfind::Workflow::from_json({
@@ -76,6 +115,18 @@ int run() {
         numeric_id_round_trip.at("metadata").at("schema_version") != 3 ||
         numeric_id_round_trip.at("metadata").at("workflow_id") != "numeric-id-check") {
         std::cerr << "integer workflow node IDs changed JSON representation\n";
+        return 1;
+    }
+    const auto parameter_section_workflow = streamfind::Workflow::from_json({
+        {"metadata", {{"name", "Parameter section state"}, {"description", "Test canvas state persistence."},
+                       {"schema_version", 3}, {"workflow_id", "parameter-section-state"},
+                       {"version", 1}, {"definition_revision", 1}}},
+        {"operations", streamfind::Json::array({
+            {{"id", 1}, {"operation", "test.producer"},
+             {"parameters", streamfind::Json::object()}, {"parameters_expanded", false}}})},
+        {"connections", streamfind::Json::array()}});
+    if (parameter_section_workflow.to_json().at("operations").at(0).at("parameters_expanded") != false) {
+        std::cerr << "workflow operation parameter section state did not survive JSON round-trip\n";
         return 1;
     }
     bool duplicate_name_rejected = false;
@@ -120,6 +171,127 @@ int run() {
     consumer_definition.plugin = "test";
     consumer_definition.input_ports.push_back({"input", "test.table", "one", {"table"}, false, {{"type", "table"}}});
     operations.register_operation(streamfind::Operation(consumer_definition));
+
+    streamfind::OperationDefinition annotation_source;
+    annotation_source.id = "test.annotation_source";
+    annotation_source.name = "Annotation source";
+    annotation_source.plugin = "test";
+    annotation_source.output_ports.push_back({"points", "test.points", "one", {"table"}, false,
+        {{"type", "table"}, {"properties", {{"x", {{"type", "number"}}}}}}});
+    operations.register_operation(streamfind::Operation(annotation_source));
+
+    streamfind::OperationDefinition dynamic_table_source;
+    dynamic_table_source.id = "test.dynamic_table_source";
+    dynamic_table_source.name = "Dynamic table source";
+    dynamic_table_source.plugin = "test";
+    dynamic_table_source.output_ports.push_back({"points", "test.dynamic_points", "one", {"table"}, false,
+        {{"type", "table"}, {"x-streamfind-dynamic-schema", true}}});
+    operations.register_operation(streamfind::Operation(dynamic_table_source));
+
+    streamfind::OperationDefinition array_source;
+    array_source.id = "test.array_source";
+    array_source.name = "Array source";
+    array_source.plugin = "test";
+    array_source.output_ports.push_back({"values", "test.values", "one", {"array"}, false,
+        {{"type", "array"}, {"items", {{"type", "number"}}},
+         {"x-streamfind-axes", streamfind::Json::array({{{"id", "point"}}})}}});
+    operations.register_operation(streamfind::Operation(array_source));
+
+    const auto make_annotation = [](streamfind::Json selector) {
+        return streamfind::Json{{"version", 1}, {"bindings", streamfind::Json::array({
+            {{"selector", std::move(selector)},
+             {"meaning", {{"id", "local:retention_time"}, {"label", "Retention time"}}},
+             {"source", "workflow_author"}, {"usage", "descriptive"}}})}};
+    };
+    const auto make_annotation_workflow = [](const std::string &operation, int node_id,
+                                              streamfind::Json annotations) {
+        return streamfind::Workflow::from_json({
+            {"metadata", {{"name", "Annotated workflow"}, {"description", "Annotation contract check."},
+                           {"schema_version", 3}, {"workflow_id", "annotation-contract"},
+                           {"version", 1}, {"definition_revision", 1},
+                           {"workflow_annotations", std::move(annotations)}}},
+            {"operations", streamfind::Json::array({
+                {{"id", node_id}, {"operation", operation}, {"parameters", streamfind::Json::object()}}})},
+            {"connections", streamfind::Json::array()}});
+    };
+    auto valid_annotation = make_annotation({{"node_id", 9}, {"port", "points"}, {"column", "x"}});
+    auto annotated_workflow = make_annotation_workflow("test.annotation_source", 9, valid_annotation);
+    annotated_workflow.validate(operations);
+    if (annotated_workflow.to_json().at("metadata").at("workflow_annotations") != valid_annotation) {
+        std::cerr << "workflow annotations did not survive workflow JSON round-trip\n";
+        return 1;
+    }
+    const auto effective_column_annotations = annotated_workflow.effective_annotations_for_output(
+        9, "points", streamfind::Json::array({{{"name", "x"}}}), streamfind::Json::object());
+    if (effective_column_annotations.value("schema_version", 0) != 1 ||
+        effective_column_annotations.value("workflow_id", std::string{}) != "annotation-contract" ||
+        effective_column_annotations.value("definition_revision", 0) != 1 ||
+        effective_column_annotations.at("bindings").size() != 1 ||
+        effective_column_annotations.at("bindings").at(0) != valid_annotation.at("bindings").at(0)) {
+        std::cerr << "effective workflow annotations lost their selector, declaration, or revision\n";
+        return 1;
+    }
+    bool missing_runtime_column_rejected = false;
+    try {
+        static_cast<void>(annotated_workflow.effective_annotations_for_output(
+            9, "points", streamfind::Json::array(), streamfind::Json::object()));
+    } catch (const streamfind::Error &) {
+        missing_runtime_column_rejected = true;
+    }
+    if (!missing_runtime_column_rejected) {
+        std::cerr << "effective workflow annotations accepted a missing resolved table column\n";
+        return 1;
+    }
+    const auto annotation_is_rejected = [&](const std::string &operation, int node_id,
+                                            streamfind::Json annotations) {
+        try {
+            auto candidate = make_annotation_workflow(operation, node_id, std::move(annotations));
+            candidate.validate(operations);
+        } catch (const streamfind::Error &) {
+            return true;
+        }
+        return false;
+    };
+    if (!annotation_is_rejected("test.annotation_source", 9,
+            make_annotation({{"node_id", 9}, {"port", "points"}, {"column", "missing"}})) ||
+        !annotation_is_rejected("test.annotation_source", 9,
+            make_annotation({{"node_id", 8}, {"port", "points"}, {"column", "x"}})) ||
+        !annotation_is_rejected("test.annotation_source", 9,
+            make_annotation({{"node_id", 9}, {"port", "missing"}}))) {
+        std::cerr << "workflow annotation accepted an unknown node, output port, or table column\n";
+        return 1;
+    }
+    auto dynamic_column_annotation = make_annotation({{"node_id", 10}, {"port", "points"}, {"column", "runtime_column"}});
+    auto dynamic_column_workflow = make_annotation_workflow("test.dynamic_table_source", 10,
+                                                              dynamic_column_annotation);
+    dynamic_column_workflow.validate(operations);
+    auto valid_axis_annotation = make_annotation({{"node_id", 11}, {"port", "values"}, {"axis", "point"}});
+    auto axis_workflow = make_annotation_workflow("test.array_source", 11, valid_axis_annotation);
+    axis_workflow.validate(operations);
+    const auto effective_axis_annotations = axis_workflow.effective_annotations_for_output(
+        11, "values", streamfind::Json::array(),
+        {{"axes", streamfind::Json::array({{{"id", "point"}}})}});
+    if (effective_axis_annotations.at("bindings").size() != 1 ||
+        effective_axis_annotations.at("bindings").at(0) != valid_axis_annotation.at("bindings").at(0)) {
+        std::cerr << "effective workflow annotations omitted a declared array axis\n";
+        return 1;
+    }
+    bool missing_runtime_axis_rejected = false;
+    try {
+        static_cast<void>(axis_workflow.effective_annotations_for_output(
+            11, "values", streamfind::Json::array(), streamfind::Json::object()));
+    } catch (const streamfind::Error &) {
+        missing_runtime_axis_rejected = true;
+    }
+    if (!missing_runtime_axis_rejected) {
+        std::cerr << "effective workflow annotations accepted a missing resolved array axis\n";
+        return 1;
+    }
+    if (!annotation_is_rejected("test.array_source", 11,
+            make_annotation({{"node_id", 11}, {"port", "values"}, {"axis", "unknown"}}))) {
+        std::cerr << "workflow annotation accepted an undeclared array axis\n";
+        return 1;
+    }
 
     auto project = streamfind::Project::create({path, {}});
 

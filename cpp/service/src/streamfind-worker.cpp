@@ -172,13 +172,6 @@ public:
     std::string operation_instance() const override { return operation_instance_; }
     int workflow_revision() const override { return workflow_revision_; }
 
-    Json query(std::string_view sql) override {
-        const auto response = envelope(Json{{"method", "query"}, {"sql", std::string(sql)}});
-        return response.payload.value("rows", Json::array());
-    }
-    void execute(std::string_view sql) override {
-        static_cast<void>(envelope(Json{{"method", "execute"}, {"sql", std::string(sql)}}));
-    }
     void log(std::string_view message) override { emit_event(Json{
         {"type", "operation.log"}, {"operation_id", operation_id_}, {"message", std::string(message)}}); }
     Json resolve_inputs(const Json &provided_inputs) override { return provided_inputs.is_null() ? inputs_ : provided_inputs; }
@@ -327,16 +320,20 @@ int main(int argc, char **argv) {
             return received.handle;
 #endif
         };
+        auto operation_inputs = request_line.value("inputs", Json(nullptr));
+        const auto scope_path = operation_inputs.is_object()
+            ? operation_inputs.value("$streamfind_scope_path", std::string{}) : std::string{};
+        if (operation_inputs.is_object()) operation_inputs.erase("$streamfind_scope_path");
         auto output_sink = std::make_shared<DataProxyOutputSink>(
             [service_port](const data_proxy::Envelope &request) {
                 return detail::request_data_proxy(service_port, request.session_id, request.run_id,
                                                   request.operation_id, request.operation_instance,
                                                   request.lease_id, request.payload);
             }, session_id, run_id, operation_id, operation_instance,
-            std::move(navigation_columns_by_contract), receive_handle);
+            std::move(navigation_columns_by_contract), receive_handle, workflow, scope_path);
         const auto workflow_revision = workflow.at("metadata").value("version", 0);
         detail::WorkerExecutionContext context(service_port, session_id, run_id, operation_id,
-            operation_instance, workflow_revision, request_line.value("inputs", Json(nullptr)),
+            operation_instance, workflow_revision, operation_inputs,
             output_sink, request_line.value("computation_key", std::string{}), receive_handle);
         emit_event(Json{{"type", "worker.ready"}});
         const auto project_database_path = request_line.value("project_database_path", std::string{});
@@ -349,7 +346,7 @@ int main(int argc, char **argv) {
         }
         const auto result = operation_definition->run_context(context,
             request_line.value("parameters", Json::object()), operation_instance,
-            request_line.value("inputs", Json(nullptr)));
+            operation_inputs);
         emit_event(Json{{"type", "result"}, {"result", result}});
         exit_code = 0;
         return exit_code;

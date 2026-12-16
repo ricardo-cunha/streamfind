@@ -24,7 +24,9 @@ public:
                         std::string operation_id,
                         std::string operation_instance,
                         Json navigation_columns_by_contract,
-                        ReceiveWriter receive_writer);
+                        ReceiveWriter receive_writer,
+                        Json workflow_definition = Json::object(),
+                        std::string scope_path = {});
     ~DataProxyOutputSink() override;
 
     Json begin(const Json &descriptor) override;
@@ -34,9 +36,6 @@ public:
     void write_table_batch(const std::string &output_handle,
                            std::uint64_t sequence,
                            const std::shared_ptr<arrow::RecordBatch> &batch) override;
-    std::uint64_t write_query_result(const std::string &output_handle,
-                                     std::uint64_t sequence,
-                                     std::string_view sql) override;
     Json finish(const std::string &output_handle,
                 const Json &metadata = Json::object()) override;
     void abort(const std::string &output_handle,
@@ -58,7 +57,6 @@ private:
         Json navigation_columns = Json::array();
         std::string contract_id;
         std::string output_port;
-        bool written_by_service{false};
     };
 
     Json request(const std::string &method,
@@ -74,6 +72,8 @@ private:
     std::string operation_instance_;
     Json navigation_columns_by_contract_ = Json::object();
     ReceiveWriter receive_writer_;
+    Json workflow_definition_ = Json::object();
+    std::string scope_path_;
     std::unordered_map<std::string, Lease> leases_;
 };
 

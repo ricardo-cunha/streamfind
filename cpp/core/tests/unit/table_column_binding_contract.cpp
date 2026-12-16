@@ -1,6 +1,7 @@
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -83,6 +84,27 @@ std::shared_ptr<arrow::RecordBatch> integer_batch(
     return arrow::RecordBatch::Make(schema, static_cast<std::int64_t>(values.size()), {array});
 }
 
+std::shared_ptr<arrow::RecordBatch> xy_batch(
+    const std::shared_ptr<arrow::Schema> &schema,
+    const std::vector<std::optional<double>> &x_values,
+    const std::vector<std::optional<double>> &y_values) {
+    require(x_values.size() == y_values.size(), "x/y fixture arrays must have matching lengths");
+    arrow::DoubleBuilder x_builder;
+    arrow::DoubleBuilder y_builder;
+    for (std::size_t row = 0; row < x_values.size(); ++row) {
+        if (x_values[row]) require_arrow(x_builder.Append(*x_values[row]));
+        else require_arrow(x_builder.AppendNull());
+        if (y_values[row]) require_arrow(y_builder.Append(*y_values[row]));
+        else require_arrow(y_builder.AppendNull());
+    }
+    std::shared_ptr<arrow::Array> x_array;
+    std::shared_ptr<arrow::Array> y_array;
+    require_arrow(x_builder.Finish(&x_array));
+    require_arrow(y_builder.Finish(&y_array));
+    return arrow::RecordBatch::Make(schema, static_cast<std::int64_t>(x_values.size()),
+                                    {x_array, y_array});
+}
+
 class CapturingOutput final : public OperationOutputSink {
 public:
     Json begin(const Json &descriptor) override {
@@ -96,7 +118,8 @@ public:
         require(descriptors.contains(handle), "operation wrote an unknown output handle");
         require(descriptors.at(handle).value("kind", std::string{}) == "json",
                 "column binder encoded table rows instead of writing Arrow batches");
-        json_bytes.insert(json_bytes.end(), bytes.begin(), bytes.end());
+        auto &payload = json_payloads[handle];
+        payload.insert(payload.end(), bytes.begin(), bytes.end());
     }
     void write_table_batch(const std::string &handle, std::uint64_t sequence,
                            const std::shared_ptr<arrow::RecordBatch> &batch) override {
@@ -110,7 +133,13 @@ public:
         require(descriptors.contains(handle), "operation finished an unknown output handle");
         finish_metadata = metadata;
         const auto kind = descriptors.at(handle).value("kind", std::string{});
-        return {{"result_id", kind == "table" ? "bound-result" : "success-result"}};
+        const auto result_id = kind == "table" ? "bound-result" : "json-result-" + std::to_string(++json_result_count);
+        descriptor_by_result[result_id] = descriptors.at(handle);
+        if (json_payloads.contains(handle)) payload_by_result[result_id] = json_payloads.at(handle);
+        Json reference{{"result_id", result_id}};
+        if (descriptors.at(handle).contains("artifact"))
+            reference["artifact"] = descriptors.at(handle).at("artifact");
+        return reference;
     }
     void abort(const std::string &, const std::string &reason) override {
         abort_reason = reason;
@@ -120,9 +149,12 @@ public:
     Json finish_metadata = Json::object();
     std::unordered_map<std::string, Json> descriptors;
     std::vector<std::shared_ptr<arrow::RecordBatch>> batches;
-    std::vector<unsigned char> json_bytes;
+    std::unordered_map<std::string, std::vector<unsigned char>> json_payloads;
+    std::unordered_map<std::string, std::vector<unsigned char>> payload_by_result;
+    std::unordered_map<std::string, Json> descriptor_by_result;
     std::string abort_reason;
     std::size_t next_handle{0};
+    std::size_t json_result_count{0};
 };
 
 class BindingContext final : public OperationExecutionContext {
@@ -132,8 +164,6 @@ public:
 
     std::string operation_instance() const override { return "column-binding-test"; }
     int workflow_revision() const override { return 4; }
-    Json query(std::string_view) override { throw std::runtime_error("unexpected SQL query"); }
-    void execute(std::string_view) override { throw std::runtime_error("unexpected SQL statement"); }
     void log(std::string_view) override {}
     Json resolve_inputs(const Json &inputs) override { return inputs; }
     Json request_data(const data_proxy::Envelope &request) override {
@@ -178,6 +208,218 @@ Json descriptor(std::uint64_t rows, const std::string &name, const std::string &
             {"row_count", rows}, {"schema", {{{"name", name}, {"type", type}}}}};
 }
 
+Json multi_column_descriptor(std::uint64_t rows, Json schema) {
+    return {{"state", "published"}, {"kind", "table"}, {"format", "arrow-ipc-file"},
+            {"row_count", rows}, {"schema", std::move(schema)}};
+}
+
+Json published_json(const CapturingOutput &output, const Json &reference) {
+    const auto id = reference.at("result_id").get<std::string>();
+    const auto found = output.payload_by_result.find(id);
+    require(found != output.payload_by_result.end(), "JSON result payload was not captured");
+    return Json::parse(std::string(found->second.begin(), found->second.end()));
+}
+
+void verify_array_conversions(const OperationRegistry &operations,
+                              const std::filesystem::path &xy_path) {
+    const Json schema = Json::array({
+        {{"name", "time"}, {"type", "real"}, {"nullable", true}},
+        {{"name", "signal"}, {"type", "real"}, {"nullable", true}}});
+    const auto x_ref = Json{{"result_id", "xy-source"}, {"output_port_id", "table"}};
+    BindingContext context({{"xy-source", multi_column_descriptor(4, schema)}}, {{"xy-source", xy_path}});
+    const auto *paired = operations.find("streamfind.converters.table_xy_to_arrays");
+    require(paired != nullptr, "paired table-to-array operation is not registered");
+    const Json parameters{{"x_column", "time"}, {"y_column", "signal"},
+                          {"x_values_definition", "retention time (min)"},
+                          {"y_values_definition", "detector response (mAU)"},
+                          {"null_policy", "drop_pair"}, {"max_rows", 10}};
+    const auto result = paired->run_context(context, parameters, "7", {{"table", x_ref}});
+    const auto &emitted = result.at("emitted_results");
+    const auto source_rows = published_json(context.output, emitted.at("source_rows"));
+    const auto x_values = published_json(context.output, emitted.at("x_values"));
+    const auto y_values = published_json(context.output, emitted.at("y_values"));
+    require(source_rows == Json::array({1, 4}) && x_values == Json::array({1.0, 4.0}) &&
+                y_values == Json::array({10.0, 40.0}),
+            "paired conversion did not use one shared source-row selection");
+    const auto &x_artifact = emitted.at("x_values").at("artifact");
+    const auto &y_artifact = emitted.at("y_values").at("artifact");
+    require(x_artifact.value("meaning", std::string{}) == "retention time (min)" &&
+                y_artifact.value("meaning", std::string{}) == "detector response (mAU)" &&
+                x_artifact.at("dimensions") == Json::array({2}) &&
+                y_artifact.at("dimensions") == Json::array({2}) &&
+                x_artifact.at("axes").at(0).at("coordinates_result_id") ==
+                    emitted.at("source_rows").at("result_id") &&
+                y_artifact.at("axes").at(0).at("coordinates_result_id") ==
+                    emitted.at("source_rows").at("result_id"),
+            "paired arrays did not publish matching dimensions, meanings, and shared coordinates");
+    const auto &provenance = context.output.finish_metadata.at("provenance");
+    require(provenance.at("source_result_id") == "xy-source" &&
+                provenance.at("source_row_numbering") == "one_based_table_row",
+            "paired output did not retain source table provenance");
+
+    BindingContext single_context({{"xy-source", multi_column_descriptor(4, schema)}},
+                                  {{"xy-source", xy_path}});
+    const auto *single = operations.find("streamfind.converters.table_column_to_array");
+    require(single != nullptr, "single table-column conversion is not registered");
+    const auto single_result = single->run_context(single_context,
+        {{"column_name", "signal"}, {"values_definition", "detector response (mAU)"},
+         {"null_policy", "drop_pair"}, {"max_rows", 10}}, "8", {{"table", x_ref}});
+    require(published_json(single_context.output, single_result.at("emitted_results").at("source_rows")) ==
+                Json::array({1, 3, 4}) &&
+            published_json(single_context.output, single_result.at("emitted_results").at("values")) ==
+                Json::array({10.0, 30.0, 40.0}),
+            "single-column conversion did not retain the original row positions after null filtering");
+
+    BindingContext fail_context({{"xy-source", multi_column_descriptor(4, schema)}},
+                                {{"xy-source", xy_path}});
+    auto fail_parameters = parameters;
+    fail_parameters["null_policy"] = "fail";
+    bool null_rejected = false;
+    try {
+        static_cast<void>(paired->run_context(fail_context, fail_parameters, "9", {{"table", x_ref}}));
+    } catch (const std::exception &error) {
+        null_rejected = std::string_view(error.what()).find("one-based row 2") != std::string_view::npos;
+    }
+    require(null_rejected && fail_context.output.descriptors.empty(),
+            "fail null policy published outputs or omitted the source row diagnostic");
+}
+
+void verify_json_to_table_conversions(const OperationRegistry &operations) {
+    const auto *arrays = operations.find("streamfind.converters.arrays_to_table");
+    const auto *record = operations.find("streamfind.converters.record_to_table");
+    require(arrays != nullptr && record != nullptr, "JSON-to-table conversion operations are not registered");
+    const Json names = {"time", "signal", "source_rows"};
+    const Json types = {"real", "real", "integer"};
+    BindingContext arrays_context(Json::object(), {});
+    const auto arrays_result = arrays->run_context(arrays_context,
+        {{"column_names", names}, {"column_types", types}, {"max_rows", 10}}, "10",
+        {{"columns", Json::array({
+            {{"result_id", "time-values"}, {"payload", {1.0, 2.0}}},
+            {{"result_id", "signal-values"}, {"payload", {4.0, 5.0}}},
+            {{"result_id", "source-row-values"}, {"payload", {3, 4}}}})}});
+    require(arrays_result.at("emitted_results").at("table").at("result_id") == "bound-result" &&
+                arrays_context.output.output_descriptor.at("schema").size() == 3 &&
+                arrays_context.output.batches.size() == 1,
+            "arrays-to-table conversion did not preserve the declared schema and rows");
+    const auto output_batch = arrays_context.output.batches.front();
+    require(output_batch->schema()->field(0)->name() == "time" &&
+                output_batch->schema()->field(2)->name() == "source_rows" &&
+                std::static_pointer_cast<arrow::DoubleArray>(output_batch->column(1))->Value(1) == 5.0 &&
+                std::static_pointer_cast<arrow::Int64Array>(output_batch->column(2))->Value(0) == 3,
+            "arrays-to-table conversion changed row ordering, names, or explicit types");
+
+    BindingContext mismatch_context(Json::object(), {});
+    bool mismatch_rejected = false;
+    try {
+        static_cast<void>(arrays->run_context(mismatch_context,
+            {{"column_names", names}, {"column_types", types}, {"max_rows", 10}}, "11",
+            {{"columns", Json::array({
+                {{"result_id", "time-values"}, {"payload", {1.0, 2.0}}},
+                {{"result_id", "signal-values"}, {"payload", {4.0}}},
+                {{"result_id", "source-row-values"}, {"payload", {3, 4}}}})}}));
+    } catch (const std::exception &error) {
+        mismatch_rejected = std::string_view(error.what()).find("same row count") != std::string_view::npos;
+    }
+    require(mismatch_rejected && mismatch_context.output.descriptors.empty(),
+            "arrays-to-table accepted unequal lengths or allocated output before validation");
+
+    BindingContext paths_context(Json::object(), {});
+    const auto paths_result = arrays->run_context(paths_context,
+        {{"column_names", {"path"}}, {"column_types", {"string"}}, {"max_rows", 10}}, "12",
+        {{"columns", Json::array({{{"result_id", "discovered-paths"},
+                                   {"payload", {"sample-a.csv", "sample-b.csv"}}}})}});
+    require(paths_result.at("emitted_results").contains("table") &&
+                paths_context.output.batches.size() == 1 &&
+                paths_context.output.batches.front()->schema()->field(0)->name() == "path" &&
+                std::static_pointer_cast<arrow::StringArray>(
+                    paths_context.output.batches.front()->column(0))->GetString(1) == "sample-b.csv",
+            "arrays-to-table did not accept a connected single-column array");
+
+    BindingContext record_context(Json::object(), {});
+    const auto record_result = record->run_context(record_context,
+        {{"column_names", {"time", "signal"}}, {"column_types", {"real", "real"}}},
+        "13", {{"record", {{"result_id", "selected-record"},
+                            {"payload", {{"time", 1.5}, {"signal", nullptr}}}}}});
+    require(record_result.at("emitted_results").at("table").at("result_id") == "bound-result" &&
+                record_context.output.batches.size() == 1 &&
+                record_context.output.batches.front()->num_rows() == 1 &&
+                record_context.output.batches.front()->column(1)->IsNull(0),
+            "record-to-table did not preserve its nullable value and one-row schema");
+}
+
+void verify_append_table_rows(const OperationRegistry &operations,
+                              const std::filesystem::path &xy_path) {
+    const auto *append = operations.find("streamfind.table_operations.bind_table_rows");
+    require(append != nullptr, "append-table-rows operation is not registered");
+    const Json schema = Json::array({
+        {{"name", "time"}, {"type", "real"}, {"nullable", true}},
+        {{"name", "signal"}, {"type", "real"}, {"nullable", true}}});
+    auto source_descriptor = multi_column_descriptor(4, schema);
+    source_descriptor["payload_size"] = 4096;
+    BindingContext context(
+        {{"first-table", source_descriptor}, {"second-table", source_descriptor},
+         {"third-table", source_descriptor}},
+        {{"first-table", xy_path}, {"second-table", xy_path}, {"third-table", xy_path}});
+    const auto result = append->run_context(context, Json::object(), "append-table-rows-contract",
+        {{"tables", {{{"result_id", "first-table"}},
+                     {{"result_id", "second-table"}},
+                     {{"result_id", "third-table"}}}}});
+    require(result.at("emitted_results").contains("table") &&
+                result.at("source_table_count") == 3,
+            "append-table-rows did not publish the result for all three inputs");
+    require(context.output.output_descriptor.at("schema") == schema &&
+                context.output.output_descriptor.at("schema").size() == 2,
+            "append-table-rows changed the source columns or added metadata columns");
+    const auto &lineage = context.output.output_descriptor.at("provenance").at("lineage_inputs");
+    require(lineage.size() == 3 &&
+                std::all_of(lineage.begin(), lineage.end(), [](const Json &input) {
+                    return input.value("source_port", std::string{}) == "table" &&
+                           input.value("target_port", std::string{}) == "tables";
+                }),
+            "append-table-rows did not record table-to-tables input lineage");
+    require(context.output.batches.size() == 6,
+            "append-table-rows emitted " + std::to_string(context.output.batches.size()) +
+                " batches for three two-batch tables");
+    Json observed_times = Json::array();
+    Json observed_signals = Json::array();
+    for (const auto &batch : context.output.batches) {
+        require(batch->num_rows() == 2 && batch->schema()->num_fields() == 2 &&
+                    batch->schema()->field(0)->name() == "time" &&
+                    batch->schema()->field(1)->name() == "signal",
+                "append-table-rows changed batch shape or column order");
+        const auto times = std::static_pointer_cast<arrow::DoubleArray>(batch->column(0));
+        const auto signals = std::static_pointer_cast<arrow::DoubleArray>(batch->column(1));
+        for (std::int64_t row = 0; row < batch->num_rows(); ++row) {
+            observed_times.push_back(times->IsNull(row) ? Json(nullptr) : Json(times->Value(row)));
+            observed_signals.push_back(signals->IsNull(row) ? Json(nullptr) : Json(signals->Value(row)));
+        }
+    }
+    const Json expected_times = {1.0, 2.0, nullptr, 4.0, 1.0, 2.0, nullptr, 4.0,
+                                 1.0, 2.0, nullptr, 4.0};
+    const Json expected_signals = {10.0, nullptr, 30.0, 40.0, 10.0, nullptr, 30.0, 40.0,
+                                   10.0, nullptr, 30.0, 40.0};
+    require(observed_times == expected_times && observed_signals == expected_signals,
+            "append-table-rows did not preserve input and row order");
+}
+
+void verify_table_row_record_conversion(const OperationRegistry &operations,
+                                        const std::filesystem::path &xy_path) {
+    const auto *operation = operations.find("streamfind.converters.table_row_to_record");
+    require(operation != nullptr, "table-row-to-record operation is not registered");
+    const Json schema = Json::array({
+        {{"name", "time"}, {"type", "real"}, {"nullable", true}},
+        {{"name", "signal"}, {"type", "real"}, {"nullable", true}}});
+    BindingContext context({{"xy-source", multi_column_descriptor(4, schema)}}, {{"xy-source", xy_path}});
+    const auto result = operation->run_context(context, {{"row_index", 3}}, "13",
+        {{"table", {{"result_id", "xy-source"}, {"output_port_id", "table"}}}});
+    const auto &reference = result.at("emitted_results").at("record");
+    require(published_json(context.output, reference) == Json({{"time", 4.0}, {"signal", 40.0}}) &&
+                reference.at("artifact").value("shape", std::string{}) == "record" &&
+                reference.at("artifact").at("fields").size() == 2 &&
+                context.output.finish_metadata.at("provenance").at("source_row") == 4,
+            "table-row-to-record did not publish typed fields and original row provenance");
+}
+
 void run_case(const Operation &binding,
               const std::filesystem::path &left_path,
               const std::filesystem::path &right_path,
@@ -217,7 +459,7 @@ void run_case(const Operation &binding,
 
 void verify_receiving_schema() {
     OperationDefinition definition;
-    definition.id = "streamfind.base.example_typed_consumer";
+    definition.id = "streamfind.table_operations.example_typed_consumer";
     OperationDefinition::Port port;
     port.id = "typed_input";
     port.schema = {
@@ -270,12 +512,13 @@ int main() {
     const auto right_path = project_directory / "column-binding-right.arrow";
     const auto empty_left_path = project_directory / "column-binding-empty-left.arrow";
     const auto empty_right_path = project_directory / "column-binding-empty-right.arrow";
+    const auto xy_path = project_directory / "workflow-array-conversion.arrow";
     try {
         const auto entries = streamfind::catalogue::load(STREAMFIND_CATALOGUE_PATH);
         require(entries.has_value(), "runtime catalogue could not be loaded");
         streamfind::OperationRegistry operations;
         streamfind::core_operations::register_operations(*entries, operations);
-        const auto *binding = operations.find("streamfind.base.bind_table_columns");
+        const auto *binding = operations.find("streamfind.table_operations.bind_table_columns");
         require(binding != nullptr, "generic column-binding operation is not registered");
 
         const auto left_schema = arrow::schema({arrow::field("left_name", arrow::utf8())});
@@ -292,13 +535,23 @@ int main() {
         run_case(*binding, empty_left_path, empty_right_path, 0, {}, {});
         verify_receiving_schema();
 
+        const auto xy_schema = arrow::schema({arrow::field("time", arrow::float64()),
+                                              arrow::field("signal", arrow::float64())});
+        write_arrow_file(xy_path, xy_schema, {
+            xy_batch(xy_schema, {1.0, 2.0}, {10.0, std::nullopt}),
+            xy_batch(xy_schema, {std::nullopt, 4.0}, {30.0, 40.0})});
+        verify_array_conversions(operations, xy_path);
+        verify_json_to_table_conversions(operations);
+        verify_append_table_rows(operations, xy_path);
+        verify_table_row_record_conversion(operations, xy_path);
+
         std::error_code ignored;
-        for (const auto &path : {left_path, right_path, empty_left_path, empty_right_path})
+        for (const auto &path : {left_path, right_path, empty_left_path, empty_right_path, xy_path})
             std::filesystem::remove(path, ignored);
         return 0;
     } catch (const std::exception &error) {
         std::error_code ignored;
-        for (const auto &path : {left_path, right_path, empty_left_path, empty_right_path})
+        for (const auto &path : {left_path, right_path, empty_left_path, empty_right_path, xy_path})
             std::filesystem::remove(path, ignored);
         std::cerr << "failure: " << error.what() << '\n';
         return 3;

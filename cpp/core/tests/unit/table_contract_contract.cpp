@@ -32,8 +32,6 @@ public:
 
     std::string operation_instance() const override { return "column-binding-contract"; }
     int workflow_revision() const override { return 1; }
-    streamfind::Json query(std::string_view) override { throw std::runtime_error("unexpected query"); }
-    void execute(std::string_view) override { throw std::runtime_error("unexpected execute"); }
     void log(std::string_view) override {}
     streamfind::Json resolve_inputs(const streamfind::Json &inputs) override { return inputs; }
     streamfind::Json request_data(const streamfind::data_proxy::Envelope &request) override {
@@ -118,22 +116,24 @@ int main()
             throw std::runtime_error("runtime catalogue could not be loaded");
         streamfind::OperationRegistry operations;
         streamfind::core_operations::register_operations(*entries, operations);
-        const auto *writer = operations.find("streamfind.base.write_table_csv");
+        const auto *writer = operations.find("streamfind.outputs.write_table_csv");
         if (!writer || writer->definition().input_ports.size() != 1 ||
             writer->definition().input_ports.front().semantic_contract != "table")
             throw std::runtime_error("CSV writer does not expose the generic table contract");
-        const auto *reader = operations.find("streamfind.base.read_csv");
+        const auto *reader = operations.find("streamfind.inputs.read_csv");
         if (!reader || reader->definition().output_ports.empty() ||
             reader->definition().output_ports.front().schema.value("type", "") != "table")
             throw std::runtime_error("CSV reader does not expose an generic table output");
-        const auto *row_binding = operations.find("streamfind.base.bind_table_rows");
-        const auto *column_binding = operations.find("streamfind.base.bind_table_columns");
-        if (!row_binding || !column_binding || row_binding->definition().input_ports.size() != 2 ||
+        const auto *row_binding = operations.find("streamfind.table_operations.bind_table_rows");
+        const auto *column_binding = operations.find("streamfind.table_operations.bind_table_columns");
+        if (!row_binding || !column_binding || row_binding->definition().input_ports.size() != 1 ||
             column_binding->definition().input_ports.size() != 2 ||
+            row_binding->definition().input_ports.at(0).id != "tables" ||
+            row_binding->definition().input_ports.at(0).cardinality != "many" ||
             row_binding->definition().input_ports.at(0).semantic_contract != "table" ||
             column_binding->definition().input_ports.at(0).semantic_contract != "table" ||
-            !row_binding->definition().parameters.definitions.empty() ||
-            !column_binding->definition().parameters.definitions.empty())
+            row_binding->definition().parameters.definitions.size() != 2 ||
+            column_binding->definition().parameters.definitions.size() != 2)
             throw std::runtime_error("generic table binding operations are not registered correctly");
 
         streamfind::table_contract_test_detail::require_binding_rejected(*column_binding,

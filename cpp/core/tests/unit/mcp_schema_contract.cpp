@@ -7,6 +7,7 @@
 
 #include "streamfind/mcp.hpp"
 #include "streamfind/catalogue.hpp"
+#include "streamfind/catalogue_binding.hpp"
 #include "streamfind/api.hpp"
 
 namespace streamfind::mcp_schema_contract {
@@ -92,7 +93,7 @@ void run() {
                                           {"method", "tools/list"}});
     const auto &tools = response.at("result").at("tools");
     const auto direct_operation_response = session.handle({{"jsonrpc", "2.0"}, {"id", 90},
-        {"method", "tools/call"}, {"params", {{"name", "streamfind.base.select_paths"},
+        {"method", "tools/call"}, {"params", {{"name", "streamfind.inputs.select_paths"},
         {"arguments", Json::object()}}}});
     if (!direct_operation_response.contains("error") ||
         direct_operation_response.at("error").value("code", 0) != -32602)
@@ -119,6 +120,80 @@ void run() {
     const auto semantic_entries = catalogue::entries_json();
     if (!semantic_entries)
         throw std::runtime_error("MCP schema contract: semantic catalogue is unavailable");
+    std::set<std::string> execution_plugins;
+    for (const auto &entry : *semantic_entries) {
+        if (entry.value("kind", std::string{}) != "operation" ||
+            entry.at("interface").value("invocation_model", std::string{}) == "workflow_boundary") continue;
+        const auto id = entry.value("canonical_id", std::string{});
+        auto execution_ids = [](const Json &ports) {
+            std::set<std::string> ids;
+            for (const auto &port : ports)
+                if (port.at("schema").value("type", std::string{}) == "execution")
+                    ids.insert(port.at("id").get<std::string>());
+            return ids;
+        };
+        const auto inputs = execution_ids(entry.at("input_ports"));
+        const auto outputs = execution_ids(entry.at("output_ports"));
+        const std::set<std::string> expected_outputs = id == "streamfind.controls.if"
+            ? std::set<std::string>{"true", "false"} : std::set<std::string>{"next"};
+        if (inputs != std::set<std::string>{"execution"} || outputs != expected_outputs)
+            throw std::runtime_error("MCP schema contract: invalid execution ports for " + id);
+        execution_plugins.insert(entry.value("plugin", std::string{}));
+    }
+    for (const auto *plugin : {"streamfind", "mass_spec", "raman", "sensors", "statistics"})
+        if (!execution_plugins.contains(plugin))
+            throw std::runtime_error(std::string("MCP schema contract: missing execution coverage for ") + plugin);
+    auto operation_named = [&](const std::string &id) -> const Json & {
+        const auto found = std::find_if(semantic_entries->begin(), semantic_entries->end(),
+            [&](const Json &entry) { return entry.value("canonical_id", std::string{}) == id; });
+        if (found == semantic_entries->end()) throw std::runtime_error("Missing operation " + id);
+        return *found;
+    };
+    OperationRegistry branch_registry;
+    for (const auto *id : {"streamfind.inputs.boolean_value", "mass_spec.base.read_mass_spec_files"})
+        branch_registry.register_operation(Operation(catalogue::operation_definition(operation_named(id))));
+    const auto plugin_branch = Workflow::from_json({
+        {"metadata", {{"name", "Native plugin branch"}, {"description", "Validate a native plugin execution branch."},
+            {"workflow_id", "native-plugin-branch"}, {"schema_version", 3}, {"version", 1}, {"definition_revision", 1}}},
+        {"operations", Json::array({
+            Json{{"id", 1}, {"operation", "streamfind.inputs.boolean_value"},
+                 {"parameters", {{"value", false}}}},
+            Json{{"id", 3}, {"operation", "mass_spec.base.read_mass_spec_files"},
+                 {"parameters", {{"source_paths", Json::array({"sample.mzML"})}}}}})},
+        {"connections", Json::array()},
+        {"conditional_calls", Json::array({Json{{"id", 2},
+            {"condition", {{"source_operation", 1}, {"source_port", "value"}}}}})},
+        {"control_connections", Json::array({Json{{"source_operation", 2}, {"source_port", "true"},
+            {"target_operation", 3}, {"target_port", "execution"}}})}});
+    plugin_branch.validate(branch_registry);
+    const auto for_each = std::find_if(semantic_entries->begin(), semantic_entries->end(),
+        [](const Json &entry) {
+            return entry.value("canonical_id", std::string{}) == "streamfind.controls.for_each";
+        });
+    if (for_each == semantic_entries->end() ||
+        for_each->value("kind", std::string{}) != "operation" ||
+        for_each->value("executable", true) ||
+        for_each->value("module_label", std::string{}) != "Controls" ||
+        for_each->value("label", std::string{}) != "For each" ||
+        for_each->value("definition", std::string{}).empty() ||
+        for_each->at("interface").value("invocation_model", std::string{}) != "workflow_construct" ||
+        for_each->at("interface").value("guidance", std::string{}).empty() ||
+        std::none_of(for_each->at("input_ports").begin(), for_each->at("input_ports").end(),
+            [](const Json &port) { return port.value("id", std::string{}) == "input:items"; }))
+        throw std::runtime_error("MCP schema contract: For each must be an ontology-described non-executable workflow construct");
+    const auto controls_operations = catalogue::query_operations(
+        "get_operations", Json{{"plugin", "streamfind"}, {"module", "streamfind.controls"}});
+    const auto for_each_summary = std::find_if(controls_operations.begin(), controls_operations.end(),
+        [](const Json &entry) {
+            return entry.value("canonical_id", std::string{}) == "streamfind.controls.for_each";
+        });
+    if (for_each_summary == controls_operations.end())
+        throw std::runtime_error("MCP schema contract: get_operations must include the structural For each construct");
+    const auto for_each_definition = catalogue::query_operations(
+        "get_operation", Json{{"operation", "streamfind.controls.for_each"}});
+    if (for_each_definition.size() != 1 ||
+        for_each_definition.at(0).at("interface").value("guidance", std::string{}).find("does not automatically collect") == std::string::npos)
+        throw std::runtime_error("MCP schema contract: get_operation must return For each usage guidance from semantics");
     const auto mrm_calibration = std::find_if(semantic_entries->begin(), semantic_entries->end(),
         [](const Json &entry) {
             return entry.value("kind", std::string{}) == "operation" &&
@@ -302,7 +377,7 @@ void run() {
         throw std::runtime_error("MCP schema contract: get_plugins schema must come directly from its semantic definition");
     const auto operation_response = session.handle({{"jsonrpc", "2.0"}, {"id", 3},
         {"method", "tools/call"}, {"params", {{"name", "get_operation"},
-        {"arguments", {{"operation", "streamfind.base.select_paths"}}}}}});
+        {"arguments", {{"operation", "streamfind.inputs.select_paths"}}}}}});
     if (operation_response.contains("error") || !operation_response.contains("result") ||
         operation_response.at("result").value("isError", false))
         throw std::runtime_error("MCP schema contract: get_operation must remain the operation schema discovery path");
@@ -311,8 +386,8 @@ void run() {
     if (!operation_documents.is_array() || operation_documents.size() != 1)
         throw std::runtime_error("MCP schema contract: get_operation must return one matching catalogue entry");
     const auto &operation_document = operation_documents.at(0);
-    if (operation_document.value("canonical_id", std::string{}) != "streamfind.base.select_paths" ||
-        operation_document.value("asset_id", std::string{}) != "streamfind.base.select_paths" ||
+    if (operation_document.value("canonical_id", std::string{}) != "streamfind.inputs.select_paths" ||
+        operation_document.value("asset_id", std::string{}) != "streamfind.inputs.select_paths" ||
         operation_document.contains("mcp") ||
         std::none_of(operation_document.at("parameters").begin(),
                      operation_document.at("parameters").end(), [](const Json &parameter) {
@@ -443,6 +518,12 @@ void run() {
     if (submitted_workflow.at("required") !=
             Json::array({"metadata", "operations", "connections"}) ||
         submitted_workflow.at("properties").contains("schema_version") ||
+        !submitted_workflow.at("properties").contains("subgraphs") ||
+        !submitted_workflow.at("properties").contains("subgraph_calls") ||
+        !submitted_workflow.at("properties").contains("conditional_calls") ||
+        submitted_workflow.at("properties").at("conditional_calls").at("type") != "array" ||
+        !submitted_workflow.at("properties").contains("for_each_calls") ||
+        submitted_workflow.at("properties").at("for_each_calls").at("type") != "array" ||
         submitted_workflow.at("properties").at("metadata").at("required") !=
             Json::array({"name", "description", "schema_version", "workflow_id", "version", "definition_revision"}) ||
         submitted_workflow.at("properties").at("metadata").at("properties").at("definition_revision").at("type") != "integer") {

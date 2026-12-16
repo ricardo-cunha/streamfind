@@ -1,5 +1,6 @@
 #include "streamfind/service/service_server.hpp"
 #include "streamfind/service/service_protocol.hpp"
+#include "streamfind/service/result_timing_log.hpp"
 #include "streamfind/service/workflow_demo_discovery.hpp"
 #include "streamfind/project_layout.hpp"
 #include "streamfind/plugin_configuration.hpp"
@@ -438,10 +439,26 @@ void send_all(std::intptr_t socket, const std::string &data) {
     }
 }
 
-void send_http(std::intptr_t socket, int status, const Json &body) {
+void send_http(std::intptr_t socket, int status, const Json &body,
+               std::string_view timing_endpoint = {}, std::string_view timing_session_id = {}) {
+    const bool timing_enabled = !timing_endpoint.empty() && result_timing_log_enabled();
+    const auto serialization_started = timing_enabled ? std::chrono::steady_clock::now() :
+        std::chrono::steady_clock::time_point{};
     const auto text = body.dump();
+    const auto serialization_ms = timing_enabled ? std::chrono::duration<double, std::milli>(
+        std::chrono::steady_clock::now() - serialization_started).count() : 0.0;
     const auto reason = status == 409 ? "Conflict" : "OK";
+    const auto send_started = timing_enabled ? std::chrono::steady_clock::now() :
+        std::chrono::steady_clock::time_point{};
     send_all(socket, "HTTP/1.1 " + std::to_string(status) + " " + reason + "\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(text.size()) + "\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, DELETE, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nConnection: close\r\n\r\n" + text);
+    if (timing_enabled) {
+        const auto send_ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - send_started).count();
+        append_result_timing_log(Json{
+            {"event", "result_http_response"}, {"endpoint", timing_endpoint},
+            {"session_id", timing_session_id}, {"body_bytes", text.size()},
+            {"serialization_ms", serialization_ms}, {"socket_send_ms", send_ms}});
+    }
 }
 
 bool path_within(const std::filesystem::path &root, const std::filesystem::path &value) {
@@ -1172,7 +1189,7 @@ void ServiceServer::handle_client(std::intptr_t socket) {
                 const auto entries = catalogue::entries_json();
                 std::set<std::string> unique;
                 if (entries) for (const auto &entry : *entries)
-                    if (entry.value("kind", "") == "operation" && entry.value("exposed", false) && entry.value("executable", false) && entry.value("plugin", "") == plugin)
+                    if (discoverable_workflow_operation(entry) && entry.value("plugin", "") == plugin)
                         unique.insert(entry.value("module_id", ""));
                 for (const auto &module : unique) modules.push_back(module);
                 detail::send_http(socket, 200, Json{{"plugin", plugin}, {"modules", modules}});
@@ -1408,7 +1425,9 @@ void ServiceServer::handle_client(std::intptr_t socket) {
                 const auto prefix = std::string("/projects/");
                 const auto suffix = std::string("/results/current");
                 const auto session_id = detail::percent_decode(path.substr(prefix.size(), path.size() - prefix.size() - suffix.size()));
-                detail::send_http(socket, 200, Json{{"results", projects_.current_result_inventory(session_id)}});
+                detail::send_http(socket, 200,
+                                  Json{{"results", projects_.current_result_inventory(session_id)}},
+                                  "results/current", session_id);
             } else if (method == "POST" && path.rfind("/projects/", 0) == 0 && path.ends_with("/workflow/validate")) {
                 const auto prefix = std::string("/projects/");
                 const auto suffix = std::string("/workflow/validate");

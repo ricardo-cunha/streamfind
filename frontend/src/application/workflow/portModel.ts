@@ -10,6 +10,7 @@ export type NodePort = {
   id: string;
   label: string;
   required?: boolean;
+  multiple?: boolean;
   description?: string;
   table?: CapabilityPort['table'];
   semanticContract?: string;
@@ -17,6 +18,95 @@ export type NodePort = {
   representations?: string[];
   typeKey: string;
 };
+
+export type WorkflowOutputContext = {
+  label?: string;
+  definition?: string;
+};
+
+function supportsWorkflowOutputContext(capability: BackendCapability | undefined): boolean {
+  return capability?.plugin === 'streamfind';
+}
+
+function outputContextParameterNames(
+  capability: BackendCapability | undefined,
+  port: NodePort,
+): { label?: string; definition?: string } {
+  const outputs = nodePorts(capability).outputs.filter((output) => !schemaTypes(output.schema).includes('execution'));
+  if (schemaTypes(port.schema).includes('execution')) return {};
+  const parameter = (name: string) => capability?.parameters.find((candidate) => candidate.name === name);
+  const specificLabel = `${port.id}_pref_label`;
+  const specificDefinition = `${port.id}_definition`;
+  return {
+    label: parameter(specificLabel)
+      ? specificLabel
+      : outputs.length === 1 && parameter('pref_label')
+        ? 'pref_label'
+        : undefined,
+    definition: parameter(specificDefinition)
+      ? specificDefinition
+      : outputs.length === 1 && parameter('definition')
+        ? 'definition'
+        : undefined,
+  };
+}
+
+/** Custom output context is workflow-specific and only supported by generic core operations. */
+export function workflowOutputContext(
+  capability: BackendCapability | undefined,
+  port: NodePort,
+  parameters: Record<string, unknown> = {},
+): WorkflowOutputContext {
+  if (!supportsWorkflowOutputContext(capability)) return {};
+  const names = outputContextParameterNames(capability, port);
+  const configured = (name: string | undefined): string | undefined => {
+    if (!name || !Object.prototype.hasOwnProperty.call(parameters, name)) return undefined;
+    const value = parameters[name];
+    return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+  };
+  const label = configured(names.label);
+  const definition = configured(names.definition);
+  return {
+    ...(label ? { label } : {}),
+    ...(definition ? { definition } : {}),
+  };
+}
+
+export function outputPortPresentation(
+  capability: BackendCapability | undefined,
+  port: NodePort,
+  parameters: Record<string, unknown> = {},
+): NodePort {
+  if (!supportsWorkflowOutputContext(capability)) return port;
+  const parameter = (name: string) => capability?.parameters.find((candidate) => candidate.name === name);
+  const configured = (name: string): string | undefined => {
+    const value = parameters[name] ?? parameter(name)?.default;
+    if (typeof value !== 'string' || !value.trim()) return undefined;
+    return value.trim();
+  };
+  const names = outputContextParameterNames(capability, port);
+  const label = names.label ? configured(names.label) : undefined;
+  const description = names.definition ? configured(names.definition) : undefined;
+  return {
+    ...port,
+    ...(label ? { label } : {}),
+    ...(description ? { description } : {}),
+  };
+}
+
+/** Show workflow output context on a generic core input fed by a single connection. */
+export function connectedInputPortPresentation(
+  capability: BackendCapability | undefined,
+  port: NodePort,
+  sourcePort: NodePort | undefined,
+): NodePort {
+  if (!supportsWorkflowOutputContext(capability) || !sourcePort) return port;
+  return {
+    ...port,
+    label: sourcePort.label,
+    ...(sourcePort.description ? { description: sourcePort.description } : {}),
+  };
+}
 
 export function portTypeKey(port: CapabilityPort | NodePort): string {
   const contract =
@@ -41,6 +131,7 @@ export function portTypeKey(port: CapabilityPort | NodePort): string {
 
 export function visualPortTypeKey(port: NodePort): string {
   const schemaType = Array.isArray(port.schema?.type) ? port.schema.type[0] : port.schema?.type;
+  if (schemaType === 'execution') return 'execution';
   if (schemaType === 'array') return schemaTypeLabel(port.schema);
   if (schemaType === 'json' || schemaType === 'object') return 'json';
   if (schemaType === 'table') return 'table';
@@ -81,8 +172,48 @@ export function schemaShape(schema: JsonSchema | undefined): string {
   return JSON.stringify(normalized);
 }
 
+function schemaTypes(schema: JsonSchema | undefined): string[] {
+  if (!schema) return [];
+  if (typeof schema.type === 'string') return [schema.type];
+  if (Array.isArray(schema.type)) return schema.type.filter((type): type is string => typeof type === 'string');
+  return [];
+}
+
+function normalizedBaseType(type: string): string {
+  return type === 'number' ? 'real' : type;
+}
+
+function schemaTypesCompatible(source: string, target: string): boolean {
+  return normalizedBaseType(source) === normalizedBaseType(target);
+}
+
+function parameterTypesCompatible(source: string, target: string): boolean {
+  return schemaTypesCompatible(source, target) || (source === 'path' && target === 'string');
+}
+
+function arrayItemsCompatible(source: JsonSchema, target: JsonSchema): boolean {
+  const sourceItems = source.items;
+  const targetItems = target.items;
+  if (!targetItems) return true;
+  if (!sourceItems) return false;
+  const sourceTypes = schemaTypes(sourceItems);
+  const targetTypes = schemaTypes(targetItems);
+  if (targetTypes.length === 0) return true;
+  if (sourceTypes.length === 0) return false;
+  return sourceTypes.every((sourceType) =>
+    targetTypes.some((targetType) => schemaTypesCompatible(sourceType, targetType)),
+  );
+}
+
+function schemaTypeSetsCompatible(sourceTypes: string[], targetTypes: string[]): boolean {
+  return sourceTypes.length > 0 && targetTypes.length > 0 && sourceTypes.every((sourceType) =>
+    targetTypes.some((targetType) => schemaTypesCompatible(sourceType, targetType)),
+  );
+}
+
 export function typeIcon(typeKey: string): string {
   const type = typeKey.toLowerCase();
+  if (type === 'execution' || type.startsWith('execution:')) return 'fa-solid fa-code-branch';
   if (type === 'table') return 'fa-solid fa-table';
   if (type.startsWith('array<')) {
     if (type.includes('integer') || type.includes('number') || type.includes('real') || type.includes('double'))
@@ -104,6 +235,7 @@ export function typeIcon(typeKey: string): string {
 
 export function typeClass(typeKey: string): string {
   const type = typeKey.toLowerCase();
+  if (type === 'execution' || type.startsWith('execution:')) return 'sf-port-type-execution';
   if (type === 'table') return 'sf-port-type-table';
   if (type.startsWith('array<')) {
     if (type.includes('integer') || type.includes('number') || type.includes('real') || type.includes('double'))
@@ -121,6 +253,14 @@ export function typeClass(typeKey: string): string {
     return 'sf-port-type-number';
   if (type.includes('string') || type.includes('text') || type.includes('varchar')) return 'sf-port-type-string';
   return 'sf-port-type-unknown';
+}
+
+export function connectionTypeClass(typeKey: string, portId: string): string {
+  const base = typeClass(typeKey);
+  if (base !== 'sf-port-type-execution') return base;
+  if (portId === 'true') return `${base} sf-execution-true`;
+  if (portId === 'false') return `${base} sf-execution-false`;
+  return base;
 }
 
 export function nodePorts(capability: BackendCapability | undefined): { inputs: NodePort[]; outputs: NodePort[] } {
@@ -145,7 +285,8 @@ export function nodePorts(capability: BackendCapability | undefined): { inputs: 
     id: port.id,
     label: port.label || port.id,
     required,
-    description: port.schema?.description,
+    multiple: port.multiple === true || port.cardinality === 'many',
+    description: port.description || port.schema?.description,
     table: port.table,
     semanticContract: port.semantic_contract,
     schema: port.schema,
@@ -159,31 +300,79 @@ export function nodePorts(capability: BackendCapability | undefined): { inputs: 
 }
 
 export function portMatchesParameter(sourcePort: NodePort, parameter: CapabilityParameter): boolean {
-  if (parameter.schema.type === 'table') return sourcePort.schema?.type === 'table';
-  const parameterKind =
-    parameter.schema.type === 'json' || parameter.schema.type === 'object' || parameter.schema.type === 'array'
-      ? 'structured_value'
-      : parameter.schema.type;
-  const sourceType = Array.isArray(sourcePort.schema?.type) ? sourcePort.schema.type[0] : sourcePort.schema?.type;
-  const sourceKind = ['json', 'object', 'array'].includes(String(sourceType)) ? 'structured_value' : sourceType;
+  const sourceTypes = schemaTypes(sourcePort.schema);
+  const parameterTypes = schemaTypes(parameter.schema);
+  if (sourceTypes.length === 0 || parameterTypes.length === 0) return false;
+  if (sourceTypes.includes('table') || parameterTypes.includes('table'))
+    return sourceTypes.includes('table') && parameterTypes.includes('table');
+  const sourceIsGenericJsonValue = sourcePort.schema?.['x-streamfind-json-value'] === true;
+  const parameterIsGenericJsonValue = parameter.schema['x-streamfind-json-value'] === true;
+  if (parameter.schema['x-streamfind-accept-scalar-conversion'] === true)
+    return scalarConversionSource(sourceTypes, sourcePort.schema);
   const parameterContract =
     parameter.semantic_contract ||
     (typeof parameter.schema['x-streamfind-semantic-contract'] === 'string'
       ? parameter.schema['x-streamfind-semantic-contract']
       : undefined);
   const contractsMatch = !parameterContract || sourcePort.semanticContract === parameterContract;
-  return (
-    contractsMatch && schemaShape(sourcePort.schema) === schemaShape(parameter.schema) && sourceKind === parameterKind
+  if (!contractsMatch) return false;
+  if (parameterIsGenericJsonValue) {
+    if (!sourceTypes.every((type) => type === 'json' || type === 'object' || type === 'array')) return false;
+    const sourceIsStructured = sourceTypes.some((type) => type === 'array' || type === 'object' ||
+      (type === 'json' && !sourceIsGenericJsonValue));
+    return sourceIsGenericJsonValue || !sourceIsStructured || parameter.schema['x-streamfind-allow-structured-value'] === true;
+  }
+  if (sourceIsGenericJsonValue) return false;
+  const compatible = sourceTypes.length > 0 && parameterTypes.length > 0 && sourceTypes.every((sourceType) =>
+    parameterTypes.some((targetType) => parameterTypesCompatible(sourceType, targetType)),
   );
+  if (!compatible) return false;
+  if (sourceTypes.includes('array') && parameterTypes.includes('array') &&
+      !arrayItemsCompatible(sourcePort.schema as JsonSchema, parameter.schema)) return false;
+  if (sourceTypes.includes('object') || parameterTypes.includes('object'))
+    return schemaShape(sourcePort.schema) === schemaShape(parameter.schema);
+  return true;
+}
+
+function scalarConversionSource(types: string[], schema: JsonSchema | undefined): boolean {
+  return types.length > 0 && types.every((type) =>
+    ['integer', 'real', 'number', 'boolean', 'string', 'path', 'json'].includes(type)) &&
+    (schema?.['x-streamfind-allow-structured-value'] !== true || types.every((type) => type === 'json'));
 }
 
 export function portMatchesPort(sourcePort: NodePort, targetPort: NodePort): boolean {
-  if (sourcePort.schema?.type === 'table' && targetPort.schema?.type === 'table') return true;
-  return (
-    Boolean(sourcePort.semanticContract) &&
-    sourcePort.semanticContract === targetPort.semanticContract &&
-    sourcePort.typeKey !== 'unknown' &&
-    targetPort.typeKey !== 'unknown' &&
-    sourcePort.typeKey === targetPort.typeKey
-  );
+  const sourceTypes = schemaTypes(sourcePort.schema);
+  const targetTypes = schemaTypes(targetPort.schema);
+  if (sourceTypes.length === 0 || targetTypes.length === 0) return false;
+  if (sourceTypes.includes('execution') || targetTypes.includes('execution'))
+    return sourceTypes.length === 1 && targetTypes.length === 1 &&
+      sourceTypes[0] === 'execution' && targetTypes[0] === 'execution';
+  if (sourceTypes.includes('table') || targetTypes.includes('table'))
+    return sourceTypes.includes('table') && targetTypes.includes('table');
+  if (targetPort.schema?.['x-streamfind-accept-scalar-conversion'] === true)
+    return scalarConversionSource(sourceTypes, sourcePort.schema);
+  if (targetPort.schema?.['x-streamfind-allow-any-array'] === true) {
+    return sourceTypes.includes('array');
+  }
+  const sourceIsGenericJsonValue = sourcePort.schema?.['x-streamfind-json-value'] === true;
+  const targetIsGenericJsonValue = targetPort.schema?.['x-streamfind-json-value'] === true;
+  if (targetPort.semanticContract === 'json' && targetTypes.length === 1 && targetTypes[0] === 'json' &&
+      sourceTypes.length === 1 && sourceTypes[0] === 'json') return true;
+  if (sourceIsGenericJsonValue && !targetIsGenericJsonValue) return false;
+  if (targetIsGenericJsonValue) {
+    if (!sourceTypes.every((type) => type === 'json' || type === 'object' || type === 'array')) return false;
+    const sourceIsStructured = sourceTypes.some((type) => type === 'array' || type === 'object' ||
+      (type === 'json' && !sourceIsGenericJsonValue));
+    return sourceIsGenericJsonValue || !sourceIsStructured ||
+      targetPort.schema?.['x-streamfind-allow-structured-value'] === true;
+  }
+  if (sourcePort.semanticContract && targetPort.semanticContract &&
+      sourcePort.semanticContract !== targetPort.semanticContract) return false;
+  const compatible = schemaTypeSetsCompatible(sourceTypes, targetTypes);
+  if (!compatible) return false;
+  if (sourceTypes.includes('array') && targetTypes.includes('array'))
+    return arrayItemsCompatible(sourcePort.schema as JsonSchema, targetPort.schema as JsonSchema);
+  if (sourceTypes.includes('object') && targetTypes.includes('object'))
+    return schemaShape(sourcePort.schema) === schemaShape(targetPort.schema);
+  return true;
 }

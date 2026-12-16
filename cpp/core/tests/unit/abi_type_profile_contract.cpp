@@ -17,6 +17,10 @@ int main() {
             {"result", streamfind::Json{{"schema", streamfind::Json{{"type", "json"}}}}}
         }});
         streamfind::sdk::validate_abi_type_profile(valid);
+        auto execution = valid;
+        execution[0]["input_ports"][0]["representations"] = streamfind::Json::array({"execution"});
+        execution[0]["input_ports"][0]["schema"] = {{"type", "execution"}};
+        streamfind::sdk::validate_abi_type_profile(execution);
 
         auto unknown = valid;
         unknown[0]["input_ports"][0]["schema"]["properties"]["score"]["type"] = "uuid";

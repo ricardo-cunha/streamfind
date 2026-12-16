@@ -9,7 +9,7 @@ sfcore:table_result
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Table" ;
-    skos:definition "Generic table result contract for operations that accept published tabular results without requiring a plugin-specific schema." ;
+    skos:definition "Generic table result contract for operations that accept tabular results without requiring a plugin-specific schema." ;
     sf:dynamic_schema true ;
     sf:port_id "table" ;
     sf:semantic_contract "table" .
@@ -19,11 +19,175 @@ sfcore:json_result
     sf:asset_id "streamfind.json_result" ;
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "JSON" ;
+    skos:prefLabel "Value" ;
     skos:definition "Generic JSON input contract for operations that accept structured JSON payloads." ;
     sf:type sf:json ;
     sf:port_id "json" ;
     sf:semantic_contract "json" .
+
+sfcore:value_result
+    a sf:result ;
+    sf:asset_id "streamfind.value_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "One JSON value emitted by a generic workflow operation." ;
+    sf:type sf:value ;
+    sf:nullable true ;
+    sf:allow_structured_value true ;
+    sf:port_id "value" ;
+    sf:semantic_contract "value" .
+
+sfcore:json_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.json_value_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "One JSON value emitted by a typed JSON workflow input." ;
+    sf:type sf:json ;
+    sf:nullable true ;
+    sf:allow_structured_value true ;
+    sf:port_id "value" ;
+    sf:semantic_contract "json" .
+
+sfcore:string_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.string_value_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "One string value emitted by a typed workflow input." ;
+    sf:type sf:string ;
+    sf:nullable false ;
+    sf:port_id "value" ;
+    sf:semantic_contract "string" .
+
+sfcore:boolean_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.boolean_value_result" ;
+    sf:type sf:boolean ;
+    sf:nullable false ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "A non-null Boolean value emitted by a workflow operation." ;
+    sf:port_id "value" ;
+    sf:semantic_contract "boolean" .
+
+sfcore:boolean_operand_result
+    a sf:result ;
+    sf:asset_id "streamfind.boolean_operand_result" ;
+    sf:type sf:boolean ;
+    sf:nullable false ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Operand" ;
+    skos:definition "One non-null Boolean input to a logical reduction." ;
+    sf:port_id "values" ;
+    sf:semantic_contract "boolean" .
+
+sfcore:boolean_condition_result
+    a sf:result ;
+    sf:asset_id "streamfind.boolean_condition_result" ;
+    sf:type sf:boolean ;
+    sf:nullable false ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Condition" ;
+    skos:definition "A non-null Boolean condition supplied as workflow data." ;
+    sf:port_id "condition" ;
+    sf:semantic_contract "boolean" .
+
+sfcore:for_each_items_result
+    a sf:result ;
+    sf:asset_id "streamfind.for_each_items_result" ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:allow_any_array true ;
+    sf:items sfcore:any_array_item_column ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Items" ;
+    skos:definition "Array whose values are passed one at a time to the body of a For each workflow construct." ;
+    sf:port_id "input:items" ;
+    sf:semantic_contract "any_array" .
+
+sfcore:column_arrays_result
+    a sf:result ;
+    sf:asset_id "streamfind.column_arrays_result" ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:allow_any_array true ;
+    sf:items sfcore:any_array_item_column ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Column values" ;
+    skos:definition "One array per incoming connection. Connection order maps to column_names and column_types in the same position; numbered wire labels show that order." ;
+    sf:port_id "columns" ;
+    sf:semantic_contract "column_arrays" .
+
+sfcore:coalesce_left_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.coalesce_left_value_result" ;
+    sf:type sf:value ;
+    sf:nullable true ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Left value" ;
+    skos:definition "Nullable left value supplied to coalesce." ;
+    sf:port_id "left" ;
+    sf:semantic_contract "value" .
+
+sfcore:coalesce_right_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.coalesce_right_value_result" ;
+    sf:type sf:value ;
+    sf:nullable true ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Right value" ;
+    skos:definition "Nullable right value supplied to coalesce." ;
+    sf:port_id "right" ;
+    sf:semantic_contract "value" .
+
+sfcore:when_true_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.when_true_value_result" ;
+    sf:type sf:value ;
+    sf:nullable true ;
+    sf:allow_structured_value true ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "True value" ;
+    skos:definition "Value selected when the connected condition is true." ;
+    sf:port_id "when_true" ;
+    sf:semantic_contract "value" .
+
+sfcore:when_false_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.when_false_value_result" ;
+    sf:type sf:value ;
+    sf:nullable true ;
+    sf:allow_structured_value true ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "False value" ;
+    skos:definition "Value selected when the connected condition is false." ;
+    sf:port_id "when_false" ;
+    sf:semantic_contract "value" .
+
+sfcore:tables_input_result
+    a sf:result ;
+    sf:asset_id "streamfind.tables_input_result" ;
+    sf:type sf:table ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Table" ;
+    skos:definition "A table to append in input order." ;
+    sf:dynamic_schema true ;
+    sf:port_id "tables" ;
+    sf:semantic_contract "table" .
 
 sfcore:left_table_result
     a sf:result ;
@@ -31,8 +195,8 @@ sfcore:left_table_result
     sf:type sf:table ;
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Left table" ;
-    skos:definition "Operation-local generic table input port used as the left side of a generic table binding." ;
+    skos:prefLabel "Left" ;
+    skos:definition "Operation-local table input used as the left side of a table binding." ;
     sf:dynamic_schema true ;
     sf:port_id "left_table" ;
     sf:semantic_contract "table" .
@@ -43,18 +207,329 @@ sfcore:right_table_result
     sf:type sf:table ;
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Right table" ;
-    skos:definition "Operation-local generic table input port used as the right side of a generic table binding." ;
+    skos:prefLabel "Right" ;
+    skos:definition "Operation-local table input used as the right side of a table binding." ;
     sf:dynamic_schema true ;
     sf:port_id "right_table" ;
     sf:semantic_contract "table" .
+
+sfcore:left_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.left_value_result" ;
+    sf:type sf:value ;
+    sf:nullable false ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Left value" ;
+    skos:definition "Non-null scalar value accepted as the left operand of equality." ;
+    sf:port_id "left" ;
+    sf:semantic_contract "value" .
+
+sfcore:right_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.right_value_result" ;
+    sf:type sf:value ;
+    sf:nullable false ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Right value" ;
+    skos:definition "Non-null scalar value accepted as the right operand of equality." ;
+    sf:port_id "right" ;
+    sf:semantic_contract "value" .
+
+sfcore:left_numeric_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.left_numeric_value_result" ;
+    sf:type sf:real ;
+    sf:nullable false ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Left" ;
+    skos:definition "Finite numeric value accepted as the left operand of a numeric comparison." ;
+    sf:port_id "left" ;
+    sf:semantic_contract "numeric_value" .
+
+sfcore:right_numeric_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.right_numeric_value_result" ;
+    sf:type sf:real ;
+    sf:nullable false ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Right" ;
+    skos:definition "Finite numeric value accepted as the right operand of a numeric comparison." ;
+    sf:port_id "right" ;
+    sf:semantic_contract "numeric_value" .
+
+sfcore:range_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.range_value_result" ;
+    sf:type sf:real ;
+    sf:nullable false ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "Finite numeric value tested against the interval." ;
+    sf:port_id "value" ;
+    sf:semantic_contract "numeric_value" .
+
+sfcore:minimum_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.minimum_value_result" ;
+    sf:type sf:real ;
+    sf:nullable false ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Minimum value" ;
+    skos:definition "Finite numeric lower bound for the interval." ;
+    sf:port_id "minimum" ;
+    sf:semantic_contract "numeric_value" .
+
+sfcore:maximum_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.maximum_value_result" ;
+    sf:type sf:real ;
+    sf:nullable false ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Maximum value" ;
+    skos:definition "Finite numeric upper bound for the interval." ;
+    sf:port_id "maximum" ;
+    sf:semantic_contract "numeric_value" .
 
 sfcore:selected_paths_result
     a sf:result ;
     sf:asset_id "streamfind.selected_paths_result" ;
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Selected files and folders" ;
-    skos:definition "The selected paths in their original order." ;
+    skos:prefLabel "Selected paths" ;
+    skos:definition "File and folder path strings in the order selected by the user." ;
     sf:type sf:array ;
-    sf:items sfcore:file_path_column .
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:file_path_column ;
+    sf:has_axis sfcore:selected_paths_item_axis .
+
+sfcore:discovered_file_paths_result
+    a sf:result ;
+    sf:asset_id "streamfind.discovered_file_paths_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Discovered paths" ;
+    skos:definition "File path strings relative to the explicit discovery root, normalized to forward slashes and sorted by ordinal path order." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:file_path_column ;
+    sf:has_axis sfcore:discovered_file_path_item_axis .
+
+sfcore:discovered_file_path_item_axis
+    a sf:array_axis ;
+    sf:asset_id "streamfind.discovered_file_path_item_axis" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Discovered file position" ;
+    skos:definition "Ordinal position in the deterministic discovery result." ;
+    sf:axis_id "item" ;
+    sf:axis_kind "index" .
+
+sfcore:row_axis
+    a sf:array_axis ;
+    sf:asset_id "streamfind.row_axis" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Row position" ;
+    skos:definition "Position of a row in the source table, using one-based row numbers when linked to source_rows." ;
+    sf:axis_id "row" ;
+    sf:axis_kind "index" .
+
+sfcore:numeric_array_result
+    a sf:result ;
+    sf:asset_id "streamfind.numeric_array_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Values" ;
+    skos:definition "A finite, non-null, one-dimensional array of real (float64) values." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:real_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "values" ;
+    sf:semantic_contract "values" .
+
+sfcore:x_values_result
+    a sf:result ;
+    sf:asset_id "streamfind.x_values_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "X values" ;
+    skos:definition "One-dimensional array of real (float64) x-coordinate values linked to the shared integer source-row array." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:real_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "x_values" ;
+    sf:semantic_contract "x_values" .
+
+sfcore:y_values_result
+    a sf:result ;
+    sf:asset_id "streamfind.y_values_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Y values" ;
+    skos:definition "One-dimensional array of real (float64) y-coordinate values linked to the shared integer source-row array." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:real_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "y_values" ;
+    sf:semantic_contract "y_values" .
+
+sfcore:source_rows_result
+    a sf:result ;
+    sf:asset_id "streamfind.source_rows_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Source row indices" ;
+    skos:definition "One-dimensional array of integer, one-based row positions retained from the input table." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:integer_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "source_rows" ;
+    sf:semantic_contract "source_rows" .
+
+sfcore:record_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.record_value_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Row data" ;
+    skos:definition "One JSON object produced from a declared table row." ;
+    sf:type sf:json ;
+    sf:nullable false ;
+    sf:port_id "record" ;
+    sf:semantic_contract "record" .
+
+sfcore:scalar_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.scalar_value_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "A scalar JSON value for an explicit scalar conversion. Objects and arrays are not accepted." ;
+    sf:type sf:value ;
+    sf:accept_scalar_conversion true ;
+    sf:nullable true ;
+    sf:port_id "value" ;
+    sf:semantic_contract "value" .
+
+sfcore:text_result
+    a sf:result ;
+    sf:asset_id "streamfind.text_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Text" ;
+    skos:definition "Text produced from a scalar JSON value." ;
+    sf:type sf:string ;
+    sf:nullable false ;
+    sf:port_id "text" ;
+    sf:semantic_contract "string" .
+
+sfcore:integer_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.integer_value_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "An integer value emitted by a workflow operation." ;
+    sf:type sf:integer ;
+    sf:nullable false ;
+    sf:port_id "value" ;
+    sf:semantic_contract "numeric_value" .
+
+sfcore:real_value_result
+    a sf:result ;
+    sf:asset_id "streamfind.real_value_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "A finite real value emitted by a workflow operation." ;
+    sf:type sf:real ;
+    sf:nullable false ;
+    sf:port_id "value" ;
+    sf:semantic_contract "numeric_value" .
+
+sfcore:boolean_scalar_result
+    a sf:result ;
+    sf:asset_id "streamfind.boolean_scalar_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "A Boolean value produced by an explicit scalar conversion." ;
+    sf:type sf:boolean ;
+    sf:nullable false ;
+    sf:port_id "value" ;
+    sf:semantic_contract "boolean" .
+
+sfcore:execution_input_result
+    a sf:result ;
+    sf:asset_id "streamfind.controls.execution_input" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Execute" ;
+    skos:definition "Run the operation when the connected execution path is reached." ;
+    sf:type sf:execution ;
+    sf:nullable false ;
+    sf:port_id "execution" ;
+    sf:semantic_contract "execution_flow" .
+
+sfcore:execution_next_result
+    a sf:result ;
+    sf:asset_id "streamfind.controls.execution_next" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Next" ;
+    skos:definition "Continue execution after the operation completes successfully." ;
+    sf:type sf:execution ;
+    sf:nullable false ;
+    sf:port_id "next" ;
+    sf:semantic_contract "execution_flow" .
+
+sfcore:if_true_execution_result
+    a sf:result ;
+    sf:asset_id "streamfind.controls.if_true_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "True" ;
+    skos:definition "Execution flow selected when the If condition is true." ;
+    sf:type sf:execution ;
+    sf:nullable false ;
+    sf:port_id "true" ;
+    sf:semantic_contract "execution_flow" .
+
+sfcore:if_false_execution_result
+    a sf:result ;
+    sf:asset_id "streamfind.controls.if_false_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "False" ;
+    skos:definition "Execution flow selected when the If condition is false." ;
+    sf:type sf:execution ;
+    sf:nullable false ;
+    sf:port_id "false" ;
+    sf:semantic_contract "execution_flow" .
+
+sfcore:selected_paths_item_axis
+    a sf:array_axis ;
+    sf:asset_id "streamfind.selected_paths_item_axis" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Selected path position" ;
+    skos:definition "Ordinal position of each selected path in the declared input order." ;
+    sf:axis_id "item" ;
+    sf:axis_kind "index" .

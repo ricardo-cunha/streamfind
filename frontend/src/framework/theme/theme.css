@@ -2221,6 +2221,17 @@ h2 {
 .sf-canvas-edges path.sf-port-type-boolean {
   stroke: #16a34a;
 }
+.sf-canvas-edges path.sf-port-type-execution {
+  stroke: #22c55e;
+  stroke-dasharray: 8 5;
+  stroke-width: 3;
+}
+.sf-canvas-edges path.sf-execution-true {
+  stroke: #22c55e;
+}
+.sf-canvas-edges path.sf-execution-false {
+  stroke: #ef4444;
+}
 .sf-canvas-edges path.sf-port-type-number {
   stroke: #ea580c;
 }
@@ -2236,6 +2247,19 @@ h2 {
 .sf-canvas-edges path.pending {
   stroke-dasharray: 7 6;
   opacity: 0.9;
+}
+.sf-canvas-edge-order {
+  pointer-events: none;
+  font-size: 10px;
+  font-weight: 700;
+}
+.sf-canvas-edge-order circle {
+  fill: var(--sf-surface-raised);
+  stroke: var(--sf-accent);
+  stroke-width: 1.5;
+}
+.sf-canvas-edge-order text {
+  fill: var(--sf-text);
 }
 .sf-canvas-node {
   --sf-domain-base: var(--sf-domain-core);
@@ -3236,6 +3260,15 @@ h2 {
   overflow-wrap: anywhere;
   text-align: left;
 }
+.sf-node-boundary-hint {
+  display: block;
+  margin-top: 5px;
+  color: var(--sf-text-muted);
+  font-size: 0.68rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
 .sf-node-port-row small {
   color: var(--sf-text-muted);
   font-size: 0.58rem;
@@ -3752,6 +3785,16 @@ h2 {
   background: color-mix(in srgb, #16a34a 58%, var(--sf-surface-raised));
   box-shadow: 0 0 0 1px #16a34a;
 }
+.sf-node-port.sf-port-type-execution {
+  --sf-port-color: #22c55e;
+  background: color-mix(in srgb, #22c55e 68%, var(--sf-surface-raised));
+  box-shadow: 0 0 0 1px #22c55e;
+}
+.sf-node-port.sf-execution-false {
+  --sf-port-color: #ef4444;
+  background: color-mix(in srgb, #ef4444 68%, var(--sf-surface-raised));
+  box-shadow: 0 0 0 1px #ef4444;
+}
 .sf-node-port.sf-port-type-number,
 .sf-node-parameter-port.sf-port-type-number {
   --sf-port-color: #ea580c;
@@ -3822,6 +3865,29 @@ h2 {
   background: transparent;
   color: var(--sf-text-secondary);
   cursor: pointer;
+}
+.sf-node-edit-loop {
+  position: absolute;
+  z-index: 4;
+  bottom: -29px;
+  left: 2px;
+}
+.sf-node-edit-branches {
+  position: absolute;
+  z-index: 4;
+  bottom: -31px;
+  left: 2px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.sf-node-edit-branches .sf-node-info {
+  display: flex;
+  width: auto;
+  height: 28px;
+  gap: 5px;
+  padding: 0 6px;
+  font-size: 0.72rem;
 }
 .sf-node-info:hover {
   background: transparent;

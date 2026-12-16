@@ -57,6 +57,8 @@ std::string operation_declaration(const std::string &operation) {
 std::string operation_semantic(const std::string &plugin, const std::string &operation) {
     return "\nex:" + operation + "\n"
            "    a sf:operation ;\n"
+           "    sf:execution_input sfcore:execution_input_result ;\n"
+           "    sf:execution_output sfcore:execution_next_result ;\n"
            "    sf:asset_id \"" + plugin + ".operations." + operation + "\" ;\n"
            "    sf:from_plugin ex:" + plugin + " ;\n"
            "    sf:from_module ex:operations ;\n"
@@ -74,7 +76,9 @@ std::string operation_semantic(const std::string &plugin, const std::string &ope
            "    skos:inScheme sfcore:scheme ;\n"
            "    skos:prefLabel \"" + operation + " result\" ;\n"
            "    skos:definition \"Numeric output published by the " + operation + " operation.\" ;\n"
-           "    sf:type sf:json .\n";
+           "    sf:type sf:json ;\n"
+           "    sf:port_id \"result\" ;\n"
+           "    sf:semantic_contract \"" + operation + "_result\" .\n";
 }
 
 const char *cmake_template = R"CMAKE(cmake_minimum_required(VERSION 3.21)

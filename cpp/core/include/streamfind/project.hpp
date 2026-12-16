@@ -29,6 +29,7 @@ using Json = nlohmann::json;
 
 class Project;
 class ProjectTableStore;
+class Workflow;
 
 /** @brief Primitive and container types supported by method parameters. */
 enum class STREAMFIND_CORE_API ParameterType {
@@ -39,6 +40,7 @@ enum class STREAMFIND_CORE_API ParameterType {
     array,
     object,
     table,
+    json_value,
 };
 
 /** @brief Documentation and validation rules for one table column. */
@@ -278,17 +280,24 @@ struct STREAMFIND_CORE_API OperationDefinition {
     std::string id, name, description, plugin, version{"1"};
     bool project_entry{false};
     bool cacheable{true};
+    /// External interaction class used to determine freshness and reuse rules.
+    std::string execution_effect{"unspecified"};
+    /// Declared safety rule for repeating an interrupted invocation.
+    std::string retry_safety{"unspecified"};
 
     ParameterSchema parameters;
     std::vector<Port> input_ports;
     std::vector<Port> output_ports;
+    std::vector<Port> execution_inputs;
+    std::vector<Port> execution_outputs;
 };
 using WorkflowOperationExecutor = std::function<Json(
     OperationExecutionContext &, const Json &, const std::string &, const Json &)>;
 using OperationRunner = std::function<Json(
     const std::string &, const Json &, const std::string &, const Json &, const std::string &, bool)>;
 using ResultCacheLookup = std::function<Json(const std::string &)>;
-using WorkflowInputResolver = std::function<Json(const std::string &, const Json &)>;
+using WorkflowInputResolver = std::function<Json(const Workflow &, const std::string &, const Json &)>;
+using WorkflowResultPayloadResolver = std::function<Json(const Json &)>;
 using OperationValidator = std::function<void(const Json &)>;
 
 class STREAMFIND_CORE_API Operation {
@@ -326,6 +335,12 @@ struct STREAMFIND_CORE_API WorkflowOperation {
     Json inputs = Json::object();
     /// Optional canvas presentation coordinates; omitted for portable/API-created workflows.
     Json position = Json::object();
+    /// Optional canvas presentation state for the operation parameter section.
+    std::optional<bool> parameters_expanded;
+    /// Runtime-only path of reusable subgraph calls enclosing this operation.
+    std::string scope_path;
+    /// Runtime-only metadata for structural workflow control nodes.
+    Json control = Json::object();
 
     Json to_json() const;
     static WorkflowOperation from_json(const Json &value);
@@ -338,9 +353,34 @@ struct STREAMFIND_CORE_API WorkflowConnection {
 
     std::string target_operation;
     std::string target_port;
-
     Json to_json() const;
     static WorkflowConnection from_json(const Json &value);
+};
+
+/** @brief Runtime-only ordering edge introduced by a workflow control structure. */
+struct STREAMFIND_CORE_API WorkflowExecutionDependency {
+    std::string source_operation;
+    std::string target_operation;
+};
+
+/** @brief Runtime expansion for one bounded sequential subgraph loop. */
+struct STREAMFIND_CORE_API WorkflowForEachRuntime {
+    std::string id;
+    std::string operation;
+    std::string subgraph_id;
+    int version{0};
+    std::size_t max_iterations{0};
+    std::size_t max_work_items{0};
+    std::string key_field;
+    Json key_values = nullptr;
+    std::vector<WorkflowOperation> operations;
+    std::vector<WorkflowConnection> connections;
+    Json control_connections = Json::array();
+    Json inputs = Json::object();
+    Json input_schemas = Json::object();
+    Json outputs = Json::object();
+    /// Captured typed inputs updated from returned outputs for the next iteration.
+    Json carried_inputs_by_output = Json::object();
 };
 
 /** @brief Versioned workflow graph owned by a Project. */
@@ -361,9 +401,30 @@ public:
     std::vector<WorkflowOperation> operations;
     /// Explicit typed-port dataflow connections.
     std::vector<WorkflowConnection> connections;
+    /// Versioned reusable operation subgraphs, stored as validated JSON contracts.
+    Json subgraphs = Json::array();
+    /// Reusable subgraph calls in this graph scope.
+    Json subgraph_calls = Json::array();
+    /// Conditional branch calls in this graph scope.
+    Json conditional_calls = Json::array();
+    /// Explicit execution-flow edges, separate from typed data connections.
+    Json control_connections = Json::array();
+    /// Bounded sequential loop calls in this graph scope.
+    Json for_each_calls = Json::array();
+    /// Runtime-only ordering edges and condition metadata from normalization.
+    std::vector<WorkflowExecutionDependency> execution_dependencies;
+    Json conditional_runtime = Json::array();
+    std::vector<WorkflowForEachRuntime> for_each_runtime;
 
     /** @brief Validate operation instances and port bindings against the installed catalogue. */
     void validate(const OperationRegistry &registry, bool require_connected_inputs = true) const;
+    /** @brief Expand reusable subgraph calls into a normalized operation DAG. */
+    Workflow expand_subgraphs(const OperationRegistry *registry = nullptr,
+                              bool allow_unbound_root_inputs = false) const;
+    /** @brief Resolve workflow-authored annotations for one published output. */
+    Json effective_annotations_for_output(int node_id, const std::string &port,
+                                          const Json &resolved_schema,
+                                          const Json &artifact) const;
     /** @brief Export the workflow definition as JSON. */
     Json to_json() const;
 
@@ -512,13 +573,7 @@ public:
     /** @brief Execute plugin-owned SQL using the Project database connection. */
     void execute_sql(const std::string &sql) const;
     /** @brief Execute a query and return rows as JSON objects keyed by column name. */
-    Json query_json(const std::string &sql) const;
-    /** @brief Stream a SQL result directly as Arrow batches, without materializing row JSON. */
-    void query_arrow_batches(
-        const std::string &sql,
-        const std::function<void(const std::shared_ptr<arrow::Schema> &)> &on_schema,
-        const std::function<void(const std::shared_ptr<arrow::RecordBatch> &)> &on_batch) const;
-
+    Json query_json(const std::string &sql, std::uint64_t timeout_ms = 0) const;
     /** @internal Run a table-store transaction on this project's connection. */
     void table_transaction(const std::vector<std::string> &owned_tables,
                            const std::function<void(ProjectTableStore &)> &callback);
@@ -557,6 +612,10 @@ public:
     Json resolve_workflow_inputs(const std::string &operation_id) const;
     Json resolve_workflow_inputs(const std::string &operation_id,
                                  const Json &current_artifacts) const;
+    Json resolve_workflow_inputs(const Workflow &execution_workflow,
+                                 const std::string &operation_id,
+                                 const Json &current_artifacts,
+                                 const OperationRegistry *registry = nullptr) const;
     /** @brief Execute the persisted operation graph in topological order. */
     Json run_operation_graph(const OperationRegistry &registry,
                              OperationRunner runner);
@@ -570,6 +629,8 @@ public:
     /** @brief Bind service-owned cache lookup for workflow execution. */
     void set_result_cache_lookup(ResultCacheLookup callback);
     void set_workflow_input_resolver(WorkflowInputResolver callback);
+    /** @brief Bind on-demand materialization for service-owned JSON artifacts. */
+    void set_workflow_result_payload_resolver(WorkflowResultPayloadResolver callback);
     /** @brief Return whether the current workflow run has been cancelled. */
     bool cancellation_requested() const noexcept;
     void log_operation(std::string_view message) const;

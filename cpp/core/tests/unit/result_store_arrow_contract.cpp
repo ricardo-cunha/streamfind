@@ -8,6 +8,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <atomic>
 #include <mutex>
 #include <stdexcept>
@@ -135,6 +136,140 @@ int main() {
         streamfind::service::ResultStore store(database);
         require(store.initialize().status == streamfind::service::ResultStoreStatus::ready,
                 "result store did not initialize");
+
+        const auto publish_typed_array = [&](const std::string &result_id,
+                                             const streamfind::Json &payload,
+                                             const streamfind::Json &artifact) {
+            auto lease = store.allocate("typed-array-run", result_id, "json", "json");
+            write_lease_bytes(lease, payload.dump());
+            return store.publish(lease, {{"kind", "json"}, {"format", "json"},
+                                         {"artifact", artifact}});
+        };
+        const auto scalar_artifact = streamfind::Json{
+            {"schema_version", 1}, {"shape", "scalar"},
+            {"element_type", "float64"}, {"nullable", false}};
+        auto scalar_lease = store.allocate("typed-value-run", "typed-scalar", "json", "json");
+        write_lease_bytes(scalar_lease, "42.5");
+        const auto scalar_result = store.publish(scalar_lease,
+            {{"kind", "json"}, {"format", "json"}, {"artifact", scalar_artifact}});
+        require(store.describe_result("typed-scalar").at("artifact") == scalar_artifact &&
+                    scalar_result.at("artifact") == scalar_artifact,
+                "typed scalar artifact descriptor did not survive result-store round-trip");
+
+        auto inventory_scalar_lease = store.allocate(
+            "typed-value-run", "typed-scalar-inventory", "json", "json");
+        write_lease_bytes(inventory_scalar_lease, "7");
+        store.publish(inventory_scalar_lease,
+            {{"kind", "json"}, {"format", "json"}, {"artifact", scalar_artifact}});
+        const auto inventory_manifest_path =
+            store.root() / "results" / "typed-scalar-inventory" / "manifest.json";
+        streamfind::Json inventory_manifest;
+        {
+            std::ifstream input(inventory_manifest_path, std::ios::binary);
+            input >> inventory_manifest;
+        }
+        const auto inventory_payload_path =
+            store.root() / inventory_manifest.at("payload").get<std::string>();
+        {
+            std::ofstream output(inventory_payload_path, std::ios::binary | std::ios::trunc);
+            output << "x";
+        }
+        bool inventory_contains_unparsed_payload = false;
+        for (const auto &descriptor : store.published_results())
+            if (descriptor.value("result_id", std::string{}) == "typed-scalar-inventory")
+                inventory_contains_unparsed_payload = true;
+        require(inventory_contains_unparsed_payload,
+                "result inventory parsed payload contents instead of returning manifest metadata");
+        bool explicit_description_rejected_invalid_payload = false;
+        try { (void)store.describe_result("typed-scalar-inventory"); }
+        catch (const std::exception &) { explicit_description_rejected_invalid_payload = true; }
+        require(explicit_description_rejected_invalid_payload,
+                "explicit result description did not validate the selected typed payload");
+        store.remove_published_results({"typed-scalar-inventory"});
+
+        const auto record_artifact = streamfind::Json{
+            {"schema_version", 1}, {"shape", "record"}, {"nullable", false},
+            {"fields", {{{"name", "series_id"}, {"element_type", "string"},
+                          {"required", true}, {"nullable", false}},
+                         {{"name", "weight"}, {"element_type", "float64"},
+                          {"required", false}, {"nullable", true}}}}};
+        auto record_lease = store.allocate("typed-value-run", "typed-record", "json", "json");
+        write_lease_bytes(record_lease, R"({"series_id":"sample-a","weight":1.25})");
+        store.publish(record_lease,
+            {{"kind", "json"}, {"format", "json"}, {"artifact", record_artifact}});
+        const auto key_array_artifact = streamfind::Json{
+            {"schema_version", 1}, {"shape", "array"}, {"element_type", "string"}, {"dimensions", {3}},
+            {"axes", {{{"id", "item"}}}}, {"element_nullable", false}, {"layout", "row_major"}};
+        const auto coordinate_array_artifact = streamfind::Json{
+            {"schema_version", 1}, {"shape", "array"}, {"element_type", "float64"}, {"dimensions", {2}},
+            {"axes", {{{"id", "item"}}}}, {"element_nullable", false}, {"layout", "row_major"},
+            {"meaning", "signal response (mAU)"}};
+        publish_typed_array("typed-array-keys", {"sample-a", "sample-b", "sample-c"}, key_array_artifact);
+        publish_typed_array("typed-array-coordinates", {0.0, 0.5}, coordinate_array_artifact);
+        const auto matrix_artifact = streamfind::Json{
+            {"schema_version", 1}, {"shape", "array"}, {"element_type", "float64"}, {"dimensions", {3, 2}},
+            {"axes", {{{"id", "series"}, {"keys_result_id", "typed-array-keys"}},
+                      {{"id", "point"}, {"coordinates_result_id", "typed-array-coordinates"}}}},
+            {"element_nullable", false}, {"layout", "row_major"}};
+        publish_typed_array("typed-array-matrix", {1.0, 2.0, 3.0, 4.0, 5.0, 6.0}, matrix_artifact);
+        require(store.describe_result("typed-array-matrix").at("artifact") == matrix_artifact,
+                "typed array artifact descriptor did not survive result-store round-trip");
+
+        const auto invalid_array_is_rejected = [&](const std::string &result_id,
+                                                   const streamfind::Json &payload,
+                                                   const streamfind::Json &artifact) {
+            auto lease = store.allocate("typed-array-run", result_id, "json", "json");
+            write_lease_bytes(lease, payload.dump());
+            bool rejected = false;
+            try {
+                static_cast<void>(store.publish(lease, {{"kind", "json"}, {"format", "json"},
+                                                        {"artifact", artifact}}));
+            } catch (const std::exception &) {
+                rejected = true;
+            }
+            store.abort(lease);
+            return rejected;
+        };
+        auto wrong_rank_artifact = matrix_artifact;
+        wrong_rank_artifact["axes"].erase(1);
+        auto wrong_reference_length = matrix_artifact;
+        wrong_reference_length["dimensions"][0] = 4;
+        if (!invalid_array_is_rejected("typed-array-wrong-rank", {1.0, 2.0, 3.0, 4.0},
+                                        wrong_rank_artifact) ||
+            !invalid_array_is_rejected("typed-array-wrong-reference", {1.0, 2.0, 3.0, 4.0, 5.0, 6.0,
+                                                                           7.0, 8.0},
+                                        wrong_reference_length) ||
+            !invalid_array_is_rejected("typed-array-wrong-type", {1.0, "bad"},
+                {{"schema_version", 1}, {"shape", "array"}, {"element_type", "float64"}, {"dimensions", {2}},
+                 {"axes", {{{"id", "item"}}}}, {"element_nullable", false}, {"layout", "row_major"}}) ||
+            !invalid_array_is_rejected("typed-array-overflow", streamfind::Json::array(),
+                {{"schema_version", 1}, {"shape", "array"}, {"element_type", "float64"},
+                 {"dimensions", {std::numeric_limits<std::uint64_t>::max(), 2}},
+                 {"axes", {{{"id", "rows"}}, {{"id", "columns"}}}},
+                 {"element_nullable", false}, {"layout", "row_major"}})) {
+            throw std::runtime_error("result store accepted an invalid typed array artifact descriptor");
+        }
+        if (!invalid_array_is_rejected("typed-record-missing-required", {{"weight", 1.0}}, record_artifact) ||
+            !invalid_array_is_rejected("typed-record-unknown-field",
+                {{"series_id", "sample-a"}, {"extra", true}}, record_artifact) ||
+            !invalid_array_is_rejected("typed-scalar-wrong-type", "not-a-number", scalar_artifact))
+            throw std::runtime_error("result store accepted an invalid typed scalar or record artifact payload");
+
+        const auto workflow_annotations = streamfind::Json{
+            {"version", 1},
+            {"bindings", streamfind::Json::array({streamfind::Json{
+                {"selector", streamfind::Json{{"node_id", 1}, {"port", "table"}, {"column", "count"}}},
+                {"meaning", streamfind::Json{{"id", "local:count"}, {"label", "Count"}}},
+                {"source", "workflow_author"}, {"usage", "descriptive"}}})}};
+        const auto workflow_snapshot = streamfind::Json{
+            {"metadata", streamfind::Json{{"name", "Annotated output"},
+                {"description", "Output annotation check."}, {"schema_version", 3},
+                {"workflow_id", "annotated-output"}, {"version", 4},
+                {"definition_revision", 7}, {"workflow_annotations", workflow_annotations}}},
+            {"operations", streamfind::Json::array({streamfind::Json{
+                {"id", 1}, {"operation", "test.output"},
+                {"parameters", streamfind::Json::object()}}})},
+            {"connections", streamfind::Json::array()}};
         std::unordered_map<std::string, streamfind::service::ResultLease> leases;
         streamfind::DataProxyOutputSink sink(
             [&store, &leases](const streamfind::data_proxy::Envelope &request) {
@@ -165,7 +300,7 @@ int main() {
                 }
                 throw std::runtime_error("service test received an unsupported result method");
             },
-            "session-1", "run-1", "operation-1", "instance-1", streamfind::Json::object(),
+            "session-1", "run-1", "operation-1", "1", streamfind::Json::object(),
             [&leases]() -> std::intptr_t {
                 if (leases.empty()) throw std::runtime_error("output lease was not allocated before handle request");
                 const auto source = leases.begin()->second.writer->native_handle();
@@ -180,10 +315,11 @@ int main() {
                 if (duplicate < 0) throw std::runtime_error("could not duplicate test result writer");
                 return duplicate;
 #endif
-            });
+            }, workflow_snapshot);
 
         const auto handle = sink.begin({
             {"contract_id", "table"}, {"kind", "table"},
+            {"output_port", "table"},
             {"format", "arrow-ipc-file"}, {"extension", "arrow"},
             {"media_type", "application/vnd.apache.arrow.file"},
             {"navigation_columns", {"label", "count"}},
@@ -201,10 +337,20 @@ int main() {
             {{{"count", 7}, {"enabled", true}, {"label", "first"}, {"trace", {1.25, 2.5, 3.75}}}}));
         sink.write_table_batch(output_handle, 1, streamfind::test::arrow_batch_fixture(fixture_schema,
             {{{"count", nullptr}, {"enabled", false}, {"label", "second"}, {"trace", nullptr}}}));
-        const auto published = sink.finish(output_handle, {{"cacheable", true}, {"computation_key", "key-1"}});
+        const auto table_artifact = streamfind::Json{
+            {"schema_version", 1}, {"shape", "table"}, {"schema", fixture_schema}};
+        const auto published = sink.finish(output_handle, {
+            {"cacheable", true}, {"computation_key", "key-1"}, {"artifact", table_artifact}});
         const auto result_id = published.at("result_id").get<std::string>();
         const auto descriptor = store.describe_result(result_id);
         require(descriptor.at("format") == "arrow-ipc-file", "published format was not preserved");
+        require(descriptor.at("artifact") == table_artifact,
+                "typed table artifact descriptor did not survive result-store round-trip");
+        require(descriptor.at("effective_annotations").value("workflow_id", std::string{}) == "annotated-output" &&
+                    descriptor.at("effective_annotations").value("workflow_version", 0) == 4 &&
+                    descriptor.at("effective_annotations").value("definition_revision", 0) == 7 &&
+                    descriptor.at("effective_annotations").at("bindings").size() == 1,
+                "published result omitted effective workflow annotations or their source revision");
         const auto batch = store.read_arrow_ipc_batch(result_id, 0, 10);
         const auto rows = batch.at("rows");
         require(rows.size() == 2, "published Arrow result returned the wrong row count");
@@ -365,7 +511,7 @@ int main() {
         const auto oversized_manifest = store.describe_result(
             oversized_published.at("result_id").get<std::string>());
         require(oversized_manifest.value("output_port", std::string{}) == "features_table" &&
-                    oversized_manifest.value("producer_instance", std::string{}) == "instance-1",
+                    oversized_manifest.value("producer_instance", std::string{}) == "1",
                 "typed Arrow batch publication did not preserve producer metadata");
 
         store.write_range_statistics(bounded_id, "count", {
@@ -558,9 +704,20 @@ int main() {
         try { (void)store.describe_result(concurrent_published_id); }
         catch (const std::exception &) { concurrent_result_hidden = true; }
         require(concurrent_result_hidden, "concurrently deleted result remained discoverable");
+        const auto concurrent_inspection = store.inspect();
+        require(concurrent_inspection.status == streamfind::service::ResultStoreStatus::ready,
+                "pending result deletion made the result store invalid");
+        bool pending_result_listed = false;
+        for (const auto &listed : store.published_results())
+            if (listed.value("result_id", std::string{}) == concurrent_published_id)
+                pending_result_listed = true;
+        require(!pending_result_listed,
+                "pending result deletion left the result in the published inventory");
 
         const auto failed_run_result = publish_small_table(
             store, "failed-operation-run", "failed-operation-result");
+        require(!std::filesystem::exists(store.root() / "results" / concurrent_published_id),
+                "deferred result cleanup did not finish after its reader closed");
         const auto successful_run_result = publish_small_table(
             store, "successful-operation-run", "successful-operation-result");
         require(store.remove_published_results_for_run("failed-operation-run") == 1,

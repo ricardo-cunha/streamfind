@@ -1,4 +1,5 @@
 #include "streamfind/data_proxy_output_sink.hpp"
+#include "streamfind/project.hpp"
 #include "streamfind/result_table_schema.hpp"
 
 #include <array>
@@ -116,12 +117,15 @@ DataProxyOutputSink::DataProxyOutputSink(Request request,
                                          std::string operation_id,
                                          std::string operation_instance,
                                          Json navigation_columns_by_contract,
-                                         ReceiveWriter receive_writer)
+                                         ReceiveWriter receive_writer,
+                                         Json workflow_definition,
+                                         std::string scope_path)
     : request_(std::move(request)), session_id_(std::move(session_id)),
       run_id_(std::move(run_id)), operation_id_(std::move(operation_id)),
       operation_instance_(std::move(operation_instance)),
       navigation_columns_by_contract_(std::move(navigation_columns_by_contract)),
-      receive_writer_(std::move(receive_writer)) {
+      receive_writer_(std::move(receive_writer)), workflow_definition_(std::move(workflow_definition)),
+      scope_path_(std::move(scope_path)) {
     if (!request_) throw std::invalid_argument("data-proxy output sink requires a request callback");
     if (!receive_writer_) throw std::invalid_argument("data-proxy output sink requires a leased writer channel");
 }
@@ -272,26 +276,6 @@ void DataProxyOutputSink::write_table_batch(
     ++iterator->second.next_sequence;
 }
 
-std::uint64_t DataProxyOutputSink::write_query_result(
-    const std::string &output_handle, std::uint64_t sequence, std::string_view sql) {
-    auto iterator = leases_.find(output_handle);
-    if (iterator == leases_.end()) throw std::invalid_argument("output handle is not active");
-    if (sequence != iterator->second.next_sequence)
-        throw std::invalid_argument("typed SQL result batches must be written sequentially");
-    if (iterator->second.kind != "table" || iterator->second.format != "arrow-ipc-file")
-        throw std::invalid_argument("direct SQL output requires an Arrow table lease");
-    if (iterator->second.row_count != 0 || iterator->second.written_by_service)
-        throw std::invalid_argument("direct SQL output must be the first and only output batch");
-    if (sql.empty()) throw std::invalid_argument("direct SQL output query is empty");
-    const auto response = request("write_query_result", iterator->second.lease_id,
-                                  {{"sql", std::string(sql)}});
-    const auto rows = response.value("row_count", std::uint64_t{0});
-    iterator->second.row_count = rows;
-    iterator->second.written_by_service = true;
-    ++iterator->second.next_sequence;
-    return rows;
-}
-
 Json DataProxyOutputSink::finish(const std::string &output_handle, const Json &metadata) {
     const auto iterator = leases_.find(output_handle);
     if (iterator == leases_.end()) throw std::invalid_argument("output handle is not active");
@@ -300,16 +284,11 @@ Json DataProxyOutputSink::finish(const std::string &output_handle, const Json &m
     for (const auto &[name, value] : metadata.items()) publish_metadata[name] = value;
     if (!publish_metadata.contains("kind")) publish_metadata["kind"] = iterator->second.kind;
     if (iterator->second.format == "arrow-ipc-file") {
-        if (iterator->second.written_by_service) {
-            iterator->second.arrow_writer.reset();
-            iterator->second.writer = -1;
-        } else {
-            if (!iterator->second.arrow_writer)
-                throw std::runtime_error("Arrow result writer is not active");
-            iterator->second.arrow_writer->finish();
-            iterator->second.arrow_writer.reset();
-            iterator->second.writer = -1;
-        }
+        if (!iterator->second.arrow_writer)
+            throw std::runtime_error("Arrow result writer is not active");
+        iterator->second.arrow_writer->finish();
+        iterator->second.arrow_writer.reset();
+        iterator->second.writer = -1;
     } else if (iterator->second.next_offset == 0) {
         // An operation may allocate an output and finish it without emitting
         // a batch (for example, an empty input produces an empty table).  The
@@ -323,12 +302,35 @@ Json DataProxyOutputSink::finish(const std::string &output_handle, const Json &m
         publish_metadata["navigation_columns"] = iterator->second.navigation_columns;
     if (!publish_metadata.contains("producer_operation")) publish_metadata["producer_operation"] = operation_id_;
     if (!publish_metadata.contains("producer_instance")) publish_metadata["producer_instance"] = operation_instance_;
+    if (!scope_path_.empty()) publish_metadata["scope_path"] = scope_path_;
     if (!publish_metadata.contains("contract_id") && !iterator->second.contract_id.empty())
         publish_metadata["contract_id"] = iterator->second.contract_id;
     if (!publish_metadata.contains("output_port") && !iterator->second.output_port.empty())
         publish_metadata["output_port"] = iterator->second.output_port;
     publish_metadata.erase("result_name");
     if (!publish_metadata.contains("row_count")) publish_metadata["row_count"] = iterator->second.row_count;
+    if (workflow_definition_.is_object() && !workflow_definition_.empty()) {
+        const auto workflow = Workflow::from_json(workflow_definition_);
+        std::size_t parsed = 0;
+        int node_id = 0;
+        try {
+            node_id = std::stoi(operation_instance_, &parsed);
+        } catch (...) {
+            parsed = 0;
+        }
+        if (parsed == operation_instance_.size() && node_id > 0) {
+            const auto port = publish_metadata.value("output_port_id",
+                publish_metadata.value("output_port",
+                    publish_metadata.value("contract_id", std::string{})));
+            const auto effective = workflow.effective_annotations_for_output(
+                node_id, port, publish_metadata.value("schema", Json::array()),
+                publish_metadata.value("artifact", Json::object()));
+            if (!effective.is_null()) {
+                publish_metadata["effective_annotations"] = effective;
+                publish_metadata["workflow_revision"] = workflow.version;
+            }
+        }
+    }
     if (iterator->second.arrow_writer) iterator->second.arrow_writer.reset();
     else output_detail::close_output_handle(iterator->second.writer);
     iterator->second.writer = -1;

@@ -20,10 +20,9 @@ using Json = nlohmann::json;
  * Runtime boundary exposed to operation algorithms.
  *
  * Operation code may use this context for workflow inputs, typed data access,
- * result publication, cache decisions, progress, and cancellation. It must
- * never expose a DuckDB connection, database path, or worker filesystem path.
- * The service and worker implementations will use the same protocol-backed
- * contract once operation migration is complete.
+ * result publication, cache decisions, progress, and cancellation. Operations
+ * run in an isolated worker and never receive a DuckDB connection, database
+ * path, SQL execution hook, or service filesystem path.
  */
 class STREAMFIND_CORE_API OperationExecutionContext {
 public:
@@ -34,10 +33,6 @@ public:
 
     virtual std::string operation_instance() const = 0;
     virtual int workflow_revision() const = 0;
-    /** Execute a runtime-owned read query without exposing a database handle. */
-    virtual Json query(std::string_view sql) = 0;
-    /** Execute a runtime-owned write statement without exposing a database handle. */
-    virtual void execute(std::string_view sql) = 0;
     /** Forward host/plugin diagnostics into the runtime event stream. */
     virtual void log(std::string_view message) = 0;
     virtual Json resolve_inputs(const Json &provided_inputs) = 0;

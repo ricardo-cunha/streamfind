@@ -641,8 +641,12 @@ Json query_operations(std::string_view command, const Json &arguments) {
     Json result = Json::array();
     std::set<std::string> values;
     for (const auto &entry : *entries) {
+        const auto invocation_model = entry.value("interface", Json::object())
+                                          .value("invocation_model", std::string{});
+        const bool workflow_construct = invocation_model == "workflow_construct";
         if (entry.value("kind", "") != "operation" ||
-            !entry.value("exposed", false) || !entry.value("executable", false))
+            !entry.value("exposed", false) ||
+            (!entry.value("executable", false) && !workflow_construct))
             continue;
         const auto plugin = entry.value("plugin", "");
         if (command != "get_plugins" && command != "get_operation" &&

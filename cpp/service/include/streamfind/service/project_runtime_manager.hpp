@@ -122,6 +122,9 @@ public:
 
 private:
     ProjectSessionDto describe(const std::string &session_id, const Project &project) const;
+    Json resolve_workflow_inputs(const std::string &session_id, const Workflow &execution_workflow,
+                                 const std::string &operation_id,
+                                 const Json &current_results) const;
     static std::filesystem::path canonical_database_path(const std::filesystem::path &path);
     void ensure_database_is_not_open(const std::filesystem::path &path) const;
     void abort_worker_output_leases(const std::string &session_id, const std::string &run_id) noexcept;
@@ -136,7 +139,7 @@ private:
     // cache access independent so immutable file reads never hold mutex_.
     mutable std::mutex result_cache_mutex_;
     std::unordered_map<std::string, std::shared_ptr<void>> project_folder_locks_;
-    std::unordered_map<std::string, std::unique_ptr<Project>> projects_;
+    std::unordered_map<std::string, std::shared_ptr<Project>> projects_;
     std::unordered_map<std::string, Workflow> workflow_definitions_;
     std::unordered_map<std::string, std::string> workflow_states_;
     std::unordered_map<std::string, std::thread> workflow_workers_;

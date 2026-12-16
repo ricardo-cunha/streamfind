@@ -7,28 +7,337 @@ command, fixture or run, and commit beside the item. These boxes track
 implementation delivery. The current reader, operation graph, and result
 store are starting points for the work below.
 
-- [ ] **L0 — Contracts.** Publish typed values, axes, null and error rules,
+- [x] **L0 — Contracts.** Publish typed values, axes, null and error rules,
   execution effects, and workflow annotation contracts. Validate catalogue
   and artifact descriptor round trips.
-- [ ] **L1 — Ordinary graph operations.** Deliver strict logic, assertions,
+- [x] **L1 — Ordinary graph operations.** Deliver strict logic, assertions,
   CSV options, table utilities, and paired arrays. Read one headerless UTF-16
   trace, inspect its x/y meaning, and rerun the existing UTF-8 demo.
-- [ ] **L2a — Typed subgraphs.** Validate and run a reusable subgraph with
+- [x] **L2a — Typed subgraphs.** Validate and run a reusable subgraph with
   typed entry and exit ports, isolated scope, and explicit captures.
-- [ ] **L2b — Conditional branches.** Validate both arms and demonstrate
-  that an unselected write has zero invocations.
-- [ ] **L3a — Bounded iteration.** Collect a keyed manifest into one long
-  table with stable ordering. Verify limits, cancellation, and partial
-  output handling.
+- [x] **L2b — Conditional execution pins.** Route True and False execution
+  outputs across the main canvas; skip inactive operation chains.
+- [x] **L3a — Bounded iteration.** Iterate ordered typed arrays with explicit
+  per-iteration scopes. Expose outputs from connected body results, starting
+  with no outputs, and return only final-iteration values. Do not carry state
+  between iterations or merge outputs implicitly.
 - [ ] **L3b — Generic numerical operations.** Process one trace, align six
   explicitly bound traces, then compare blank subtraction, baseline
   correction, and peak measurements with the reference script.
 - [ ] **L4 — Reference workflows.** Run group `2`, then all seven groups
   and 42 files. Verify intermediate values, plots, exports, and semantic
   inspection through the UI, CLI, and MCP. Verify the OPC UA quality flow.
-- [ ] **L5 — Advanced orchestration.** Evaluate integer ranges, carried
-  loop state, bounded parallelism, typed expressions, and retry controls
+- [ ] **L5 — Advanced orchestration.** Evaluate integer ranges, stateful
+  `while` loops, bounded parallelism, typed expressions, and retry controls
   after the reference workflows pass. Each capability has a separate gate.
+
+Current checkpoint: L0, L1, L2a, L2b, and L3a are complete. L3a delivers the
+bounded loop executor and dynamically exposed typed outputs. Every iteration
+gets its own body scope; a loop output is the connected body's value from the
+final iteration. The loop has no carry-state control and does not merge results
+across iterations. L4 must not assume a loop can accumulate a long table by
+feeding a previous iteration's value into the next.
+Per-group grids and summaries move to L4, which wires the L3b numerical
+operations into the reference workflow.
+### Current decisions and next checkpoint
+
+Execution ports are declared in the ontology for core and native operations
+and required by the semantic shapes. An unconnected Execute leaves an
+operation eligible once its data is ready. Connect Next to Execute when
+execution must depend on a preceding operation. A data connection alone
+does not make the consumer conditional on an execution branch. If routes
+True or False on the main canvas. Loop boundaries are present in the backend
+graph contract and rendered as editor nodes. For each returns the final
+iteration's connected values without implicit accumulation.
+
+L3b is the next checkpoint. No numerical implementation is marked complete.
+Use typed data ports and explicit conversions, with Execute and Next on
+every executable operation. Validate the same contracts in the app, CLI and
+MCP. Keep custom labels and definitions per generic output in the saved
+workflow; native plugin outputs retain their predefined semantics.
+
+Implement and validate L3b in this order
+
+1. Prepare paired arrays with a shared finite-pair mask, stable sorting,
+   an explicit duplicate policy and a minimum length. Preserve pairing.
+2. Compute the common interval and inclusive grid, interpolate without
+   extrapolation, and support explicit stacking, pointwise subtraction and
+   replicate-axis mean and sample SD. Validate shapes and coordinates.
+3. Implement robust Whittaker estimation with a banded or sparse solve,
+   cancellation between iterations and diagnostics for the stopping rule.
+4. Separate peak candidate detection, target matching, width measurement and
+   signed interval integration. Represent undetected measurements as null.
+   Summarize detected replicates with counts, mean, sample SD and RSD.
+5. Compare one trace and then six explicitly bound traces for group 2
+   against the reference script. Record intermediate values, tolerances,
+   failures and validation commands before closing L3b.
+
+For L4, choose an explicit way to retain and group all results. For each
+currently exposes only the final iteration's values. Start with a fixed
+graph of six explicit branches for L3b. Evaluate a separate result collection
+contract for the full 42-file workflow before relying on iteration to retain
+all files. Preserve group and replicate identities and compute grids and
+summaries independently per group.
+
+L1's packaged-service run
+read a three-row headerless UTF-16 tab trace into paired arrays with declared
+meanings and source-row coordinates. CLI and MCP inspection returned the
+same descriptors and values. The existing UTF-8 statistics demo CSV loaded
+six rows and its PCA, PLS, and fold-change nodes completed. The demo's
+`demo-resource:` path token is not resolved when its JSON is installed
+directly into a project, so validation used the same packaged CSV with its
+absolute path inside this worktree's package. The operation catalogue and runtime
+definition carry execution-effect and retry-safety declarations. Core file
+reads are non-cacheable until source identity is validated, and file writes
+require reconciliation if an outcome is uncertain. Version 1 workflow
+annotations have a documented JSON Schema and runtime validation for
+selectors, meanings, units, provenance source, usage, and static or dynamic
+output columns. Array contracts declare named index, key, or coordinate axes;
+the catalogue projects those declarations and dynamic-table markers. The
+version 1 artifact descriptor schema and result store validate scalar,
+record, array, and Arrow table payloads, including array dimensions, axes,
+layout, and referenced key or coordinate lengths. Output publication applies
+effective workflow annotations from the execution's saved definition
+snapshot. Comparison operands are typed workflow input ports for equality,
+ordering, approximate equality, and range checks; only tolerances and endpoint
+inclusion remain parameters. The refreshed packaged build passed all 62 CTest
+checks, including the comparison contract. The packaged CLI comparison review
+project at `tmp/projects/l1-review/comparison-inputs-review.sf` completed all
+16 nodes and returned the expected values (`true`, `false`, `true`, `false`,
+`true`). The packaged L3a integration script also passed after wiring its loop
+index and key into comparison input ports. Workflow JSON round-trip and
+generated-catalogue assertions are in
+`streamfind_project_lifecycle_contract`.
+
+After the operation input/output contract refresh, the two persistent review
+workflows that used `if_value` as a constant source were updated to use the
+native `streamfind.inputs.constant_value` operation. CLI and MCP reopened and
+validated all five persistent review projects. The comparison project again
+completed all 16 nodes with the values above, and the bounded review completed
+with the expected four rows. The refreshed Windows package passed all 62 CTest
+checks.
+
+Validation so far: `sfdev build backend --target
+streamfind_aggregate_catalogue` completed with `Conforms`; `sfdev test backend
+--filter '^streamfind_project_lifecycle_contract$'` passed (1/1), covering
+annotations, dynamic columns, axes, and generated catalogue projection;
+`sfdev test backend --filter
+'^streamfind_dynamic_plugin_package_contract$'` passed (1/1), covering
+execution-effect/retry metadata projection and invalid classifications; and
+`sfdev test backend --filter '^streamfind_result_store_arrow_contract$'`
+passed (1/1), covering artifact descriptor validation and round trips, output
+annotations, and deferred result deletion. L2a is complete: reusable versioned
+definitions and pinned calls are saved in workflow JSON, validated recursively,
+expanded to a bounded typed DAG with deterministic isolated node identities,
+and dispatched through the ordinary runner. `streamfind_workflow_subgraph_contract`
+passed two independent calls, schema and recursion rejection, execution,
+export/reopen, and scope-path assertions via
+`sfdev test backend --filter
+'^(streamfind_workflow_subgraph_contract|streamfind_workflow_logic_contract|streamfind_project_lifecycle_contract)$'`.
+`sfdev build backend --target streamfind_service` compiled the service and
+worker with scoped result metadata propagation.
+
+L2b validates both typed arms, forwards only the selected arm's output, and
+records skipped nodes with `condition_not_selected`. Its contract counts write
+dispatches separately from committed writes: an unselected write has zero of
+both; a selected failing write is dispatched once but is not recorded as
+committed. It also checks selected-arm failure propagation and cancellation
+from a running execution through terminal `cancelled` state. Validation:
+`sfdev test backend --filter
+'^(streamfind_mcp_schema_contract|streamfind_workflow_conditional_branch_contract|streamfind_workflow_subgraph_contract)$'`
+(3/3 passed; changes remain uncommitted in this worktree).
+
+### L3a review checkpoint
+
+L3a delivers sequential bounded `for_each` execution over ordered typed
+arrays. A loop can take unique positional `key_values` or read a unique key
+from each object using `key_field`; keys identify child scopes and are
+available to the loop body, but are not added as table columns. Iteration index
+and key contribute to stable child scope identities. The runner checks
+iteration and total-work limits, observes cancellation, and reports
+per-iteration progress. Body operations enforce their own output limits. The
+native contract covers scalar and keyed manifests, repeated paths with
+distinct IDs, ID-count and duplicate-ID rejection, stable order and scopes,
+one side-effect dispatch per item, empty input rejection, iteration/work
+limits, cancellation, and early failure. A prior packaged-service run on port
+`8890` used the then-current implicit table collection behavior to read two
+worktree-local headerless UTF-16 tab-separated fixtures and produced four rows.
+That collection behavior was replaced by last-iteration outputs; the later
+carried-state experiment has since been removed from the loop contract.
+Keys remain in loop diagnostics and scope identity. Evidence from the earlier
+run is in
+`tmp/logs/workflow-bounded-iteration-workflow_bounded_iteration_4019ca1464.json`.
+The service executable was verified under this worktree's
+`tmp/packaged_build/bin/`; the service is currently available at
+`http://127.0.0.1:8890` for user review.
+
+Validation: `sfdev test backend --filter
+'^streamfind_workflow_bounded_iteration_contract$'` passed (1/1), and the
+refreshed `sfdev package` run passed all 62 CTest cases and staged the package.
+`sfdev script run cpp/test-workflow-bounded-iteration.ps1 -- -ServiceUrl
+http://127.0.0.1:8890` passed the packaged CSV flow. It produced four rows
+with only `x` and `y`, and lineage from each `table` output into the appender's
+`tables` input. Changes remain uncommitted. Per-group grids and summaries are
+part of L4 after L3b provides the numerical kernels.
+Nested control structures inside a loop body remain unsupported and are a
+review point before extending orchestration. The persistent CLI review project is
+`tmp/projects/l3a-review/bounded-iteration-append-review.sf`. The package CLI
+saved and validated its workflow, ran it, and read the appended rows. It
+contains two explicit UTF-16 traces and a four-row table with only `x` and
+`y`.
+
+```powershell
+bin\streamfind.exe workflow get --project-path tmp\projects\l3a-review\bounded-iteration-append-review.sf
+bin\streamfind.exe workflow run --project-path tmp\projects\l3a-review\bounded-iteration-append-review.sf
+bin\streamfind.exe result list --project-path tmp\projects\l3a-review\bounded-iteration-append-review.sf
+```
+
+#### L3a visual loop interface extension
+
+`For each` is a structural workflow node in the editor and in the same
+serialized workflow contract used by CLI and MCP. Its parent-canvas `Items`
+input accepts a typed array. Each non-reserved body input is exposed as a
+typed capture input on the loop node and is injected into every iteration.
+The body editor shows explicit input and output boundary nodes; a body output
+connected to the output boundary becomes a matching loop output. New loops
+start with no exposed outputs, and removing a body output connection removes
+that output from the parent node. Each output preserves its declared base type
+and returns the value from the final iteration. Captured inputs are constant
+bindings for every iteration; they are not mutable loop state. The loop neither
+concatenates tables nor collects scalar values into arrays. The editor persists
+loop positions, body operation positions, typed boundaries, and connections in
+`subgraphs` and `for_each_calls`. Adding loops inside loop
+bodies remains unsupported. The loop has no aggregate output-byte setting;
+each body operation enforces its own worker output limits.
+
+The initial implementation collected each iteration's table rows and wrapped
+scalar outputs in arrays. A later carried-state experiment was also removed:
+For each now exposes only connected outputs from the last iteration. Earlier
+historical validation for the superseded carry-state contract: `sfdev test backend --filter
+'^streamfind_workflow_bounded_iteration_contract$'` passed (1/1), including a
+typed capture, last-iteration table and scalar
+references, and a loop with no exposed outputs. The frontend build passed and
+`sfdev test frontend --
+src/application/workflow/workflowModel.test.ts
+src/application/workflow/portModel.test.ts` passed (21/21), covering visual
+workflow round-trip and typed port compatibility. At the then-current
+carry-state revision, `sfdev package` passed all 62 CTest cases and staged the
+Windows package. The following carry-state workflow evidence is historical and
+no longer describes current behavior. `sfdev script run cpp/create-workflow-for-each-visual-demo.ps1
+-- -ServiceUrl http://127.0.0.1:8890 -ProjectName for-each-carry-state-review`
+created and ran the review workflow successfully: the explicit carried table
+has four ordered rows (A, B, C, D), and the uncarried `first_record` is sample
+C from the final iteration. `streamfind project open` and `workflow get`
+  confirmed the then-persisted table output mapped back to `table_state`, while
+`first_record` has no carried state. The packaged app displayed the two
+dynamically exposed outputs on the parent For each node and their typed
+connections in the body editor. The existing CLI visual review project and its
+worktree-local fixtures are under
+`tmp/projects/for-each-visual-loop-demo/`; the generator is
+`scripts/dev/cpp/create-workflow-for-each-visual-demo.ps1`. The project stores
+parent and body node positions, typed capture and output boundaries, and all
+connections, so the app can render and edit the same graph serialized through
+CLI/MCP. At the earlier collection checkpoint, the package CLI validated and
+executed it with automatic table and scalar collection. That expected output
+was superseded by final-iteration-only output behavior.
+
+That packaged run also exposed and fixed result resolution for worker-produced
+JSON: the loop body resolves result-store payloads into JSON values instead of
+passing payload file paths to body operations. The packaged service used for
+the example is running at `http://127.0.0.1:8890`, and its health response
+reported the executable under this worktree's `tmp/packaged_build/bin/`.
+
+Browser review found that synthetic loop nodes were rendered through the
+catalogue-only capability lookup, hiding their typed port anchors. It also
+found that the UI used bare loop port IDs while the serialized graph uses
+`input:<name>` and `output:<name>`, which caused the browser to discard all
+saved loop connections. Rendering, connection filtering, and the node picker
+now use the dynamic capability and serialized port IDs. The packaged browser
+smoke passed on the example project: it found all three parent wires, all five
+loop-body wires, and type-specific anchor classes/icons on the loop node,
+boundary nodes, and body operations.
+
+Follow-up type-safety review made connector compatibility strict at the base
+type: integer and real values, array item types, and concrete values versus
+generic JSON require matching schemas. 
+umber` and `real` remain schema aliases;
+conversions use explicit scalar conversion operations. Parent-canvas captures
+are now created by dropping a typed output onto the For each node. The exact
+source schema is added as an input on the loop node and exposed on the body
+boundary. Deleting that parent connection also removes the capture from the
+body interface. Body outputs continue to be exposed by dropping an inner
+operation output on the Loop outputs node. The packaged browser smoke exercised
+the rejected JSON-to-string connection, explicit converter output exposure,
+capture creation, and capture removal. The updated visual review workflow is
+`tmp/projects/for-each-typed-loop-review/for-each-visual-demo.sf`. Its earlier
+packaged CLI run used implicit collection and is historical evidence only.
+The refreshed visual demo connects the body `Read CSV` table directly to Loop
+outputs, so the parent receives the final iteration's table. Its
+`first_record` result is also from the final iteration.
+
+Earlier ForEach refinement: the base node exposes only `items`; users add
+captures by connecting any typed parent output, including typed value nodes.
+Capture IDs default to `value`, then `value_2`, and so on. Optional
+`pref_label` and `definition` metadata from value and scalar-conversion nodes
+are carried into the body boundary so the input's meaning is visible there.
+The edit-body control sits just outside the node at its bottom-left corner.
+The JSON value input explicitly accepts any JSON value while ordinary JSON
+parameters remain object-typed. At that checkpoint, the visual example's Table
+output appended rows and its scalar outputs were collected into arrays. The
+package run and UI review passed then; that implicit collection behavior is
+superseded by the final-iteration-only behavior. The removed carry-state
+experiment allowed a captured table to be selected in a “Carry state from”
+control; that control and runtime mapping are no longer part of the workflow
+contract. To show a value from a loop, connect its body output to Loop outputs;
+the parent receives the value produced on the final iteration. The connected
+source operation's output `pref_label` and `definition` are authoritative in
+the body boundary, parent loop node, and runtime result reference. Stored
+subgraph output metadata is a synchronized schema/display snapshot and cannot
+replace source output context. Core generic operations with one output use
+`pref_label` and `definition`; operations with several outputs declare a
+separate `<port_id>_pref_label` and `<port_id>_definition` pair for every port.
+Outputless operations do not declare output context parameters. SHACL shapes
+enforce these catalogue rules.
+
+### Core operation discovery groups
+
+The core operation picker now groups operations into Inputs, Converters,
+Operators, Table operations, Controls, and Outputs. These are semantic
+modules used for discovery and filtering. Existing operation asset IDs remain
+owned by their semantic module and follow the
+`<plugin>.<module>.<operation>` form. For example, CSV input operations use
+`streamfind.inputs.*`, converters use `streamfind.converters.*`, and workflow
+constructs use `streamfind.controls.*`.
+
+`Append table rows` is the single operation for vertical table concatenation.
+It accepts one or more tables available in the same workflow scope, requires
+identical schemas, and preserves input columns and row order. It does not
+collect tables across `for_each` iterations because only the final iteration's
+connected output is returned. The loop does not synthesize
+columns from loop keys, source paths, or row positions. When a workflow needs
+such values as data, it must construct them explicitly as table columns before
+appending.
+
+Operations with outputs expose optional semantic labels and definitions so
+workflow authors can annotate what each output represents, including units such
+as retention time. Single-output nodes use one label/definition pair;
+multi-output converters provide a separate pair for every output. Outputless
+operations have neither parameter. The chosen label is displayed at its output
+and carried with the result reference to connected inputs and For each captures.
+This context does not change the declared data type or connection compatibility.
+
+Validation: `sfdev build backend --target streamfind_aggregate_catalogue`
+completed with `Conforms`; the refreshed `sfdev package` run passed 62/62 CTest
+checks and staged the package.
+
+L1 packaged-service validation used port `8890` and the executable under
+`tmp/packaged_build/bin/`. The UTF-16 fixture and project were under this
+worktree's `tmp/projects/`; CLI and MCP returned x values `[0, 0.5, 1]`, y
+values `[1.25, 2.5, 3.75]`, x meaning `retention time (min)`, y meaning
+`detector response (unknown unit)`, and source rows `[1, 2, 3]`. The packaged
+statistics example read its 207-byte UTF-8 CSV into six rows and completed
+all four workflow nodes. Its project and any rewritten workflow JSON were
+also confined to this worktree's `tmp/`.
 
 ## Development worktree and service
 
@@ -40,15 +349,16 @@ own `tmp` directory.
 
 For service-backed testing and demonstrations, use the package at
 `.worktrees\extension_framework_development\tmp\packaged_build` on port
-`8899`. Check that the port is free, then start the service from the
+`8890`, the highest worktree test port allowed by `AGENTS.md`. Check that the
+port is free, then start the service from the
 worktree root and confirm the reported endpoint and executable path.
 
 ```powershell
-.\tmp\packaged_build\bin\streamfind.exe service start --port 8899
+.\tmp\packaged_build\bin\streamfind.exe service start --port 8890
 .\tmp\packaged_build\bin\streamfind.exe service status
 ```
 
-Use `http://127.0.0.1:8899` for the testing and demo clients. Record the
+Use `http://127.0.0.1:8890` for the testing and demo clients. Record the
 endpoint and package path with the validation results. Stop the service
 through the same packaged CLI when the session is finished.
 
@@ -56,7 +366,7 @@ Use only the in-app browser for UI inspection and interaction during
 development, testing, and demos. Keep external desktop or screen control
 out of this workflow. For direct interaction with the running service
 during development, use the packaged CLI or MCP server connected to
-port `8899`.
+port `8890`.
 
 ## Purpose
 
@@ -102,7 +412,7 @@ one-shot node and must have explicit bounds and cancellation.
 | Comparison | `core.equal`, `core.greater_than`, `core.less_than`, `core.approx_equal`, `core.in_range` | Explicit numeric promotion, tolerances, and interval boundaries |
 | Presence and validity | `core.is_null`, `core.is_finite`, `core.coalesce`; assess `core.is_valid` against declared contracts | Explicit predicates for data that reaches the node |
 | Selection | `core.if`, `core.switch` | Select values; branch execution is later |
-| Data and files | Extend `streamfind.base.read_csv`; reuse path selection and table binding; add discovery, keyed grouping, explicit column-to-array conversion, and table collection | Typed generic values and tables with declared schemas |
+| Data and files | Extend `streamfind.inputs.read_csv`; reuse path selection and table binding; add discovery, keyed grouping, explicit column-to-array conversion, and explicit append operations | Typed generic values and tables with declared schemas |
 | Array processing | Pair masks, pair sorting, unique keys, range intersection, grids, interpolation, stack, arithmetic, and axis reductions | Explicit shapes and axes, preserved coordinate/value pairing, and bounded allocation |
 | Signal processing | Robust Whittaker baseline, peak detection and width, and numerical integration | Reusable numeric methods with declared parameters and result schemas |
 | Workflow annotations | Declare and inspect dataset, axis, column, and group meanings | User-authored context tied to stable workflow ports and fields, with provenance |
@@ -200,23 +510,28 @@ columns into a table.
 - `core.list_files` returns a typed array of paths from an explicit directory
   and pattern. Its default order is deterministic, and its recursion, case
   sensitivity, duplicate handling, and empty-match behavior are specified.
-- Extend `streamfind.base.read_csv`, which currently reads headered UTF-8
-  files with inferred schema, to accept a connected path or its existing
-  path parameter with unambiguous binding. Support explicit header presence,
-  delimiter, encoding, quote/escape rules, null tokens, and column names and
-  types in the same reader. Keep the existing default behavior for existing
-  callers and use an explicit schema for the reference workflow. Headerless
-  files require declared column names. Diagnose unresolved types when using
-  schema inference.
-- Numeric and other conversions use explicit failure/null policies. Errors
-  identify the file, row, column, and offending value; fail-fast is the
-  default, with any skip-row or skip-file policy selected explicitly.
-- Reads are bounded by byte, row, and time/resource limits. Large inputs may
-  be streamed into table batches rather than materialized as an unbounded
-  in-memory array.
-- Cache identity includes file content (or a validated content digest),
-  reader options, and declared schema, not only the path string. A changed
-  file must not reuse a stale table artifact.
+- Extend `streamfind.inputs.read_csv`, which currently reads headered UTF-8
+  files with inferred schema, while keeping `csv_input_path` as a required
+  string parameter. Do not expose the path as an input port. Support explicit
+  header presence, delimiter, encoding, quote/escape rules, null tokens, and
+  column names and types in the same reader. Keep the existing default
+  behavior for existing callers and use an explicit schema for the reference
+  workflow. Headerless files require declared column names. Diagnose
+  unresolved types when using schema inference.
+- Numeric and other conversions use explicit failure/null policies. CSV
+  parsing is strict and fail-fast, with file, row, column, and value
+  diagnostics; skip-row and skip-file policies are not exposed.
+- CSV reads have no operation-level file-size or time limit. The isolated
+  worker parses through Arrow's streaming CSV reader, sizes its parser block to
+  the input line length, and streams batches directly to the leased Arrow
+  output. Parser and batch memory are therefore inside the worker process and
+  subject to its configured process memory limit. `max_rows` remains the
+  explicit output row limit. Arrow infers types from the first input block;
+  declare `column_types` when later rows may need a wider type.
+- Before enabling result caching for this external-file operation, include
+  file content (or a validated content digest), reader options, and declared
+  schema in cache identity, and verify parsing uses those same bytes. A
+  changed file must not reuse a stale table artifact.
 - A CSV containing x/y data is just a table. The reader does not infer a
   chromatogram, unit, or detector wavelength from two numeric columns. Those
   meanings are supplied by column names, workflow parameters, or explicit
@@ -228,20 +543,22 @@ relative paths to a consistent separator and sort them ordinally. Bound
 both directory traversal and the number of matched files. Report unreadable
 paths and duplicates with their source location.
 
-In the existing `read_csv` operation, resolve the selected source and its
-content identity before cache lookup. Verify that parsing uses those same
+Before enabling `read_csv` caching, resolve the selected source and its
+content identity before cache lookup, and verify that parsing uses those same
 bytes. A decoder can handle BOM detection and UTF-16 LE/BE before the
-delimited parser. Assess the existing DuckDB and Arrow path for parsing
-options and source row locations before adding a decoder or parser layer.
-Parse into bounded batches, convert against the declared schema, and
-publish only after validation. If the reader cannot establish a dependable
-file fingerprint, execute without cache reuse. Use an explicit numeric
-conversion or skip policy for the reference script's pair filtering and
-keep malformed records and decode errors distinguishable.
+delimited parser. Parse in the isolated operation worker with Arrow's
+streaming CSV reader; do not delegate CSV parsing to the service's DuckDB
+connection. Stream parsed batches to the leased Arrow output, convert against
+the declared schema, and publish only after validation. The worker's configured
+process memory limit governs parser and batch memory; `max_rows` remains the
+explicit output row limit. Until cache validation includes reliable file
+identity, keep this operation uncached. Use an explicit numeric conversion or
+skip policy for the reference script's pair filtering and keep malformed
+records and decode errors distinguishable.
 
 ### Table operations
 
-Reuse `streamfind.base.bind_table_rows` for compatible row concatenation.
+Reuse `streamfind.table_operations.bind_table_rows` for compatible row concatenation.
 Add typed filter, select, rename, add column, stable sort, keyed join,
 grouping, and aggregation through the existing table infrastructure. Add
 pivot for the reference workflow's wide replicate export. Specify join
@@ -249,7 +566,8 @@ cardinality and duplicate and null key policies. Require deterministic
 tie keys for consumers that depend on row order. Use validated column
 references and bound predicate values inside the runtime's DuckDB query
 path. For the Van Deemter case, join points to the manifest on `series_id`,
-filter by `group_id` and `role`, and order each series by `source_row`.
+filter by `group_id` and `role`, and preserve each source's original row order
+as the tie rule for equal x values.
 
 ### Multi-file x/y ingestion
 
@@ -380,7 +698,16 @@ ArtifactRef checked_value(bool condition, const ArtifactRef& value) {
 }
 ```
 
-### Stage B: branch subgraphs
+### Stage B: branch execution
+
+The current implementation uses If with True and False execution outputs on
+the main canvas. Connect each branch to the Execute input of its first
+operation, then chain Next to Execute as needed. Operations without an
+incoming execution connection remain independently eligible when their data
+is ready. Data wires alone do not gate execution. This supersedes the
+two-subgraph design below, which is retained as historical design context.
+
+### Historical alternative: branch subgraphs
 
 Use two typed subgraphs with a shared external output contract. Validate
 both arms before execution. Each arm binds its own inputs and maps internal
@@ -422,31 +749,31 @@ consume the parent budget for total expanded work, wall time, and output
 bytes alongside any local limits. Check known cardinality before work and
 check cancellation and shared limits before and during child runs.
 
-For table collection, declare the schema and empty-input policy up front.
-Stream compatible batches into a staged collector in input order. For an
-allowed empty input, publish a typed zero-row table. On fail-fast failure
-or cancellation, abort unpublished aggregate output. An explicit
-continue-on-error policy can publish an aggregate marked partial and a
-status table keyed by item, ordinal, and attempt. Expose diagnostics for
-the parent and each child. Successful results retain source provenance.
-An abort cannot undo effects from completed child calls. Apply the
-operation's effect and retry rules in every scope.
+Each iteration runs the body as a fresh child graph. Body results belong to
+that iteration's scope. A connected Loop output exposes the corresponding body
+result and returns the final iteration's value; it does not concatenate tables
+or arrays. Captured values are supplied unchanged to each iteration and cannot
+be written back as loop state. On
+fail-fast failure or cancellation, the loop has no successful final output;
+effects from completed child calls cannot be undone. Apply the operation's
+effect and retry rules in every scope.
 
 ```text
-for_each manifest in declared order -> child bindings {item, index, key}
-    run read-and-annotate subgraph
-    stage exported points by index
+for_each item in declared order -> child bindings {item, index, key}
+    inject captured values
+    run the body in the item's child scope
+    retain connected outputs from the final successful iteration
     record outcome and report progress
-publish typed points only under the declared collection policy
+publish only the explicitly declared final outputs
 ```
 
-Defer integer range and carried state loops to L5. Define range bounds,
-step sign, and overflow and reuse the bounded collection executor.
-For `while`, declare typed initial and next state, evaluate the condition
-before each body run, and report condition false, iteration limit, timeout,
-cancellation, and failure separately. Keep numerical solver iterations
-inside their operations. Future parallel bodies must have compatible effect
-and resource contracts and assemble outputs in input order.
+Defer integer range and stateful `while` loops to L5. Define range bounds,
+step sign, and overflow and reuse the bounded loop executor. For `while`,
+declare typed initial and next state, evaluate the condition before each body
+run, and report condition false, iteration limit, timeout, cancellation, and
+failure separately. Keep numerical solver iterations inside their operations.
+Future parallel bodies must have compatible effect and resource contracts and
+preserve declared output order.
 
 ## Data and persistence operations
 
@@ -470,7 +797,7 @@ silently impose those semantics.
 
 Generic file-to-analysis workflows can publish Arrow tables and reusable
 numeric artifacts, then connect selected tables to
-`streamfind.base.write_table_csv`. Plots use explicit coordinates, uncertainty
+`streamfind.outputs.write_table_csv`. Plots use explicit coordinates, uncertainty
 bands, and annotation data. Keep export paths and overwrite policies explicit
 at the output nodes. In the reference workflow, retention time and wavelength
 are experiment metadata, while interpolation, baseline estimation, peak
@@ -509,7 +836,7 @@ guarantee exactly-once behavior for an arbitrary external system.
 
 ## Workflow model and validation changes
 
-The [current portable schema](../../docs/workflow-definition.schema.json)
+The [current portable schema](../docs/workflow-definition.schema.json)
 uses schema version 3 with integer operation IDs, `operations`, and
 explicit `connections`. Preserve the existing format and behavior for
 ordinary graphs. Expose a versioned structural representation when its
@@ -538,12 +865,12 @@ NodeOutcome execute_node(const WorkflowNode& node, RunScope& scope) {
 In this sketch each overload receives the logical node ID for child
 scope paths and execution records. Check the existing graph ordering,
 input resolution, worker dispatch and retry paths in
-[project.cpp](../../cpp/core/src/project.cpp) and
-[project_runtime_manager.cpp](../../cpp/service/src/project_runtime_manager.cpp)
+[project.cpp](../cpp/core/src/project.cpp) and
+[project_runtime_manager.cpp](../cpp/service/src/project_runtime_manager.cpp)
 before choosing the executor boundary. Keep
-[OperationExecutionContext](../../cpp/core/include/streamfind/operation_execution_context.hpp)
+[OperationExecutionContext](../cpp/core/include/streamfind/operation_execution_context.hpp)
 as the worker-facing interface. Reuse scoped result references and
-[result store](../../cpp/service/include/streamfind/service/result_store.hpp)
+[result store](../cpp/service/include/streamfind/service/result_store.hpp)
 staging and publication. Start with descriptor metadata and brokered
 artifacts rather than a new storage system or ABI break.
 
@@ -607,6 +934,8 @@ their inputs resolve.
 
 - Implement Boolean, comparison, conditional-value selection, assertions, and
   deterministic failure using the existing execution contract.
+- Model comparison operands as typed workflow input ports; keep tolerances and
+  interval-boundary choices as parameters.
 - Implement deterministic file listing and single-file CSV-to-table reading
   with explicit schema, tab delimiter, headerless UTF-16 support, bounded
   resource use, and actionable row/column errors.
@@ -634,37 +963,68 @@ a typed table and consumed by generic operations.
 **Exit:** one typed body can run as a direct call with repeatable results
 and an inspectable scoped node path.
 
-### L2b — True conditional branches
+### L2b — If execution pins
 
-- Add a conditional structure over L2a scopes. Validate both arms and
-  their mapped result contracts.
-- Extend the executor to skip unselected subgraphs.
-- Propagate cancellation and terminal states through branches.
-- Verify that skipped side-effecting operations do not invoke plugins or emit
-  artifacts.
+- Represent If as a Boolean condition node with ontology-defined True and False
+  execution outputs on the current canvas.
+- Add explicit Execute inputs and Next outputs to executable operation nodes.
+- Persist execution wires in `control_connections`; keep data dependencies
+  separate from execution flow.
+- Run only nodes reached by the selected execution route, and verify that
+  inactive side effects are not dispatched.
 
-**Exit:** an expensive or side-effecting branch is never run when its condition
-is false, while selected outputs and diagnostics remain inspectable.
+**Exit:** a user can build and inspect conditional chains in one canvas, with
+typed data wires and explicit Blueprint-style execution wires.
+
+L2b uses Blueprint-style execution flow on the main canvas. If has a typed
+Boolean Condition input and ontology-defined True and False execution outputs.
+Operations have ontology-declared Execute and Next pins; explicit execution wires
+gate the operation and its side effects, while ordinary data wires carry values
+independently. The saved workflow stores If condition references in
+`conditional_calls` and execution routes in `control_connections`; it has no
+nested true/false workflow bodies or implicit value forwarding. The control
+contract verifies both selected routes, skips all operations on the other
+route, rejects incompatible or duplicate execution connections, and propagates
+failure from a selected operation. Validation: focused frontend workflow tests
+passed (34/34), the frontend production build passed, and
+`sfdev test backend --filter '^streamfind_workflow_conditional_branch_contract$'`
+passed (1/1). The refreshed package passed all 62 CTest cases. The packaged CLI
+validated and ran
+`tmp/projects/for-each-output-label-review/for-each-visual-demo.sf`: the true
+route wrote all four rows from the two CSV iterations, and a temporary
+false-route check reached the configured `Fail workflow` action without
+changing the CSV. The saved threshold was restored to zero, and the project
+was validated and run again. The final workflow definition was refreshed from
+the service. The package service runs from this worktree at
+`http://127.0.0.1:8890`.
 
 ### L3a — Bounded loop subgraphs
 
-- Add sequential `for_each` over L2a scopes. Use the same typed subgraph
-  executor as branches. This stage does not depend on L2b.
+- Add sequential `for_each` over L2a scopes. Use typed per-iteration graph scopes; loop bodies do not nest control
+  constructs in this phase.
 - Define iteration input/output and artifact scoping.
-- Define stable item indices, positional companion-array binding, and
-  deterministic table collection across iterations.
+- Define stable item indices, positional companion-array binding, per-iteration
+  scopes, and typed boundary ports. Body outputs are exposed only when the user
+  connects them to Loop outputs; new For each nodes start with no outputs.
+- Return only the final iteration's connected outputs. Captured inputs remain
+  constant within the loop; do not carry state or combine results across
+  iterations.
 - Build the multi-file CSV chromatogram flow: list paths, validate the
   user-provided same-length ID array or an explicit keyed manifest, read and
-  type each CSV, attach `series_id` and source provenance, and collect a long
-  table. Support bounded processing by group with independent grids and
-  summaries. The reference graph needs iteration but does not depend on true
-  conditional branches.
+  type each CSV, and attach `series_id` and source provenance where needed.
+  Retaining all per-iteration tables requires a separately designed workflow
+  mechanism; the loop does not accumulate them. Per-group
+  independent grids and summaries are handled in L4 after
+  L3b provides the generic numerical operations. The reference graph needs
+  iteration but does not depend on true conditional branches.
 - Enforce maximum iterations, resource budgets, cancellation, and progress.
 - Add deterministic tests for zero iterations, early failure, cancellation,
   repeated values, and side effects.
 
 **Exit:** a validated bounded subgraph can repeat without runaway execution,
-implicit concurrency, or duplicate publication.
+implicit concurrency, implicit result merging, or duplicate publication;
+connected body outputs appear as typed parent outputs and represent the final
+iteration only.
 
 ### L3b — Generic numerical operations
 
@@ -680,14 +1040,25 @@ bounds and areas with the reference script before wiring the loops.
 **Exit:** generic nodes produce the expected per-group results on a
 fixed input graph without requiring conditional or loop execution.
 
+Use explicit typed connections and the existing execution pins. The fixed
+six-trace graph is the first acceptance target. Check the actual coordinate
+alignment as well as array lengths before accepting subtraction or reduction.
+Record numerical tolerances and reference intermediates in the validation
+evidence. L3b remains open until the reference comparisons pass.
+
 ### L4 — Reference workflows and domain integrations
 
 - Integrate generic tables with `SENSOR_TIMESERIES` validation, filtering,
   resampling, and alignment without protocol-specific logic.
-- Wire the L3b operations into one L2a group subgraph and invoke it with
-  the L3a collection executor. Run one group first, then all seven groups
-  and publish arrays, tables, diagnostics, and plots. Compare intermediate
-  and final outputs with the reference script on identical inputs.
+- Design an explicit data structure or operation for retaining all iteration
+  results before implementing workflows that need every file; `for_each`
+  returns only the final iteration's connected outputs.
+- After the all-results design is agreed, wire the L3b operations into one L2a
+  group subgraph and invoke it inside `for_each`. Run one group first, then all
+  seven groups and publish arrays,
+  tables, diagnostics, and plots. Compute each group's
+  grid and summaries independently. Compare intermediate and final outputs
+  with the reference script on identical inputs.
 - Publish the validated reference as a packaged workflow demo once its
   operations and graph serialization are supported. Keep external data paths
   configurable. Use a redistributable fixture or the shared example-data
@@ -701,9 +1072,9 @@ and published artifacts.
 ### L5 — Advanced orchestration
 
 This is follow-up scope after L4. Use separate checkpoints for bounded
-integer ranges, typed stateful loops, concurrency, and retries. Require
-the serial loop contract, nested budget enforcement, and ordered
-collection before adding concurrency. Require sink-specific idempotency
+integer ranges, stateful `while` loops, concurrency, and retries. Require
+the serial loop contract, nested budget enforcement, and explicit output
+semantics before adding concurrency. Require sink-specific idempotency
 or reconciliation before enabling automatic external retries. Reuse
 scoped subgraphs in a second workflow before expanding the editing model.
 
@@ -735,12 +1106,12 @@ knowledge.
 | --- | --- |
 | Catalogue | Operation discovery, typed ports, semantic validation |
 | Values | Boolean, comparison, null, missing, numeric, string, object, and table cases |
-| CSV and generic data | Existing headered UTF-8 input; headerless UTF-16 tabs; explicit types, nulls, malformed rows, content changes, size limits, array/table conversion |
+| CSV and generic data | Existing headered UTF-8 input; headerless UTF-16 tabs; explicit types, nulls, malformed rows, content changes, row limits and large inputs, array/table conversion |
 | Array and signal processing | Paired masks, duplicate coordinates, shape agreement, common range, interpolation, reductions and broadcast, baseline convergence, peak signs and widths, signed integration |
 | Workflow semantics | Save/export/reopen, stable selectors and manifest keys, units and unknown values, provenance and propagation, and identical metadata from CLI and MCP |
 | Subgraphs | Pinned references, typed captures and outputs, invalid maps and recursion rejected, isolated scopes, portable round trips |
 | Branches | Both arms validate, unselected dispatch count is zero, selected output contract, cancellation and terminal reasons |
-| Loops | Typed empty result or declared failure, stable keys and ordered collection, nested budgets and unique scopes, no complete aggregate on cancellation or fail-fast error |
+| Loops | Typed inputs and outputs, initially empty output set, stable keys and iteration scopes, final-iteration outputs, no implicit aggregation or carried state, nested budgets, cancellation and fail-fast behavior |
 | Cache and effects | Changed CSV bytes or computational metadata trigger recomputation, display-only edits reuse numeric artifacts, fresh acquisition, uncertain writes require reconciliation |
 | Compatibility | Existing DAG workflows and existing plugin operations |
 | Integration | Intermediate and final Van Deemter parity with `analysis.py`, followed by runs across all groups. OPC UA acquisition with conditional quality handling in a `.sf` project. |
@@ -810,46 +1181,35 @@ Use the CSV reader with `header=false`, a tab delimiter, and declared real
 columns `x` and `y`. Select UTF-16 with BOM for these files. The script also
 supports UTF-8 with an optional BOM after a UTF-16 decoding error. Expose that
 fallback as an explicit reader profile when the source format can vary.
-Use pairwise numeric filtering for parity, with a diagnostic count and row
-locations. A malformed record or decode failure should identify its source.
-Publish one long `points` table with columns
-`(series_id, source_path, source_row, x, y)`, where `source_row` is the
-one-based input row. Keep the manifest as a separate keyed table.
+Use pairwise numeric filtering for parity, with a diagnostic count. A
+malformed record or decode failure should identify its source in the operation
+diagnostic. Keep the manifest as a separate keyed table. If downstream
+analysis requires `series_id` as data, add it explicitly in the loop body.
+The generic appender adds no loop key, source path, or row-number columns; it
+preserves row order and ordinary result lineage.
 
-For the first integration, configure a sequential structural node along
-these lines. This fragment assumes a declared `read_and_annotate_trace`
-subgraph. The caller supplies the manifest through an explicit port
-connection, and the body resolves each path against the connected data root.
-
-```json
-{
-  "id": 12,
-  "kind": "for_each",
-  "collection_port": "manifest",
-  "key_column": "series_id",
-  "limits": {"max_iterations": 42, "max_output_rows": 160000},
-  "body": {
-    "subgraph_id": "read_and_annotate_trace",
-    "version": 1,
-    "entry_map": {"file_row": "item", "data_root": "input.data_root"}
-  },
-  "collect": {"points": {"body_port": "points", "strategy": "concat_rows"}},
-  "failure_policy": "fail_fast"
-}
-```
+For each output exposure is explicit: connect a body operation output to Loop
+outputs. A newly created For each has no outputs until a body result is
+connected. Each output represents that operation's result from the final
+iteration. There is no `collect` policy, cross-iteration accumulator, or
+automatic concatenation in the loop contract. Retaining all per-iteration
+tables requires a separately designed workflow mechanism.
 
 Attach shared time and byte limits to the parent run. Reference settings
 for the subgraph's CSV step are `encoding=utf-16`, a literal tab delimiter,
 and `header=false`, with explicit `float64` fields. Distinguish invalid
 numeric values, whose pairs are dropped for parity, from broken row
-structure or decoding. Record the chosen policy and retained source rows
-with the result. The proposed limit values apply to this fixture profile.
+structure or decoding. Report the chosen policy and retained/dropped row
+counts with the result; do not add generated row-number columns. The proposed
+limit values apply to this fixture profile.
 
 ### Workflow graph
 
 ```text
 data_root + manifest -> Validate manifest
-  -> For each source -> Read CSV -> Add key and source row -> Collect points
+  -> For each source -> Read CSV -> Add series ID if required -> final-item output
+
+[An explicit all-iteration retention mechanism is required before grouping all files]
 
 manifest + points -> Group by group_id -> For each group
   -> For each series -> Extract x, y -> Mask, sort and deduplicate paired arrays
@@ -881,8 +1241,9 @@ Implement these steps as generic numeric kernels behind typed operation
 ports. A paired preparation kernel can apply one index mask, stable sort by
 x, and compact duplicates within the same row mapping. Parameterize the
 minimum valid length and duplicate policy. Start with `first` and `fail`.
-When adding `last` or `mean`, define the source-row provenance for the
-retained or combined value.
+When adding `last` or `mean`, define which source values contribute to the
+retained or combined value. Generic table operations do not synthesize row
+number columns.
 
 Separate common range calculation, grid creation, and interpolation.
 For the reference grid use the interval intersection and shortest cleaned
@@ -962,7 +1323,8 @@ as an editable input for each group that needs different settings.
    signal. Retain the script's `FWHM_min` export label for compatibility and
    annotate its actual width definition.
 4. Emit one row per target for the final mean and for each final replicate.
-   A missing peak is an explicit `not_detected` row with null measurements.
+   A missing peak is an explicit 
+ot_detected` row with null measurements.
    For each target and measurement, reduce detected replicate values to N,
    mean, sample SD, and `100 * SD / abs(mean)`. SD is null when N is below
    two. RSD is null when SD is unavailable or `abs(mean) <= 1e-12`.
@@ -1063,10 +1425,11 @@ which columns control grouping and which annotations only aid interpretation.
 
 The core logic expansion is complete when generic workflows can express typed
 conditions, comparisons, assertions, conditional values, and bounded
-conditional subgraphs without domain-specific code; read CSV files into typed
-tables; convert between declared arrays, records, and tables; and use bounded
-iteration to build deterministic long tables from multiple files with
-user-defined IDs. Existing DAG workflows remain compatible; side effects are
+conditional execution routes without domain-specific code, read CSV files into
+typed tables, convert between declared arrays, JSON and tables, and use bounded
+iteration with explicit outputs. Retaining all results from multiple files
+requires an explicit collection design for L4. Existing DAG workflows remain
+supported; side effects are
 not incorrectly cached or executed in skipped branches; and the scheduler can
 trigger these workflows without understanding their graph or operation
 semantics.

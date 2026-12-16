@@ -117,6 +117,7 @@ export type WorkflowOperationDefinition = {
   parameters: Record<string, JsonValue>;
   inputs?: Record<string, JsonValue>;
   position?: WorkflowPosition;
+  parameters_expanded?: boolean;
 };
 
 export type WorkflowConnectionDefinition = {
@@ -126,11 +127,69 @@ export type WorkflowConnectionDefinition = {
   target_port: string;
 };
 
+export type WorkflowSubgraphInputDefinition = {
+  id: string;
+  schema: JsonSchema;
+  pref_label?: string;
+  definition?: string;
+  targets: Array<{ operation_id: number; target_port: string }>;
+};
+
+export type WorkflowSubgraphOutputDefinition = {
+  id: string;
+  schema: JsonSchema;
+  source_operation: number;
+  source_port: string;
+  pref_label?: string;
+  definition?: string;
+};
+
+export type WorkflowSubgraphDefinition = {
+  id: string;
+  version: number;
+  input_node_position?: WorkflowPosition;
+  output_node_position?: WorkflowPosition;
+  inputs: WorkflowSubgraphInputDefinition[];
+  outputs: WorkflowSubgraphOutputDefinition[];
+  operations: WorkflowOperationDefinition[];
+  connections: WorkflowConnectionDefinition[];
+  control_connections?: WorkflowControlConnectionDefinition[];
+};
+
+export type WorkflowForEachCallDefinition = {
+  id: number;
+  subgraph_id: string;
+  version: number;
+  max_iterations: number;
+  max_work_items: number;
+  empty_input_policy: 'fail';
+  key_field?: string;
+  key_values?: string[];
+  position?: WorkflowPosition;
+};
+
+export type WorkflowConditionalCallDefinition = {
+  id: number;
+  condition: { source_operation: number; source_port: string };
+  position?: WorkflowPosition;
+};
+
+export type WorkflowControlConnectionDefinition = {
+  source_operation: number;
+  source_port: 'next' | 'true' | 'false';
+  target_operation: number;
+  target_port: 'execution';
+};
+
 /** Portable workflow definition. Runtime execution data is persisted separately by the service. */
 export type WorkflowDefinition = {
   metadata: WorkflowMetadata;
   operations: WorkflowOperationDefinition[];
   connections: WorkflowConnectionDefinition[];
+  subgraphs?: WorkflowSubgraphDefinition[];
+  conditional_calls?: WorkflowConditionalCallDefinition[];
+  control_connections?: WorkflowControlConnectionDefinition[];
+  for_each_calls?: WorkflowForEachCallDefinition[];
 };
 
 export type WorkflowDemoMetadata = {
@@ -265,9 +324,11 @@ export type CapabilityEffects = {
 export type CapabilityPort = {
   id: string;
   label: string;
+  description?: string;
   direction: 'input' | 'output';
   required?: boolean;
   multiple?: boolean;
+  cardinality?: 'one' | 'many';
   accepts?: Array<'method' | 'result' | 'table' | 'scalar' | 'column' | 'plot' | 'project' | 'execution'>;
   table?: TableContract;
   schema?: JsonSchema;

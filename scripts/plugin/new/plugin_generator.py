@@ -196,6 +196,8 @@ ex:base
 
 ex:ping
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "{plugin}.base.ping" ;
     sf:from_plugin ex:{plugin} ;
     sf:from_module ex:base ;
@@ -212,7 +214,9 @@ ex:examplePingResult
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Example ping result" ;
     skos:definition "Message returned by the example operation." ;
-    sf:type sf:json .
+    sf:type sf:json ;
+    sf:port_id "result" ;
+    sf:semantic_contract "example_ping_result" .
 ''', encoding="utf-8")
     (root / "README.md").write_text(f'''# {package_name}\n\nBackend plugin for the `{plugin}` plugin.\n\nConfigure against the SDK in an extracted streamfind runtime archive:\n\n```sh\ncmake -S . -B build -G Ninja -Dstreamfind_DIR=/path/to/streamfind/sdk/native/cmake/streamfind\ncmake --build build\nctest --test-dir build --output-on-failure\n```\n\nFor package-managed external development, use the embedded `streamfind-dev`\nfrom the same runtime archive to build, validate, package, and install the\nplugin under `<STREAMFIND_HOME>/extensions/plugins/`.\n''', encoding="utf-8")
 

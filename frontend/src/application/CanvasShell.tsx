@@ -24,18 +24,26 @@ import { frontendPluginApi, frontendPluginRegistry } from '../framework/plugins/
 import {
   canvasWorkflow,
   canvasSnapshotFingerprint,
+  canvasNodeNumbers,
+  collectForEachBodyDefinition,
+  connectionOrderMarkerPosition,
   nextCanvasNodeNumber,
   redoCanvasHistory,
   recordCanvasHistory,
   type CanvasHistoryState,
   undoCanvasHistory,
   workflowFingerprint,
-  workflowLayout,
+  forEachNodePorts,
+  ifNodePorts,
+  parameterSectionExpanded,
+  LOOP_INPUT_NODE_ID,
+  LOOP_OUTPUT_NODE_ID,
   workflowToCanvas,
   type CanvasEdge,
   type CanvasHistorySnapshot,
   type CanvasLogLine,
   type CanvasNode,
+  type CanvasWorkflowStructures,
   type ConnectionDraft,
   type Interaction,
   type Point,
@@ -54,22 +62,26 @@ import {
   scalarInputValue,
   schemaTypeLabel,
   schemaPropertyOrder,
-  uiParameters,
   validateInlineTableRows,
   validateJsonValue,
   wireParameters,
 } from './workflow/parameterModel';
 import {
+  connectedInputPortPresentation,
+  connectionTypeClass,
   nodePorts,
   parameterTypeKey,
   portMatchesParameter,
   portMatchesPort,
+  outputPortPresentation,
+  workflowOutputContext,
   typeClass,
   typeIcon,
   visualPortTypeKey,
   type NodePort,
 } from './workflow/portModel';
 import { edgeTypeKey, portPosition } from './workflow/portGeometry';
+import { canvasNodeCapability } from './workflow/canvasCapability';
 import {
   CANVAS_WORLD_HEIGHT,
   CANVAS_WORLD_WIDTH,
@@ -98,9 +110,75 @@ import type {
   JsonSchema,
   ServiceCapabilities,
   WorkflowDefinition,
+  WorkflowSubgraphDefinition,
   WorkflowState,
   RuntimeWorker,
 } from '../framework/backend/protocol';
+
+function forEachBodyBoundaryNodes(
+  definition: WorkflowSubgraphDefinition,
+  capabilities: ServiceCapabilities,
+): CanvasNode[] {
+  const inputCapability = capabilities.operations.find((candidate) =>
+    candidate.canonical_id === 'streamfind.controls.loop_inputs');
+  const outputCapability = capabilities.operations.find((candidate) =>
+    candidate.canonical_id === 'streamfind.controls.loop_outputs');
+  const outputPorts = forEachNodePorts(definition, capabilities).outputs.map((output) => ({
+    ...output,
+    id: output.id.slice('output:'.length),
+    direction: 'input' as const,
+    required: true,
+  }));
+  return [
+    {
+      id: LOOP_INPUT_NODE_ID,
+      kind: 'subgraph_input',
+      title: inputCapability?.label || 'Loop inputs',
+      description: inputCapability?.definition || '',
+      x: definition.input_node_position?.x ?? 80,
+      y: definition.input_node_position?.y ?? 180,
+      outputsToCanvas: true,
+      capabilityId: inputCapability?.canonical_id || 'streamfind.controls.loop_inputs',
+      dynamicPorts: {
+        inputs: [],
+        outputs: definition.inputs.map((input) => ({
+          id: input.id,
+          label: input.pref_label || input.id,
+          description: input.definition,
+          direction: 'output' as const,
+          schema: input.schema,
+        })),
+      },
+    },
+    {
+      id: LOOP_OUTPUT_NODE_ID,
+      kind: 'subgraph_output',
+      title: outputCapability?.label || 'Loop outputs',
+      description: outputCapability?.definition || '',
+      x: definition.output_node_position?.x ?? 1060,
+      y: definition.output_node_position?.y ?? 180,
+      outputsToCanvas: false,
+      capabilityId: outputCapability?.canonical_id || 'streamfind.controls.loop_outputs',
+      dynamicPorts: {
+        inputs: outputPorts,
+        outputs: [],
+      },
+    },
+  ];
+}
+
+function captureLabel(label: string, inputId: string): string {
+  return ['value', 'text'].includes(label.trim().toLocaleLowerCase()) ? inputId : label;
+}
+
+function forEachCaptureInputId(inputs: WorkflowSubgraphDefinition['inputs']): string {
+  const base = 'value';
+  const existing = new Set(inputs.map((input) => input.id));
+  let candidate = base;
+  let suffix = 2;
+  while (existing.has(candidate)) candidate = `${base}_${suffix++}`;
+  return candidate;
+}
 
 export default function CanvasShell({
   project,
@@ -155,7 +233,12 @@ export default function CanvasShell({
   const dragPointerRef = useRef<{ clientX: number; clientY: number } | null>(null);
   const dragFrameRef = useRef<number | null>(null);
   const dragExpandedEdgesRef = useRef({ left: false, right: false, top: false, bottom: false });
-  const [connection, setConnection] = useState<ConnectionDraft | null>(null);
+  const [connection, setConnectionState] = useState<ConnectionDraft | null>(null);
+  const connectionRef = useRef<ConnectionDraft | null>(null);
+  const setConnection = useCallback((next: ConnectionDraft | null) => {
+    connectionRef.current = next;
+    setConnectionState(next);
+  }, []);
   const pendingConnectionRef = useRef<{
     source: string;
     sourcePort: string;
@@ -182,6 +265,7 @@ export default function CanvasShell({
   const [jsonEditorText, setJsonEditorText] = useState('');
   const [jsonEditorError, setJsonEditorError] = useState<string | null>(null);
   const [workflowMetadata, set_workflow_metadata] = useState<Partial<WorkflowMetadata>>({});
+  const [workflowStructures, setWorkflowStructures] = useState<CanvasWorkflowStructures>({ subgraphs: [] });
   const [metadataEditorOpen, setMetadataEditorOpen] = useState(false);
   const [metadataEditorText, setMetadataEditorText] = useState('');
   const [metadataEditorError, setMetadataEditorError] = useState<string | null>(null);
@@ -189,6 +273,13 @@ export default function CanvasShell({
   const [workflowState, setWorkflowState] = useState<WorkflowState>('idle');
   const [activeWorker, setActiveWorker] = useState<RuntimeWorker | null>(null);
   const activeWorkerRef = useRef<RuntimeWorker | null>(null);
+  const [loopEditor, setLoopEditor] = useState<{
+    nodeId: string;
+    subgraphId: string;
+    rootNodes: CanvasNode[];
+    rootEdges: CanvasEdge[];
+    definition: WorkflowSubgraphDefinition;
+  } | null>(null);
   const [cancellingNodeId, setCancellingNodeId] = useState<string | null>(null);
   const [, setWorkflowProgress] = useState({ completed: 0, total: 0, current_step: 0 });
   const workflowExecutionIdRef = useRef<string | null>(null);
@@ -228,7 +319,6 @@ export default function CanvasShell({
   const [paletteModule, setPaletteModule] = useState('');
   const [anchorCenters, setAnchorCenters] = useState<Record<string, Point>>({});
   const anchorCentersRef = useRef<Record<string, Point>>({});
-  const [expandedParameters, setExpandedParameters] = useState<Record<string, boolean>>({});
   const [status, setStatusState] = useState(
     surface === 'workflow' ? 'Drag an output connector to a compatible input connector.' : 'Workflow canvas',
   );
@@ -237,6 +327,7 @@ export default function CanvasShell({
   const logSequenceRef = useRef(0);
   const activityLogFeedRef = useRef<HTMLDivElement | null>(null);
   const [currentResults, setCurrentArtifacts] = useState<ResultRecord[]>([]);
+  const [forEachOutputResultIds, setForEachOutputResultIds] = useState<Record<string, Record<string, string>>>({});
   const [artifactViewer, setArtifactViewer] = useState<ResultRecord | null>(null);
   const [artifactViewerMode, setArtifactViewerMode] = useState<'table' | 'default'>('default');
   const [artifactViewerId, setArtifactViewerId] = useState<string | null>(null);
@@ -469,10 +560,34 @@ export default function CanvasShell({
     selectedNodeId,
     tableEditor,
   ]);
-  const nodeTemplates = useMemo(() => capabilityTemplates(capabilities), [capabilities]);
+  const nodeTemplates = useMemo(
+    () => capabilityTemplates(capabilities).filter((template) =>
+      !loopEditor || template.kind === 'operation'),
+    [capabilities, loopEditor],
+  );
+  const workflowStructuresForSave = useMemo(() => {
+    if (!loopEditor) return workflowStructures;
+    const definition = collectForEachBodyDefinition(loopEditor.definition, nodes, edges,
+      capabilities, workflowRevision, workflowMetadata, workflowDefinitionRevision);
+    return { subgraphs: [
+      ...(workflowStructures.subgraphs || []).filter((item) =>
+        item.id !== definition.id || item.version !== definition.version),
+      definition,
+    ] };
+  }, [capabilities, edges, loopEditor, nodes, workflowDefinitionRevision, workflowMetadata,
+    workflowRevision, workflowStructures]);
   const currentWorkflow = useMemo(
-    () => canvasWorkflow(nodes, edges, capabilities, workflowRevision, workflowMetadata, workflowDefinitionRevision),
-    [capabilities, edges, nodes, workflowDefinitionRevision, workflowMetadata, workflowRevision],
+    () => canvasWorkflow(
+      loopEditor?.rootNodes || nodes,
+      loopEditor?.rootEdges || edges,
+      capabilities,
+      workflowRevision,
+      workflowMetadata,
+      workflowDefinitionRevision,
+      workflowStructuresForSave,
+    ),
+    [capabilities, edges, loopEditor, nodes, workflowDefinitionRevision, workflowMetadata,
+      workflowRevision, workflowStructuresForSave],
   );
   const currentWorkflowFingerprint = useMemo(() => workflowFingerprint(currentWorkflow), [currentWorkflow]);
 
@@ -636,8 +751,23 @@ export default function CanvasShell({
       }
       if (event.type === 'workflow.started') {
         workflowExecutionIdRef.current = event.execution_id ?? workflowExecutionIdRef.current;
+        setForEachOutputResultIds({});
         resetActivityLog();
         setWorkflowState('queued');
+      }
+      if (
+        event.operation_id && payload && typeof payload === 'object' && !Array.isArray(payload) &&
+        'output_result_ids' in payload && payload.output_result_ids &&
+        typeof payload.output_result_ids === 'object' && !Array.isArray(payload.output_result_ids)
+      ) {
+        const outputResultIds = Object.fromEntries(
+          Object.entries(payload.output_result_ids as Record<string, JsonValue>)
+            .filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+        );
+        setForEachOutputResultIds((current) => ({
+          ...current,
+          [event.operation_id as string]: outputResultIds,
+        }));
       }
       if (event.type === 'workflow.definition_changed') {
         const changedWorkflow =
@@ -829,43 +959,31 @@ export default function CanvasShell({
         setWorkflowDefinitionRevision(result.workflow.metadata.definition_revision);
         if (result.workflow.metadata) set_workflow_metadata(result.workflow.metadata);
         setSavedWorkflowFingerprint(workflowFingerprint(result.workflow));
-        if (!result.valid) {
-          const diagnostics = result.diagnostics.map((item) => item.message).filter(Boolean);
-          setStatus(
-            `Saved workflow is invalid: ${diagnostics.length ? diagnostics.join('; ') : 'the service returned no diagnostic details.'}`,
-          );
-          await artifactRefresh;
-          if (!active) return;
-          setLoadedWorkflowKey(workflowLoadKey);
-          return;
-        }
-        const loadedNodes = result.workflow.operations.map((operation, index) => {
-          const capability = capabilities.operations.find((item) => item.canonical_id === operation.operation);
-          const position =
-            operation.position && Number.isFinite(operation.position.x) && Number.isFinite(operation.position.y)
-              ? operation.position
-              : workflowLayout(index);
-          return {
-            id: String(operation.id),
-            kind: 'operation' as const,
-            title: capability?.label || operation.operation,
-            description: capability?.definition || '',
-            x: position.x,
-            y: position.y,
-            outputsToCanvas: true,
-            capabilityId: operation.operation,
-            projectEntry: capability?.project_entry === true,
-            parameters: uiParameters(capability, operation.parameters),
-            executionState: 'idle' as const,
-          };
+        const validationDiagnostics = result.diagnostics.map((item) => item.message).filter(Boolean);
+        const hydratedWorkflow = workflowToCanvas(result.workflow, capabilities);
+        const loadedNodes = hydratedWorkflow.nodes;
+        const savedEdges = hydratedWorkflow.edges;
+        setWorkflowStructures(hydratedWorkflow.structures);
+        const loadedCapabilities = new Map(
+          loadedNodes.map((node) => [
+            node.id,
+            canvasNodeCapability(node, capabilities.operations),
+          ]),
+        );
+        const loadedEdges = savedEdges.filter((edge) => {
+          const sourceCapability = loadedCapabilities.get(edge.source);
+          const targetCapability = loadedCapabilities.get(edge.target);
+          const sourcePort = nodePorts(sourceCapability).outputs.find((port) => port.id === edge.sourcePort);
+          if (!sourcePort || !targetCapability) return false;
+          if (edge.targetPort.startsWith('parameter:')) {
+            const parameterName = edge.targetPort.slice('parameter:'.length);
+            const parameter = targetCapability.parameters.find((item) => item.name === parameterName);
+            return parameter ? portMatchesParameter(sourcePort, parameter) : false;
+          }
+          const targetPort = nodePorts(targetCapability).inputs.find((port) => port.id === edge.targetPort);
+          return targetPort ? portMatchesPort(sourcePort, targetPort) : false;
         });
-        const loadedEdges = result.workflow.connections.map((connection) => ({
-          id: `${connection.source_operation}-${connection.source_port}-${connection.target_operation}-${connection.target_port}`,
-          source: String(connection.source_operation),
-          sourcePort: connection.source_port,
-          target: String(connection.target_operation),
-          targetPort: connection.target_port,
-        }));
+        const incompatibleSavedConnections = savedEdges.length - loadedEdges.length;
         nextId.current = nextCanvasNodeNumber(loadedNodes);
         setNodes(loadedNodes);
         setEdges(loadedEdges);
@@ -883,7 +1001,18 @@ export default function CanvasShell({
         await artifactRefresh;
         if (!active) return;
         setLoadedWorkflowKey(workflowLoadKey);
-        setStatus(`Saved workflow loaded: ${loadedNodes.length} operation(s), ${loadedEdges.length} connection(s).`);
+        const statusMessages: string[] = [];
+        if (!result.valid)
+          statusMessages.push(
+            `Saved workflow is invalid: ${validationDiagnostics.length ? validationDiagnostics.join('; ') : 'the service returned no diagnostic details.'}`,
+          );
+        if (incompatibleSavedConnections > 0)
+          statusMessages.push(
+            `${incompatibleSavedConnections} incompatible or untyped connection(s) were omitted. Reconnect them using matching port types.`,
+          );
+        if (statusMessages.length === 0)
+          statusMessages.push(`Saved workflow loaded: ${loadedNodes.length} node(s), ${loadedEdges.length} connection(s).`);
+        setStatus(statusMessages.join(' '));
       })
       .catch((error) => {
         if (active) {
@@ -1073,7 +1202,8 @@ export default function CanvasShell({
     nextId.current = 1;
     setNodes([]);
     setEdges([]);
-    setExpandedParameters({});
+    setWorkflowStructures({ subgraphs: [] });
+    setLoopEditor(null);
     setSelectedNodeId(null);
     setSelectedEdgeId(null);
     setWorkflowState('idle');
@@ -1082,8 +1212,7 @@ export default function CanvasShell({
   };
 
   const exportWorkflow = () => {
-    const { metadata, operations, connections } = currentWorkflow;
-    const blob = new Blob([JSON.stringify({ metadata, operations, connections }, null, 2)],
+    const blob = new Blob([JSON.stringify(currentWorkflow, null, 2)],
       { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -1112,16 +1241,20 @@ export default function CanvasShell({
         } as WorkflowMetadata,
         operations: parsed.operations,
         connections: parsed.connections,
+        ...(Array.isArray(parsed.subgraphs) ? { subgraphs: parsed.subgraphs } : {}),
+        ...(Array.isArray(parsed.conditional_calls) ? { conditional_calls: parsed.conditional_calls } : {}),
+        ...(Array.isArray(parsed.for_each_calls) ? { for_each_calls: parsed.for_each_calls } : {}),
       };
       const validation = await client.validate_workflow(project.session_id, imported);
       if (!validation.valid) {
         setStatus(`Workflow was not loaded: ${validation.diagnostics.map((item) => item.message).join('; ')}`);
         return;
       }
-      const { nodes: loadedNodes, edges: loadedEdges } = workflowToCanvas(imported, capabilities);
+      const { nodes: loadedNodes, edges: loadedEdges, structures } = workflowToCanvas(imported, capabilities);
       nextId.current = nextCanvasNodeNumber(loadedNodes);
       setNodes(loadedNodes);
       setEdges(loadedEdges);
+      setWorkflowStructures(structures);
       const minimumX = Math.min(0, ...loadedNodes.map((node) => node.x));
       const maximumX = Math.max(NODE_WIDTH, ...loadedNodes.map((node) => node.x + NODE_WIDTH));
       const minimumY = Math.min(0, ...loadedNodes.map((node) => node.y));
@@ -1130,7 +1263,6 @@ export default function CanvasShell({
         width: Math.max(current.width, maximumX - minimumX + 800),
         height: Math.max(current.height, maximumY - minimumY + 600),
       }));
-      setExpandedParameters({});
       setWorkflowState('validated');
       setStatus('Workflow imported. Save it to persist it in the project.');
     } catch (error) {
@@ -1156,13 +1288,33 @@ export default function CanvasShell({
   }, [client, project.session_id, surface, workflowState]);
 
   const nodeMap = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+  const nodeNumbers = useMemo(() => canvasNodeNumbers(nodes, edges), [edges, nodes]);
   const toWorld = (event: ReactMouseEvent): Point => {
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return { x: 0, y: 0 };
     return { x: (event.clientX - rect.left - offset.x) / scale, y: (event.clientY - rect.top - offset.y) / scale };
   };
-  const nodeCapability = (node: CanvasNode) =>
-    node.capabilityId ? capabilities.operations.find((item) => item.canonical_id === node.capabilityId) : undefined;
+  const nodeCapability = (node: CanvasNode) => canvasNodeCapability(node, capabilities.operations);
+  const connectedInputPresentation = (
+    targetNode: CanvasNode,
+    targetCapability: ReturnType<typeof nodeCapability>,
+    targetPort: NodePort,
+  ) => {
+    const incoming = edges.filter((edge) => edge.target === targetNode.id && edge.targetPort === targetPort.id);
+    const [edge] = incoming;
+    if (incoming.length !== 1 || !edge) return targetPort;
+    const sourceNode = nodeMap.get(edge.source);
+    if (!sourceNode) return targetPort;
+    const sourceCapability = nodeCapability(sourceNode);
+    const sourcePort = nodePorts(sourceCapability).outputs.find((port) => port.id === edge.sourcePort);
+    if (!sourcePort) return targetPort;
+    return connectedInputPortPresentation(
+      targetCapability,
+      targetPort,
+      outputPortPresentation(sourceCapability, sourcePort, sourceNode.parameters || {}),
+    );
+  };
+  const parametersExpanded = (node: CanvasNode) => parameterSectionExpanded(node, capabilities);
   // This layout helper intentionally tracks the latest measured anchor positions.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const positionedPort = (node: CanvasNode, portId: string, direction: 'input' | 'output'): Point =>
@@ -1172,7 +1324,7 @@ export default function CanvasShell({
       portId,
       direction,
       anchorCenters[`${node.id}|${direction}|${portId}`],
-      expandedParameters[node.id] ?? node.projectEntry,
+      parametersExpanded(node),
     );
   const typedPort = (node: CanvasNode, portId: string, direction: 'input' | 'output'): string =>
     edgeTypeKey(nodeCapability(node), portId, direction);
@@ -1219,7 +1371,7 @@ export default function CanvasShell({
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [capabilities.operations, expandedParameters, nodeMap, nodes, offset, scale]);
+  }, [capabilities.operations, nodeMap, nodes, offset, scale]);
 
   useEffect(() => {
     const move = (event: globalThis.MouseEvent) => {
@@ -1510,13 +1662,32 @@ export default function CanvasShell({
     setConnection(null);
     pendingConnectionRef.current = { source: node.id, sourcePort, startX: event.clientX, startY: event.clientY };
   };
-  const canConnect = (source: CanvasNode, target: CanvasNode, targetPort: string): boolean => {
+  const updateForEachItemSchema = (node: CanvasNode, schema: JsonSchema) => {
+    if (node.kind !== 'for_each' || !node.forEachCall) return;
+    const definition = (workflowStructures.subgraphs || []).find((item) =>
+      item.id === node.forEachCall?.subgraph_id && item.version === node.forEachCall?.version);
+    if (!definition) return;
+    const updated = { ...definition, inputs: definition.inputs.map((input) =>
+      input.id === 'item' ? { ...input, schema } : input) };
+    setWorkflowStructures((current) => ({ subgraphs: (current.subgraphs || []).map((item) =>
+      item.id === updated.id && item.version === updated.version ? updated : item) }));
+    setNodes((current) => current.map((candidate) => candidate.id === node.id
+      ? { ...candidate, dynamicPorts: forEachNodePorts(updated, capabilities) } : candidate));
+  };
+  const canConnect = (source: CanvasNode, target: CanvasNode, targetPort: string, sourcePortId: string): boolean => {
     const sourcePorts = nodePorts(nodeCapability(source)).outputs;
     const targetPorts = nodePorts(nodeCapability(target)).inputs;
     const targetCapability = nodeCapability(target);
     const parameterName = targetPort.startsWith('parameter:') ? targetPort.slice('parameter:'.length) : '';
-    const sourcePort = sourcePorts.find((port) => port.id === connection?.sourcePort);
+    const sourcePort = sourcePorts.find((port) => port.id === sourcePortId);
     const targetInput = targetPorts.find((port) => port.id === targetPort);
+    if (sourcePort?.schema?.type === 'execution' || targetInput?.schema?.type === 'execution')
+      return sourcePort !== undefined && targetInput !== undefined &&
+        portMatchesPort(sourcePort, targetInput);
+    if (target.kind === 'for_each' && targetPort === 'input:items')
+      return sourcePort?.schema?.type === 'array' ||
+        (Array.isArray(sourcePort?.schema?.type) && sourcePort.schema.type.includes('array'));
+    if (loopEditor && target.kind === 'subgraph_output' && sourcePort?.schema) return true;
     const targetParameter = targetCapability?.parameters.find((parameter) => parameter.name === parameterName);
     const compatibleTypes = sourcePort && targetInput ? portMatchesPort(sourcePort, targetInput) : false;
     const parameterCompatible =
@@ -1525,40 +1696,205 @@ export default function CanvasShell({
   };
   const finishConnection = (event: ReactMouseEvent, target: CanvasNode, targetPort: string) => {
     event.stopPropagation();
-    if (!connection || connection.source === target.id) return;
-    const source = nodeMap.get(connection.source);
-    if (!source || !canConnect(source, target, targetPort)) {
+    const activeConnection = connectionRef.current;
+    if (!activeConnection || activeConnection.source === target.id) return;
+    const source = nodeMap.get(activeConnection.source);
+    if (!source || !canConnect(source, target, targetPort, activeConnection.sourcePort)) {
       setConnection(null);
-      setStatus('Only operation output connectors can connect to compatible operation inputs.');
+      setStatus('Connect a typed output to an input that accepts its type. For each Items accepts arrays.');
       return;
     }
-    const edgeId = `${connection.source}-${connection.sourcePort}-${target.id}-${targetPort}`;
-    setEdges((current) =>
-      current.some((edge) => edge.id === edgeId)
-        ? current
-        : [
-            ...current,
-            {
-              id: edgeId,
-              source: connection.source,
-              sourcePort: connection.sourcePort,
-              target: target.id,
-              targetPort,
-            },
-          ],
+    const sourcePort = nodePorts(nodeCapability(source)).outputs.find(
+      (port) => port.id === activeConnection.sourcePort,
     );
+    const edgeId = `${activeConnection.source}-${activeConnection.sourcePort}-${target.id}-${targetPort}`;
+    const controlEdge = sourcePort?.schema?.type === 'execution';
+    setEdges((current) => {
+      if (controlEdge)
+        current = current.filter((edge) => edge.target !== target.id || edge.kind !== 'control');
+      const currentConnections = (target.kind === 'for_each' && targetPort === 'input:items') ||
+        (target.kind === 'if' && targetPort === 'input:condition')
+        ? current.filter((edge) => edge.target !== target.id || edge.targetPort !== targetPort)
+        : current;
+      return currentConnections.some((edge) => edge.id === edgeId)
+        ? currentConnections
+        : [...currentConnections, {
+            id: edgeId,
+            source: activeConnection.source,
+            sourcePort: activeConnection.sourcePort,
+            target: target.id,
+            targetPort,
+            ...(controlEdge ? { kind: 'control' as const } : {}),
+          }];
+    });
+    if (loopEditor && target.kind === 'subgraph_output' && sourcePort?.schema) {
+      const presentation = outputPortPresentation(
+        nodeCapability(source!), sourcePort, source!.parameters || {},
+      );
+      const definition = { ...loopEditor.definition, outputs: loopEditor.definition.outputs.map((output) =>
+        output.id === targetPort ? {
+          ...output,
+          schema: sourcePort.schema!,
+          pref_label: presentation.label,
+          definition: presentation.description || '',
+        } : output) };
+      syncLoopOutputDefinition(definition);
+    }
+    if (!loopEditor && target.kind === 'for_each' && targetPort === 'input:items' && target.forEachCall)
+      updateForEachItemSchema(target, sourcePort?.schema?.items || { type: 'json' });
     setConnection(null);
     setPicker(null);
     setStatus('Connected workflow nodes.');
   };
+  const syncLoopOutputDefinition = (definition: WorkflowSubgraphDefinition) => {
+    setLoopEditor((current) => current ? { ...current, definition } : current);
+    const inputs = forEachNodePorts(definition, capabilities).outputs.map((output) => ({
+      ...output,
+      id: output.id.slice('output:'.length),
+      direction: 'input' as const,
+      required: true,
+    }));
+    setNodes((current) => current.map((node) => node.id === LOOP_OUTPUT_NODE_ID
+      ? { ...node, dynamicPorts: { inputs, outputs: [] } }
+      : node));
+  };
+  const removeLoopOutputsForConnections = (edgesToRemove: CanvasEdge[]) => {
+    if (!loopEditor) return;
+    const removedPorts = new Set(edgesToRemove
+      .filter((edge) => edge.target === LOOP_OUTPUT_NODE_ID)
+      .map((edge) => edge.targetPort));
+    if (!removedPorts.size || !loopEditor.definition.outputs.some((output) => removedPorts.has(output.id))) return;
+    syncLoopOutputDefinition({
+      ...loopEditor.definition,
+      outputs: loopEditor.definition.outputs.filter((output) => !removedPorts.has(output.id)),
+    });
+  };
+  const addForEachInputFromConnection = (node: CanvasNode) => {
+    const activeConnection = connectionRef.current;
+    if (node.kind !== 'for_each' || !node.forEachCall || !activeConnection) return;
+    const source = nodeMap.get(activeConnection.source);
+    const sourcePort = source && nodePorts(nodeCapability(source)).outputs.find(
+      (port) => port.id === activeConnection.sourcePort,
+    );
+    if (!source || source.id === node.id || !sourcePort?.schema?.type) {
+      setConnection(null);
+      setStatus('For each captures require a typed output from another node.');
+      return;
+    }
+    const existing = (workflowStructures.subgraphs || []).find((definition) =>
+      definition.id === node.forEachCall?.subgraph_id && definition.version === node.forEachCall?.version);
+    const itemSchema = node.dynamicPorts?.inputs.find((port) => port.id === 'input:items')?.schema?.items ||
+      { type: 'json' };
+    const definition: WorkflowSubgraphDefinition = existing || {
+      id: node.forEachCall.subgraph_id,
+      version: node.forEachCall.version,
+      inputs: [{ id: 'item', schema: itemSchema, targets: [] }],
+      outputs: [], operations: [], connections: [],
+    };
+    const inputId = forEachCaptureInputId(definition.inputs);
+    const presentation = outputPortPresentation(
+      nodeCapability(source), sourcePort, source.parameters || {},
+    );
+    const prefLabel = captureLabel(presentation.label, inputId);
+    const definitionText = presentation.description || sourcePort.schema.description || '';
+    const updated = { ...definition, inputs: [...definition.inputs, {
+      id: inputId,
+      pref_label: prefLabel,
+      ...(definitionText ? { definition: definitionText } : {}),
+      schema: { ...sourcePort.schema },
+      targets: [],
+    }] };
+    const targetPort = `input:${inputId}`;
+    const edgeId = `${source.id}-${sourcePort.id}-${node.id}-${targetPort}`;
+    setWorkflowStructures((current) => ({ subgraphs: [
+      ...(current.subgraphs || []).filter((item) => item.id !== updated.id || item.version !== updated.version),
+      updated,
+    ] }));
+    setNodes((current) => current.map((candidate) => candidate.id === node.id
+      ? { ...candidate, dynamicPorts: forEachNodePorts(updated, capabilities) } : candidate));
+    setEdges((current) => current.some((edge) => edge.id === edgeId)
+      ? current
+      : [...current, { id: edgeId, source: source.id, sourcePort: sourcePort.id, target: node.id, targetPort }]);
+    setConnection(null);
+    setPicker(null);
+    setStatus(`Captured ${sourcePort.label} as “${prefLabel}” on ${node.title}.`);
+  };
+  const removeForEachCaptureForConnection = (edge: CanvasEdge) => {
+    const target = nodeMap.get(edge.target);
+    if (target?.kind !== 'for_each' || !target.forEachCall || !edge.targetPort.startsWith('input:')) return;
+    const inputId = edge.targetPort.slice('input:'.length);
+    if (inputId === 'items') {
+      updateForEachItemSchema(target, { type: 'json' });
+      return;
+    }
+    if (['item', 'index', 'key'].includes(inputId)) return;
+    setWorkflowStructures((current) => ({
+      subgraphs: (current.subgraphs || []).map((definition) =>
+        definition.id === target.forEachCall?.subgraph_id && definition.version === target.forEachCall?.version
+          ? {
+              ...definition,
+              inputs: definition.inputs.filter((input) => input.id !== inputId),
+            }
+          : definition,
+      ),
+    }));
+    setNodes((current) => current.map((candidate) => candidate.id === target.id && candidate.dynamicPorts
+      ? { ...candidate, dynamicPorts: {
+          ...candidate.dynamicPorts,
+          inputs: candidate.dynamicPorts.inputs.filter((port) => port.id !== `input:${inputId}`),
+        } }
+      : candidate));
+  };
+  const exposeLoopOutput = () => {
+    const activeConnection = connectionRef.current;
+    if (!loopEditor || !activeConnection) return;
+    const source = nodeMap.get(activeConnection.source);
+    const sourcePort = source && nodePorts(nodeCapability(source)).outputs.find(
+      (port) => port.id === activeConnection.sourcePort,
+    );
+    if (!source || !sourcePort?.schema || source.kind !== 'operation') {
+      setConnection(null);
+      setStatus('Loop outputs can only expose a typed operation output.');
+      return;
+    }
+    const baseId = sourcePort.id.replace(/[^A-Za-z0-9_]/g, '_') || 'output';
+    let outputId = baseId;
+    let suffix = 2;
+    while (loopEditor.definition.outputs.some((output) => output.id === outputId)) {
+      outputId = `${baseId}_${suffix++}`;
+    }
+    const presentation = outputPortPresentation(
+      nodeCapability(source), sourcePort, source.parameters || {},
+    );
+    const output = {
+      id: outputId,
+      schema: sourcePort.schema,
+      source_operation: Number(source.id),
+      source_port: sourcePort.id,
+      pref_label: presentation.label,
+      definition: presentation.description || '',
+    };
+    const definition = { ...loopEditor.definition, outputs: [...loopEditor.definition.outputs, output] };
+    syncLoopOutputDefinition(definition);
+    const edgeId = `${source.id}-${sourcePort.id}-${LOOP_OUTPUT_NODE_ID}-${outputId}`;
+    setEdges((current) => [...current, {
+      id: edgeId, source: source.id, sourcePort: sourcePort.id,
+      target: LOOP_OUTPUT_NODE_ID, targetPort: outputId,
+    }]);
+    setConnection(null);
+    setStatus(`Exposed ${source.title} · ${sourcePort.label} as loop output “${outputId}”.`);
+  };
   const finishOnCanvas = (event: ReactMouseEvent) => {
-    if (!connection) return;
-    setPicker({ ...toWorld(event), source: connection.source, sourcePort: connection.sourcePort });
+    const activeConnection = connectionRef.current;
+    if (!activeConnection) return;
+    setPicker({ ...toWorld(event), source: activeConnection.source, sourcePort: activeConnection.sourcePort });
     setConnection(null);
   };
   const beginEdgeReconnect = (event: ReactMouseEvent, edge: CanvasEdge) => {
     event.stopPropagation();
     setSelectedEdgeId(edge.id);
+    removeLoopOutputsForConnections([edge]);
+    removeForEachCaptureForConnection(edge);
     setEdges((current) => current.filter((candidate) => candidate.id !== edge.id));
     const source = nodeMap.get(edge.source);
     if (source) {
@@ -1571,6 +1907,9 @@ export default function CanvasShell({
     }
   };
   const deleteNode = (nodeId: string) => {
+    const connectedEdges = edges.filter((edge) => edge.source === nodeId || edge.target === nodeId);
+    connectedEdges.forEach(removeForEachCaptureForConnection);
+    removeLoopOutputsForConnections(connectedEdges);
     setNodes((current) => current.filter((node) => node.id !== nodeId));
     setEdges((current) => current.filter((edge) => edge.source !== nodeId && edge.target !== nodeId));
     setSelectedNodeId(null);
@@ -1603,12 +1942,20 @@ export default function CanvasShell({
       if (target.matches('input, textarea, select, [contenteditable="true"]')) return;
       if (selectedEdgeId) {
         event.preventDefault();
+        const selectedEdge = edges.find((edge) => edge.id === selectedEdgeId);
+        if (selectedEdge) {
+          removeLoopOutputsForConnections([selectedEdge]);
+          removeForEachCaptureForConnection(selectedEdge);
+        }
         setEdges((current) => current.filter((edge) => edge.id !== selectedEdgeId));
         setSelectedEdgeId(null);
         setStatus('Deleted connector.');
       } else if (selectedNodeIds.length || selectedNodeId) {
         event.preventDefault();
         const ids = new Set(selectedNodeIds.length ? selectedNodeIds : selectedNodeId ? [selectedNodeId] : []);
+        const connectedEdges = edges.filter((edge) => ids.has(edge.source) || ids.has(edge.target));
+        connectedEdges.forEach(removeForEachCaptureForConnection);
+        removeLoopOutputsForConnections(connectedEdges);
         setNodes((current) => current.filter((node) => !ids.has(node.id)));
         setEdges((current) => current.filter((edge) => !ids.has(edge.source) && !ids.has(edge.target)));
         setSelectedNodeIds([]);
@@ -1618,7 +1965,79 @@ export default function CanvasShell({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedEdgeId, selectedNodeId, selectedNodeIds, setStatus]);
+  }, [edges, loopEditor, removeForEachCaptureForConnection, removeLoopOutputsForConnections,
+    selectedEdgeId, selectedNodeId, selectedNodeIds, setStatus]);
+  const openForEachBody = (node: CanvasNode) => {
+    if (node.kind !== 'for_each' || !node.forEachCall || loopEditor) return;
+    const existing = (workflowStructures.subgraphs || []).find(
+      (definition) => definition.id === node.forEachCall?.subgraph_id &&
+        definition.version === node.forEachCall?.version,
+    );
+    const definition: WorkflowSubgraphDefinition = existing || {
+      id: node.forEachCall.subgraph_id,
+      version: node.forEachCall.version,
+      inputs: [{ id: 'item', schema: { type: 'json' }, targets: [] }],
+      outputs: [], operations: [], connections: [],
+    };
+    const bodyCanvas = workflowToCanvas({
+      metadata: {
+        name: 'For each body', description: 'One iteration of the loop.',
+        schema_version: 3, workflow_id: definition.id, version: 1, definition_revision: 1,
+      },
+      operations: definition.operations,
+      connections: definition.connections,
+    }, capabilities);
+    const boundaryNodes = forEachBodyBoundaryNodes(definition, capabilities);
+    const boundaryEdges: CanvasEdge[] = [];
+    for (const input of definition.inputs) {
+      for (const target of input.targets || []) boundaryEdges.push({
+        id: `${LOOP_INPUT_NODE_ID}-${input.id}-${target.operation_id}-${target.target_port}`,
+        source: LOOP_INPUT_NODE_ID, sourcePort: input.id,
+        target: String(target.operation_id), targetPort: target.target_port,
+      });
+    }
+    for (const output of definition.outputs) {
+      if (!output.source_operation || !output.source_port) continue;
+      boundaryEdges.push({
+        id: `${output.source_operation}-${output.source_port}-${LOOP_OUTPUT_NODE_ID}-${output.id}`,
+        source: String(output.source_operation), sourcePort: output.source_port,
+        target: LOOP_OUTPUT_NODE_ID, targetPort: output.id,
+      });
+    }
+    setLoopEditor({ nodeId: node.id, subgraphId: definition.id,
+      rootNodes: nodes, rootEdges: edges, definition });
+    setNodes([...bodyCanvas.nodes, ...boundaryNodes]);
+    setEdges([
+      ...boundaryEdges.filter((edge) => edge.source === LOOP_INPUT_NODE_ID),
+      ...bodyCanvas.edges,
+      ...boundaryEdges.filter((edge) => edge.target === LOOP_OUTPUT_NODE_ID),
+    ]);
+    nextId.current = nextCanvasNodeNumber(bodyCanvas.nodes);
+    setSelectedNodeId(null);
+    setSelectedNodeIds([]);
+    setSelectedEdgeId(null);
+    setStatus(`Editing the body of ${node.title}.`);
+  };
+  const closeForEachBody = () => {
+    if (!loopEditor) return;
+    const definition = collectForEachBodyDefinition(loopEditor.definition, nodes, edges,
+      capabilities, workflowRevision, workflowMetadata, workflowDefinitionRevision);
+    const { inputs, outputs } = definition;
+    setWorkflowStructures((current) => ({ subgraphs: [
+      ...(current.subgraphs || []).filter((item) => item.id !== definition.id || item.version !== definition.version),
+      definition,
+    ] }));
+    setNodes(loopEditor.rootNodes.map((node) =>
+      node.kind === 'for_each' && node.forEachCall?.subgraph_id === definition.id &&
+        node.forEachCall.version === definition.version
+        ? { ...node, dynamicPorts: forEachNodePorts(definition, capabilities) } : node));
+    setEdges(loopEditor.rootEdges);
+    setLoopEditor(null);
+    setSelectedNodeId(null);
+    setSelectedNodeIds([]);
+    setStatus(`Updated the parent workflow with ${definition.operations.length} body operation(s), ` +
+      `${inputs.length} input(s), and ${outputs.length} output(s). Save the workflow to persist these changes.`);
+  };
   const addNode = (template: NodeTemplate) => {
     if (!picker) return;
     const id = String(nextId.current++);
@@ -1627,6 +2046,28 @@ export default function CanvasShell({
     const position = sourceNode
       ? connectedNodePosition(sourceNode, nodes)
       : { x: picker.x - NODE_WIDTH / 2, y: picker.y - NODE_HEIGHT / 2 };
+    const sourcePort = sourceNode
+      ? nodePorts(nodeCapability(sourceNode)).outputs.find((port) => port.id === picker.sourcePort)
+      : undefined;
+    const itemSchema = sourcePort?.schema?.type === 'array' && sourcePort.schema.items
+      ? sourcePort.schema.items
+      : { type: 'json' };
+    const forEachCall = template.kind === 'for_each' ? {
+      id: Number(id),
+      subgraph_id: `for_each_body_${id}`,
+      version: 1,
+      max_iterations: 10000,
+      max_work_items: 100000,
+      empty_input_policy: 'fail' as const,
+    } : undefined;
+    const forEachDefinition: WorkflowSubgraphDefinition | undefined = forEachCall ? {
+      id: forEachCall.subgraph_id,
+      version: 1,
+      inputs: [{ id: 'item', schema: itemSchema, targets: [] }],
+      outputs: [],
+      operations: [],
+      connections: [],
+    } : undefined;
     const node: CanvasNode = {
       id,
       kind: template.kind,
@@ -1642,25 +2083,46 @@ export default function CanvasShell({
             capabilities.operations.find((item) => item.canonical_id === template.capabilityId) as BackendCapability,
           )
         : {},
+      ...(forEachCall ? {
+        forEachCall,
+        dynamicPorts: forEachNodePorts(forEachDefinition, capabilities),
+      } : {}),
+      ...(template.kind === 'if' ? { dynamicPorts: ifNodePorts(capabilities) } : {}),
     };
+    if (forEachDefinition) {
+      setWorkflowStructures((current) => ({ subgraphs: [...(current.subgraphs || []), forEachDefinition] }));
+    }
     setNodes((current) => [...current, node]);
     if (source) {
-      const targetCapability = capabilities.operations.find((item) => item.canonical_id === template.capabilityId);
-      const sourcePort =
-        sourceNode && nodePorts(nodeCapability(sourceNode)).outputs.find((port) => port.id === picker.sourcePort);
-      const targetPort =
-        nodePorts(targetCapability).inputs.find((port) => sourcePort && portMatchesPort(sourcePort, port))?.id ||
-        (sourcePort
-          ? targetCapability?.parameters.find(
-              (parameter) => parameter.name !== 'project_path' && portMatchesParameter(sourcePort, parameter),
-            )?.name
-            ? `parameter:${targetCapability.parameters.find((parameter) => parameter.name !== 'project_path' && portMatchesParameter(sourcePort, parameter))?.name}`
-            : ''
-          : '');
+      const targetCapability = template.capabilityId
+        ? capabilities.operations.find((item) => item.canonical_id === template.capabilityId)
+        : undefined;
+      const sourceIsExecution = sourcePort?.schema?.type === 'execution';
+      const targetCapabilityForCanvas = canvasNodeCapability({
+        id, kind: template.kind, title: template.title, description: template.description,
+        x: position.x, y: position.y, outputsToCanvas: template.outputsToCanvas,
+        capabilityId: template.capabilityId,
+      }, capabilities.operations);
+      const targetPort = sourceIsExecution
+        ? nodePorts(targetCapabilityForCanvas).inputs.find((port) =>
+            port.schema?.type === 'execution' && portMatchesPort(sourcePort, port))?.id || ''
+        : template.kind === 'for_each'
+        ? (sourcePort?.schema?.type === 'array' ? 'input:items' : '')
+        : template.kind === 'if'
+          ? (sourcePort?.schema?.type === 'boolean' ? 'input:condition' : '')
+        : nodePorts(targetCapability).inputs.find((port) => sourcePort && portMatchesPort(sourcePort, port))?.id ||
+          (sourcePort
+            ? targetCapability?.parameters.find(
+                (parameter) => parameter.name !== 'project_path' && portMatchesParameter(sourcePort, parameter),
+              )?.name
+              ? `parameter:${targetCapability.parameters.find((parameter) => parameter.name !== 'project_path' && portMatchesParameter(sourcePort, parameter))?.name}`
+              : ''
+            : '');
       if (!targetPort) return;
       setEdges((current) => [
         ...current,
-        { id: `${source}-${id}`, source, sourcePort: picker.sourcePort || '', target: id, targetPort },
+        { id: `${source}-${id}`, source, sourcePort: picker.sourcePort || '', target: id, targetPort,
+          ...(sourceIsExecution ? { kind: 'control' as const } : {}) },
       ]);
     }
     setPicker(null);
@@ -1671,19 +2133,27 @@ export default function CanvasShell({
     if (!picker?.source) return standaloneTemplates;
     const source = nodeMap.get(picker.source);
     if (!source) return standaloneTemplates;
-    const sourceCapability = source.capabilityId
-      ? capabilities.operations.find((item) => item.canonical_id === source.capabilityId)
-      : undefined;
+    const sourceCapability = nodeCapability(source);
     const sourcePort = nodePorts(sourceCapability).outputs.find((port) => port.id === picker.sourcePort);
     return standaloneTemplates.filter((template) => {
-      const targetCapability = capabilities.operations.find((item) => item.canonical_id === template.capabilityId);
+      const targetCapability = canvasNodeCapability({
+        id: 'template', kind: template.kind, title: template.title, description: template.description,
+        x: 0, y: 0, outputsToCanvas: template.outputsToCanvas, capabilityId: template.capabilityId,
+      }, capabilities.operations);
+      const targetInputs = nodePorts(targetCapability).inputs;
+      if (sourcePort?.schema?.type === 'execution')
+        return targetInputs.some((port) => port.schema?.type === 'execution' &&
+          portMatchesPort(sourcePort, port));
+      if (template.kind === 'for_each') return sourcePort?.schema?.type === 'array';
+      if (template.kind === 'if') return sourcePort?.schema?.type === 'boolean';
       if (source.kind === 'method') return template.kind === 'method';
-      if (source.kind === 'operation')
+      if (source.kind === 'operation' || source.kind === 'for_each' || source.kind === 'if' ||
+          source.kind === 'subgraph_input')
         return (
           (template.kind === 'operation' || template.kind === 'extract' || template.kind === 'plot') &&
           Boolean(
             sourcePort &&
-            (nodePorts(targetCapability).inputs.some((port) => portMatchesPort(sourcePort, port)) ||
+            (targetInputs.some((port) => portMatchesPort(sourcePort, port)) ||
               targetCapability?.parameters.some(
                 (parameter) => parameter.name !== 'project_path' && portMatchesParameter(sourcePort, parameter),
               )),
@@ -1808,11 +2278,69 @@ export default function CanvasShell({
     });
   };
   const updateNodeParameter = (nodeId: string, parameterName: string, value: unknown) => {
+    const source = nodes.find((node) => node.id === nodeId);
+    const updatedParameters = { ...(source?.parameters || {}), [parameterName]: value };
     setNodes((current) =>
       current.map((node) =>
-        node.id === nodeId ? { ...node, parameters: { ...(node.parameters || {}), [parameterName]: value } } : node,
+        node.id === nodeId ? { ...node, parameters: updatedParameters } : node,
       ),
     );
+    if (!source || source.kind !== 'operation') return;
+    const capability = canvasNodeCapability(source, capabilities.operations);
+    const changedOutputs = nodePorts(capability).outputs.flatMap((port) => {
+      const before = outputPortPresentation(capability, port, source.parameters || {});
+      const after = outputPortPresentation(capability, port, updatedParameters);
+      return before.label !== after.label || before.description !== after.description
+        ? [{ port, presentation: after }]
+        : [];
+    });
+    if (!changedOutputs.length) return;
+
+    let updatedSubgraphs = workflowStructures.subgraphs || [];
+    let subgraphsChanged = false;
+    for (const { port, presentation } of changedOutputs) {
+      if (loopEditor) {
+        const outputs = loopEditor.definition.outputs.map((output) =>
+          output.source_operation === Number(source.id) && output.source_port === port.id
+            ? { ...output, pref_label: presentation.label, definition: presentation.description || '' }
+            : output,
+        );
+        if (outputs.some((output, index) => output !== loopEditor.definition.outputs[index]))
+          syncLoopOutputDefinition({ ...loopEditor.definition, outputs });
+      }
+      for (const edge of edges) {
+        if (edge.source !== source.id || edge.sourcePort !== port.id) continue;
+        const target = nodes.find((node) => node.id === edge.target);
+        if (target?.kind !== 'for_each' || !target.forEachCall || !edge.targetPort.startsWith('input:')) continue;
+        const inputId = edge.targetPort.slice('input:'.length);
+        if (['items', 'item', 'index', 'key'].includes(inputId)) continue;
+        updatedSubgraphs = updatedSubgraphs.map((definition) => {
+          if (definition.id !== target.forEachCall?.subgraph_id ||
+              definition.version !== target.forEachCall?.version) return definition;
+          const inputs = definition.inputs.map((input) => input.id === inputId
+            ? {
+                ...input,
+                pref_label: captureLabel(presentation.label, inputId),
+                definition: presentation.description || '',
+              }
+            : input);
+          if (inputs.every((input, index) => input === definition.inputs[index])) return definition;
+          subgraphsChanged = true;
+          return { ...definition, inputs };
+        });
+      }
+    }
+    if (subgraphsChanged) {
+      setWorkflowStructures({ subgraphs: updatedSubgraphs });
+      setNodes((current) => current.map((node) => {
+        const definition = node.kind === 'for_each' && node.forEachCall
+          ? updatedSubgraphs.find((item) => item.id === node.forEachCall?.subgraph_id &&
+              item.version === node.forEachCall?.version)
+          : undefined;
+        if (definition) return { ...node, dynamicPorts: forEachNodePorts(definition, capabilities) };
+        return node;
+      }));
+    }
   };
   const openJsonEditor = (node: CanvasNode, parameter: CapabilityParameter) => {
     setJsonEditor({ nodeId: node.id, parameter });
@@ -2282,6 +2810,14 @@ export default function CanvasShell({
         >
           <i className="fa-solid fa-diagram-project" />
         </button>
+        {loopEditor ? (
+          <>
+            <button type="button" className="sf-canvas-control" onClick={closeForEachBody}
+              title="Return to the parent workflow" aria-label="Return to parent workflow">
+              <i className="fa-solid fa-arrow-left" />
+            </button>
+          </>
+        ) : null}
         {surface === 'workflow' && client ? (
           <>
             <input
@@ -2560,17 +3096,36 @@ export default function CanvasShell({
             const to = positionedPort(target, edge.targetPort, 'input');
             const bend = Math.max(70, Math.abs(to.x - from.x) * 0.45);
             return (
-              <path
-                key={edge.id}
-                className={`${typeClass(typedPort(source, edge.sourcePort, 'output'))}${selectedEdgeId === edge.id ? ' selected' : ''}`}
-                d={`M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${to.x - bend} ${to.y}, ${to.x} ${to.y}`}
-                onMouseDown={(event) => beginEdgeReconnect(event, edge)}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setSelectedEdgeId(edge.id);
-                  setSelectedNodeId(null);
-                }}
-              />
+              <g key={edge.id}>
+                <path
+                  className={`${connectionTypeClass(typedPort(source, edge.sourcePort, 'output'), edge.sourcePort)}${selectedEdgeId === edge.id ? ' selected' : ''}`}
+                  data-canvas-edge={edge.id}
+                  d={`M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${to.x - bend} ${to.y}, ${to.x} ${to.y}`}
+                  onMouseDown={(event) => beginEdgeReconnect(event, edge)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setSelectedEdgeId(edge.id);
+                    setSelectedNodeId(null);
+                  }}
+                />
+              </g>
+            );
+          })}
+          {edges.map((edge) => {
+            const source = nodeMap.get(edge.source);
+            const target = nodeMap.get(edge.target);
+            if (!source || !target) return null;
+            const targetPort = nodePorts(nodeCapability(target)).inputs.find((port) => port.id === edge.targetPort);
+            if (!targetPort?.multiple) return null;
+            const incoming = edges.filter((candidate) => candidate.target === edge.target && candidate.targetPort === edge.targetPort);
+            const order = incoming.findIndex((candidate) => candidate.id === edge.id) + 1;
+            const marker = connectionOrderMarkerPosition(positionedPort(source, edge.sourcePort, 'output'),
+              positionedPort(target, edge.targetPort, 'input'), order, incoming.length);
+            return (
+              <g key={`order-${edge.id}`} className="sf-canvas-edge-order" transform={`translate(${marker.x} ${marker.y})`}>
+                <circle r="9" />
+                <text textAnchor="middle" dominantBaseline="central">{order}</text>
+              </g>
             );
           })}
           {connection
@@ -2581,44 +3136,59 @@ export default function CanvasShell({
                 const bend = Math.max(70, Math.abs(connection.point.x - from.x) * 0.45);
                 return (
                   <path
-                    className={`pending ${typeClass(typedPort(source, connection.sourcePort, 'output'))}`}
+                    className={`pending ${connectionTypeClass(typedPort(source, connection.sourcePort, 'output'), connection.sourcePort)}`}
                     d={`M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${connection.point.x - bend} ${connection.point.y}, ${connection.point.x} ${connection.point.y}`}
                   />
                 );
               })()
             : null}
         </svg>
-        {nodes.map((node, nodeIndex) => {
-          const nodeNumber = /^\d+$/.test(node.id) ? Number(node.id) : nodeIndex + 1;
-          const capability = node.capabilityId
-            ? capabilities.operations.find((item) => item.canonical_id === node.capabilityId)
-            : undefined;
+        {nodes.map((node) => {
+          const nodeNumber = nodeNumbers.get(node.id);
+          const capability = nodeCapability(node);
           const pluginId = capability?.plugin || 'core';
           const pluginClass = pluginClassName(pluginId);
           const outputArtifact = (port: NodePort) =>
-            currentResults
-              .filter(
-                (artifact) =>
+            node.kind === 'for_each' && port.id.startsWith('output:')
+              ? currentResults.find((artifact) =>
                   artifact.status === 'published' &&
-                  artifactContractMatches(artifact.contract_id, port.semanticContract) &&
-                  artifact.producer_instance === node.id,
-              )
-              .at(-1);
+                  artifact.result_id === forEachOutputResultIds[node.id]?.[port.id.slice('output:'.length)],
+                )
+              : currentResults
+                  .filter(
+                    (artifact) =>
+                      artifact.status === 'published' &&
+                      artifactContractMatches(artifact.contract_id, port.semanticContract) &&
+                      artifact.producer_instance === node.id,
+                  )
+                  .at(-1);
           return (
             <div
               key={node.id}
               className={`sf-canvas-node ${node.kind} sf-plugin-${pluginClass} ${node.executionState === 'running' ? 'running' : ''}${selectedNodeIds.includes(node.id) ? ' selected' : ''}`}
               style={{ left: node.x, top: node.y, '--sf-domain-base': pluginColor(pluginId) } as CSSProperties}
               onMouseDown={(event) => beginNodeDrag(event, node)}
-              onMouseUp={() => {
+              onMouseUp={(event) => {
+                if (loopEditor && node.kind === 'subgraph_output' && connectionRef.current) {
+                  event.stopPropagation();
+                  exposeLoopOutput();
+                  return;
+                }
+                if (!loopEditor && node.kind === 'for_each' && connectionRef.current) {
+                  event.stopPropagation();
+                  addForEachInputFromConnection(node);
+                  return;
+                }
                 setInteraction(null);
               }}
             >
               <div className="sf-canvas-node-header">
                 <div className="sf-node-header-actions">
-                  <span className="sf-node-number" aria-label={`Node ${nodeNumber}`} title={`Node ${nodeNumber}`}>
-                    {nodeNumber}
-                  </span>
+                  {nodeNumber !== undefined ? (
+                    <span className="sf-node-number" aria-label={`Node ${nodeNumber}`} title={`Node ${nodeNumber}`}>
+                      {nodeNumber}
+                    </span>
+                  ) : null}
                   <button
                     type="button"
                     className="sf-node-info"
@@ -2638,7 +3208,7 @@ export default function CanvasShell({
                     className="sf-node-info sf-node-run-chain"
                     aria-label={`Run prerequisites and ${node.title}`}
                     title="Run required upstream operations and this operation"
-                    disabled={!capability || nodeControlsLocked}
+                    disabled={!capability || node.kind !== 'operation' || nodeControlsLocked}
                     onMouseDown={(event) => event.stopPropagation()}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -2652,7 +3222,7 @@ export default function CanvasShell({
                     className="sf-node-info sf-node-run"
                     aria-label={`Run ${node.title}`}
                     title="Run operation"
-                    disabled={!capability || nodeControlsLocked}
+                    disabled={!capability || node.kind !== 'operation' || nodeControlsLocked}
                     onMouseDown={(event) => event.stopPropagation()}
                     onClick={(event) => {
                       event.stopPropagation();
@@ -2703,44 +3273,55 @@ export default function CanvasShell({
                     <i className="fa-solid fa-eraser" />
                   </button>
                 </div>
-                <strong className="sf-node-title">{node.title}</strong>
-                {capability?.module_id ? <span>{capability.module_id}</span> : null}
+                <strong className="sf-node-title">{capability?.label || node.title}</strong>
+                {capability?.module_label || capability?.module_id ? (
+                  <span>{capability.module_label || capability.module_id}</span>
+                ) : null}
               </div>
               {nodePorts(capability).inputs.length ? (
                 <section className="sf-node-section sf-node-inputs">
                   <h4>Inputs</h4>
-                  {nodePorts(capability).inputs.map((port) => (
-                    <div className="sf-node-port-row" key={port.id}>
-                      <button
-                        type="button"
-                        className={`sf-node-port input ${typeClass(visualPortTypeKey(port))}`}
-                        data-canvas-anchor={`${node.id}|input|${port.id}`}
-                        aria-label={`Connect to ${node.title} input ${port.label}`}
-                        onMouseDown={(event) => event.stopPropagation()}
-                        onMouseUp={(event) => finishConnection(event, node, port.id)}
-                      >
-                        <i className={typeIcon(visualPortTypeKey(port))} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="sf-node-ontology-link"
-                        onMouseDown={(event) => event.stopPropagation()}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          openNodeDocumentation(node.id, { section: 'inputs', key: port.id });
-                        }}
-                      >
-                        {port.label}
-                        {port.required ? ' *' : ''}
-                      </button>
-                    </div>
-                  ))}
+                  {nodePorts(capability).inputs.map((declaredPort) => {
+                    const port = connectedInputPresentation(node, capability, declaredPort);
+                    return (
+                      <div key={port.id}>
+                        <div className="sf-node-port-row">
+                          <button
+                            type="button"
+                            className={`sf-node-port input ${typeClass(visualPortTypeKey(port))}`}
+                            data-canvas-anchor={`${node.id}|input|${port.id}`}
+                            aria-label={`Connect to ${node.title} input ${port.label}${port.multiple ? ', accepts multiple connections; numbered wires show connection order' : ''}`}
+                            onMouseDown={(event) => event.stopPropagation()}
+                            onMouseUp={(event) => finishConnection(event, node, port.id)}
+                          >
+                            <i className={typeIcon(visualPortTypeKey(port))} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="sf-node-ontology-link"
+                            title={port.description || port.label}
+                            onMouseDown={(event) => event.stopPropagation()}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openNodeDocumentation(node.id, { section: 'inputs', key: port.id });
+                            }}
+                          >
+                            {port.label}
+                            {port.required ? ' *' : ''}
+                            {port.multiple ? ' · multiple' : ''}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </section>
               ) : null}
               <section className="sf-node-section sf-node-outputs">
                 <h4>Outputs</h4>
                 {nodePorts(capability).outputs.length ? (
-                  nodePorts(capability).outputs.map((port) => (
+                  nodePorts(capability).outputs.map((declaredPort) => {
+                    const port = outputPortPresentation(capability, declaredPort, node.parameters || {});
+                    return (
                     <div
                       className={`sf-node-port-row output ${outputArtifact(port) ? 'has-artifact' : ''}`}
                       key={port.id}
@@ -2748,6 +3329,7 @@ export default function CanvasShell({
                       <button
                         type="button"
                         className="sf-node-ontology-link"
+                        title={port.description || port.label}
                         onMouseDown={(event) => event.stopPropagation()}
                         onClick={(event) => {
                           event.stopPropagation();
@@ -2758,7 +3340,7 @@ export default function CanvasShell({
                       </button>
                       <button
                         type="button"
-                        className={`sf-node-port output ${typeClass(visualPortTypeKey(port))} ${outputArtifact(port) ? 'available' : ''}`}
+                        className={`sf-node-port output ${connectionTypeClass(visualPortTypeKey(port), port.id)} ${outputArtifact(port) ? 'available' : ''}`}
                         data-canvas-anchor={`${node.id}|output|${port.id}`}
                         aria-label={`Connect from ${node.title} output ${port.label}`}
                         onMouseDown={(event) => beginConnection(event, node, port.id)}
@@ -2797,6 +3379,7 @@ export default function CanvasShell({
                             <code>{displayResultId((outputArtifact(port) as ResultRecord).result_id)}</code>
                           </span>
                           <span>{artifactSummary(outputArtifact(port) as ResultRecord)}</span>
+                          {port.description ? <span>{port.description}</span> : null}
                           {(() => {
                             const artifact = outputArtifact(port) as ResultRecord;
                             const compatibleViewers = artifactViewers(artifact);
@@ -2831,7 +3414,8 @@ export default function CanvasShell({
                         </div>
                       ) : null}
                     </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <div className="sf-node-empty">No declared outputs</div>
                 )}
@@ -2842,10 +3426,11 @@ export default function CanvasShell({
                     type="button"
                     className="sf-node-section-toggle"
                     onMouseDown={(event) => event.stopPropagation()}
-                    onClick={() => setExpandedParameters((current) => ({ ...current, [node.id]: !current[node.id] }))}
+                    onClick={() => setNodes((current) => current.map((item) => item.id === node.id
+                      ? { ...item, parametersExpanded: !parametersExpanded(item) } : item))}
                   >
                     <span>Parameters</span>
-                    {!(expandedParameters[node.id] ?? node.projectEntry) ? (
+                    {!parametersExpanded(node) ? (
                       <span
                         className="sf-node-parameter-summary-port"
                         data-canvas-parameter-summary={node.id}
@@ -2856,10 +3441,10 @@ export default function CanvasShell({
                       </span>
                     ) : null}
                     <i
-                      className={`fa-solid fa-chevron-${(expandedParameters[node.id] ?? node.projectEntry) ? 'up' : 'down'}`}
+                      className={`fa-solid fa-chevron-${parametersExpanded(node) ? 'up' : 'down'}`}
                     />
                   </button>
-                  {(expandedParameters[node.id] ?? node.projectEntry) ? (
+                  {parametersExpanded(node) ? (
                     <div className="sf-canvas-node-parameters" onMouseDown={(event) => event.stopPropagation()}>
                       {capability.parameters.map((parameter) => {
                         const value = node.parameters?.[parameter.name];
@@ -3179,6 +3764,21 @@ export default function CanvasShell({
                     </div>
                   ) : null}
                 </>
+              ) : null}
+              {!loopEditor && node.kind === 'for_each' ? (
+                <button
+                  type="button"
+                  className="sf-node-info sf-node-edit-loop"
+                  aria-label={`Edit the body of ${node.title}`}
+                  title="Edit loop body"
+                  onMouseDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    openForEachBody(node);
+                  }}
+                >
+                  <i className="fa-solid fa-pen-to-square" />
+                </button>
               ) : null}
             </div>
           );
@@ -3613,6 +4213,7 @@ export default function CanvasShell({
                     type="button"
                     className="sf-icon-button"
                     aria-label={`Read about ${template.title}`}
+                    disabled={!template.capabilityId}
                     onClick={() => setPickerCapabilityId(template.capabilityId || null)}
                   >
                     <i className="fa-solid fa-circle-info" />
@@ -3689,6 +4290,7 @@ export default function CanvasShell({
                   )}
                   <span>
                     {port.required ? 'required' : 'optional'}
+                    {port.multiple ? ' · multiple connections' : ''}
                     {port.description ? (
                       <>
                         <br />
@@ -3707,37 +4309,54 @@ export default function CanvasShell({
             </section>
             <section>
               <h3>Outputs</h3>
-              {nodePorts(documentationCapability).outputs.map((port) => (
-                <div
-                  className="sf-info-row"
-                  key={port.id}
-                  data-ontology-focus="true"
-                  data-ontology-focus-section="outputs"
-                  data-ontology-focus-key={port.id}
-                  tabIndex={-1}
-                >
-                  {ontologyPortTerm(port) && onOpenOntologyWiki ? (
-                    <button
-                      type="button"
-                      className="sf-ontology-term-link"
-                      onClick={() => onOpenOntologyWiki(ontologyPortTerm(port))}
-                    >
-                      {port.label}
-                    </button>
-                  ) : (
-                    <strong>{port.label}</strong>
-                  )}
-                  <span>
-                    {port.description || 'value'}
-                    {portOntologyDetails(port).map((detail) => (
-                      <Fragment key={detail}>
-                        <br />
-                        <small>{detail}</small>
-                      </Fragment>
-                    ))}
-                  </span>
-                </div>
-              ))}
+              {nodePorts(documentationCapability).outputs.map((port) => {
+                const workflowContext = selectedNode
+                  ? workflowOutputContext(selectedCapability, port, selectedNode.parameters || {})
+                  : {};
+                return (
+                  <div
+                    className="sf-info-row"
+                    key={port.id}
+                    data-ontology-focus="true"
+                    data-ontology-focus-section="outputs"
+                    data-ontology-focus-key={port.id}
+                    tabIndex={-1}
+                  >
+                    {ontologyPortTerm(port) && onOpenOntologyWiki ? (
+                      <button
+                        type="button"
+                        className="sf-ontology-term-link"
+                        onClick={() => onOpenOntologyWiki(ontologyPortTerm(port))}
+                      >
+                        {port.label}
+                      </button>
+                    ) : (
+                      <strong>{port.label}</strong>
+                    )}
+                    <span>
+                      {port.description || 'value'}
+                      {workflowContext.label ? (
+                        <>
+                          <br />
+                          <small>Workflow label: {workflowContext.label}</small>
+                        </>
+                      ) : null}
+                      {workflowContext.definition ? (
+                        <>
+                          <br />
+                          <small>Workflow definition: {workflowContext.definition}</small>
+                        </>
+                      ) : null}
+                      {portOntologyDetails(port).map((detail) => (
+                        <Fragment key={detail}>
+                          <br />
+                          <small>{detail}</small>
+                        </Fragment>
+                      ))}
+                    </span>
+                  </div>
+                );
+              })}
             </section>
             <section>
               <h3>Parameters</h3>

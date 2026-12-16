@@ -1,4 +1,5 @@
 #include "streamfind/service/project_runtime_manager.hpp"
+#include "streamfind/service/result_timing_log.hpp"
 #include "streamfind/plugin_configuration.hpp"
 #include "streamfind/plugin_lockfile.hpp"
 #include "streamfind/plugin_registry.hpp"
@@ -285,25 +286,66 @@ ProjectRuntimeManager::~ProjectRuntimeManager() {
 
 void ProjectRuntimeManager::scheduler_loop() {
     for (;;) {
-        std::vector<std::pair<std::string, Json>> due;
+        struct ProjectSnapshot {
+            std::string session_id;
+            std::shared_ptr<Project> project;
+            std::shared_ptr<void> folder_lock;
+        };
+        const bool timing_enabled = detail::result_timing_log_enabled();
+        std::vector<ProjectSnapshot> snapshots;
+        double manager_lock_wait_ms = 0.0;
         {
+            const auto lock_started = timing_enabled ? std::chrono::steady_clock::now() :
+                std::chrono::steady_clock::time_point{};
             std::unique_lock lock(mutex_);
+            if (timing_enabled)
+                manager_lock_wait_ms = std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - lock_started).count();
             if (scheduler_condition_.wait_for(lock, std::chrono::seconds(1), [this] { return scheduler_stopping_; }))
                 return;
-            for (auto &[session_id, project] : projects_) {
-                try {
-                    const auto now = scheduler_hooks_.utc_now ? scheduler_hooks_.utc_now() : std::string{};
-                    const auto occurrences = project->collect_due_schedule_occurrences(now);
-                    for (const auto &occurrence : occurrences) due.emplace_back(session_id, occurrence);
-                } catch (const std::exception &error) {
-                    std::clog << "scheduler coordinator could not inspect project " << session_id
-                              << ": " << error.what() << '\n';
-                } catch (...) {
-                    std::clog << "scheduler coordinator could not inspect project " << session_id
-                              << ": unknown error\n";
-                }
+            snapshots.reserve(projects_.size());
+            for (const auto &[session_id, project] : projects_) {
+                const auto folder_lock = project_folder_locks_.find(session_id);
+                snapshots.push_back(ProjectSnapshot{
+                    session_id, project,
+                    folder_lock == project_folder_locks_.end() ? std::shared_ptr<void>{} : folder_lock->second});
             }
         }
+
+        const auto scan_started = timing_enabled ? std::chrono::steady_clock::now() :
+            std::chrono::steady_clock::time_point{};
+        std::vector<std::pair<std::string, Json>> due;
+        Json project_timings = Json::array();
+        for (const auto &snapshot : snapshots) {
+            const auto project_started = timing_enabled ? std::chrono::steady_clock::now() :
+                std::chrono::steady_clock::time_point{};
+            std::size_t due_count = 0;
+            try {
+                const auto now = scheduler_hooks_.utc_now ? scheduler_hooks_.utc_now() : std::string{};
+                const auto occurrences = snapshot.project->collect_due_schedule_occurrences(now);
+                due_count = occurrences.size();
+                for (const auto &occurrence : occurrences)
+                    due.emplace_back(snapshot.session_id, occurrence);
+            } catch (const std::exception &error) {
+                std::clog << "scheduler coordinator could not inspect project " << snapshot.session_id
+                          << ": " << error.what() << '\n';
+            } catch (...) {
+                std::clog << "scheduler coordinator could not inspect project " << snapshot.session_id
+                          << ": unknown error\n";
+            }
+            if (timing_enabled)
+                project_timings.push_back(Json{
+                    {"session_id", snapshot.session_id}, {"elapsed_ms", std::chrono::duration<double, std::milli>(
+                        std::chrono::steady_clock::now() - project_started).count()}, {"due_count", due_count}});
+            static_cast<void>(snapshot.folder_lock);
+        }
+        if (timing_enabled)
+            detail::append_result_timing_log(Json{
+                {"event", "scheduler_project_scan"}, {"project_count", snapshots.size()},
+                {"manager_lock_wait_ms", manager_lock_wait_ms},
+                {"project_scans", std::move(project_timings)},
+                {"scan_ms", std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - scan_started).count()}});
         auto dispatch_batch = scheduler_detail::fair_dispatch_batch(
             std::move(due), scheduler_dispatch_cursor_, kSchedulerDispatchBatchSize,
             [](const auto &request) -> const std::string & { return request.first; });
@@ -408,20 +450,31 @@ ProjectSessionDto ProjectRuntimeManager::create(const std::string &session_id,
     ProjectOptions initialized_options = options;
     const auto store = ResultStore(layout.database()).initialize(false);
     initialized_options.result_store_id = store.store_id;
-    auto project = std::make_unique<Project>(Project::create(initialized_options));
+    auto project = std::make_shared<Project>(Project::create(initialized_options));
     project->set_result_cache_lookup([database_path = project->get_database_path()](const std::string &key) {
         return ResultStore(database_path).find_cached_results(key);
     });
-    project->set_workflow_input_resolver([this, session_id](const std::string &operation_id, const Json &current_results) {
-        return resolve_workflow_inputs(session_id, operation_id, current_results);
+    project->set_workflow_input_resolver([this, session_id](const Workflow &execution_workflow,
+                                                            const std::string &operation_id,
+                                                            const Json &current_results) {
+        return resolve_workflow_inputs(session_id, execution_workflow, operation_id, current_results);
     });
+    project->set_workflow_result_payload_resolver(
+        [database_path = project->get_database_path()](const Json &reference) {
+            const auto result_id = reference.value("result_id", std::string{});
+            if (result_id.empty())
+                throw Error(ErrorCode::WorkflowValidation,
+                            "JSON workflow result reference has no result_id");
+            return ResultStore(database_path).read_json_payload(result_id);
+        });
     if (operation_log_callback_)
         project->set_operation_log_callback([this, session_id](std::string_view operation_id, std::string_view message) {
             operation_log_callback_(session_id, operation_id, message);
         });
     if (operation_event_callback_)
         project->set_operation_event_callback([this, session_id](std::string_view operation_id, std::string_view type, const Json &payload) {
-            if (type == "operation.started" || type == "operation.completed") {
+            if (type == "operation.started" || type == "operation.completed" ||
+                type == "operation.skipped") {
                 std::lock_guard lock(mutex_);
                 auto &progress = workflow_progress_[session_id];
                 if (type == "operation.started") {
@@ -477,20 +530,31 @@ ProjectSessionDto ProjectRuntimeManager::open(const std::string &session_id,
             "with the matching streamfind release and rerun its workflow.");
     ProjectOptions verified_options = options;
     verified_options.result_store_id = prior_store.store_id;
-    auto project = std::make_unique<Project>(Project::open(verified_options));
+    auto project = std::make_shared<Project>(Project::open(verified_options));
     project->set_result_cache_lookup([database_path = project->get_database_path()](const std::string &key) {
         return ResultStore(database_path).find_cached_results(key);
     });
-    project->set_workflow_input_resolver([this, session_id](const std::string &operation_id, const Json &current_results) {
-        return resolve_workflow_inputs(session_id, operation_id, current_results);
+    project->set_workflow_input_resolver([this, session_id](const Workflow &execution_workflow,
+                                                            const std::string &operation_id,
+                                                            const Json &current_results) {
+        return resolve_workflow_inputs(session_id, execution_workflow, operation_id, current_results);
     });
+    project->set_workflow_result_payload_resolver(
+        [database_path = project->get_database_path()](const Json &reference) {
+            const auto result_id = reference.value("result_id", std::string{});
+            if (result_id.empty())
+                throw Error(ErrorCode::WorkflowValidation,
+                            "JSON workflow result reference has no result_id");
+            return ResultStore(database_path).read_json_payload(result_id);
+        });
     if (operation_log_callback_)
         project->set_operation_log_callback([this, session_id](std::string_view operation_id, std::string_view message) {
             operation_log_callback_(session_id, operation_id, message);
         });
     if (operation_event_callback_)
         project->set_operation_event_callback([this, session_id](std::string_view operation_id, std::string_view type, const Json &payload) {
-            if (type == "operation.started" || type == "operation.completed") {
+            if (type == "operation.started" || type == "operation.completed" ||
+                type == "operation.skipped") {
                 std::lock_guard lock(mutex_);
                 auto &progress = workflow_progress_[session_id];
                 if (type == "operation.started") {
@@ -1073,25 +1137,110 @@ Json ProjectRuntimeManager::result_inventory(const std::string &session_id) cons
 }
 
 Json ProjectRuntimeManager::current_result_inventory(const std::string &session_id) const {
-    const auto results = result_inventory(session_id);
-    Json current = Json::object();
-    for (const auto &artifact : results) {
-        if (artifact.value("status", "") != "published") continue;
-        const auto key = artifact.value("producer_instance", "") + "\n" + artifact.value("contract_id", "");
-        const auto existing = current.find(key);
-        const auto newer = [&](const Json &candidate, const Json &previous) {
-            const auto candidate_revision = candidate.value("workflow_revision", 0);
-            const auto previous_revision = previous.value("workflow_revision", 0);
-            return candidate_revision > previous_revision ||
-                   (candidate_revision == previous_revision &&
-                    std::tie(candidate["created_at"], candidate["result_id"]) >
-                        std::tie(previous["created_at"], previous["result_id"]));
-        };
-        if (existing == current.end() || newer(artifact, *existing)) current[key] = artifact;
+    const bool timing_enabled = detail::result_timing_log_enabled();
+    const auto request_started = timing_enabled ? std::chrono::steady_clock::now() :
+        std::chrono::steady_clock::time_point{};
+    std::filesystem::path database_path;
+    std::shared_ptr<Project> project;
+    std::shared_ptr<void> project_folder_lock;
+    Json inventory;
+    double manager_lock_wait_ms = 0.0;
+    double registry_query_ms = 0.0;
+    {
+        const auto lock_started = timing_enabled ? std::chrono::steady_clock::now() :
+            std::chrono::steady_clock::time_point{};
+        std::unique_lock lock(mutex_);
+        if (timing_enabled)
+            manager_lock_wait_ms = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - lock_started).count();
+        const auto iterator = projects_.find(session_id);
+        if (iterator == projects_.end()) throw std::invalid_argument("project session not found");
+        project = iterator->second;
+        database_path = project->get_database_path();
+        const auto folder_lock = project_folder_locks_.find(session_id);
+        if (folder_lock != project_folder_locks_.end()) project_folder_lock = folder_lock->second;
     }
-    Json result = Json::array();
-    for (const auto &[key, artifact] : current.items()) result.push_back(artifact);
-    return result;
+    const auto query_started = timing_enabled ? std::chrono::steady_clock::now() :
+        std::chrono::steady_clock::time_point{};
+    inventory = project->get_current_result_inventory();
+    if (timing_enabled)
+        registry_query_ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - query_started).count();
+    static_cast<void>(project_folder_lock);
+
+    const ResultStore store(database_path);
+    Json results = Json::array();
+    Json item_timings = Json::array();
+    double manifest_describe_ms = 0.0;
+    for (auto metadata : inventory) {
+        const auto result_id = metadata.value("result_id", std::string{});
+        if (result_id.empty() || metadata.value("status", std::string{}) != "published") continue;
+        const auto revision = metadata.find("workflow_revision");
+        if (revision != metadata.end() && revision->is_string()) {
+            const auto text = revision->get<std::string>();
+            int parsed_revision = 0;
+            const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), parsed_revision);
+            if (error != std::errc{} || end != text.data() + text.size() || parsed_revision < 0)
+                throw std::runtime_error("result registry contains an invalid workflow_revision for " + result_id);
+            metadata["workflow_revision"] = parsed_revision;
+        } else if (revision != metadata.end() &&
+                   (!revision->is_number_integer() || revision->get<std::int64_t>() < 0)) {
+            throw std::runtime_error("result registry contains an invalid workflow_revision for " + result_id);
+        }
+
+        Json manifest;
+        const auto describe_started = timing_enabled ? std::chrono::steady_clock::now() :
+            std::chrono::steady_clock::time_point{};
+        try {
+            manifest = store.describe_result_metadata(result_id);
+        } catch (...) {
+            if (timing_enabled) {
+                const auto elapsed = std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - describe_started).count();
+                manifest_describe_ms += elapsed;
+                item_timings.push_back(Json{{"result_id", result_id}, {"manifest_ms", elapsed},
+                                            {"status", "unavailable"}});
+            }
+            // The project registry owns provenance; the manifest owns payload
+            // availability. Do not expose an entry if either record is absent
+            // or invalid.
+            continue;
+        }
+        double describe_elapsed = 0.0;
+        if (timing_enabled) {
+            describe_elapsed = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - describe_started).count();
+            manifest_describe_ms += describe_elapsed;
+        }
+        auto result = manifest;
+        for (const auto &[name, value] : metadata.items()) {
+            if (name == "payload" && value.is_null()) continue;
+            result[name] = value;
+        }
+        result["result_id"] = result_id;
+        result["status"] = "published";
+        result["representation"] = manifest.value("kind", std::string{"binary"});
+        if (result.value("representation", std::string{}) == "table" &&
+            result.contains("schema") && result.at("schema").is_array())
+            result["columns"] = result["schema"];
+        if (manifest.contains("contract_id")) result["contract_id"] = manifest.at("contract_id");
+        results.push_back(std::move(result));
+        if (timing_enabled)
+            item_timings.push_back(Json{{"result_id", result_id}, {"manifest_ms", describe_elapsed},
+                                        {"status", "published"}});
+    }
+    if (timing_enabled) {
+        const auto total_ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - request_started).count();
+        detail::append_result_timing_log(Json{
+            {"event", "result_inventory_stages"}, {"session_id", session_id},
+            {"project_path", database_path.string()}, {"registry_rows", inventory.size()},
+            {"returned_results", results.size()}, {"manager_lock_wait_ms", manager_lock_wait_ms},
+            {"registry_query_ms", registry_query_ms}, {"manifest_describe_ms", manifest_describe_ms},
+            {"assembly_and_logging_ms", total_ms - manager_lock_wait_ms - registry_query_ms - manifest_describe_ms},
+            {"total_manager_ms", total_ms}, {"items", std::move(item_timings)}});
+    }
+    return results;
 }
 
 Json ProjectRuntimeManager::result_query(const std::string &session_id, const Json &request) const {
@@ -1466,6 +1615,14 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
     if (operation_id.empty()) throw std::invalid_argument("operation_id is required");
     const auto definition = workflow_definition(session_id);
     const auto workflow = Workflow::from_json(definition.at("workflow"));
+    return resolve_workflow_inputs(session_id, workflow, operation_id, current_results);
+}
+
+Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_id,
+                                                    const Workflow &workflow,
+                                                    const std::string &operation_id,
+                                                    const Json &current_results) const {
+    if (operation_id.empty()) throw std::invalid_argument("operation_id is required");
     const auto inventory = current_result_inventory(session_id);
     const auto project_snapshot = [&]() {
         std::lock_guard lock(mutex_);
@@ -1505,6 +1662,27 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
                     {"producer_instance", descriptor.value("producer_instance", connection.source_operation)}};
     };
     Json resolved = Json::object();
+    const auto accepts_many = [&](const std::string &target_port) {
+        if (target_port.rfind("parameter:", 0) == 0 || !operations_) return false;
+        const auto instance = std::find_if(workflow.operations.begin(), workflow.operations.end(),
+            [&](const WorkflowOperation &candidate) { return candidate.id == operation_id; });
+        if (instance == workflow.operations.end()) return false;
+        const auto *operation = operations_->find(instance->operation);
+        if (!operation) return false;
+        const auto &ports = operation->definition().input_ports;
+        const auto port = std::find_if(ports.begin(), ports.end(), [&](const auto &candidate) {
+            return candidate.id == target_port;
+        });
+        return port != ports.end() && port->cardinality == "many";
+    };
+    const auto assign_input = [&](const std::string &target_port, Json value) {
+        if (accepts_many(target_port)) {
+            if (!resolved.contains(target_port)) resolved[target_port] = Json::array();
+            resolved[target_port].push_back(std::move(value));
+        } else {
+            resolved[target_port] = std::move(value);
+        }
+    };
     for (const auto &connection : workflow.connections) {
         if (connection.target_operation != operation_id) continue;
         const auto source = current_results.find(connection.source_operation);
@@ -1518,13 +1696,13 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
                     const auto kind = descriptor.value(
                         "representation", descriptor.value("kind", std::string{}));
                     if (kind == "table")
-                        resolved[connection.target_port] = table_reference(descriptor, connection);
+                        assign_input(connection.target_port, table_reference(descriptor, connection));
                     else if (kind == "json")
-                        resolved[connection.target_port] = store.read_json_payload(result_id);
+                        assign_input(connection.target_port, store.read_json_payload(result_id));
                     else
-                        resolved[connection.target_port] = *output;
+                        assign_input(connection.target_port, *output);
                 } else {
-                    resolved[connection.target_port] = materialize_json_artifact(*output);
+                    assign_input(connection.target_port, materialize_json_artifact(*output));
                 }
                 continue;
             }
@@ -1568,19 +1746,19 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
             const auto representation = selected->value(
                 "representation", selected->value("kind", std::string{}));
             if (representation == "table") {
-                resolved[connection.target_port] = table_reference(*selected, connection);
+                assign_input(connection.target_port, table_reference(*selected, connection));
             } else if (representation == "json") {
                 const auto payload = selected->find("payload");
                 if (payload != selected->end() && !payload->is_null())
-                    resolved[connection.target_port] = *payload;
+                    assign_input(connection.target_port, *payload);
                 else
-                    resolved[connection.target_port] = store.read_json_payload(
-                        selected->value("result_id", std::string{}));
+                    assign_input(connection.target_port, store.read_json_payload(
+                        selected->value("result_id", std::string{})));
             } else {
-                resolved[connection.target_port] = nullptr;
+                assign_input(connection.target_port, nullptr);
             }
         } else {
-            resolved[connection.target_port] = materialize_json_artifact(*selected);
+            assign_input(connection.target_port, materialize_json_artifact(*selected));
         }
     }
     return resolved;
@@ -1619,14 +1797,6 @@ Json ProjectRuntimeManager::data_proxy(const std::string &session_id,
         const auto offset = request.payload.value("offset", std::uintmax_t{0});
         const auto length = request.payload.value("length", std::uintmax_t{0});
         return data_proxy::response(request, store.read_result_range(result_id, offset, length)).to_json();
-    }
-    if (method == "query" || method == "execute") {
-        const auto sql = request.payload.value("sql", std::string{});
-        if (sql.empty()) throw std::invalid_argument("data-proxy " + method + " requires sql");
-        if (method == "query")
-            return data_proxy::response(request, {{"rows", iterator->second->query_json(sql)}}).to_json();
-        iterator->second->execute_sql(sql);
-        return data_proxy::response(request, {{"executed", true}}).to_json();
     }
     const auto lease_key = session_id + ":" + request.lease_id;
     if (method == "allocate_result") {
@@ -1747,72 +1917,6 @@ Json ProjectRuntimeManager::data_proxy(const std::string &session_id,
             {"lease_id", read_lease_id}, {"format", "arrow-ipc-file"},
             {"capabilities", {"read_handle"}}}).to_json();
     }
-    if (method == "write_query_result") {
-        if (request.lease_id.empty())
-            throw std::invalid_argument("write_query_result requires an output lease");
-        const auto lease_iterator = data_proxy_leases_.find(lease_key);
-        if (lease_iterator == data_proxy_leases_.end())
-            throw std::invalid_argument("result lease not found");
-        auto &lease = lease_iterator->second;
-        const auto active_worker = active_workers_.find(session_id);
-        if (lease.format != "arrow-ipc-file" || lease.run_id != request.run_id ||
-            lease.owner_operation_id != request.operation_id || active_worker == active_workers_.end() ||
-            !active_worker->second || active_worker->second->metadata().id != lease.owner_worker_id)
-            throw std::invalid_argument("direct SQL output request does not own an active Arrow result lease");
-        const auto sql = request.payload.value("sql", std::string{});
-        const auto first = sql.find_first_not_of(" \t\r\n");
-        if (first == std::string::npos || sql.find(';') != std::string::npos ||
-            (sql.compare(first, 6, "SELECT") != 0 && sql.compare(first, 4, "WITH") != 0))
-            throw std::invalid_argument("direct SQL output requires one SELECT or WITH query");
-
-        const auto descriptor = detail::duplicate_arrow_output_descriptor(lease.writer->native_handle());
-        auto output_result = arrow::io::FileOutputStream::Open(descriptor);
-        if (!output_result.ok()) {
-#ifdef _WIN32
-            _close(descriptor);
-#else
-            ::close(descriptor);
-#endif
-            throw std::runtime_error(output_result.status().ToString());
-        }
-        const auto output = *output_result;
-        std::shared_ptr<arrow::ipc::RecordBatchWriter> arrow_writer;
-        std::uint64_t row_count = 0;
-        try {
-            iterator->second->query_arrow_batches(sql,
-                [&](const std::shared_ptr<arrow::Schema> &schema) {
-                    if (!lease.schema.is_array() || lease.schema.size() !=
-                            static_cast<std::size_t>(schema->num_fields()))
-                        throw std::runtime_error("SQL result column count does not match its declared output schema");
-                    for (std::int64_t index = 0; index < schema->num_fields(); ++index)
-                        if (lease.schema.at(static_cast<std::size_t>(index)).value("name", std::string{}) !=
-                            schema->field(index)->name())
-                            throw std::runtime_error("SQL result columns do not match their declared output order");
-                    auto created = arrow::ipc::MakeFileWriter(output, schema);
-                    if (!created.ok()) throw std::runtime_error(created.status().ToString());
-                    arrow_writer = *created;
-                },
-                [&](const std::shared_ptr<arrow::RecordBatch> &batch) {
-                    if (!arrow_writer || !batch)
-                        throw std::runtime_error("DuckDB returned an invalid Arrow result batch");
-                    const auto status = arrow_writer->WriteRecordBatch(*batch);
-                    if (!status.ok()) throw std::runtime_error(status.ToString());
-                    const auto count = static_cast<std::uint64_t>(batch->num_rows());
-                    if (count > std::numeric_limits<std::uint64_t>::max() - row_count)
-                        throw std::runtime_error("SQL result row count exceeds the supported range");
-                    row_count += count;
-                });
-            const auto writer_status = arrow_writer->Close();
-            if (!writer_status.ok()) throw std::runtime_error(writer_status.ToString());
-            const auto output_status = output->Close();
-            if (!output_status.ok()) throw std::runtime_error(output_status.ToString());
-        } catch (...) {
-            if (arrow_writer) static_cast<void>(arrow_writer->Close());
-            static_cast<void>(output->Close());
-            throw;
-        }
-        return data_proxy::response(request, {{"row_count", row_count}, {"written", true}}).to_json();
-    }
     if (method == "count_rows") {
         const auto result_ref = request.payload.value("result_ref", std::string{});
         constexpr std::string_view prefix = "result:";
@@ -1888,6 +1992,8 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
              operation->second.value("state", "") == "cancelling"))
             throw std::invalid_argument("an operation is already running for this project");
         const auto workflow = workflow_definitions_.at(session_id);
+        workflow.validate(*operations_);
+        const auto execution_workflow = workflow.expand_subgraphs(operations_);
         if (admission_context.contains("schedule_id")) {
             const auto configuration = iterator->second->get_configuration();
             const auto scheduler = configuration.value("scheduler", Json::object());
@@ -1913,10 +2019,10 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
         }
         clear_decoded_trace_cache_locked();
         workflow_execution_modes_[session_id] = execution_mode;
-        workflow_progress_[session_id] = Json{{"completed", 0}, {"total", workflow.operations.size()}, {"current_step", 0}};
+        workflow_progress_[session_id] = Json{{"completed", 0}, {"total", execution_workflow.operations.size()}, {"current_step", 0}};
         workflow_operation_steps_[session_id].clear();
-        for (std::size_t index = 0; index < workflow.operations.size(); ++index)
-            workflow_operation_steps_[session_id][workflow.operations[index].id] = index;
+        for (std::size_t index = 0; index < execution_workflow.operations.size(); ++index)
+            workflow_operation_steps_[session_id][execution_workflow.operations[index].id] = index;
         auto cancellation = std::make_shared<std::atomic_bool>(false);
         workflow_cancellations_[session_id] = cancellation;
         project = iterator->second.get();
@@ -1928,7 +2034,7 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
                 {"workflow_id", workflow.workflow_id}, {"execution_mode", execution_mode},
                 {"trigger_kind", admission_context.value("trigger_kind", std::string{"manual"})},
                 {"launch_id", launch_id},
-                {"progress", Json{{"completed", 0}, {"total", workflow.operations.size()},
+                {"progress", Json{{"completed", 0}, {"total", execution_workflow.operations.size()},
                                    {"current_step", 0}, {"launch_id", launch_id}}}};
             for (const auto *field : {"schedule_id", "schedule_generation", "occurrence_key", "attempt"})
                 if (admission_context.contains(field)) admission[field] = admission_context.at(field);
@@ -2454,10 +2560,28 @@ Json ProjectRuntimeManager::run_operation(const std::string &session_id,
 }
 
 std::vector<ProjectSessionDto> ProjectRuntimeManager::list() const {
-    std::lock_guard lock(mutex_);
+    struct ProjectSnapshot {
+        std::string session_id;
+        std::shared_ptr<Project> project;
+        std::shared_ptr<void> folder_lock;
+    };
+    std::vector<ProjectSnapshot> snapshots;
+    {
+        std::lock_guard lock(mutex_);
+        snapshots.reserve(projects_.size());
+        for (const auto &[session_id, project] : projects_) {
+            const auto folder_lock = project_folder_locks_.find(session_id);
+            snapshots.push_back(ProjectSnapshot{
+                session_id, project,
+                folder_lock == project_folder_locks_.end() ? std::shared_ptr<void>{} : folder_lock->second});
+        }
+    }
     std::vector<ProjectSessionDto> result;
-    result.reserve(projects_.size());
-    for (const auto &[session_id, project] : projects_) result.push_back(describe(session_id, *project));
+    result.reserve(snapshots.size());
+    for (const auto &snapshot : snapshots) {
+        result.push_back(describe(snapshot.session_id, *snapshot.project));
+        static_cast<void>(snapshot.folder_lock);
+    }
     return result;
 }
 

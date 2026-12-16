@@ -245,11 +245,11 @@ sfcore:workflow_parameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow" ;
     sf:parameter_name "workflow" ;
-    skos:definition "Versioned workflow graph with required metadata.name, metadata.description, metadata.schema_version, metadata.workflow_id, metadata.version, and metadata.definition_revision fields, followed by operation nodes and explicit typed connections. Preserve the metadata identity and revision fields returned by get_workflow when saving." ;
+    skos:definition "Versioned workflow graph with required identity and revision metadata, operation nodes, explicit typed connections, pinned reusable subgraphs, strict conditional calls, and bounded sequential for_each calls. Preserve the metadata identity and revision fields returned by get_workflow when saving." ;
     sf:type sf:json ;
     sf:required true ;
     sf:default "{}" ;
-    sf:constraints "{\"required\":[\"metadata\",\"operations\",\"connections\"],\"properties\":{\"metadata\":{\"type\":\"object\",\"required\":[\"name\",\"description\",\"schema_version\",\"workflow_id\",\"version\",\"definition_revision\"],\"properties\":{\"schema_version\":{\"const\":3},\"workflow_id\":{\"type\":\"string\",\"minLength\":1},\"version\":{\"type\":\"integer\",\"minimum\":1},\"definition_revision\":{\"type\":\"integer\",\"minimum\":1}}},\"operations\":{\"type\":\"array\"},\"connections\":{\"type\":\"array\"}},\"additionalProperties\":false}" ;
+    sf:constraints "{\"required\":[\"metadata\",\"operations\",\"connections\"],\"properties\":{\"metadata\":{\"type\":\"object\",\"required\":[\"name\",\"description\",\"schema_version\",\"workflow_id\",\"version\",\"definition_revision\"],\"properties\":{\"schema_version\":{\"const\":3},\"workflow_id\":{\"type\":\"string\",\"minLength\":1},\"version\":{\"type\":\"integer\",\"minimum\":1},\"definition_revision\":{\"type\":\"integer\",\"minimum\":1}}},\"operations\":{\"type\":\"array\"},\"connections\":{\"type\":\"array\"},\"subgraphs\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"subgraph_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"conditional_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"for_each_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}}},\"additionalProperties\":false}" ;
     sf:example "{\"metadata\":{\"name\":\"Peak review\",\"description\":\"Review chromatographic peaks\",\"schema_version\":3,\"workflow_id\":\"peak-review\",\"version\":1,\"definition_revision\":1},\"operations\":[],\"connections\":[]}" .
 
 sfcore:optional_workflow_parameter
@@ -263,7 +263,7 @@ sfcore:optional_workflow_parameter
     sf:type sf:json ;
     sf:required false ;
     sf:default_required false ;
-    sf:constraints "{\"required\":[\"metadata\",\"operations\",\"connections\"],\"properties\":{\"metadata\":{\"type\":\"object\",\"required\":[\"name\",\"description\",\"schema_version\",\"workflow_id\",\"version\",\"definition_revision\"],\"properties\":{\"schema_version\":{\"const\":3},\"workflow_id\":{\"type\":\"string\",\"minLength\":1},\"version\":{\"type\":\"integer\",\"minimum\":1},\"definition_revision\":{\"type\":\"integer\",\"minimum\":1}}},\"operations\":{\"type\":\"array\"},\"connections\":{\"type\":\"array\"}},\"additionalProperties\":false}" ;
+    sf:constraints "{\"required\":[\"metadata\",\"operations\",\"connections\"],\"properties\":{\"metadata\":{\"type\":\"object\",\"required\":[\"name\",\"description\",\"schema_version\",\"workflow_id\",\"version\",\"definition_revision\"],\"properties\":{\"schema_version\":{\"const\":3},\"workflow_id\":{\"type\":\"string\",\"minLength\":1},\"version\":{\"type\":\"integer\",\"minimum\":1},\"definition_revision\":{\"type\":\"integer\",\"minimum\":1}}},\"operations\":{\"type\":\"array\"},\"connections\":{\"type\":\"array\"},\"subgraphs\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"subgraph_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"conditional_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"for_each_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}}},\"additionalProperties\":false}" ;
     sf:example "{\"operations\":[],\"connections\":[]}" .
 
 sfcore:parameters_parameter
@@ -285,13 +285,170 @@ sfcore:paths_parameter
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Paths" ;
-    skos:definition "Files and vendor directories selected for a workflow input." ;
+    skos:definition "File and folder path strings selected for a workflow input." ;
     sf:parameter_name "paths" ;
     sf:type sf:array ;
     sf:required true ;
     sf:default "[]" ;
     sf:items sfcore:file_path_column ;
     sf:example "[\"data/sample.wiff\",\"data/batch.d\"]" .
+
+sfcore:constant_value_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.constant_value_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "JSON value" ;
+    skos:definition "JSON value emitted by a workflow input node." ;
+    sf:parameter_name "value" ;
+    sf:type sf:json ;
+    sf:allow_any_json_value true ;
+    sf:required true ;
+    sf:default "null" ;
+    sf:example "{\"enabled\":true}" .
+
+sfcore:string_value_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.string_value_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "Text value published by the String value workflow input." ;
+    sf:parameter_name "value" ;
+    sf:type sf:string ;
+    sf:required true ;
+    sf:default "" ;
+    sf:example "hello" .
+
+sfcore:integer_value_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.integer_value_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "Integer value published by the Integer value workflow input." ;
+    sf:parameter_name "value" ;
+    sf:type sf:integer ;
+    sf:required true ;
+    sf:default "0" ;
+    sf:example "42" .
+
+sfcore:real_value_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.real_value_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "Finite real value published by the Real value workflow input." ;
+    sf:parameter_name "value" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:default "0.0" ;
+    sf:example "3.14" .
+
+sfcore:boolean_value_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.boolean_value_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "Boolean value published by the Boolean value workflow input." ;
+    sf:parameter_name "value" ;
+    sf:type sf:boolean ;
+    sf:required true ;
+    sf:default "false" ;
+    sf:example "true" .
+
+sfcore:output_pref_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.output_pref_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Label" ;
+    skos:definition "Optional semantic label for this generic operation output. Use it to state what the data represents, such as retention time." ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "value" ;
+    sf:example "CSV delimiter" .
+
+sfcore:output_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.output_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Definition" ;
+    skos:definition "Optional description of this generic operation output, including scientific meaning and units." ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Field separator used to parse each input file." .
+
+sfcore:values_pref_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.values_pref_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Values label" ;
+    skos:definition "Optional semantic label for the values output array." ;
+    sf:parameter_name "values_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Values" ;
+    sf:example "Retention time" .
+
+sfcore:source_rows_pref_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.source_rows_pref_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Source rows label" ;
+    skos:definition "Optional semantic label for the source_rows output array." ;
+    sf:parameter_name "source_rows_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Source row indices" ;
+    sf:example "Original measurement row" .
+
+sfcore:source_rows_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.source_rows_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Source rows definition" ;
+    skos:definition "Description of the row positions represented by source_rows." ;
+    sf:parameter_name "source_rows_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "One-based row positions in the input table." ;
+    sf:example "Original input row positions retained after filtering null pairs." .
+
+sfcore:x_values_pref_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.x_values_pref_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "X values label" ;
+    skos:definition "Optional semantic label for the x_values output array." ;
+    sf:parameter_name "x_values_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "X values" ;
+    sf:example "Retention time" .
+
+sfcore:y_values_pref_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.y_values_pref_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Y values label" ;
+    skos:definition "Optional semantic label for the y_values output array." ;
+    sf:parameter_name "y_values_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Y values" ;
+    sf:example "Detector response" .
 
 sfcore:csv_path_parameter
     a sf:parameter ;
@@ -328,12 +485,254 @@ sfcore:csv_input_path_parameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "CSV input path" ;
     sf:parameter_name "csv_input_path" ;
-    skos:definition "Filesystem path of a UTF-8 CSV file with a header row to import as a runtime generic table." ;
+    skos:definition "Filesystem path of a CSV file to import as a table with a runtime-resolved schema." ;
     sf:type sf:string ;
     sf:path_kind "file" ;
     sf:required true ;
     sf:default "" ;
     sf:example "data/features.csv" .
+
+sfcore:file_discovery_root_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.file_discovery_root_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Discovery root" ;
+    skos:definition "Directory below which file discovery is bounded." ;
+    sf:parameter_name "root" ;
+    sf:type sf:string ;
+    sf:path_kind "directory" ;
+    sf:required true ;
+    sf:default "" ;
+    sf:example "data/Raw_Data" .
+
+sfcore:file_pattern_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.file_pattern_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "File pattern" ;
+    skos:definition "Glob pattern for file names, or for normalized paths relative to the discovery root when it contains a slash. Supports *, ?, and **." ;
+    sf:parameter_name "pattern" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "*" ;
+    sf:example "**/*.CSV" .
+
+sfcore:file_recursive_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.file_recursive_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Search subdirectories" ;
+    skos:definition "Search below the discovery root without following symbolic links." ;
+    sf:parameter_name "recursive" ;
+    sf:type sf:boolean ;
+    sf:required false ;
+    sf:default "false" ;
+    sf:example "true" .
+
+sfcore:file_case_sensitive_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.file_case_sensitive_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Case-sensitive match" ;
+    skos:definition "Match pattern letters exactly when true; false applies ASCII case folding." ;
+    sf:parameter_name "case_sensitive" ;
+    sf:type sf:boolean ;
+    sf:required false ;
+    sf:default "true" ;
+    sf:example "false" .
+
+sfcore:file_allow_empty_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.file_allow_empty_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Allow no matches" ;
+    skos:definition "Return an empty path array instead of failing when no file matches." ;
+    sf:parameter_name "allow_empty" ;
+    sf:type sf:boolean ;
+    sf:required false ;
+    sf:default "false" ;
+    sf:example "true" .
+
+sfcore:file_max_entries_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.file_max_entries_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Maximum entries scanned" ;
+    skos:definition "Maximum number of filesystem entries visited during discovery." ;
+    sf:parameter_name "max_entries" ;
+    sf:type sf:integer ;
+    sf:required false ;
+    sf:default "100000" ;
+    sf:constraints "integer >= 1 and <= 1000000" ;
+    sf:example "25000" .
+
+sfcore:file_max_results_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.file_max_results_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Maximum files returned" ;
+    skos:definition "Maximum number of matching files returned by discovery." ;
+    sf:parameter_name "max_results" ;
+    sf:type sf:integer ;
+    sf:required false ;
+    sf:default "10000" ;
+    sf:constraints "integer >= 1 and <= 1000000" ;
+    sf:example "5000" .
+
+sfcore:file_absolute_paths_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.file_absolute_paths_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Return absolute paths" ;
+    skos:definition "Return discovered paths as absolute paths rooted at the selected discovery directory. The default returns normalized paths relative to root." ;
+    sf:parameter_name "absolute_paths" ;
+    sf:type sf:boolean ;
+    sf:required false ;
+    sf:default "false" ;
+    sf:example "true" .
+
+sfcore:csv_header_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.csv_header_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Header row" ;
+    skos:definition "Whether the first CSV row contains column names. Headerless input requires declared column names." ;
+    sf:parameter_name "header" ;
+    sf:type sf:boolean ;
+    sf:required false ;
+    sf:default "true" ;
+    sf:example "false" .
+
+sfcore:csv_delimiter_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.csv_delimiter_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "CSV delimiter" ;
+    skos:definition "One-character field delimiter, or auto to retain dialect detection." ;
+    sf:parameter_name "delimiter" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "auto" ;
+    sf:example "\t" .
+
+sfcore:csv_encoding_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.csv_encoding_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "CSV encoding" ;
+    skos:definition "Text encoding accepted by the bundled CSV reader." ;
+    sf:parameter_name "encoding" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "utf-8" ;
+    sf:constraints "utf-8|utf-16|latin-1" ;
+    sf:example "utf-16" .
+
+sfcore:csv_quote_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.csv_quote_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Quote character" ;
+    skos:definition "One-character CSV quote marker." ;
+    sf:parameter_name "quote" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "\"" ;
+    sf:example "\"" .
+
+sfcore:csv_escape_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.csv_escape_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Escape character" ;
+    skos:definition "One-character CSV escape marker." ;
+    sf:parameter_name "escape" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "\"" ;
+    sf:example "\"" .
+
+sfcore:csv_null_tokens_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.csv_null_tokens_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Null tokens" ;
+    skos:definition "Strings that the CSV parser maps to null values." ;
+    sf:parameter_name "null_tokens" ;
+    sf:type sf:array ;
+    sf:items sfcore:string_item_parameter ;
+    sf:required false ;
+    sf:default "[]" ;
+    sf:example "[\"NA\", \"N/A\"]" .
+
+sfcore:csv_column_names_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.csv_column_names_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "CSV column names" ;
+    skos:definition "Explicit column names in file order. Required for headerless input and must be unique." ;
+    sf:parameter_name "column_names" ;
+    sf:type sf:array ;
+    sf:items sfcore:string_item_parameter ;
+    sf:required false ;
+    sf:default "[]" ;
+    sf:example "[\"x\", \"y\"]" .
+
+sfcore:csv_column_type_item_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.csv_column_type_item_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "CSV column type" ;
+    skos:definition "Supported scalar type for one CSV column." ;
+    sf:type sf:string ;
+    sf:required true ;
+    sf:default "string" ;
+    sf:constraints "string|integer|real|boolean" ;
+    sf:example "real" .
+
+sfcore:csv_column_types_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.csv_column_types_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "CSV column types" ;
+    skos:definition "Optional types in file order: string, integer, real, or boolean. When supplied, the array length must match the column count." ;
+    sf:parameter_name "column_types" ;
+    sf:type sf:array ;
+    sf:items sfcore:csv_column_type_item_parameter ;
+    sf:required false ;
+    sf:default "[]" ;
+    sf:example "[\"real\", \"real\"]" .
+
+sfcore:csv_max_rows_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.csv_max_rows_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Maximum CSV rows" ;
+    skos:definition "Reject table output that exceeds this row limit." ;
+    sf:parameter_name "max_rows" ;
+    sf:type sf:integer ;
+    sf:required false ;
+    sf:default "5000000" ;
+    sf:constraints "integer >= 1 and <= 10000000" ;
+    sf:example "1000000" .
 
 sfcore:destination_project_path_parameter
     a sf:parameter ;
@@ -566,7 +965,7 @@ sfcore:result_columns_parameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result table columns" ;
     sf:parameter_name "columns" ;
-    skos:definition "Non-empty list of Arrow table column names to return when include_data is true for a table result. Choose exact names from that result's published schema and request only columns needed for the task; the MCP response provides these values as structured JSON row objects." ;
+    skos:definition "Non-empty list of table column names to return when include_data is true for a table result. Choose exact names from that result's published schema and request only columns needed for the task; the MCP response provides these values as structured JSON row objects." ;
     sf:type sf:array ;
     sf:items sfcore:result_column_parameter ;
     sf:required false ;
@@ -581,7 +980,7 @@ sfcore:result_column_parameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result table column" ;
     sf:parameter_name "result_column" ;
-    skos:definition "Exact name of a column in the selected Arrow table result." ;
+    skos:definition "Exact name of a column in the selected table result." ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
@@ -1026,7 +1425,7 @@ sfcore:string_item_parameter
     sf:asset_id "streamfind.string_item_parameter" ;
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "String array item" ;
+    skos:prefLabel "Item" ;
     skos:definition "One string value in a string array parameter." ;
     sf:type sf:string ;
     sf:required true ;
@@ -1038,7 +1437,7 @@ sfcore:integer_item_parameter
     sf:asset_id "streamfind.integer_item_parameter" ;
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Integer array item" ;
+    skos:prefLabel "Item" ;
     skos:definition "One integer value in an integer array parameter." ;
     sf:type sf:integer ;
     sf:required true ;
@@ -1050,12 +1449,77 @@ sfcore:real_item_parameter
     sf:asset_id "streamfind.real_item_parameter" ;
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Real array item" ;
+    skos:prefLabel "Item" ;
     skos:definition "One real value in a real array parameter." ;
     sf:type sf:real ;
     sf:required true ;
     sf:default 0.0 ;
     sf:example 1.0 .
+
+sfcore:approx_absolute_tolerance_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.approx_absolute_tolerance_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Absolute tolerance" ;
+    skos:definition "Finite non-negative absolute tolerance for approximate equality." ;
+    sf:parameter_name "atol" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:default 0.0 ;
+    sf:example 0.000001 .
+
+sfcore:approx_relative_tolerance_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.approx_relative_tolerance_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Relative tolerance" ;
+    skos:definition "Finite non-negative relative tolerance for approximate equality." ;
+    sf:parameter_name "rtol" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:default 0.0 ;
+    sf:example 0.000001 .
+
+sfcore:include_minimum_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.include_minimum_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Include minimum" ;
+    skos:definition "Whether the lower interval bound is inclusive." ;
+    sf:parameter_name "include_minimum" ;
+    sf:type sf:boolean ;
+    sf:required false ;
+    sf:default true ;
+    sf:example true .
+
+sfcore:include_maximum_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.include_maximum_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Include maximum" ;
+    skos:definition "Whether the upper interval bound is inclusive." ;
+    sf:parameter_name "include_maximum" ;
+    sf:type sf:boolean ;
+    sf:required false ;
+    sf:default true ;
+    sf:example true .
+
+sfcore:diagnostic_message_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.diagnostic_message_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Diagnostic message" ;
+    skos:definition "Actionable message reported when an assertion fails or a deterministic failure is raised." ;
+    sf:parameter_name "message" ;
+    sf:type sf:string ;
+    sf:required true ;
+    sf:default_required false ;
+    sf:example "Input rows must be non-empty." .
 
 sfcore:debug_analysis_parameter
     a sf:parameter ;
@@ -1095,3 +1559,150 @@ sfcore:debug_spec_idx_parameter
     sf:required false ;
     sf:default -1 ;
     sf:example 42 .
+
+sfcore:conversion_column_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.conversion_column_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Column name" ;
+    skos:definition "Name of the source table column to convert." ;
+    sf:parameter_name "column_name" ;
+    sf:type sf:string ;
+    sf:required true ;
+    sf:default_required false ;
+    sf:example "retention_time" .
+
+sfcore:x_column_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.x_column_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "X column" ;
+    skos:definition "Name of the numeric table column converted to real x-coordinate values." ;
+    sf:parameter_name "x_column" ;
+    sf:type sf:string ;
+    sf:required true ;
+    sf:default_required false ;
+    sf:example "retention_time" .
+
+sfcore:y_column_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.y_column_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Y column" ;
+    skos:definition "Name of the numeric table column converted to real y-coordinate values." ;
+    sf:parameter_name "y_column" ;
+    sf:type sf:string ;
+    sf:required true ;
+    sf:default_required false ;
+    sf:example "intensity" .
+
+sfcore:x_values_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.x_values_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "X values definition" ;
+    skos:definition "Meaning and units of values in the real (float64) x-coordinate output array." ;
+    sf:parameter_name "x_values_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default_required false ;
+    sf:example "retention time (min)" .
+
+sfcore:y_values_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.y_values_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Y values definition" ;
+    skos:definition "Meaning and units of values in the real (float64) y-coordinate output array." ;
+    sf:parameter_name "y_values_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default_required false ;
+    sf:example "detector response (mAU)" .
+
+sfcore:values_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.values_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Values definition" ;
+    skos:definition "Meaning and units of values in the real (float64) values output array." ;
+    sf:parameter_name "values_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default_required false ;
+    sf:example "retention time (min)" .
+
+sfcore:conversion_null_policy_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.conversion_null_policy_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Null policy" ;
+    skos:definition "Fail when selected values are null, or drop the row and its paired values together." ;
+    sf:parameter_name "null_policy" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "fail" ;
+    sf:constraints "fail|drop_pair" ;
+    sf:example "drop_pair" .
+
+sfcore:conversion_max_rows_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.conversion_max_rows_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Maximum rows" ;
+    skos:definition "Maximum number of source rows or converted array elements." ;
+    sf:parameter_name "max_rows" ;
+    sf:type sf:integer ;
+    sf:required false ;
+    sf:default 250000 ;
+    sf:constraints "integer >= 1 and integer <= 250000" ;
+    sf:example 100000 .
+
+sfcore:conversion_column_names_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.conversion_column_names_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Column names" ;
+    skos:definition "Ordered, unique column names for converting arrays or a JSON object to a table." ;
+    sf:parameter_name "column_names" ;
+    sf:type sf:array ;
+    sf:items sfcore:string_item_parameter ;
+    sf:required true ;
+    sf:default_required false ;
+    sf:example "[\"time\",\"signal\"]" .
+
+sfcore:conversion_column_types_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.conversion_column_types_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Column types" ;
+    skos:definition "Ordered string, integer, real, or boolean types matching column_names. Values are validated without guessing or lossy casts." ;
+    sf:parameter_name "column_types" ;
+    sf:type sf:array ;
+    sf:items sfcore:csv_column_type_item_parameter ;
+    sf:required true ;
+    sf:default_required false ;
+    sf:example "[\"real\",\"real\"]" .
+
+sfcore:table_row_index_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.table_row_index_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Row index" ;
+    skos:definition "Zero-based integer row position in the input table." ;
+    sf:parameter_name "row_index" ;
+    sf:type sf:integer ;
+    sf:required true ;
+    sf:default_required false ;
+    sf:example 0 .

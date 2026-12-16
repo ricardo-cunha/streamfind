@@ -505,7 +505,7 @@ sfcore:get_result_inventory
     skos:prefLabel "Read the artifact inventory" ;
     skos:definition "Return immutable table and structured-result artifacts published by workflow operations. Through MCP, descriptors are also available as structured JSON in structuredContent.results." ;
     sf:category "workflow-observation" ;
-    sf:guidance "Use after run_workflow to verify that declared outputs are published. Match artifacts by result_id, contract_id, producer_instance, producer_operation, workflow_revision, and status; do not infer availability from the textual run response. Through MCP, read descriptors from structuredContent.results; do not call service HTTP endpoints or inspect project databases and Arrow files directly." ;
+    sf:guidance "Use after run_workflow to verify that declared outputs are published. Match artifacts by result_id, contract_id, producer_instance, producer_operation, workflow_revision, and status; do not infer availability from the textual run response. Through MCP, read descriptors from structuredContent.results; do not call service HTTP endpoints or inspect project databases or internal result files directly." ;
     sf:cli_syntax "streamfind result list --project-path <path>" ;
     sf:from_plugin sfcore:streamfind ;
     sf:has_parameter sfcore:project_path_parameter ;
@@ -533,7 +533,7 @@ sfcore:request_result
     skos:inScheme sfcore:scheme ;
     sf:command_id "request_result" ;
     skos:prefLabel "Request an operation output artifact" ;
-    skos:definition "Filter published result descriptors by exact result identifier, producer operation or node, output port, and workflow revision. Optionally return one selected JSON payload or selected Arrow table columns as a bounded, pageable data response. Metadata-only discovery is the default. MCP returns descriptors and fetched data as structured JSON; table data is an array of row objects, not a JSON-encoded string." ;
+    skos:definition "Filter published result descriptors by exact result identifier, producer operation or node, output port, and workflow revision. Optionally return one selected JSON payload or selected table columns as a bounded, pageable data response. Metadata-only discovery is the default. MCP returns descriptors and fetched data as structured JSON; table data is an array of row objects, not a JSON-encoded string." ;
     sf:category "workflow-observation" ;
     sf:guidance "Use get_current_result_inventory for the latest outputs or get_result_inventory for history. Copy the result_id and column names from the descriptor. For example, for a table with a compound column, call request_result with {\"project_path\":\"<project.sf>\",\"result_id\":\"<result_id>\",\"include_data\":true,\"columns\":[\"compound\"],\"filters\":[{\"column\":\"compound\",\"operator\":\"eq\",\"value\":\"metoprolol\"}],\"limit\":5}. Read structuredContent.results[0].data directly. Text-only clients can parse content[0].text once and read results[0].data. Table data contains row objects. JSON artifacts contain their published value and need no columns. For tables, row_count counts matching rows and returned_rows counts this page. While has_more is true, repeat the same request with offset set to the previous offset plus returned_rows. All discovery and retrieval are available through MCP." ;
     sf:cli_syntax "streamfind result get --project-path <path> [--result-id <id>] [--operation <id>] [--operation-instance <integer>] [--output-port <id>] [--workflow-revision <integer>] [--include-data --columns-file <json-array> [--filters-file <json-array>] [--limit <integer>] [--offset <integer>] ]" ;
@@ -604,10 +604,10 @@ sfcore:get_operations
     sf:asset_id "streamfind.get_operations" ;
     skos:inScheme sfcore:scheme ;
     sf:command_id "get_operations" ;
-    skos:prefLabel "List executable operations" ;
-    skos:definition "List executable operations for one plugin, optionally narrowed by module or case-insensitive search text." ;
+    skos:prefLabel "List workflow operations" ;
+    skos:definition "List executable operations and structural workflow constructs for one plugin, optionally narrowed by module or case-insensitive search text." ;
     sf:category "catalogue-discovery" ;
-    sf:guidance "Use get_operation on a returned operation ID to inspect its full parameters, ports, and execution requirements before adding or invoking it." ;
+    sf:guidance "Use get_operation on a returned ID to inspect its full contract and usage guidance. Worker operations can be invoked with run_operation; structural constructs such as For each must be represented by their workflow graph fields and are not standalone worker tasks." ;
     sf:cli_syntax "streamfind catalogue operations --plugin <plugin> [--module <module>] [--search <text>]" ;
     sf:from_plugin sfcore:streamfind ;
     sf:has_parameter
@@ -622,10 +622,10 @@ sfcore:get_operation
     sf:asset_id "streamfind.get_operation" ;
     skos:inScheme sfcore:scheme ;
     sf:command_id "get_operation" ;
-    skos:prefLabel "Describe an executable operation" ;
-    skos:definition "Return the full package catalogue contract for one operation ID, including its input and output ports, parameters, dependencies, and execution guidance." ;
+    skos:prefLabel "Describe a workflow operation" ;
+    skos:definition "Return the full package catalogue contract for one workflow operation ID, including its input and output ports, parameters, dependencies, invocation model, and execution guidance." ;
     sf:category "catalogue-discovery" ;
-    sf:guidance "Pass the canonical ID returned by get_operations. Use this definition to construct valid workflow node parameters and typed connections." ;
+    sf:guidance "Pass the canonical ID returned by get_operations. Use this definition to construct valid workflow node parameters and typed connections. For a structural workflow construct, follow its invocation model and use the matching workflow graph representation instead of run_operation." ;
     sf:cli_syntax "streamfind catalogue operation --operation <id>" ;
     sf:from_plugin sfcore:streamfind ;
     sf:has_parameter sfcore:operation_identifier_parameter ;

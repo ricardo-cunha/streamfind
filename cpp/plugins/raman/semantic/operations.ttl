@@ -5,6 +5,8 @@
 
 sfram:read_raman_files
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "raman.base.read_raman_files" ;
     sf:from_plugin sfram:raman ;
     sf:from_module sfram:base ;
@@ -20,6 +22,8 @@ sfram:read_raman_files
 
 sfram:raman_remove_analyses
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "raman.base.raman_remove_analyses" ;
     sf:from_plugin sfram:raman ;
     sf:from_module sfram:base ;
@@ -38,6 +42,8 @@ sfram:raman_remove_analyses
 
 sfram:normalize_spectra
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "raman.base.normalize_spectra" ;
     sf:from_plugin sfram:raman ;
     sf:from_module sfram:base ;
@@ -52,6 +58,8 @@ sfram:normalize_spectra
 
 sfram:correct_spectra_baseline
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "raman.base.correct_spectra_baseline" ;
     sf:from_plugin sfram:raman ;
     sf:from_module sfram:base ;
@@ -70,6 +78,8 @@ sfram:correct_spectra_baseline
 
 sfram:filter_spectral_range
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "raman.base.filter_spectral_range" ;
     sf:from_plugin sfram:raman ;
     sf:from_module sfram:base ;
@@ -85,6 +95,8 @@ sfram:filter_spectral_range
 
 sfram:summarize_spectra
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "raman.base.summarize_spectra" ;
     sf:from_plugin sfram:raman ;
     sf:from_module sfram:base ;
@@ -96,6 +108,8 @@ sfram:summarize_spectra
 
 sfram:smooth_spectra
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "raman.base.smooth_spectra" ;
     sf:from_plugin sfram:raman ;
     sf:from_module sfram:base ;
@@ -110,6 +124,8 @@ sfram:smooth_spectra
 
 sfram:smooth_spectra_savitzky_golay
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "raman.base.smooth_spectra_savitzky_golay" ;
     sf:from_plugin sfram:raman ;
     sf:from_module sfram:base ;

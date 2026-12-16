@@ -10,7 +10,7 @@ namespace detail {
 
 void validate_type(const std::string &type, const std::string &path) {
     static const std::set<std::string> supported = {
-        "array", "binary", "boolean", "decimal", "integer", "json", "object", "real", "string", "table", "timestamp"};
+        "array", "binary", "boolean", "decimal", "execution", "integer", "json", "object", "real", "string", "table", "timestamp"};
     if (!supported.contains(type))
         throw std::invalid_argument("ABI type profile: unsupported type '" + type + "' at " + path);
 }
@@ -48,7 +48,7 @@ void validate_port(const Json &port, const std::string &path) {
     const auto representations = port.value("representations", Json::array());
     if (!representations.is_array())
         throw std::invalid_argument("ABI type profile: representations are not an array at " + path);
-    static const std::set<std::string> supported = {"array", "boolean", "json", "object", "table"};
+    static const std::set<std::string> supported = {"array", "boolean", "execution", "json", "object", "table"};
     for (const auto &representation : representations) {
         if (!representation.is_string() || !supported.contains(representation.get<std::string>()))
             throw std::invalid_argument("ABI type profile: unsupported representation at " + path);

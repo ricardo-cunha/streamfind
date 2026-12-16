@@ -16,5 +16,53 @@ sfcore:base
     sf:asset_id "streamfind.base" ;
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Core workflow operations" ;
-    skos:definition "Generic workflow operations and project commands provided by streamfind." .
+    skos:prefLabel "Core contracts" ;
+    skos:definition "Shared generic result and parameter contracts used by core workflow capabilities." .
+
+sfcore:inputs
+    a sf:plugin_module ;
+    sf:asset_id "streamfind.inputs" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Inputs" ;
+    skos:definition "Operations that introduce configured values and external data into a workflow." .
+
+sfcore:converters
+    a sf:plugin_module ;
+    sf:asset_id "streamfind.converters" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Converters" ;
+    skos:definition "Operations that convert values between JSON, arrays, and tables." .
+
+sfcore:operators
+    a sf:plugin_module ;
+    sf:asset_id "streamfind.operators" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Operators" ;
+    skos:definition "Logical, comparison, and value-selection operations for typed workflow values." .
+
+sfcore:table_operations
+    a sf:plugin_module ;
+    sf:asset_id "streamfind.table_operations" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Table operations" ;
+    skos:definition "Operations that filter, append, collect, or join workflow tables." .
+
+sfcore:controls
+    a sf:plugin_module ;
+    sf:asset_id "streamfind.controls" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Controls" ;
+    skos:definition "Workflow constructs that control graph execution, plus operations that validate conditions or stop execution with an explicit failure." .
+
+sfcore:outputs
+    a sf:plugin_module ;
+    sf:asset_id "streamfind.outputs" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Outputs" ;
+    skos:definition "Operations that write workflow artifacts to external files." .

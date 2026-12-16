@@ -5,6 +5,8 @@
 
 sfstat:pca
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "statistics.analysis.pca" ;
     sf:from_plugin sfstat:statistics ;
     sf:from_module sfstat:analysis ;
@@ -32,6 +34,8 @@ sfstat:pca
 
 sfstat:pls
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "statistics.analysis.pls" ;
     sf:from_plugin sfstat:statistics ;
     sf:from_module sfstat:analysis ;
@@ -62,6 +66,8 @@ sfstat:pls
 
 sfstat:fold_change
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "statistics.analysis.fold_change" ;
     sf:from_plugin sfstat:statistics ;
     sf:from_module sfstat:analysis ;

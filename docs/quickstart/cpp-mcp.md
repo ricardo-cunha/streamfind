@@ -82,8 +82,8 @@ Example requests, one JSON object per line:
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"create","arguments":{"project_path":"demo.sf"}}}
 {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_plugins","arguments":{}}}
 {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_operations","arguments":{"plugin":"mass_spec"}}}
-{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"get_operation","arguments":{"operation":"streamfind.base.select_paths"}}}
-{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"run_operation","arguments":{"operation":"streamfind.base.select_paths","project_path":"demo.sf","arguments":{"paths":["/data/run1.mzML"]}}}}
+{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"get_operation","arguments":{"operation":"streamfind.inputs.select_paths"}}}
+{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"run_operation","arguments":{"operation":"streamfind.inputs.select_paths","project_path":"demo.sf","arguments":{"paths":["/data/run1.mzML"]}}}}
 ```
 
 Include `project_path` on every applicable request. Operation-specific

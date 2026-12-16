@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <limits>
@@ -16,6 +17,7 @@
 #endif
 #include <iomanip>
 #include <random>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <system_error>
@@ -242,13 +244,277 @@ std::string base64_encode(const std::vector<unsigned char> &bytes) {
     return output;
 }
 
+std::uint64_t artifact_dimension(const Json &value) {
+    if (value.is_number_unsigned()) return value.get<std::uint64_t>();
+    if (!value.is_number_integer())
+        throw std::invalid_argument("array artifact dimensions must be non-negative integers");
+    const auto signed_value = value.get<std::int64_t>();
+    if (signed_value < 0)
+        throw std::invalid_argument("array artifact dimensions must be non-negative integers");
+    return static_cast<std::uint64_t>(signed_value);
+}
+
+bool numeric_artifact_type(const std::string &type) {
+    return type == "int8" || type == "int16" || type == "int32" || type == "int64" ||
+           type == "uint8" || type == "uint16" || type == "uint32" || type == "uint64" ||
+           type == "float32" || type == "float64";
+}
+
+void validate_array_item(const Json &item, const std::string &type, bool nullable) {
+    if (item.is_null()) {
+        if (nullable) return;
+        throw std::invalid_argument("array artifact contains null but element_nullable is false");
+    }
+    if (type == "string") {
+        if (item.is_string()) return;
+    } else if (type == "boolean") {
+        if (item.is_boolean()) return;
+    } else if (type == "float32" || type == "float64") {
+        if (item.is_number() && std::isfinite(item.get<double>())) {
+            if (type == "float32" && std::abs(item.get<double>()) <= std::numeric_limits<float>::max()) return;
+            if (type == "float64") return;
+        }
+    } else if (type == "int8" || type == "int16" || type == "int32" || type == "int64" ||
+               type == "uint8" || type == "uint16" || type == "uint32" || type == "uint64") {
+        const bool unsigned_type = type.rfind("uint", 0) == 0;
+        const unsigned int bits = static_cast<unsigned int>(std::stoul(type.substr(unsigned_type ? 4 : 3)));
+        if (item.is_number_unsigned()) {
+            const auto value = item.get<std::uint64_t>();
+            const auto max_value = unsigned_type
+                ? (bits == 64 ? std::numeric_limits<std::uint64_t>::max()
+                              : (std::uint64_t{1} << bits) - 1)
+                : (bits == 64 ? static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())
+                              : (std::uint64_t{1} << (bits - 1)) - 1);
+            if (value <= max_value) return;
+        } else if (item.is_number_integer()) {
+            const auto value = item.get<std::int64_t>();
+            if (unsigned_type) {
+                if (value >= 0) return;
+            } else {
+                const auto max_value = bits == 64
+                    ? std::numeric_limits<std::int64_t>::max()
+                    : (std::int64_t{1} << (bits - 1)) - 1;
+                const auto min_value = bits == 64
+                    ? std::numeric_limits<std::int64_t>::min()
+                    : -(std::int64_t{1} << (bits - 1));
+                if (value >= min_value && value <= max_value) return;
+            }
+        }
+    }
+    throw std::invalid_argument("artifact value does not match element_type " + type);
+}
+
+Json read_typed_json_payload(const std::filesystem::path &payload_path, std::uintmax_t payload_size) {
+    constexpr std::uintmax_t max_typed_json_payload = 16 * 1024 * 1024;
+    if (payload_size > max_typed_json_payload)
+        throw std::invalid_argument("typed JSON artifact payload exceeds the 16 MiB validation limit");
+    std::ifstream input(storage_path(payload_path), std::ios::binary);
+    if (!input) throw std::runtime_error("cannot read typed JSON artifact payload");
+    std::string encoded(static_cast<std::size_t>(payload_size), '\0');
+    if (payload_size != 0) input.read(encoded.data(), static_cast<std::streamsize>(payload_size));
+    if (!input && !input.eof()) throw std::runtime_error("cannot read typed JSON artifact payload");
+    const auto payload = Json::parse(encoded, nullptr, false);
+    if (payload.is_discarded()) throw std::invalid_argument("typed JSON artifact payload is invalid JSON");
+    return payload;
+}
+
+std::uint64_t validate_array_artifact_structure(const Json &artifact) {
+    if (!artifact.is_object() || artifact.value("schema_version", 0) != 1 ||
+        artifact.value("shape", std::string{}) != "array" ||
+        !artifact.contains("element_type") || !artifact.at("element_type").is_string() ||
+        !artifact.contains("dimensions") || !artifact.at("dimensions").is_array() ||
+        artifact.at("dimensions").empty() || !artifact.contains("axes") ||
+        !artifact.at("axes").is_array() || !artifact.contains("element_nullable") ||
+        !artifact.at("element_nullable").is_boolean() || !artifact.contains("layout") ||
+        !artifact.at("layout").is_string())
+        throw std::invalid_argument("array artifact requires element_type, dimensions, axes, element_nullable, and layout");
+    for (auto item = artifact.begin(); item != artifact.end(); ++item)
+        if (item.key() != "schema_version" && item.key() != "shape" && item.key() != "element_type" && item.key() != "dimensions" &&
+            item.key() != "axes" && item.key() != "element_nullable" && item.key() != "layout" && item.key() != "meaning")
+            throw std::invalid_argument("unknown array artifact field: " + item.key());
+
+    if (artifact.contains("meaning") && (!artifact.at("meaning").is_string() ||
+        artifact.at("meaning").get<std::string>().empty() || artifact.at("meaning").get<std::string>().size() > 256))
+        throw std::invalid_argument("array artifact meaning must be a non-empty string of at most 256 bytes");
+
+    const auto element_type = artifact.at("element_type").get<std::string>();
+    if (element_type != "string" && element_type != "boolean" && !numeric_artifact_type(element_type))
+        throw std::invalid_argument("unsupported array artifact element_type: " + element_type);
+    const auto layout = artifact.at("layout").get<std::string>();
+    if (layout != "row_major" && layout != "column_major")
+        throw std::invalid_argument("array artifact layout must be row_major or column_major");
+    if (artifact.at("dimensions").size() > 16 ||
+        artifact.at("axes").size() != artifact.at("dimensions").size())
+        throw std::invalid_argument("array artifact axes must match its rank, up to 16 dimensions");
+
+    std::uint64_t element_count = 1;
+    for (const auto &dimension_value : artifact.at("dimensions")) {
+        const auto dimension = artifact_dimension(dimension_value);
+        if (dimension != 0 && element_count > std::numeric_limits<std::uint64_t>::max() / dimension)
+            throw std::invalid_argument("array artifact element count overflows uint64");
+        element_count *= dimension;
+    }
+
+    std::set<std::string> axis_ids;
+    for (const auto &axis : artifact.at("axes")) {
+        if (!axis.is_object() || !axis.contains("id") || !axis.at("id").is_string() ||
+            axis.at("id").get<std::string>().empty())
+            throw std::invalid_argument("each array axis requires a non-empty id");
+        const auto id = axis.at("id").get<std::string>();
+        if (!axis_ids.insert(id).second)
+            throw std::invalid_argument("array artifact axis identifiers must be unique");
+        const bool has_keys = axis.contains("keys_result_id");
+        const bool has_coordinates = axis.contains("coordinates_result_id");
+        if (has_keys && has_coordinates)
+            throw std::invalid_argument("an array axis cannot reference both keys and coordinates");
+        for (auto item = axis.begin(); item != axis.end(); ++item)
+            if (item.key() != "id" && item.key() != "keys_result_id" &&
+                item.key() != "coordinates_result_id")
+                throw std::invalid_argument("unknown array axis field: " + item.key());
+        if (has_keys && (!axis.at("keys_result_id").is_string() ||
+                         axis.at("keys_result_id").get<std::string>().empty()))
+            throw std::invalid_argument("array axis keys_result_id must be a non-empty string");
+        if (has_coordinates && (!axis.at("coordinates_result_id").is_string() ||
+                                 axis.at("coordinates_result_id").get<std::string>().empty()))
+            throw std::invalid_argument("array axis coordinates_result_id must be a non-empty string");
+    }
+    return element_count;
+}
+
+void validate_array_artifact_payload(const Json &artifact, const std::filesystem::path &payload_path,
+                                     std::uintmax_t payload_size, const std::string &format) {
+    const auto element_count = validate_array_artifact_structure(artifact);
+    if (format != "json")
+        throw std::invalid_argument("array artifact payloads must use the JSON format");
+    const auto payload = read_typed_json_payload(payload_path, payload_size);
+    if (!payload.is_array() || payload.size() != element_count)
+        throw std::invalid_argument("typed array payload must be a flat JSON array matching dimensions");
+    const auto type = artifact.at("element_type").get<std::string>();
+    const auto nullable = artifact.at("element_nullable").get<bool>();
+    for (const auto &item : payload) validate_array_item(item, type, nullable);
+}
+
+void validate_record_artifact_structure(const Json &artifact) {
+    if (!artifact.is_object() || artifact.value("schema_version", 0) != 1 ||
+        artifact.value("shape", std::string{}) != "record" ||
+        !artifact.contains("nullable") || !artifact.at("nullable").is_boolean() ||
+        !artifact.contains("fields") || !artifact.at("fields").is_array())
+        throw std::invalid_argument("record artifact requires schema_version 1, nullable, and fields");
+    for (auto item = artifact.begin(); item != artifact.end(); ++item)
+        if (item.key() != "schema_version" && item.key() != "shape" &&
+            item.key() != "nullable" && item.key() != "fields")
+            throw std::invalid_argument("unknown record artifact field: " + item.key());
+
+    std::set<std::string> names;
+    for (const auto &field : artifact.at("fields")) {
+        if (!field.is_object() || !field.contains("name") || !field.at("name").is_string() ||
+            field.at("name").get<std::string>().empty() ||
+            !field.contains("element_type") || !field.at("element_type").is_string() ||
+            !field.contains("required") || !field.at("required").is_boolean() ||
+            !field.contains("nullable") || !field.at("nullable").is_boolean())
+            throw std::invalid_argument("each record field requires name, element_type, required, and nullable");
+        for (auto item = field.begin(); item != field.end(); ++item)
+            if (item.key() != "name" && item.key() != "element_type" &&
+                item.key() != "required" && item.key() != "nullable")
+                throw std::invalid_argument("unknown record field contract property: " + item.key());
+        const auto name = field.at("name").get<std::string>();
+        if (!names.insert(name).second)
+            throw std::invalid_argument("record artifact field names must be unique");
+        const auto type = field.at("element_type").get<std::string>();
+        if (type != "string" && type != "boolean" && !numeric_artifact_type(type))
+            throw std::invalid_argument("unsupported record artifact element_type: " + type);
+    }
+}
+
+void validate_artifact_payload(const Json &artifact, const std::filesystem::path &payload_path,
+                               std::uintmax_t payload_size, const std::string &format,
+                               const Json &result_schema) {
+    if (!artifact.is_object() || artifact.value("schema_version", 0) != 1 ||
+        !artifact.contains("shape") || !artifact.at("shape").is_string())
+        throw std::invalid_argument("artifact descriptor requires schema_version 1 and a shape");
+    const auto shape = artifact.at("shape").get<std::string>();
+    if (shape == "array") {
+        validate_array_artifact_payload(artifact, payload_path, payload_size, format);
+        return;
+    }
+    if (shape == "table") {
+        if (artifact.size() != 3 || !artifact.contains("schema") || !artifact.at("schema").is_array())
+            throw std::invalid_argument("table artifact descriptor requires only schema_version, shape, and schema");
+        if (format != "arrow-ipc-file")
+            throw std::invalid_argument("table artifact payloads must use Arrow IPC file format");
+        if (!result_schema.is_array() || result_schema != artifact.at("schema"))
+            throw std::invalid_argument("table artifact schema does not match the published result schema");
+        std::set<std::string> names;
+        for (const auto &column : artifact.at("schema")) {
+            if (!column.is_object() || !column.contains("name") || !column.at("name").is_string() ||
+                column.at("name").get<std::string>().empty() || !column.contains("type") ||
+                !column.at("type").is_string() || column.at("type").get<std::string>().empty())
+                throw std::invalid_argument("table artifact schema columns require non-empty name and type");
+            if (!names.insert(column.at("name").get<std::string>()).second)
+                throw std::invalid_argument("table artifact schema column names must be unique");
+        }
+        return;
+    }
+    if (shape != "scalar" && shape != "record")
+        throw std::invalid_argument("unsupported artifact shape: " + shape);
+    if (format != "json")
+        throw std::invalid_argument("scalar and record artifact payloads must use JSON format");
+
+    const auto payload = read_typed_json_payload(payload_path, payload_size);
+    if (shape == "scalar") {
+        if (artifact.size() != 4 || !artifact.contains("element_type") ||
+            !artifact.at("element_type").is_string() || !artifact.contains("nullable") ||
+            !artifact.at("nullable").is_boolean())
+            throw std::invalid_argument("scalar artifact requires only schema_version, shape, element_type, and nullable");
+        const auto type = artifact.at("element_type").get<std::string>();
+        if (type != "string" && type != "boolean" && !numeric_artifact_type(type))
+            throw std::invalid_argument("unsupported scalar artifact element_type: " + type);
+        validate_array_item(payload, type, artifact.at("nullable").get<bool>());
+        return;
+    }
+
+    validate_record_artifact_structure(artifact);
+    if (payload.is_null()) {
+        if (!artifact.at("nullable").get<bool>())
+            throw std::invalid_argument("record artifact is null but nullable is false");
+        return;
+    }
+    if (!payload.is_object()) throw std::invalid_argument("record artifact payload must be an object or null");
+    std::set<std::string> allowed;
+    for (const auto &field : artifact.at("fields")) {
+        const auto name = field.at("name").get<std::string>();
+        allowed.insert(name);
+        if (!payload.contains(name)) {
+            if (field.at("required").get<bool>())
+                throw std::invalid_argument("record artifact is missing required field: " + name);
+            continue;
+        }
+        validate_array_item(payload.at(name), field.at("element_type").get<std::string>(),
+                            field.at("nullable").get<bool>());
+    }
+    for (auto item = payload.begin(); item != payload.end(); ++item)
+        if (!allowed.contains(item.key()))
+            throw std::invalid_argument("record artifact contains undeclared field: " + item.key());
+}
+
+bool result_deletion_pending(const std::filesystem::path &directory) {
+    std::error_code error;
+    const bool pending = std::filesystem::exists(storage_path(directory / ".delete-pending"), error);
+    if (error == std::errc::no_such_file_or_directory) return false;
+    if (error) throw std::runtime_error("cannot inspect result deletion state: " + error.message());
+    return pending;
+}
+
 Json validated_manifest(const std::filesystem::path &root,
-                        const std::string &result_id) {
+                        const std::string &result_id,
+                        bool validate_payload_contents = true) {
     if (result_id.empty() || result_id == "." || result_id == ".." ||
         result_id.find('/') != std::string::npos || result_id.find('\\') != std::string::npos ||
         result_id.find(':') != std::string::npos)
         throw std::invalid_argument("result_id must be a single safe path component");
     const auto directory = root / "results" / result_id;
+    if (result_deletion_pending(directory))
+        throw std::runtime_error("result is pending deletion: " + result_id);
     std::ifstream input(storage_path(directory / "manifest.json"), std::ios::binary);
     if (!input) throw std::runtime_error("cannot read result manifest: " + result_id);
     Json manifest;
@@ -289,7 +555,45 @@ Json validated_manifest(const std::filesystem::path &root,
         if (indexed_rows != manifest.value("row_count", std::uint64_t{0}))
             throw std::runtime_error("Arrow result row-batch directory does not match its manifest");
     }
+    if (validate_payload_contents && manifest.contains("artifact"))
+        validate_artifact_payload(manifest.at("artifact"), native_payload_path, size,
+                                  manifest.value("format", std::string{}),
+                                  manifest.value("schema", Json::object()));
     return manifest;
+}
+
+void validate_array_artifact_references(const std::filesystem::path &root,
+                                       const std::string &result_id,
+                                       const Json &artifact) {
+    if (!artifact.is_object() || artifact.value("shape", std::string{}) != "array") return;
+    const auto &dimensions = artifact.at("dimensions");
+    const auto &axes = artifact.at("axes");
+    for (std::size_t index = 0; index < axes.size(); ++index) {
+        const auto &axis = axes.at(index);
+        const bool keys_axis = axis.contains("keys_result_id");
+        const bool coordinates_axis = axis.contains("coordinates_result_id");
+        if (!keys_axis && !coordinates_axis) continue;
+        const auto reference_id = axis.at(keys_axis ? "keys_result_id" : "coordinates_result_id")
+                                      .get<std::string>();
+        if (reference_id == result_id)
+            throw std::invalid_argument("array artifact axes cannot reference their own result");
+        const auto reference = validated_manifest(root, reference_id);
+        const auto referenced_artifact = reference.value("artifact", Json::object());
+        if (referenced_artifact.value("shape", std::string{}) != "array" ||
+            !referenced_artifact.contains("dimensions") ||
+            referenced_artifact.at("dimensions").size() != 1 ||
+            artifact_dimension(referenced_artifact.at("dimensions").at(0)) != artifact_dimension(dimensions.at(index)))
+            throw std::invalid_argument("array axis reference length does not match its dimension: " +
+                                        axis.at("id").get<std::string>());
+        const auto referenced_type = referenced_artifact.value("element_type", std::string{});
+        if ((keys_axis && referenced_type != "string") ||
+            (coordinates_axis && !numeric_artifact_type(referenced_type)))
+            throw std::invalid_argument("array axis reference has an incompatible element type: " +
+                                        axis.at("id").get<std::string>());
+        if (referenced_artifact.value("element_nullable", true))
+            throw std::invalid_argument("array axis references must not contain nullable values: " +
+                                        axis.at("id").get<std::string>());
+    }
 }
 
 }  // namespace detail
@@ -470,6 +774,7 @@ ResultStoreInspection ResultStore::inspect(bool verify_payloads, bool calculate_
                     error.clear();
                     continue;
                 }
+                if (detail::result_deletion_pending(result_directory)) continue;
                 const auto manifest_path = result_directory / "manifest.json";
                 try {
                     const auto manifest = read_json_file(manifest_path);
@@ -598,17 +903,75 @@ void ResultStore::cleanup_empty_runs() const {
     const auto runs = root_ / "runs";
     std::error_code error;
     const auto native_runs = detail::enumeration_path(runs);
-    if (!std::filesystem::is_directory(native_runs, error) || error) return;
-    std::vector<std::filesystem::path> directories;
-    for (std::filesystem::recursive_directory_iterator iterator(native_runs, error), end;
-         iterator != end && !error; iterator.increment(error)) {
-        if (iterator->is_directory(error) && !error) directories.push_back(iterator->path());
+    if (std::filesystem::is_directory(native_runs, error) && !error) {
+        std::vector<std::filesystem::path> directories;
+        for (std::filesystem::recursive_directory_iterator iterator(native_runs, error), end;
+             iterator != end && !error; iterator.increment(error)) {
+            if (iterator->is_directory(error) && !error) directories.push_back(iterator->path());
+        }
+        std::sort(directories.rbegin(), directories.rend());
+        for (const auto &directory : directories) {
+            error.clear();
+            if (std::filesystem::is_empty(directory, error) && !error)
+                std::filesystem::remove(directory, error);
+        }
     }
-    std::sort(directories.rbegin(), directories.rend());
-    for (const auto &directory : directories) {
+
+    const auto results = detail::enumeration_path(root_ / "results");
+    error.clear();
+    if (!std::filesystem::is_directory(results, error) || error) return;
+    std::vector<std::filesystem::path> pending_deletions;
+    for (std::filesystem::directory_iterator iterator(results, error), end;
+         iterator != end && !error; iterator.increment(error)) {
+        if (!iterator->is_directory(error) || error) continue;
         error.clear();
-        if (std::filesystem::is_empty(directory, error) && !error)
-            std::filesystem::remove(directory, error);
+        if (std::filesystem::exists(iterator->path() / ".delete-pending", error) && !error)
+            pending_deletions.push_back(iterator->path());
+    }
+    for (const auto &pending : pending_deletions) {
+        error.clear();
+        std::vector<std::filesystem::path> files;
+        {
+            std::filesystem::directory_iterator iterator(pending, error), end;
+            if (error == std::errc::no_such_file_or_directory) continue;
+            if (error) continue;
+            for (const auto &entry : iterator) {
+                const auto status = entry.symlink_status(error);
+                if (error == std::errc::no_such_file_or_directory) {
+                    error.clear();
+                    continue;
+                }
+                if (error || std::filesystem::is_directory(status)) {
+                    files.clear();
+                    break;
+                }
+                if (entry.path().filename() != ".delete-pending")
+                    files.push_back(entry.path());
+            }
+        }
+        bool pending_handle = false;
+        for (const auto &file : files) {
+            error.clear();
+            std::filesystem::remove(file, error);
+            if (error == std::errc::no_such_file_or_directory) error.clear();
+            if (error) {
+                pending_handle = true;
+                break;
+            }
+        }
+        if (pending_handle) continue;
+        error.clear();
+        std::filesystem::remove(pending / ".delete-pending", error);
+        if (error) continue;
+        error.clear();
+        std::filesystem::remove(pending, error);
+        if (error) {
+            try {
+                write_json_file(pending / ".delete-pending", {{"state", "pending"}});
+            } catch (...) {
+                throw std::runtime_error("cannot restore pending result deletion marker: " + pending.string());
+            }
+        }
     }
 }
 
@@ -621,14 +984,7 @@ Json ResultStore::published_results() const {
         if (error || !entry.is_directory()) continue;
         try {
             const auto result_id = entry.path().filename().string();
-            auto descriptor = detail::validated_manifest(root_, result_id);
-            descriptor.erase("payload");
-            descriptor["payload_ref"] = "result:" + result_id;
-            descriptor["capabilities"] = {"describe", "read_range"};
-            if (descriptor.value("kind", std::string{}) == "table" &&
-                descriptor.value("format", std::string{}) == "arrow-ipc-file")
-                descriptor["capabilities"].push_back("read_batches");
-            results.push_back(std::move(descriptor));
+            results.push_back(describe_result_metadata(result_id));
         } catch (...) {
             // Invalid or incomplete results are excluded from the published inventory.
         }
@@ -659,6 +1015,7 @@ Json ResultStore::find_cached_results(const std::string &computation_key) const 
     for (const auto &entry : std::filesystem::directory_iterator(results_directory, error)) {
         if (error || !entry.is_directory()) continue;
         try {
+            if (detail::result_deletion_pending(entry.path())) continue;
             const auto manifest = read_json_file(entry.path() / "manifest.json");
             if (!manifest.value("cacheable", false) ||
                 manifest.value("computation_key", std::string{}) != computation_key)
@@ -704,6 +1061,7 @@ std::size_t ResultStore::clear_cache() const {
             if (error) throw std::runtime_error("cannot inspect result cache entry: " + error.message());
             continue;
         }
+        if (detail::result_deletion_pending(entry.path())) continue;
         const auto manifest_path = entry.path() / "manifest.json";
         try {
             auto manifest = read_json_file(manifest_path);
@@ -724,18 +1082,13 @@ void ResultStore::remove_published_results(const std::vector<std::string> &resul
         require_component(result_id, "result_id");
         const auto directory = root_ / "results" / result_id;
         std::error_code error;
-        std::filesystem::directory_iterator entries(directory, error);
-        if (error == std::make_error_code(std::errc::no_such_file_or_directory)) continue;
+        const auto native_directory = detail::storage_path(directory);
+        if (!std::filesystem::exists(native_directory, error) && !error) continue;
+        if (error == std::errc::no_such_file_or_directory) continue;
         if (error) throw std::runtime_error("cannot inspect result payload: " + error.message());
-        for (const auto &entry : entries) {
-            if (entry.is_directory(error) || error)
-                throw std::runtime_error("published result directory contains an unexpected subdirectory: " + result_id);
-            if (!std::filesystem::remove(entry.path(), error) || error)
-                throw std::runtime_error("cannot remove published result payload entry: " + error.message());
-        }
-        if (!std::filesystem::remove(directory, error) && error)
-            throw std::runtime_error("cannot remove published result directory: " + error.message());
+        write_json_file(directory / ".delete-pending", {{"result_id", result_id}});
     }
+    cleanup_empty_runs();
 }
 
 std::size_t ResultStore::remove_published_results_for_run(const std::string &run_id) const {
@@ -751,6 +1104,23 @@ std::size_t ResultStore::remove_published_results_for_run(const std::string &run
 
 Json ResultStore::describe_result(const std::string &result_id) const {
     const auto manifest = detail::validated_manifest(root_, result_id);
+    detail::validate_array_artifact_references(root_, result_id,
+                                               manifest.value("artifact", Json::object()));
+    if (manifest.value("kind", std::string{}) == "table" &&
+        manifest.value("format", std::string{}) != "arrow-ipc-file")
+        throw std::runtime_error("table result uses an unsupported format; clear and regenerate this result");
+    Json descriptor = manifest;
+    descriptor.erase("payload");
+    descriptor["payload_ref"] = "result:" + result_id;
+    descriptor["capabilities"] = {"describe", "read_range"};
+    if (descriptor.value("kind", std::string{}) == "table" &&
+        descriptor.value("format", std::string{}) == "arrow-ipc-file")
+        descriptor["capabilities"].push_back("read_batches");
+    return descriptor;
+}
+
+Json ResultStore::describe_result_metadata(const std::string &result_id) const {
+    const auto manifest = detail::validated_manifest(root_, result_id, false);
     if (manifest.value("kind", std::string{}) == "table" &&
         manifest.value("format", std::string{}) != "arrow-ipc-file")
         throw std::runtime_error("table result uses an unsupported format; clear and regenerate this result");
@@ -1772,6 +2142,12 @@ Json ResultStore::publish(const ResultLease &lease, const Json &metadata) {
     }
     std::uintmax_t payload_size = 0;
     const auto payload_digest_value = detail::payload_digest(native_staging_payload, payload_size);
+    if (metadata.contains("artifact")) {
+        detail::validate_artifact_payload(metadata.at("artifact"), native_staging_payload,
+                                          payload_size, lease.format,
+                                          metadata.value("schema", Json::object()));
+        detail::validate_array_artifact_references(root_, lease.result_id, metadata.at("artifact"));
+    }
     bool publish_navigation_index = navigation_index.contains("entries");
     Json navigation_index_payload;
     if (publish_navigation_index) {

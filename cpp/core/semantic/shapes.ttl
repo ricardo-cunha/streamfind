@@ -8,7 +8,7 @@
 
 sfcore:SemanticEntryShape
     a sh:NodeShape ;
-    sh:targetClass sf:operation, sf:api_command, sf:artifact_contract, sf:workflow_connection, sf:method, sf:plugin, sf:plugin_module, sf:parameter, sf:result, sf:project_database_table, sf:field, sf:column, sf:api_command_result ;
+    sh:targetClass sf:operation, sf:api_command, sf:artifact_contract, sf:array_axis, sf:workflow_connection, sf:method, sf:plugin, sf:plugin_module, sf:parameter, sf:result, sf:project_database_table, sf:field, sf:column, sf:api_command_result ;
     sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
     sh:property [ sh:path skos:definition ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
     sh:property [ sh:path sf:from_plugin ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:plugin ] ;
@@ -19,7 +19,7 @@ sfcore:AssetIdConventionShape
     sh:targetSubjectsOf sf:asset_id ;
     sh:property [ sh:path sf:asset_id ; sh:pattern "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*(\\.[a-z][a-z0-9]*(?:_[a-z0-9]+)*){1,2}$" ] ;
     sh:sparql [
-        sh:message "Asset IDs must be plugin.asset, plugin.module.asset, or the plugin ID repeated for the plugin resource, and must match the semantic resource name." ;
+        sh:message "Asset IDs must be scoped by their plugin and end with the semantic resource name; operation IDs remain stable when module placement changes." ;
         sh:select """
             PREFIX sf: <https://streamfind.dev/vocabulary#>
             SELECT $this WHERE {
@@ -45,13 +45,9 @@ sfcore:AssetIdConventionShape
                     FILTER NOT EXISTS { $this a sf:plugin_module . }
                     $this sf:from_plugin ?plugin .
                     ?plugin sf:asset_id ?pluginId .
-                    OPTIONAL {
-                        $this sf:from_module ?module .
-                        ?module sf:asset_id ?moduleId .
-                    }
                     BIND(STRBEFORE(?pluginId, ".") AS ?pluginName)
-                    BIND(IF(BOUND(?moduleId), CONCAT(?moduleId, ".", ?localName), CONCAT(?pluginName, ".", ?localName)) AS ?expected)
-                    FILTER (?id != ?expected)
+                    FILTER (!STRSTARTS(STR(?id), CONCAT(?pluginName, ".")) ||
+                            !STRENDS(STR(?id), CONCAT(".", ?localName)))
                 }
             }
         """
@@ -106,41 +102,270 @@ sfcore:OperationShape
     a sh:NodeShape ;
     sh:targetClass sf:operation ;
     sh:property [ sh:path sf:cacheable ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path sf:execution_effect ; sh:maxCount 1 ; sh:in ( "unspecified" "pure" "external_read" "external_write" "fresh_acquisition" ) ] ;
+    sh:property [ sh:path sf:retry_safety ; sh:maxCount 1 ; sh:in ( "unspecified" "safe" "idempotent" "requires_idempotency_key" "reconcile_uncertain" "never" ) ] ;
     sh:property [ sh:path sf:operation_version ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
     sh:property [ sh:path sf:from_plugin ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:plugin ] ;
     sh:property [ sh:path sf:from_module ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:plugin_module ] ;
+    sh:property [ sh:path sf:exposed ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
     sh:property [ sh:path sf:project_entry ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
     sh:property [ sh:path sf:has_parameter ; sh:class sf:parameter ] ;
     sh:property [ sh:path sf:has_input_port ; sh:class sf:artifact_contract ] ;
+    sh:property [ sh:path sf:many_input_port ; sh:class sf:artifact_contract ] ;
     sh:property [ sh:path sf:has_output_port ; sh:class sf:artifact_contract ] ;
+    sh:property [ sh:path sf:execution_input ; sh:maxCount 1 ; sh:class sf:result ] ;
+    sh:property [ sh:path sf:execution_output ; sh:class sf:result ] ;
     sh:property [ sh:path sf:returns ; sh:maxCount 1 ; sh:class sf:result ] ;
     sh:property [ sh:path sf:reads ; sh:class sf:artifact_contract ] ;
     sh:property [ sh:path sf:writes ; sh:class sf:artifact_contract ] ;
     sh:property [ sh:path sf:category ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
     sh:property [ sh:path sf:guidance ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:sparql [
+        sh:message "Only the Loop inputs and Loop outputs editor boundaries may omit execution ports." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
+            SELECT $this WHERE {
+                $this sf:invocation_model "workflow_boundary" .
+                FILTER ($this NOT IN (sfcore:loop_inputs, sfcore:loop_outputs))
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "Workflow operations require an Execute input and a Next output, or True and False outputs for If. Boundaries are exempt." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            SELECT $this WHERE {
+                FILTER NOT EXISTS { $this sf:invocation_model "workflow_boundary" }
+                FILTER (
+                    NOT EXISTS { $this sf:execution_input ?input .
+                        ?input sf:type sf:execution ; sf:port_id "execution" ; sf:semantic_contract "execution_flow" . }
+                    || NOT EXISTS { $this sf:execution_output ?output . }
+                )
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "Execution outputs must declare the execution type, contract and port ID." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            SELECT $this WHERE {
+                $this sf:execution_output ?output .
+                FILTER NOT EXISTS { ?output sf:type sf:execution ; sf:semantic_contract "execution_flow" ; sf:port_id ?id . }
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "If requires True and False execution outputs. Other operations require one Next output." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
+            SELECT $this WHERE {
+                FILTER NOT EXISTS { $this sf:invocation_model "workflow_boundary" }
+                FILTER (
+                    ($this = sfcore:if && (
+                        NOT EXISTS { $this sf:execution_output ?true . ?true sf:port_id "true" . }
+                        || NOT EXISTS { $this sf:execution_output ?false . ?false sf:port_id "false" . }
+                    )) ||
+                    ($this != sfcore:if && NOT EXISTS { $this sf:execution_output ?next . ?next sf:port_id "next" . })
+                )
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "Execution output port IDs must be unique within an operation." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            SELECT $this WHERE {
+                $this sf:execution_output ?first, ?second .
+                ?first sf:port_id ?id .
+                ?second sf:port_id ?id .
+                FILTER (?first != ?second)
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "Only If may declare True and False execution outputs. Other operations require exactly Next." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
+            SELECT $this WHERE {
+                $this sf:execution_output ?output .
+                ?output sf:port_id ?id .
+                FILTER (( $this = sfcore:if && ?id NOT IN ("true", "false")) ||
+                        ( $this != sfcore:if && ?id != "next" ))
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "External writes and fresh acquisitions must not be cacheable." ;
+        sh:select """ PREFIX sf: <https://streamfind.dev/vocabulary#>
+            SELECT $this WHERE {
+                $this sf:execution_effect ?effect .
+                FILTER (?effect = "external_write" || ?effect = "fresh_acquisition")
+                FILTER NOT EXISTS { $this sf:cacheable false }
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "External writes and fresh acquisitions require an explicit retry-safety declaration." ;
+        sh:select """ PREFIX sf: <https://streamfind.dev/vocabulary#>
+            SELECT $this WHERE {
+                $this sf:execution_effect ?effect .
+                FILTER (?effect = "external_write" || ?effect = "fresh_acquisition")
+                FILTER NOT EXISTS { $this sf:retry_safety ?retry . FILTER (?retry != "unspecified") }
+            }
+        """
+    ] ;
     sh:sparql [ sh:message "An operation's module must belong to its declared plugin." ; sh:select """ PREFIX sf: <https://streamfind.dev/vocabulary#> SELECT $this WHERE { $this sf:from_plugin ?plugin ; sf:from_module ?module .
                 FILTER NOT EXISTS { ?module sf:from_plugin ?plugin . }
             }
         """
     ] ;
     sh:sparql [
-        sh:message "Operation asset identifiers must use plugin.module.operation naming." ;
-        sh:select """
-            PREFIX sf: <https://streamfind.dev/vocabulary#>
-            SELECT $this WHERE {
-                $this sf:from_plugin ?plugin ; sf:from_module ?module ; sf:asset_id ?id .
-                BIND(CONCAT(STRAFTER(STR(?plugin), "#"), ".", STRAFTER(STR(?module), "#"), ".") AS ?prefix)
-                FILTER (!STRSTARTS(?id, ?prefix))
-            }
-        """
-    ] ;
-
-    sh:sparql [
         sh:message "Read-only operations must not declare written tables." ;
         sh:select """
             PREFIX sf: <https://streamfind.dev/vocabulary#> PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> SELECT $this
             WHERE {
                 $this sf:mutates_project false ; sf:writes ?table .
+            }
+        """
+    ] .
+
+sfcore:WorkflowConstructShape
+    a sh:NodeShape ;
+    sh:targetSubjectsOf sf:invocation_model ;
+    sh:property [ sh:path sf:invocation_model ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:sparql [
+        sh:message "A structural workflow construct requires usage guidance and must declare its statically known inputs." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            SELECT $this WHERE {
+                $this sf:invocation_model "workflow_construct" .
+                {
+                    FILTER NOT EXISTS { $this sf:guidance ?guidance . FILTER (STRLEN(STR(?guidance)) > 0) }
+                }
+                UNION
+                {
+                    FILTER NOT EXISTS { $this sf:has_input_port ?input . }
+                }
+                UNION
+                {
+                    $this sf:has_output_port ?output .
+                    FILTER NOT EXISTS { ?output sf:type sf:execution . }
+                }
+                UNION
+                {
+                    $this sf:returns ?result .
+                }
+            }
+        """
+    ] .
+
+sfcore:CoreOutputContextShape
+    a sh:NodeShape ;
+    sh:targetClass sf:operation ;
+    sh:sparql [
+        sh:message "Every single-output core operation must declare optional string pref_label and definition parameters for its output." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
+            SELECT $this WHERE {
+                $this sf:from_plugin sfcore:streamfind ; sf:has_output_port ?output .
+                FILTER NOT EXISTS { $this sf:invocation_model "workflow_construct" }
+                FILTER NOT EXISTS {
+                    $this sf:has_output_port ?other .
+                    FILTER (?other != ?output)
+                }
+                FILTER NOT EXISTS {
+                    $this sf:has_parameter ?label, ?definition .
+                    ?label sf:parameter_name "pref_label" ; sf:type sf:string ; sf:required false .
+                    ?definition sf:parameter_name "definition" ; sf:type sf:string ; sf:required false .
+                }
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "A single-output core operation must use the shared pref_label and definition parameters, not per-port context parameters." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
+            SELECT $this WHERE {
+                $this sf:from_plugin sfcore:streamfind ; sf:has_output_port ?output ; sf:has_parameter ?parameter .
+                FILTER NOT EXISTS { $this sf:invocation_model "workflow_construct" }
+                FILTER NOT EXISTS {
+                    $this sf:has_output_port ?other .
+                    FILTER (?other != ?output)
+                }
+                ?parameter sf:parameter_name ?name .
+                FILTER (REGEX(STR(?name), "^[A-Za-z][A-Za-z0-9_]*_(pref_label|definition)$"))
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "Every output of a multi-output core operation must have its own optional string <port_id>_pref_label and <port_id>_definition parameters." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
+            SELECT $this WHERE {
+                $this sf:from_plugin sfcore:streamfind ; sf:has_output_port ?output .
+                FILTER NOT EXISTS { $this sf:invocation_model "workflow_construct" }
+                ?output sf:port_id ?port_id .
+                FILTER EXISTS {
+                    $this sf:has_output_port ?other .
+                    FILTER (?other != ?output)
+                }
+                VALUES (?suffix) { ("_pref_label") ("_definition") }
+                BIND(CONCAT(STR(?port_id), ?suffix) AS ?expected_name)
+                FILTER NOT EXISTS {
+                    $this sf:has_parameter ?parameter .
+                    ?parameter sf:parameter_name ?expected_name ; sf:type sf:string ; sf:required false .
+                }
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "Multi-output core operations must use port-specific output context parameters." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
+            SELECT $this WHERE {
+                $this sf:from_plugin sfcore:streamfind ; sf:has_output_port ?output ; sf:has_parameter ?parameter .
+                FILTER NOT EXISTS { $this sf:invocation_model "workflow_construct" }
+                FILTER EXISTS {
+                    $this sf:has_output_port ?other .
+                    FILTER (?other != ?output)
+                }
+                ?parameter sf:parameter_name ?name .
+                FILTER (?name = "pref_label" || ?name = "definition")
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "Core operations without outputs must not declare output Label or Definition parameters." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
+            SELECT $this WHERE {
+                $this sf:from_plugin sfcore:streamfind ; sf:has_parameter ?parameter .
+                FILTER NOT EXISTS { $this sf:invocation_model "workflow_construct" }
+                FILTER NOT EXISTS { $this sf:has_output_port ?output . }
+                ?parameter sf:parameter_name ?name .
+                FILTER (REGEX(STR(?name), "^(pref_label|definition|[A-Za-z][A-Za-z0-9_]*_(pref_label|definition))$"))
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "Core output Label and Definition parameters must be optional strings." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
+            SELECT $this WHERE {
+                $this sf:from_plugin sfcore:streamfind ; sf:has_parameter ?parameter .
+                FILTER NOT EXISTS { $this sf:invocation_model "workflow_construct" }
+                ?parameter sf:parameter_name ?name .
+                FILTER (REGEX(STR(?name), "^(pref_label|definition|[A-Za-z][A-Za-z0-9_]*_(pref_label|definition))$"))
+                FILTER NOT EXISTS { ?parameter sf:type sf:string ; sf:required false . }
             }
         """
     ] .
@@ -213,12 +438,14 @@ sfcore:ParameterShape
     sh:property [ sh:path sf:example ; sh:minCount 1 ; sh:maxCount 1 ] ;
     sh:property [ sh:path sf:units ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
     sh:property [ sh:path sf:nullable ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path sf:allow_any_json_value ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path sf:accept_scalar_conversion ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
     sh:property [ sh:path sf:type ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:data_type ] ;
     sh:property [ sh:path sf:data_contract ; sh:maxCount 1 ; sh:class sf:artifact_contract ] ;
     sh:property [ sh:path sf:items ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
     sh:property [ sh:path sf:has_property ; sh:nodeKind sh:IRI ] ;
     sh:or ( [ sh:property [ sh:path sf:default ; sh:minCount 1 ] ] [ sh:property [ sh:path sf:default_required ; sh:hasValue false ] ] ) ;
-    sh:or ( [ sh:property [ sh:path sf:type ; sh:hasValue sf:string ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:integer ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:real ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:boolean ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:array ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:json ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:timestamp ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:path ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:table ] ] [ sh:property [ sh:path sf:data_contract ; sh:minCount 1 ] ] ) ;
+    sh:or ( [ sh:property [ sh:path sf:type ; sh:hasValue sf:string ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:integer ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:real ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:boolean ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:array ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:json ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:value ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:timestamp ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:path ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:table ] ] [ sh:property [ sh:path sf:data_contract ; sh:minCount 1 ] ] ) ;
     sh:sparql [ sh:message "Array parameters must declare exactly one sf:items schema." ; sh:select """ PREFIX sf: <https://streamfind.dev/vocabulary#> PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> SELECT $this WHERE { $this sf:type sf:array .
                 { FILTER NOT EXISTS { $this sf:items ?items . } }
                 UNION
@@ -269,14 +496,19 @@ sfcore:ApiCommandResultShape
     sh:property [ sh:path sf:from_plugin ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:plugin ] ;
     sh:property [ sh:path sf:type ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:data_type ] ;
     sh:property [ sh:path sf:has_property ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path sf:has_axis ; sh:class sf:array_axis ] ;
     sh:property [ sh:path sf:items ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
-    sh:or ( [ sh:property [ sh:path sf:type ; sh:hasValue sf:string ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:integer ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:real ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:boolean ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:array ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:json ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:timestamp ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:path ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:table ] ] ) .
+    sh:or ( [ sh:property [ sh:path sf:type ; sh:hasValue sf:string ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:integer ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:real ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:boolean ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:array ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:json ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:value ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:timestamp ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:path ] ] [ sh:property [ sh:path sf:type ; sh:hasValue sf:table ] ] ) .
 
 sfcore:ResultShape
     a sh:NodeShape ;
     sh:targetClass sf:result ;
     sh:property [ sh:path sf:from_plugin ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:plugin ] ;
     sh:property [ sh:path sf:type ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:data_type ] ;
+    sh:property [ sh:path sf:nullable ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path sf:allow_structured_value ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path sf:allow_any_array ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path sf:array_layout ; sh:maxCount 1 ; sh:in ( "row_major" "column_major" ) ] ;
     sh:property [ sh:path sf:has_property ; sh:nodeKind sh:IRI ] ;
     sh:property [ sh:path sf:items ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
     sh:sparql [
@@ -305,6 +537,38 @@ sfcore:ResultShape
             }
         """
     ] ;
+    sh:sparql [
+        sh:message "Non-array results must not declare sf:has_axis." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            SELECT $this WHERE {
+                $this sf:has_axis ?axis .
+                FILTER NOT EXISTS { $this sf:type sf:array . }
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "Array axis identifiers must be unique within an artifact contract." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            SELECT $this WHERE {
+                $this sf:has_axis ?axis1, ?axis2 .
+                ?axis1 sf:axis_id ?id .
+                ?axis2 sf:axis_id ?id .
+                FILTER (?axis1 != ?axis2)
+            }
+        """
+    ] ;
+    sh:sparql [
+        sh:message "Only array results may declare sf:array_layout." ;
+        sh:select """
+            PREFIX sf: <https://streamfind.dev/vocabulary#>
+            SELECT $this WHERE {
+                $this sf:array_layout ?layout .
+                FILTER NOT EXISTS { $this sf:type sf:array . }
+            }
+        """
+    ] ;
     sh:or (
         [ sh:property [ sh:path sf:type ; sh:hasValue sf:string ] ]
         [ sh:property [ sh:path sf:type ; sh:hasValue sf:integer ] ]
@@ -312,10 +576,18 @@ sfcore:ResultShape
         [ sh:property [ sh:path sf:type ; sh:hasValue sf:boolean ] ]
         [ sh:property [ sh:path sf:type ; sh:hasValue sf:array ] ]
         [ sh:property [ sh:path sf:type ; sh:hasValue sf:json ] ]
+        [ sh:property [ sh:path sf:type ; sh:hasValue sf:value ] ]
         [ sh:property [ sh:path sf:type ; sh:hasValue sf:timestamp ] ]
         [ sh:property [ sh:path sf:type ; sh:hasValue sf:path ] ]
         [ sh:property [ sh:path sf:type ; sh:hasValue sf:table ] ]
+        [ sh:property [ sh:path sf:type ; sh:hasValue sf:execution ] ]
     ) .
+
+sfcore:ArrayAxisShape
+    a sh:NodeShape ;
+    sh:targetClass sf:array_axis ;
+    sh:property [ sh:path sf:axis_id ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:pattern "^[A-Za-z][A-Za-z0-9_]*$" ] ;
+    sh:property [ sh:path sf:axis_kind ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( "index" "keys" "coordinates" ) ] .
 
 sfcore:TableShape
     a sh:NodeShape ;

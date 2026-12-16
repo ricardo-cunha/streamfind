@@ -28,7 +28,7 @@ def load_workflows() -> list[tuple[str, dict]]:
         if workflow["metadata"]["schema_version"] != 3:
             raise ValueError(f"{file_name} must use workflow schema version 3")
         operations = {entry["id"]: entry for entry in workflow["operations"]}
-        import_nodes = [entry for entry in operations.values() if entry["operation"] == "streamfind.base.read_csv"]
+        import_nodes = [entry for entry in operations.values() if entry["operation"] == "streamfind.inputs.read_csv"]
         analysis_nodes = [entry for entry in operations.values() if entry["operation"] in expected_operations]
         if len(import_nodes) != 1 or {entry["operation"] for entry in analysis_nodes} != expected_operations:
             raise ValueError(f"{file_name} must contain one CSV import and all three statistics operations")

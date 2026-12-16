@@ -70,7 +70,7 @@ sf:table
     a rdfs:Class, sf:data_type ;
     rdfs:subClassOf sf:data_type ;
     skos:prefLabel "Table data" ;
-    skos:definition "Tabular data exchanged through workflow artifact ports and stored as Arrow IPC results." .
+    skos:definition "Tabular data exchanged through workflow artifact ports and stored as table results." .
 
 sf:database_table
     a rdfs:Class, sf:data_type ;
@@ -96,6 +96,12 @@ sf:artifact_contract
     skos:prefLabel "Artifact contract" ;
     skos:definition "A reusable semantic contract for a workflow artifact, such as a table or structured result." .
 
+sf:array_axis
+    a rdfs:Class ;
+    rdfs:subClassOf skos:Concept ;
+    skos:prefLabel "Array axis" ;
+    skos:definition "A named dimension of an array artifact. Runtime descriptors provide its length and, for keyed or coordinate axes, a reference to the values." .
+
 sf:read_dependency
     a rdfs:Class ;
     rdfs:subClassOf skos:Concept ;
@@ -106,7 +112,7 @@ sf:column
     a rdfs:Class ;
     rdfs:subClassOf sf:field ;
     skos:prefLabel "Tabular column" ;
-    skos:definition "A typed column in a tabular result or table-shaped parameter, represented by its declared Arrow type in published data." .
+    skos:definition "A typed column in a tabular result or table-shaped parameter, represented by its declared data type in published data." .
 
 sf:field
     a rdfs:Class ;
@@ -150,6 +156,23 @@ sf:json
     skos:prefLabel "JSON" ;
     skos:definition "A structured JSON value, optionally described by named fields." .
 
+sf:value
+    a rdfs:Class, sf:data_type ;
+    rdfs:subClassOf sf:data_type ;
+    skos:prefLabel "JSON value" ;
+    skos:definition "One JSON value, including null, a scalar, an array, or an object." .
+
+sf:accept_scalar_conversion
+    a rdf:Property ;
+    skos:prefLabel "Accept scalar conversion" ;
+    skos:definition "Marks an input of an explicit scalar conversion operation that accepts scalar values of different base types." .
+
+sf:execution
+    a rdfs:Class, sf:data_type ;
+    rdfs:subClassOf sf:data_type ;
+    skos:prefLabel "Execution flow" ;
+    skos:definition "A workflow control signal that determines which operation runs next and carries no data value." .
+
 sf:timestamp
     a rdfs:Class, sf:data_type ;
     rdfs:subClassOf sf:data_type ;
@@ -172,7 +195,7 @@ sf:asset_id
     a rdf:Property ;
     rdfs:range rdfs:Literal ;
     skos:prefLabel "Asset identifier" ;
-    skos:definition "Stable, globally unique identifier for a semantic catalogue asset, prefixed by its plugin and, when applicable, module." .
+    skos:definition "Stable, globally unique identifier for a semantic catalogue asset, scoped by its plugin and ending with the semantic resource name. Module placement can change without changing this identifier." .
 
 sf:command_id
     a rdf:Property ;
@@ -202,12 +225,54 @@ sf:operation_version
     skos:prefLabel "Operation version" ;
     skos:definition "Implementation or catalogue version included in operation identity and cache keys." .
 
+sf:invocation_model
+    a rdf:Property ;
+    rdfs:domain sf:operation ;
+    rdfs:range rdfs:Literal ;
+    skos:prefLabel "Invocation model" ;
+    skos:definition "Describes whether an operation runs as an independent worker task, is interpreted structurally by the workflow engine, or defines an editor-only workflow boundary." .
+
+sf:execution_input
+    a rdf:Property ;
+    rdfs:domain sf:operation ;
+    rdfs:range sf:result ;
+    skos:prefLabel "Execution input" ;
+    skos:definition "The execution flow that activates an operation in a workflow." .
+
+sf:execution_output
+    a rdf:Property ;
+    rdfs:domain sf:operation ;
+    rdfs:range sf:result ;
+    skos:prefLabel "Execution output" ;
+    skos:definition "An execution route emitted by an operation after successful completion or branch selection." .
+
+sf:exposed
+    a rdf:Property ;
+    rdfs:domain sf:operation ;
+    rdfs:range xsd:boolean ;
+    skos:prefLabel "Exposed operation" ;
+    skos:definition "Whether this operation appears in public workflow operation discovery and can be added from the operation palette." .
+
 sf:cacheable
     a rdf:Property ;
     rdfs:domain sf:operation ;
     rdfs:range xsd:boolean ;
     skos:prefLabel "Cacheable" ;
-    skos:definition "Whether a workflow can reuse a previous result for the same operation parameters and input results." .
+    skos:definition "Whether a workflow can reuse a previous result when the operation implementation, parameters, inputs, and consumed computational metadata have matching identities. External writes and fresh acquisitions are not cacheable." .
+
+sf:execution_effect
+    a rdf:Property ;
+    rdfs:domain sf:operation ;
+    rdfs:range rdfs:Literal ;
+    skos:prefLabel "Execution effect" ;
+    skos:definition "Classifies an operation as pure, an external read, an external write, or a fresh acquisition. This declaration describes freshness and reuse requirements; it does not itself execute or retry the operation." .
+
+sf:retry_safety
+    a rdf:Property ;
+    rdfs:domain sf:operation ;
+    rdfs:range rdfs:Literal ;
+    skos:prefLabel "Retry safety" ;
+    skos:definition "Declares whether repeating an interrupted operation has no external side effect (safe), repeats the same external effect (idempotent), requires an idempotency key, requires reconciliation of an uncertain outcome, or is forbidden. A safe external read can observe changed source data. Retry orchestration remains the responsibility of the executor and operation owner." .
 
 sf:project_entry
     a rdf:Property ;
@@ -229,6 +294,34 @@ sf:optional_input_port
     rdfs:range sf:artifact_contract ;
     skos:prefLabel "Optional input port" ;
     skos:definition "Marks an input artifact contract that may be omitted when the operation has an alternate source or fallback behavior." .
+
+sf:many_input_port
+    a rdf:Property ;
+    rdfs:domain sf:operation ;
+    rdfs:range sf:artifact_contract ;
+    skos:prefLabel "Many-valued input port" ;
+    skos:definition "Marks an input port that accepts multiple incoming workflow connections, preserving their declared order." .
+
+sf:allow_structured_value
+    a rdf:Property ;
+    rdfs:domain sf:result ;
+    rdfs:range xsd:boolean ;
+    skos:prefLabel "Allows structured JSON values" ;
+    skos:definition "Marks a dynamic JSON input contract that accepts array and object outputs in addition to scalar values." .
+
+sf:allow_any_json_value
+    a rdf:Property ;
+    rdfs:domain sf:parameter ;
+    rdfs:range xsd:boolean ;
+    skos:prefLabel "Accepts any JSON value" ;
+    skos:definition "Marks a JSON parameter that accepts scalar, array, object, and null values." .
+
+sf:allow_any_array
+    a rdf:Property ;
+    rdfs:domain sf:result ;
+    rdfs:range xsd:boolean ;
+    skos:prefLabel "Allows arrays with any item type" ;
+    skos:definition "Marks an array input contract that accepts array outputs regardless of their declared item schema, plus dynamically typed JSON values that the consuming operation validates at runtime." .
 
 sf:has_output_port
     a rdf:Property ;
@@ -344,7 +437,7 @@ sf:nullable
     a rdf:Property ;
     rdfs:range xsd:boolean ;
     skos:prefLabel "Nullable" ;
-    skos:definition "Whether an explicit JSON null is accepted in addition to the declared value type." .
+    skos:definition "Whether a value may be null in addition to the declared type. For arrays and table columns, this applies to each item or cell; for parameters and fields, it applies to the value itself." .
 
 sf:from_plugin
     a rdf:Property ;
@@ -401,6 +494,34 @@ sf:items
     rdfs:range rdfs:Resource ;
     skos:prefLabel "Items" ;
     skos:definition "Item type class or typed item-schema resource for an array value." .
+
+sf:has_axis
+    a rdf:Property ;
+    rdfs:domain sf:artifact_contract ;
+    rdfs:range sf:array_axis ;
+    skos:prefLabel "Has array axis" ;
+    skos:definition "Declares a named semantic dimension of an array artifact contract." .
+
+sf:axis_id
+    a rdf:Property ;
+    rdfs:domain sf:array_axis ;
+    rdfs:range rdfs:Literal ;
+    skos:prefLabel "Axis identifier" ;
+    skos:definition "Stable identifier used to select an array dimension in workflow annotations and artifact descriptors." .
+
+sf:axis_kind
+    a rdf:Property ;
+    rdfs:domain sf:array_axis ;
+    rdfs:range rdfs:Literal ;
+    skos:prefLabel "Axis kind" ;
+    skos:definition "Declares whether an array dimension is ordinal index, keyed labels, or explicit coordinates." .
+
+sf:array_layout
+    a rdf:Property ;
+    rdfs:domain sf:artifact_contract ;
+    rdfs:range rdfs:Literal ;
+    skos:prefLabel "Array layout" ;
+    skos:definition "Declares the traversal order for a multidimensional array payload." .
 
 sf:data_contract
     a rdf:Property ;

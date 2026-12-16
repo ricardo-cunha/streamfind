@@ -4,8 +4,42 @@ add_compile_definitions(
 
 add_executable(streamfind_project_lifecycle_contract unit/project_lifecycle_contract.cpp)
 target_link_libraries(streamfind_project_lifecycle_contract PRIVATE streamfind::cpp_core)
+file(TO_CMAKE_PATH "${CMAKE_BINARY_DIR}/semantic_catalogue/catalogue.json" STREAMFIND_TEST_CATALOGUE_PATH)
+target_compile_definitions(streamfind_project_lifecycle_contract PRIVATE
+    STREAMFIND_TEST_CATALOGUE_PATH="${STREAMFIND_TEST_CATALOGUE_PATH}")
 add_test(NAME streamfind_project_lifecycle_contract COMMAND streamfind_project_lifecycle_contract)
 set_tests_properties(streamfind_project_lifecycle_contract PROPERTIES LABELS "framework")
+
+add_executable(streamfind_workflow_logic_contract unit/workflow_logic_contract.cpp)
+target_link_libraries(streamfind_workflow_logic_contract PRIVATE streamfind::cpp_core)
+add_dependencies(streamfind_workflow_logic_contract streamfind_aggregate_catalogue)
+target_compile_definitions(streamfind_workflow_logic_contract PRIVATE
+    STREAMFIND_CATALOGUE_PATH="${STREAMFIND_SEMANTIC_DIR}/catalogue.duckdb")
+add_test(NAME streamfind_workflow_logic_contract COMMAND streamfind_workflow_logic_contract)
+set_tests_properties(streamfind_workflow_logic_contract PROPERTIES
+    LABELS "framework"
+    ENVIRONMENT "STREAMFIND_CATALOGUE=${STREAMFIND_SEMANTIC_DIR}/catalogue.duckdb")
+
+add_executable(streamfind_workflow_subgraph_contract unit/workflow_subgraph_contract.cpp)
+target_link_libraries(streamfind_workflow_subgraph_contract PRIVATE streamfind::cpp_core)
+add_test(NAME streamfind_workflow_subgraph_contract COMMAND streamfind_workflow_subgraph_contract)
+set_tests_properties(streamfind_workflow_subgraph_contract PROPERTIES LABELS "framework")
+
+add_executable(streamfind_workflow_conditional_branch_contract
+    unit/workflow_conditional_branch_contract.cpp)
+target_link_libraries(streamfind_workflow_conditional_branch_contract PRIVATE streamfind::cpp_core)
+add_test(NAME streamfind_workflow_conditional_branch_contract
+    COMMAND streamfind_workflow_conditional_branch_contract)
+set_tests_properties(streamfind_workflow_conditional_branch_contract PROPERTIES
+    LABELS "framework" TIMEOUT 60)
+
+add_executable(streamfind_workflow_bounded_iteration_contract
+    unit/workflow_bounded_iteration_contract.cpp)
+target_link_libraries(streamfind_workflow_bounded_iteration_contract PRIVATE streamfind::cpp_core)
+add_test(NAME streamfind_workflow_bounded_iteration_contract
+    COMMAND streamfind_workflow_bounded_iteration_contract)
+set_tests_properties(streamfind_workflow_bounded_iteration_contract PROPERTIES
+    LABELS "framework" TIMEOUT 90)
 
 add_executable(streamfind_scheduler_configuration_contract unit/scheduler_configuration_contract.cpp)
 target_link_libraries(streamfind_scheduler_configuration_contract PRIVATE streamfind::cpp_core)
@@ -315,6 +349,10 @@ set_tests_properties(streamfind_dependency_smoke PROPERTIES
 )
 
 foreach(_test_target IN ITEMS
+    streamfind_workflow_logic_contract
+    streamfind_workflow_subgraph_contract
+    streamfind_workflow_conditional_branch_contract
+    streamfind_workflow_bounded_iteration_contract
     streamfind_project_lifecycle_contract
     streamfind_fingerprint_contract
     streamfind_plugin_loader_failure_contract

@@ -230,6 +230,7 @@ set(STREAMFIND_CORE_SOURCES
     ${CMAKE_CURRENT_BINARY_DIR}/generated/version.cpp
     core/src/api.cpp
     core/src/project.cpp
+    core/src/workflow_subgraph.cpp
     core/src/project_schema.cpp
     core/src/project_database.cpp
     core/src/fingerprint.cpp

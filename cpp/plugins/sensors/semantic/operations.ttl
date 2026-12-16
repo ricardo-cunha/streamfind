@@ -5,6 +5,8 @@
 
 sfsensors:explore_opcua_server
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.explore_opcua_server" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
@@ -23,6 +25,8 @@ sfsensors:explore_opcua_server
 
 sfsensors:inspect_opcua_node
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.inspect_opcua_node" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
@@ -39,6 +43,8 @@ sfsensors:inspect_opcua_node
 
 sfsensors:collect_opcua_data
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.collect_opcua_data" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
@@ -56,6 +62,8 @@ sfsensors:collect_opcua_data
 
 sfsensors:capture_opcua_timeseries
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.capture_opcua_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
@@ -78,6 +86,8 @@ sfsensors:capture_opcua_timeseries
 
 sfsensors:capture_mqtt_timeseries
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.capture_mqtt_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
@@ -109,6 +119,8 @@ sfsensors:capture_mqtt_timeseries
 
 sfsensors:normalize_sensor_table
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.normalize_sensor_table" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
@@ -134,6 +146,8 @@ sfsensors:normalize_sensor_table
 
 sfsensors:validate_timeseries
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.validate_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
@@ -146,6 +160,8 @@ sfsensors:validate_timeseries
 
 sfsensors:filter_timeseries
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.filter_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
@@ -161,6 +177,8 @@ sfsensors:filter_timeseries
 
 sfsensors:resample_timeseries
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.resample_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
@@ -176,6 +194,8 @@ sfsensors:resample_timeseries
 
 sfsensors:rolling_statistics
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.rolling_statistics" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
@@ -191,6 +211,8 @@ sfsensors:rolling_statistics
 
 sfsensors:align_timeseries
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.align_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
@@ -206,6 +228,8 @@ sfsensors:align_timeseries
 
 sfsensors:project_aligned_timeseries
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.project_aligned_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;

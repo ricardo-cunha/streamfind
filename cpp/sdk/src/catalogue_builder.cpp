@@ -209,8 +209,10 @@ std::string value_type(const Graph &graph, const std::string &resource) {
     static const std::map<std::string, std::string> wire_types{
         {"string", "string"}, {"integer", "integer"}, {"real", "real"},
         {"boolean", "boolean"}, {"array", "array"}, {"json", "json"},
+        {"value", "json"},
         {"timestamp", "timestamp"}, {"path", "path"}, {"binary", "binary"},
-        {"table", "table"}, {"database_table", "database_table"}};
+          {"table", "table"}, {"database_table", "database_table"},
+          {"execution", "execution"}};
     auto declared = value(graph, resource, std::string(sf) + "type");
     if (declared.empty() && resource.starts_with(sf))
         declared = resource;
@@ -276,6 +278,10 @@ void apply_constraints(Json &schema, const std::string &constraint,
 
 Json parameter_schema(const Graph &graph, const std::string &resource) {
     Json result = {{"type", value_type(graph, resource)}};
+    const auto declared_type = local(value(graph, resource, std::string(sf) + "type"));
+    if (declared_type == "value" ||
+        boolean(graph, resource, std::string(sf) + "allow_any_json_value"))
+        result["x-streamfind-json-value"] = true;
     const auto definition = value(graph, resource, std::string(skos) + "definition"); if (!definition.empty()) result["description"] = definition;
     const auto label = value(graph, resource, std::string(skos) + "prefLabel"); if (!label.empty()) result["title"] = label;
     const auto units = value(graph, resource, std::string(sf) + "units"); if (!units.empty()) result["x-streamfind-units"] = units;
@@ -325,7 +331,13 @@ Json extensions(const Graph &graph, const std::string &resource) {
 Json mcp_schema(Json schema_value) {
     if (schema_value.value("type", "") == "real") schema_value["type"] = "number";
     if (schema_value.value("type", "") == "path") schema_value["type"] = "string";
-    if (schema_value.value("type", "") == "json") schema_value["type"] = "object";
+    if (schema_value.value("type", "") == "json" &&
+        schema_value.value("x-streamfind-json-value", false)) {
+        schema_value.erase("type");
+        schema_value.erase("x-streamfind-json-value");
+    } else if (schema_value.value("type", "") == "json") {
+        schema_value["type"] = "object";
+    }
     if (schema_value.value("type", "") == "table") {
         schema_value["type"] = "object";
         if (schema_value.contains("properties") && schema_value["properties"].is_object()) {
@@ -372,6 +384,18 @@ Json result_schema(const Graph &graph, const std::string &resource) {
     if (resource.empty()) return {{"type", "object"}};
     const auto declared_type = value_type(graph, resource);
     Json result = {{"type", declared_type}};
+    const auto semantic_type = local(value(graph, resource, std::string(sf) + "type"));
+    if (semantic_type == "value" ||
+        boolean(graph, resource, std::string(sf) + "allow_structured_value"))
+        result["x-streamfind-json-value"] = true;
+    if (boolean(graph, resource, std::string(sf) + "accept_scalar_conversion"))
+        result["x-streamfind-accept-scalar-conversion"] = true;
+    const auto nullable = value(graph, resource, std::string(sf) + "nullable");
+    if (!nullable.empty()) result["x-streamfind-nullable"] = nullable == "true";
+    const auto allow_structured = value(graph, resource, std::string(sf) + "allow_structured_value");
+    if (!allow_structured.empty()) result["x-streamfind-allow-structured-value"] = allow_structured == "true";
+    const auto allow_any_array = value(graph, resource, std::string(sf) + "allow_any_array");
+    if (!allow_any_array.empty()) result["x-streamfind-allow-any-array"] = allow_any_array == "true";
     const auto asset_id = value(graph, resource, std::string(sf) + "asset_id");
     if (!asset_id.empty()) result["x-streamfind-asset-id"] = asset_id;
     if (declared_type == "table") {
@@ -387,9 +411,31 @@ Json result_schema(const Graph &graph, const std::string &resource) {
     const auto label = value(graph, resource, std::string(skos) + "prefLabel"); if (!label.empty()) result["title"] = label;
     const auto definition = value(graph, resource, std::string(skos) + "definition"); if (!definition.empty()) result["description"] = definition;
     const auto item = value(graph, resource, std::string(sf) + "items"); if (!item.empty()) result["items"] = result_schema(graph, item);
+    if (declared_type == "array") {
+        const auto element_nullable = value(graph, item, std::string(sf) + "nullable");
+        if (!element_nullable.empty()) result["x-streamfind-element-nullable"] = element_nullable == "true";
+        const auto layout = value(graph, resource, std::string(sf) + "array_layout");
+        if (!layout.empty()) result["x-streamfind-array-layout"] = layout;
+    }
+    Json axes = Json::array();
+    for (const auto &axis : values(graph, resource, std::string(sf) + "has_axis")) {
+        const auto id = value(graph, axis, std::string(sf) + "axis_id");
+        const auto kind = value(graph, axis, std::string(sf) + "axis_kind");
+        if (!id.empty() && !kind.empty()) {
+            Json descriptor = {{"id", id}, {"kind", kind}};
+            const auto axis_label = value(graph, axis, std::string(skos) + "prefLabel");
+            const auto axis_description = value(graph, axis, std::string(skos) + "definition");
+            if (!axis_label.empty()) descriptor["title"] = axis_label;
+            if (!axis_description.empty()) descriptor["description"] = axis_description;
+            axes.push_back(std::move(descriptor));
+        }
+    }
+    if (!axes.empty()) result["x-streamfind-axes"] = std::move(axes);
     Json properties = Json::object();
-    if (value(graph, resource, std::string(sf) + "dynamic_schema") == "true")
+    if (value(graph, resource, std::string(sf) + "dynamic_schema") == "true") {
+        result["x-streamfind-dynamic-schema"] = true;
         return result;
+    }
     auto property_resources = values(graph, resource, std::string(sf) + "has_property");
     const auto columns = values(graph, resource, std::string(sf) + "has_column");
     property_resources.insert(property_resources.end(), columns.begin(), columns.end());
@@ -453,17 +499,23 @@ Json project(const Graph &graph, const std::string &plugin) {
         if (!plugin.empty() && resource_plugin != plugin) continue;
         const auto effective_plugin = resource_plugin.empty() ? "streamfind" : resource_plugin;
         const auto module_resource = value(graph, subject, std::string(sf) + "from_module");
+        const auto invocation_model = value(graph, subject, std::string(sf) + "invocation_model");
+        const bool workflow_construct = invocation_model == "workflow_construct";
+        const bool workflow_boundary = invocation_model == "workflow_boundary";
         Json entry = {{"kind", kind}, {"canonical_id", canonical},
                       {"asset_id", value(graph, subject, std::string(sf) + "asset_id")}, {"plugin", effective_plugin},
                       {"module_id", module_id(graph, subject, kind, effective_plugin, canonical)},
                       {"plugin_label", value(graph, plugin_resource, std::string(skos) + "prefLabel")},
                       {"module_label", value(graph, module_resource, std::string(skos) + "prefLabel")},
                       {"label", value(graph, subject, std::string(skos) + "prefLabel")},
-                      {"definition", value(graph, subject, std::string(skos) + "definition")}, {"executable", true}, {"exposed", true}};
+                      {"definition", value(graph, subject, std::string(skos) + "definition")},
+                      {"executable", !workflow_construct && !workflow_boundary},
+                      {"exposed", boolean(graph, subject, std::string(sf) + "exposed", true)}};
         const auto category = value(graph, subject, std::string(sf) + "category");
         const auto guidance = value(graph, subject, std::string(sf) + "guidance");
         Json next = Json::array(); for (const auto &item : values(graph, subject, std::string(sf) + "next_operation")) next.push_back(value(graph, item, std::string(sf) + "asset_id").empty() ? item : value(graph, item, std::string(sf) + "asset_id"));
         entry["interface"] = {{"category", category.empty() ? (kind == std::string("method") ? "workflow-method" : "plugin-operation") : category}, {"guidance", guidance}, {"next_operations", next}};
+        if (!invocation_model.empty()) entry["interface"]["invocation_model"] = invocation_model;
         const auto cli_syntax = value(graph, subject, std::string(sf) + "cli_syntax");
         if (!cli_syntax.empty()) entry["interface"]["cli_syntax"] = cli_syntax;
         entry["interface_guidance"] = value(graph, plugin_resource, std::string(sf) + "guidance");
@@ -500,12 +552,27 @@ Json project(const Graph &graph, const std::string &plugin) {
         const auto result = value(graph, subject, std::string(sf) + "returns"); entry["result"] = {{"id", result}, {"asset_id", value(graph, result, std::string(sf) + "asset_id")}, {"schema", result_schema(graph, result)}};
         entry["project_entry"] = boolean(graph, subject, std::string(sf) + "project_entry", false);
         entry["cacheable"] = boolean(graph, subject, std::string(sf) + "cacheable", true);
+        entry["execution_effect"] = value(graph, subject, std::string(sf) + "execution_effect");
+        if (entry["execution_effect"].get<std::string>().empty())
+            entry["execution_effect"] = "unspecified";
+        entry["retry_safety"] = value(graph, subject, std::string(sf) + "retry_safety");
+        if (entry["retry_safety"].get<std::string>().empty())
+            entry["retry_safety"] = "unspecified";
         entry["operation_version"] = value(graph, subject, std::string(sf) + "operation_version");
         if (entry["operation_version"].get<std::string>().empty()) entry["operation_version"] = "1";
         entry["input_ports"] = Json::array();
         const auto optional_input_ports = values(graph, subject, std::string(sf) + "optional_input_port");
+        const auto many_input_ports = values(graph, subject, std::string(sf) + "many_input_port");
         auto input_ports = values(graph, subject, std::string(sf) + "has_input_port");
+        for (const auto &port : values(graph, subject, std::string(sf) + "execution_input"))
+            input_ports.push_back(port);
         for (const auto &port : optional_input_ports) {
+            const auto contract = local(port);
+            const auto already_present = std::any_of(input_ports.begin(), input_ports.end(), [&](const auto &candidate) { return local(candidate) == contract; });
+            if (!already_present)
+                input_ports.push_back(port);
+        }
+        for (const auto &port : many_input_ports) {
             const auto contract = local(port);
             const auto already_present = std::any_of(input_ports.begin(), input_ports.end(), [&](const auto &candidate) { return local(candidate) == contract; });
             if (!already_present)
@@ -514,6 +581,7 @@ Json project(const Graph &graph, const std::string &plugin) {
         for (const auto &port : input_ports) {
             const auto contract = local(port);
             const bool optional = std::any_of(optional_input_ports.begin(), optional_input_ports.end(), [&](const auto &candidate) { return local(candidate) == contract; });
+            const bool many = std::any_of(many_input_ports.begin(), many_input_ports.end(), [&](const auto &candidate) { return local(candidate) == contract; });
             const auto value_kind = value_type(graph, port);
             if (value_kind == "table" && !has_type(graph, port, "result"))
                 throw std::runtime_error("table input port lacks a logical table contract: " + contract);
@@ -523,13 +591,15 @@ Json project(const Graph &graph, const std::string &plugin) {
                                                 {"label", value(graph, port, std::string(skos) + "prefLabel")},
                                                 {"semantic_contract", semantic_contract.empty() ? contract : semantic_contract},
                                                 {"schema", result_schema(graph, port)},
-                                                {"cardinality", "one"},
+                                                {"cardinality", many ? "many" : "one"},
                                                 {"representations", Json::array({value_kind.empty() ? "json" : value_kind})},
                                                 {"optional", optional}});
         }
         entry["output_ports"] = Json::array();
         const auto optional_output_ports = values(graph, subject, std::string(sf) + "optional_output_port");
         auto output_ports = values(graph, subject, std::string(sf) + "has_output_port");
+        for (const auto &port : values(graph, subject, std::string(sf) + "execution_output"))
+            output_ports.push_back(port);
         for (const auto &port : optional_output_ports) {
             const auto contract = local(port);
             const auto already_present = std::any_of(output_ports.begin(), output_ports.end(), [&](const auto &candidate) {
@@ -670,7 +740,8 @@ void write_catalogue(const Json &catalogue, const CatalogueBuildRequest &request
         const auto result_id = entry["result"].contains("id") && entry["result"]["id"].is_string()
             ? sql_quote(entry["result"]["id"].get<std::string>())
             : "NULL";
-        const auto sql = "INSERT INTO catalogue_entries VALUES (" + sql_quote(entry["canonical_id"]) + "," + sql_quote(entry["kind"]) + "," + sql_quote(entry["plugin"]) + "," + sql_quote(entry["label"]) + "," + sql_quote(entry["definition"]) + "," + sql_quote(iface["category"]) + ",NULL,NULL," + sql_quote(iface["guidance"]) + "," + sql_quote(iface["next_operations"].dump()) + "," + sql_quote(entry["interface_guidance"]) + ",true,true," + (mcp_name.empty() ? "NULL" : sql_quote(mcp_name)) + "," + input_schema + "," + sql_quote(entry["parameters"].dump()) + "," + sql_quote(json_text(entry["result"]["schema"])) + "," + sql_quote(effects["reads"].dump()) + "," + sql_quote(effects["writes"].dump()) + "," + ((entry.contains("single_occurrence") && entry["single_occurrence"].is_boolean()) ? (entry["single_occurrence"] ? "true" : "false") : "NULL") + "," + (mutates_project ? "true" : "false") + "," + sql_quote(entry["module_id"]) + "," + sql_quote(entry.value("conditional_reads", Json::array()).dump()) + "," + result_id + "," + (project_entry ? "true" : "false") + "," + sql_quote(entry.value("input_ports", Json::array()).dump()) + "," + sql_quote(entry.value("output_ports", Json::array()).dump()) + "," + sql_quote(iface.value("cli_syntax", std::string{})) + "," + sql_quote(entry.value("plugin_label", std::string{})) + "," + sql_quote(entry.value("module_label", std::string{})) + "," + sql_quote(entry.value("asset_id", std::string{})) + "," + sql_quote(entry.value("operation_version", std::string{"1"})) + "," + (entry.value("cacheable", true) ? "true" : "false") + ")";
+        const auto invocation_model = iface.value("invocation_model", std::string{});
+        const auto sql = "INSERT INTO catalogue_entries VALUES (" + sql_quote(entry["canonical_id"]) + "," + sql_quote(entry["kind"]) + "," + sql_quote(entry["plugin"]) + "," + sql_quote(entry["label"]) + "," + sql_quote(entry["definition"]) + "," + sql_quote(iface["category"]) + "," + (invocation_model.empty() ? "NULL" : sql_quote(invocation_model)) + ",NULL," + sql_quote(iface["guidance"]) + "," + sql_quote(iface["next_operations"].dump()) + "," + sql_quote(entry["interface_guidance"]) + "," + (entry.value("executable", true) ? "true" : "false") + "," + (entry.value("exposed", true) ? "true" : "false") + "," + (mcp_name.empty() ? "NULL" : sql_quote(mcp_name)) + "," + input_schema + "," + sql_quote(entry["parameters"].dump()) + "," + sql_quote(json_text(entry["result"]["schema"])) + "," + sql_quote(effects["reads"].dump()) + "," + sql_quote(effects["writes"].dump()) + "," + ((entry.contains("single_occurrence") && entry["single_occurrence"].is_boolean()) ? (entry["single_occurrence"] ? "true" : "false") : "NULL") + "," + (mutates_project ? "true" : "false") + "," + sql_quote(entry["module_id"]) + "," + sql_quote(entry.value("conditional_reads", Json::array()).dump()) + "," + result_id + "," + (project_entry ? "true" : "false") + "," + sql_quote(entry.value("input_ports", Json::array()).dump()) + "," + sql_quote(entry.value("output_ports", Json::array()).dump()) + "," + sql_quote(iface.value("cli_syntax", std::string{})) + "," + sql_quote(entry.value("plugin_label", std::string{})) + "," + sql_quote(entry.value("module_label", std::string{})) + "," + sql_quote(entry.value("asset_id", std::string{})) + "," + sql_quote(entry.value("operation_version", std::string{"1"})) + "," + (entry.value("cacheable", true) ? "true" : "false") + ")";
         exec(sql);
     }
     for (const auto &table : catalogue["tables"]) {

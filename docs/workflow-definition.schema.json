@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://streamfind.dev/schema/workflow-definition.schema.json",
   "title": "streamfind portable workflow definition",
-  "description": "A reusable, versioned workflow graph with all workflow identity, version, and descriptive fields contained in metadata, followed by operations and connections. Runtime execution records, published result inventory, and physical result locations are intentionally excluded.",
+      "description": "A reusable, versioned workflow graph with data connections kept separate from explicit execution-flow connections. Connection types are validated against the operation catalogue by the workflow validator. Integer, real, and JSON ports require matching base types; use an explicit conversion operation to change types. Runtime execution records, published result inventory, and physical result locations are intentionally excluded.",
   "type": "object",
   "additionalProperties": false,
   "required": ["metadata", "operations", "connections"],
@@ -15,6 +15,31 @@
     "connections": {
       "type": "array",
       "items": { "$ref": "#/$defs/connection" }
+    },
+    "control_connections": {
+      "type": "array",
+      "description": "Explicit Blueprint-style execution wires. Operations with a connected Execute input run only when that route is active; a successful operation emits Next. If emits True or False. Execution wires do not carry data values.",
+      "items": { "$ref": "#/$defs/controlConnection" }
+    },
+    "subgraphs": {
+      "type": "array",
+      "description": "Versioned reusable graph definitions referenced by subgraph_calls.",
+      "items": { "$ref": "#/$defs/subgraph" }
+    },
+    "subgraph_calls": {
+      "type": "array",
+      "description": "Reusable subgraph invocations in this graph scope.",
+      "items": { "$ref": "#/$defs/subgraphCall" }
+    },
+    "conditional_calls": {
+      "type": "array",
+      "description": "Structural If nodes. A strict Boolean condition selects the If node's True or False execution output on the main canvas.",
+      "items": { "$ref": "#/$defs/conditionalCall" }
+    },
+    "for_each_calls": {
+      "type": "array",
+      "description": "Bounded sequential loop nodes. Each body declares typed inputs and dynamically exposed outputs connected to body operation outputs. The parent loop node starts with only its items input; other body inputs are added by capturing any typed parent output. The body runs once per item and each exposed output returns the value from the final iteration. Outputs are not automatically concatenated or collected; workflows must explicitly build any accumulator inside the body. Output labels and definitions come from the connected source operation and its per-output context parameters.",
+      "items": { "$ref": "#/$defs/forEachCall" }
     }
   },
   "$defs": {
@@ -29,7 +54,77 @@
         "schema_version": { "const": 3 },
         "workflow_id": { "type": "string", "minLength": 1 },
         "version": { "type": "integer", "minimum": 1 },
-        "definition_revision": { "type": "integer", "minimum": 1 }
+        "definition_revision": { "type": "integer", "minimum": 1 },
+        "workflow_annotations": { "$ref": "#/$defs/workflowAnnotations" }
+      }
+    },
+    "workflowAnnotations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "bindings"],
+      "properties": {
+        "version": { "const": 1 },
+        "bindings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/workflowAnnotationBinding" }
+        }
+      }
+    },
+    "workflowAnnotationBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["selector", "source", "usage"],
+      "anyOf": [
+        { "required": ["title"] },
+        { "required": ["description"] },
+        { "required": ["meaning"] },
+        { "required": ["unit"] }
+      ],
+      "properties": {
+        "selector": { "$ref": "#/$defs/workflowAnnotationSelector" },
+        "title": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "meaning": { "$ref": "#/$defs/workflowAnnotationMeaning" },
+        "unit": { "$ref": "#/$defs/workflowAnnotationUnit" },
+        "source": { "enum": ["workflow_author", "file_metadata", "derived"] },
+        "usage": { "enum": ["descriptive", "computational"] }
+      }
+    },
+    "workflowAnnotationSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["node_id", "port"],
+      "oneOf": [
+        { "not": { "required": ["column", "axis"] } },
+        { "required": ["column"], "not": { "required": ["axis"] } },
+        { "required": ["axis"], "not": { "required": ["column"] } }
+      ],
+      "properties": {
+        "node_id": { "type": "integer", "minimum": 1 },
+        "port": { "type": "string", "minLength": 1 },
+        "column": { "type": "string", "minLength": 1 },
+        "axis": { "type": "string", "minLength": 1 }
+      }
+    },
+    "workflowAnnotationMeaning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "quantity_kind": { "type": "string", "minLength": 1 },
+        "vocabulary_id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "workflowAnnotationUnit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["system", "code"],
+      "properties": {
+        "system": { "type": "string", "minLength": 1 },
+        "code": { "type": "string", "minLength": 1 }
       }
     },
     "operation": {
@@ -39,7 +134,21 @@
       "properties": {
         "id": { "type": "integer", "minimum": 1 },
         "operation": { "type": "string", "minLength": 1 },
-        "parameters": { "type": "object" },
+        "parameters": {
+          "type": "object",
+          "description": "Operation parameter values. For generic core operations, single-output nodes use pref_label and definition; multi-output nodes use <output_port>_pref_label and <output_port>_definition. These fields describe outputs and must not be added to operations without outputs.",
+          "properties": {
+            "pref_label": { "type": "string", "description": "Optional label for the single output." },
+            "definition": { "type": "string", "description": "Optional definition for the single output." }
+          },
+          "patternProperties": {
+            "^[A-Za-z][A-Za-z0-9_]*_(pref_label|definition)$": {
+              "type": "string",
+              "description": "Optional label or definition for the named output port."
+            }
+          },
+          "additionalProperties": true
+        },
         "inputs": {
           "type": "object",
           "description": "Optional explicit input selections; dataflow dependencies remain in connections.",
@@ -54,6 +163,10 @@
             "x": { "type": "number" },
             "y": { "type": "number" }
           }
+        },
+        "parameters_expanded": {
+          "type": "boolean",
+          "description": "Optional canvas presentation state for whether this node's Parameters section is open. If omitted, the canvas applies its default for this operation."
         }
       }
     },
@@ -67,6 +180,177 @@
         "target_operation": { "type": "integer", "minimum": 1 },
         "target_port": { "type": "string", "minLength": 1 }
       }
+    },
+    "controlConnection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_operation", "source_port", "target_operation", "target_port"],
+      "properties": {
+        "source_operation": { "type": "integer", "minimum": 1 },
+        "source_port": { "enum": ["next", "true", "false"] },
+        "target_operation": { "type": "integer", "minimum": 1 },
+        "target_port": { "const": "execution" }
+      }
+    },
+    "subgraphCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "subgraph_id", "version"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 1 },
+        "subgraph_id": { "type": "string", "minLength": 1 },
+        "version": { "type": "integer", "minimum": 1 },
+        "position": { "$ref": "#/$defs/position" }
+      }
+    },
+    "conditionalCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "condition"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 1 },
+        "condition": { "$ref": "#/$defs/conditionEndpoint" },
+        "position": { "$ref": "#/$defs/position" }
+      }
+    },
+    "forEachCall": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "subgraph_id", "version", "max_iterations", "max_work_items", "empty_input_policy"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 1 },
+        "subgraph_id": { "type": "string", "minLength": 1 },
+        "version": { "type": "integer", "minimum": 1 },
+        "max_iterations": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "max_work_items": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+        "key_field": { "type": "string", "minLength": 1 },
+        "key_values": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "empty_input_policy": { "const": "fail" },
+        "position": { "$ref": "#/$defs/position" }
+      }
+    },
+    "conditionEndpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_operation", "source_port"],
+      "properties": {
+        "source_operation": { "type": "integer", "minimum": 1 },
+        "source_port": { "type": "string", "minLength": 1 }
+      }
+    },
+    "subgraphReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subgraph_id", "version"],
+      "properties": {
+        "subgraph_id": { "type": "string", "minLength": 1 },
+        "version": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "subgraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "inputs", "outputs", "operations", "connections"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "version": { "type": "integer", "minimum": 1 },
+        "input_node_position": {
+          "$ref": "#/$defs/position",
+          "description": "Canvas position of the Loop inputs boundary node in a for-each body."
+        },
+        "output_node_position": {
+          "$ref": "#/$defs/position",
+          "description": "Canvas position of the Loop outputs boundary node in a for-each body."
+        },
+        "inputs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/subgraphInput" }
+        },
+        "outputs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/subgraphOutput" }
+        },
+        "operations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/operation" }
+        },
+        "connections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/connection" }
+        },
+        "control_connections": {
+          "type": "array",
+          "description": "Execution-flow wires between operation Execute and Next pins within this graph scope.",
+          "items": { "$ref": "#/$defs/controlConnection" }
+        },
+        "subgraph_calls": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/subgraphCall" }
+        },
+        "conditional_calls": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/conditionalCall" }
+        },
+        "for_each_calls": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/forEachCall" }
+        }
+      }
+    },
+    "subgraphInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "schema", "targets"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "schema": { "$ref": "#/$defs/valueSchema" },
+        "pref_label": { "type": "string", "minLength": 1 },
+        "definition": { "type": "string" },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/subgraphTarget" }
+        }
+      }
+    },
+    "subgraphTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation_id", "target_port"],
+      "properties": {
+        "operation_id": { "type": "integer", "minimum": 1 },
+        "target_port": { "type": "string", "minLength": 1 }
+      }
+    },
+    "subgraphOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "schema", "source_operation", "source_port"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "schema": { "$ref": "#/$defs/valueSchema" },
+        "source_operation": { "type": "integer", "minimum": 1 },
+        "source_port": { "type": "string", "minLength": 1 },
+        "pref_label": { "type": "string", "minLength": 1, "description": "Synchronized snapshot of the connected source operation's output label; the source operation is authoritative." },
+        "definition": { "type": "string", "description": "Synchronized snapshot of the connected source operation's output definition; the source operation is authoritative." }
+      }
+    },
+    "valueSchema": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": true
     }
   }
 }

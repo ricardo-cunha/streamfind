@@ -5,6 +5,8 @@
 
 sfms:read_mass_spec_files
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.read_mass_spec_files" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -21,6 +23,8 @@ sfms:read_mass_spec_files
 
 sfms:read_csv_targets
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.read_csv_targets" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -32,6 +36,8 @@ sfms:read_csv_targets
 
 sfms:read_csv_suspect_targets
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.read_csv_suspect_targets" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -43,6 +49,8 @@ sfms:read_csv_suspect_targets
 
 sfms:internal_standards_to_suspects
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.internal_standards_to_suspects" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -56,6 +64,8 @@ sfms:internal_standards_to_suspects
 
 sfms:suspects_to_suspect_targets
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.suspects_to_suspect_targets" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -73,6 +83,8 @@ sfms:suspects_to_suspect_targets
 
 sfms:update_suspect_targets
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.update_suspect_targets" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -92,6 +104,8 @@ sfms:update_suspect_targets
 
 sfms:read_mol_suspect_target
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.read_mol_suspect_target" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -106,6 +120,8 @@ sfms:read_mol_suspect_target
 
 sfms:remove_analyses
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.remove_analyses" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -120,6 +136,8 @@ sfms:remove_analyses
 
 sfms:get_analyses
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_analyses" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -135,6 +153,8 @@ sfms:get_analyses
 
 sfms:get_analysis_names
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_analysis_names" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -149,6 +169,8 @@ sfms:get_analysis_names
 
 sfms:get_replicate_names
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_replicate_names" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -162,6 +184,8 @@ sfms:get_replicate_names
 
 sfms:get_blank_names
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_blank_names" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -175,6 +199,8 @@ sfms:get_blank_names
 
 sfms:get_concentrations
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_concentrations" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -188,6 +214,8 @@ sfms:get_concentrations
 
 sfms:set_replicate_names
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.set_replicate_names" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -199,6 +227,8 @@ sfms:set_replicate_names
 
 sfms:set_blank_names
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.set_blank_names" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -210,6 +240,8 @@ sfms:set_blank_names
 
 sfms:set_concentrations
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.set_concentrations" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -221,6 +253,8 @@ sfms:set_concentrations
 
 sfms:get_spectra_headers
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_spectra_headers" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -238,6 +272,8 @@ sfms:get_spectra_headers
 
 sfms:get_chromatograms_headers
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.get_chromatograms_headers" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
@@ -253,6 +289,8 @@ sfms:get_chromatograms_headers
 
 sfms:get_spectra_tic
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_spectra_tic" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -271,6 +309,8 @@ sfms:get_spectra_tic
 
 sfms:get_raw_spectra
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_raw_spectra" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -294,6 +334,8 @@ sfms:get_raw_spectra
 
 sfms:get_raw_spectra_eic
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_raw_spectra_eic" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -315,6 +357,8 @@ sfms:get_raw_spectra_eic
 
 sfms:get_raw_spectra_ms1
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_raw_spectra_ms1" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -337,6 +381,8 @@ sfms:get_raw_spectra_ms1
 
 sfms:get_raw_spectra_ms2
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_raw_spectra_ms2" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -360,6 +406,8 @@ sfms:get_raw_spectra_ms2
 
 sfms:get_chromatograms
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.get_chromatograms" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
@@ -373,6 +421,8 @@ sfms:get_chromatograms
 
 sfms:get_raw_chromatograms
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_raw_chromatograms" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -388,6 +438,8 @@ sfms:get_raw_chromatograms
 
 sfms:get_chromatogram_peaks
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.get_chromatogram_peaks" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
@@ -403,6 +455,8 @@ sfms:get_chromatogram_peaks
 
 sfms:mrm_calibration
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.mrm_calibration" ;
     sf:operation_version "7" ;
     sf:from_plugin sfms:mass_spec ;
@@ -424,6 +478,8 @@ sfms:mrm_calibration
 
 sfms:mrm_quantification
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.mrm_quantification" ;
     sf:operation_version "6" ;
     sf:from_plugin sfms:mass_spec ;
@@ -444,6 +500,8 @@ sfms:mrm_quantification
 
 sfms:save_mrm_calibration
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.save_mrm_calibration" ;
     sf:operation_version "3" ;
     sf:cacheable false ;
@@ -451,7 +509,7 @@ sfms:save_mrm_calibration
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Save MRM calibration" ;
-    skos:definition "Write calibration observations, fitted models, and the method as separate Arrow files with a versioned integrity manifest." ;
+    skos:definition "Write calibration observations, fitted models, and the method as separate table files with a versioned integrity manifest." ;
     sf:has_parameter sfms:mrm_calibration_directory_parameter ;
     sf:has_input_port
         sfms:mrm_quantification_method_result,
@@ -460,6 +518,8 @@ sfms:save_mrm_calibration
 
 sfms:load_mrm_calibration
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.load_mrm_calibration" ;
     sf:operation_version "3" ;
     sf:cacheable false ;
@@ -467,7 +527,7 @@ sfms:load_mrm_calibration
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Load MRM calibration" ;
-    skos:definition "Verify the calibration manifest and publish its observation, model, and method Arrow tables as typed results." ;
+    skos:definition "Verify the calibration manifest and publish its observation, model, and method tables as typed results." ;
     sf:has_parameter sfms:mrm_calibration_directory_parameter ;
     sf:has_output_port
         sfms:mrm_quantification_method_result,
@@ -476,6 +536,8 @@ sfms:load_mrm_calibration
 
 sfms:get_features
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.get_features" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -492,6 +554,8 @@ sfms:get_features
 
 sfms:drop_filtered_features
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.drop_filtered_features" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -502,6 +566,8 @@ sfms:drop_filtered_features
 
 sfms:get_suspects
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.get_suspects" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -518,6 +584,8 @@ sfms:get_suspects
 
 sfms:get_internal_standards
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.get_internal_standards" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -534,6 +602,8 @@ sfms:get_internal_standards
 
 sfms:get_transformation_products
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.get_transformation_products" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -548,6 +618,8 @@ sfms:get_transformation_products
 
 sfms:load_chromatograms
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.load_chromatograms" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
@@ -566,6 +638,8 @@ sfms:load_chromatograms
 
 sfms:filter_chromatograms_retention_time
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.filter_chromatograms_retention_time" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
@@ -581,6 +655,8 @@ sfms:filter_chromatograms_retention_time
 
 sfms:find_chromatogram_peaks
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.find_chromatogram_peaks" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
@@ -605,6 +681,8 @@ sfms:find_chromatogram_peaks
 
 sfms:correct_chromatogram_baseline
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.correct_chromatogram_baseline" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
@@ -623,6 +701,8 @@ sfms:correct_chromatogram_baseline
 
 sfms:smooth_chromatograms
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.smooth_chromatograms" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
@@ -639,6 +719,8 @@ sfms:smooth_chromatograms
 
 sfms:find_features
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.find_features" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -670,6 +752,8 @@ sfms:find_features
 
 sfms:load_features_ms1
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.load_features_ms1" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -693,6 +777,8 @@ sfms:load_features_ms1
 
 sfms:load_features_ms2
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.load_features_ms2" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -715,6 +801,8 @@ sfms:load_features_ms2
 
 sfms:subtract_blank
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.subtract_blank" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -734,6 +822,8 @@ sfms:subtract_blank
 
 sfms:filter_features
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.filter_features" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -776,6 +866,8 @@ sfms:filter_features
 
 sfms:filter_features_ms2
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.filter_features_ms2" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -797,6 +889,8 @@ sfms:filter_features_ms2
 
 sfms:group_features
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.group_features" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -819,6 +913,8 @@ sfms:group_features
 
 sfms:fill_features
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.fill_features" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -847,6 +943,8 @@ sfms:fill_features
 
 sfms:create_components
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.create_components" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -866,6 +964,8 @@ sfms:create_components
 
 sfms:annotate_components
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.annotate_components" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -890,6 +990,8 @@ sfms:annotate_components
 
 sfms:suspect_screening
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.suspect_screening" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -914,6 +1016,8 @@ sfms:suspect_screening
 
 sfms:find_internal_standards
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.find_internal_standards" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -936,6 +1040,8 @@ sfms:find_internal_standards
 
 sfms:enrich_internal_standards
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.enrich_internal_standards" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -950,6 +1056,8 @@ sfms:enrich_internal_standards
 
 sfms:correct_matrix_suppression
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.correct_matrix_suppression" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -967,6 +1075,8 @@ sfms:correct_matrix_suppression
 
 sfms:filter_suspects
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.filter_suspects" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -989,6 +1099,8 @@ sfms:filter_suspects
 
 sfms:filter_internal_standards
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.filter_internal_standards" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -1010,6 +1122,8 @@ sfms:filter_internal_standards
 
 sfms:assign_transformation_products
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.assign_transformation_products" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -1028,6 +1142,8 @@ sfms:assign_transformation_products
 
 sfms:metfrag_screening
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.metfrag_screening" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -1062,6 +1178,8 @@ sfms:metfrag_screening
 
 sfms:find_internal_standards_metfrag
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.find_internal_standards_metfrag" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
@@ -1094,6 +1212,8 @@ sfms:find_internal_standards_metfrag
 
 sfms:fragment_suspect_targets
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.fragment_suspect_targets" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -1111,6 +1231,8 @@ sfms:fragment_suspect_targets
 
 sfms:fragmentation_to_suspect_targets
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.fragmentation_to_suspect_targets" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -1124,6 +1246,8 @@ sfms:fragmentation_to_suspect_targets
 
 sfms:expand_fragmentation_tree
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.expand_fragmentation_tree" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
@@ -1141,6 +1265,8 @@ sfms:expand_fragmentation_tree
 
 sfms:filter_fragmentation_tree
     a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.filter_fragmentation_tree" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;

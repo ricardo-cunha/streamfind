@@ -637,7 +637,7 @@ sfsensors:max_buffer_bytes_parameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Maximum buffer bytes" ;
     sf:parameter_name "max_buffer_bytes" ;
-    skos:definition "Maximum approximate in-memory Arrow batch size before a capture publishes another immutable result batch." ;
+    skos:definition "Maximum approximate in-memory table batch size before a capture publishes another immutable result batch." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "67108864" ;

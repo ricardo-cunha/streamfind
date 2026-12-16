@@ -489,7 +489,7 @@
     {
       "id": 22,
       "inputs": {},
-      "operation": "streamfind.base.filter_table_regex",
+      "operation": "streamfind.table_operations.filter_table_regex",
       "parameters": {
         "column_name": "replicate",
         "exclude_patterns": [],

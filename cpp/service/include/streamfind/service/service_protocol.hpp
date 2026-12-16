@@ -41,6 +41,13 @@ inline void to_json(Json &json, const ProjectSessionDto &value) {
                 {"result_store", value.result_store}, {"diagnostics", value.diagnostics}};
 }
 
+inline bool discoverable_workflow_operation(const Json &entry) {
+    return entry.value("kind", "") == "operation" && entry.value("exposed", false) &&
+        (entry.value("executable", false) ||
+         entry.value("interface", Json::object()).value("invocation_model", std::string{}) ==
+             "workflow_construct");
+}
+
 inline Json capability_operations_json(const std::string &plugin,
                                        const std::string &module = {},
                                        const std::string &search = {},
@@ -49,8 +56,7 @@ inline Json capability_operations_json(const std::string &plugin,
     const auto entries = catalogue::entries_json();
     if (!entries) return operations;
     for (const auto &entry : *entries) {
-        if (entry.value("kind", "") != "operation" || !entry.value("exposed", false) ||
-            !entry.value("executable", false) || entry.value("plugin", "") != plugin)
+        if (!discoverable_workflow_operation(entry) || entry.value("plugin", "") != plugin)
             continue;
         if (!module.empty() && entry.value("module_id", "") != module) continue;
         const auto canonical_id = entry.value("canonical_id", "");
@@ -75,9 +81,7 @@ inline Json capability_index_json() {
     std::set<std::pair<std::string, std::string>> modules;
     const auto entries = catalogue::entries_json();
     if (entries) for (const auto &entry : *entries) {
-        if (entry.value("kind", "") != "operation" || !entry.value("exposed", false) ||
-            !entry.value("executable", false))
-            continue;
+        if (!discoverable_workflow_operation(entry)) continue;
         const auto plugin = entry.value("plugin", "");
         plugins.insert(plugin);
         modules.emplace(plugin, entry.value("module_id", ""));

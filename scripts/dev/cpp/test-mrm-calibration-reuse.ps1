@@ -53,7 +53,7 @@ function New-Workflow {
         $names = @($branch.assignments | ForEach-Object analysis | Sort-Object -Unique)
         $patterns = @($names | ForEach-Object { '^' + [regex]::Escape($_) + '$' })
         $workflow.operations += @{
-            id = $branch.filter; operation = 'streamfind.base.filter_table_regex'; inputs = @{}
+            id = $branch.filter; operation = 'streamfind.table_operations.filter_table_regex'; inputs = @{}
             parameters = @{ column_name = 'analysis'; include_patterns = $patterns }
             position = @{ x = 1500; y = $branch.y }
         }

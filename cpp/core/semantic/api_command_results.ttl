@@ -27,7 +27,7 @@ sfcore:requested_result_result
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Requested result response" ;
-    skos:definition "Result descriptors for metadata-only discovery, or one selected JSON payload or bounded Arrow table page when include_data is true. In MCP structuredContent.results contains the descriptors, and a table page's data member is an array of JSON row objects." ;
+    skos:definition "Result descriptors for metadata-only discovery, or one selected JSON payload or bounded table page when include_data is true. In MCP structuredContent.results contains the descriptors, and a table page's data member is an array of JSON row objects." ;
     sf:type sf:array ;
     sf:items sfcore:published_artifact_result .
 
@@ -64,7 +64,7 @@ sfcore:catalogue_module_list_result
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation module list" ;
-    skos:definition "Array of module identifiers that contain executable operations for the selected plugin." ;
+    skos:definition "Array of module identifiers that contain workflow operations or structural workflow constructs for the selected plugin." ;
     sf:type sf:json .
 
 sfcore:catalogue_operation_list_result
@@ -73,7 +73,7 @@ sfcore:catalogue_operation_list_result
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation summary list" ;
-    skos:definition "Array of executable operation summaries with canonical_id, label, plugin, module_id, and definition." ;
+    skos:definition "Array of workflow operation summaries, including executable operations and structural constructs, with canonical_id, label, plugin, module_id, and definition." ;
     sf:type sf:json .
 
 sfcore:catalogue_operation_result
@@ -82,7 +82,7 @@ sfcore:catalogue_operation_result
     sf:from_plugin sfcore:streamfind ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation definition result" ;
-    skos:definition "Complete semantic catalogue entry for one executable operation, including parameters, result schema, typed ports, and execution guidance." ;
+    skos:definition "Complete semantic catalogue entry for one workflow operation, including its invocation model, parameters, result schema, typed ports, and execution guidance." ;
     sf:type sf:json .
 
 sfcore:workflow_demos_result

@@ -47,16 +47,6 @@ public:
         throw std::logic_error("this output sink does not accept typed table batches");
     }
 
-    /** Execute a runtime-owned SELECT directly into this table output. */
-    virtual std::uint64_t write_query_result(const std::string &output_handle,
-                                             std::uint64_t sequence,
-                                             std::string_view sql) {
-        (void)output_handle;
-        (void)sequence;
-        (void)sql;
-        throw std::logic_error("this output sink does not support direct SQL-to-Arrow output");
-    }
-
     /** Seal the output and return its runtime-owned reference. */
     virtual Json finish(const std::string &output_handle,
                         const Json &metadata = Json::object()) = 0;

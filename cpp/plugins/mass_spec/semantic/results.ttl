@@ -870,7 +870,7 @@ sfms:targets_result
     sf:from_module sfms:base ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Targets table" ;
-    skos:definition "Schema for target rows supplied inline or through a published Arrow table connection." ;
+    skos:definition "Schema for target rows supplied inline or through a published table connection." ;
     sf:has_column
         sfms:name_column,
         sfms:analysis_name_column,

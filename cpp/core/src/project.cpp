@@ -12,12 +12,15 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <condition_variable>
 
 #include <functional>
+#include <limits>
 
 #include <map>
 #include <mutex>
 #include <optional>
+#include <regex>
 #include <set>
 #include <tuple>
 
@@ -84,6 +87,51 @@ namespace streamfind
 
         private:
             duckdb_result &result_;
+        };
+
+        class QueryDeadlineWatchdog
+        {
+        public:
+            QueryDeadlineWatchdog(duckdb_connection connection, std::uint64_t timeout_ms)
+            {
+                if (timeout_ms == 0) return;
+                if (timeout_ms > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()))
+                    throw Error(ErrorCode::InvalidArgument, "query timeout exceeds the supported duration");
+                thread_ = std::thread([this, connection, timeout_ms] {
+                    std::unique_lock lock(mutex_);
+                    const auto timed_out = !condition_.wait_for(
+                        lock, std::chrono::milliseconds(timeout_ms), [this] { return finished_; });
+                    lock.unlock();
+                    if (timed_out) {
+                        expired_.store(true, std::memory_order_release);
+                        duckdb_interrupt(connection);
+                    }
+                });
+            }
+
+            ~QueryDeadlineWatchdog() { stop(); }
+            QueryDeadlineWatchdog(const QueryDeadlineWatchdog &) = delete;
+            QueryDeadlineWatchdog &operator=(const QueryDeadlineWatchdog &) = delete;
+
+            bool expired() const { return expired_.load(std::memory_order_acquire); }
+
+            void stop()
+            {
+                if (!thread_.joinable()) return;
+                {
+                    std::lock_guard lock(mutex_);
+                    finished_ = true;
+                }
+                condition_.notify_all();
+                thread_.join();
+            }
+
+        private:
+            std::atomic_bool expired_{false};
+            std::mutex mutex_;
+            std::condition_variable condition_;
+            bool finished_{false};
+            std::thread thread_;
         };
 
         class StatementGuard
@@ -376,6 +424,8 @@ namespace streamfind
                 return "object";
             case ParameterType::table:
                 return "table";
+            case ParameterType::json_value:
+                return "json";
             }
             return "unknown";
         }
@@ -419,6 +469,8 @@ namespace streamfind
                 return value.is_object();
             case ParameterType::table:
                 return value.is_object() && value.contains("columns");
+            case ParameterType::json_value:
+                return true;
             }
             return false;
         }
@@ -612,7 +664,11 @@ namespace streamfind
     Json TypeDescriptor::to_json() const
     {
         Json output = {{"type", detail::parameter_type_name(kind)}};
-        if (kind == ParameterType::array)
+        if (kind == ParameterType::json_value)
+        {
+            output["x-streamfind-json-value"] = true;
+        }
+        else if (kind == ParameterType::array)
         {
             if (!items)
                 throw Error(ErrorCode::InvalidArgument, "Array type requires an items type");
@@ -632,7 +688,9 @@ namespace streamfind
             throw Error(ErrorCode::InvalidArgument, "Type descriptor requires a type");
         }
         TypeDescriptor descriptor;
-        descriptor.kind = detail::parameter_type_from_name(value.at("type").get<std::string>());
+        descriptor.kind = value.value("x-streamfind-json-value", false)
+            ? ParameterType::json_value
+            : detail::parameter_type_from_name(value.at("type").get<std::string>());
         if (descriptor.kind == ParameterType::array)
         {
             if (!value.contains("items"))
@@ -648,6 +706,7 @@ namespace streamfind
 
     void TypeDescriptor::validate(const Json &value) const
     {
+        if (kind == ParameterType::json_value) return;
         if (kind == ParameterType::array)
         {
             if (!items || !value.is_array())
@@ -796,8 +855,43 @@ namespace streamfind
             {
                 const auto allowed = definition.constraints.get<std::string>();
                 const auto first = allowed.find_first_not_of(" \t\r\n");
-                const bool is_enum_constraint = first != std::string::npos && allowed[first] != '{';
-                if (is_enum_constraint)
+                const bool numeric_type = definition.type.kind == ParameterType::integer ||
+                                          definition.type.kind == ParameterType::real;
+                if (numeric_type && first != std::string::npos)
+                {
+                    const auto &value = resolved.at(definition.name);
+                    if (!value.is_number() ||
+                        (definition.type.kind == ParameterType::integer &&
+                         !value.is_number_integer() && !value.is_number_unsigned()))
+                        throw Error(ErrorCode::WorkflowValidation,
+                                    "Invalid value for parameter '" + definition.name + "'; expected a number satisfying: " +
+                                        allowed);
+                    const auto number = value.get<long double>();
+                    std::optional<long double> minimum;
+                    std::optional<long double> maximum;
+                    if (allowed[first] == '{')
+                    {
+                        const auto schema = Json::parse(allowed);
+                        if (schema.contains("minimum") && schema.at("minimum").is_number())
+                            minimum = schema.at("minimum").get<long double>();
+                        if (schema.contains("maximum") && schema.at("maximum").is_number())
+                            maximum = schema.at("maximum").get<long double>();
+                    }
+                    else
+                    {
+                        static const std::regex minimum_pattern(R"((?:integer\s*>=\s*|minimum\s*:\s*)(-?\d+))");
+                        static const std::regex maximum_pattern(R"((?:integer\s*<=\s*|<=\s*)(-?\d+))");
+                        std::smatch match;
+                        if (std::regex_search(allowed, match, minimum_pattern))
+                            minimum = std::stold(match[1].str());
+                        if (std::regex_search(allowed, match, maximum_pattern))
+                            maximum = std::stold(match[1].str());
+                    }
+                    if ((minimum && number < *minimum) || (maximum && number > *maximum))
+                        throw Error(ErrorCode::WorkflowValidation,
+                                    "Invalid value for parameter '" + definition.name + "'; expected: " + allowed);
+                }
+                else if (first != std::string::npos && allowed[first] != '{')
                 {
                     if (!resolved.at(definition.name).is_string())
                         throw Error(ErrorCode::WorkflowValidation,
@@ -1056,6 +1150,29 @@ namespace streamfind
     {
         if (definition_.id.empty())
             throw Error(ErrorCode::InvalidArgument, "Operation id must not be empty");
+        const auto valid_effect = definition_.execution_effect == "unspecified" ||
+            definition_.execution_effect == "pure" ||
+            definition_.execution_effect == "external_read" ||
+            definition_.execution_effect == "external_write" ||
+            definition_.execution_effect == "fresh_acquisition";
+        if (!valid_effect)
+            throw Error(ErrorCode::SchemaMismatch,
+                        "Invalid operation execution effect: " + definition_.execution_effect);
+        const auto valid_retry_safety = definition_.retry_safety == "unspecified" ||
+            definition_.retry_safety == "safe" ||
+            definition_.retry_safety == "idempotent" ||
+            definition_.retry_safety == "requires_idempotency_key" ||
+            definition_.retry_safety == "reconcile_uncertain" ||
+            definition_.retry_safety == "never";
+        if (!valid_retry_safety)
+            throw Error(ErrorCode::SchemaMismatch,
+                        "Invalid operation retry safety: " + definition_.retry_safety);
+        if (definition_.cacheable &&
+            (definition_.execution_effect == "external_write" ||
+             definition_.execution_effect == "fresh_acquisition"))
+            throw Error(ErrorCode::SchemaMismatch,
+                        "Operations with external writes or fresh acquisitions cannot be cacheable: " +
+                            definition_.id);
     }
     const OperationDefinition &Operation::definition() const noexcept { return definition_; }
     Json Operation::to_json() const
@@ -1063,8 +1180,12 @@ namespace streamfind
         Json input_ports = Json::array();
         for (const auto &port : definition_.input_ports)
             input_ports.push_back(port.to_json());
+        for (const auto &port : definition_.execution_inputs)
+            input_ports.push_back(port.to_json());
         Json output_ports = Json::array();
         for (const auto &port : definition_.output_ports)
+            output_ports.push_back(port.to_json());
+        for (const auto &port : definition_.execution_outputs)
             output_ports.push_back(port.to_json());
         return {{"id", definition_.id},
                 {"name", definition_.name},
@@ -1072,6 +1193,9 @@ namespace streamfind
                 {"plugin", definition_.plugin},
                 {"version", definition_.version},
                 {"project_entry", definition_.project_entry},
+                {"cacheable", definition_.cacheable},
+                {"execution_effect", definition_.execution_effect},
+                {"retry_safety", definition_.retry_safety},
 
                 {"parameters", definition_.parameters.to_json()},
                 {"input_ports", input_ports},
@@ -1161,9 +1285,19 @@ namespace streamfind
             const auto resolved = resolve_parameters(parameter_values);
             if (validator_) validator_(resolved);
             for (const auto &port : definition_.input_ports) {
-                if (port.schema.value("type", "") == "table" && inputs.contains(port.id))
+                if (port.schema.value("type", "") != "table" || !inputs.contains(port.id)) continue;
+                if (port.cardinality == "many") {
+                    const auto &references = inputs.at(port.id);
+                    if (!references.is_array())
+                        throw Error(ErrorCode::WorkflowValidation,
+                                    definition_.id + "." + port.id + " requires an array of table references");
+                    for (const auto &reference : references)
+                        validate_connected_table(context, definition_.id, operation_instance, port.id,
+                                                 reference, port.schema);
+                } else {
                     validate_connected_table(context, definition_.id, operation_instance, port.id,
                                              inputs.at(port.id), port.schema);
+                }
             }
             for (const auto &parameter : definition_.parameters.definitions) {
                 const auto input = resolved.find(parameter.name);
@@ -1173,6 +1307,68 @@ namespace streamfind
                                              "parameter:" + parameter.name, *input, parameter.table_input_schema);
             }
             auto result = executor_(context, resolved, operation_instance, inputs);
+
+            const auto typed_artifact_descriptor = [](const Json &schema, const Json &payload) {
+                const auto element_type = [](const Json &value) -> std::string {
+                    const auto type = value.value("type", std::string{});
+                    if (type == "string" || type == "path") return "string";
+                    if (type == "boolean") return "boolean";
+                    if (type == "integer") return "int64";
+                    if (type == "number" || type == "real") return "float64";
+                    return {};
+                };
+                const auto type = schema.value("type", std::string{});
+                if (type == "string" || type == "path" || type == "boolean" ||
+                    type == "integer" || type == "number" || type == "real") {
+                    const auto nullable = schema.find("x-streamfind-nullable");
+                    if (nullable == schema.end() || !nullable->is_boolean()) return Json();
+                    const auto primitive = element_type(schema);
+                    if (primitive.empty()) return Json();
+                    return Json{{"schema_version", 1}, {"shape", "scalar"},
+                                {"element_type", primitive}, {"nullable", *nullable}};
+                }
+                if (type == "array") {
+                    const auto item = schema.value("items", Json::object());
+                    const auto primitive = element_type(item);
+                    const auto axes = schema.value("x-streamfind-axes", Json::array());
+                    const auto nullable = item.find("x-streamfind-nullable");
+                    const auto layout = schema.value("x-streamfind-array-layout", std::string{});
+                    if (!payload.is_array() || primitive.empty() || !axes.is_array() || axes.size() != 1 ||
+                        nullable == item.end() || !nullable->is_boolean() || layout.empty())
+                        return Json();
+                    Json axis = Json::object();
+                    if (!axes.at(0).is_object() || !axes.at(0).contains("id")) return Json();
+                    axis["id"] = axes.at(0).at("id");
+                    for (const auto &element : payload)
+                        if (element.is_array() || element.is_object()) return Json();
+                    return Json{{"schema_version", 1}, {"shape", "array"},
+                                {"element_type", primitive},
+                                {"dimensions", Json::array({payload.size()})},
+                                {"axes", Json::array({axis})},
+                                {"element_nullable", *nullable}, {"layout", layout}};
+                }
+                if (type == "object" && payload.is_object()) {
+                    const auto properties = schema.value("properties", Json::object());
+                    const auto nullable = schema.find("x-streamfind-nullable");
+                    if (!properties.is_object() || properties.empty() || nullable == schema.end() ||
+                        !nullable->is_boolean()) return Json();
+                    const auto required = schema.value("required", Json::array());
+                    Json fields = Json::array();
+                    for (const auto &[name, property] : properties.items()) {
+                        const auto primitive = element_type(property);
+                        const auto field_nullable = property.find("x-streamfind-nullable");
+                        if (primitive.empty() || field_nullable == property.end() ||
+                            !field_nullable->is_boolean()) return Json();
+                        const bool field_required = required.is_array() &&
+                            std::find(required.begin(), required.end(), Json(name)) != required.end();
+                        fields.push_back({{"name", name}, {"element_type", primitive},
+                                          {"required", field_required}, {"nullable", *field_nullable}});
+                    }
+                    return Json{{"schema_version", 1}, {"shape", "record"},
+                                {"nullable", *nullable}, {"fields", std::move(fields)}};
+                }
+                return Json();
+            };
 
             const auto emitted_reference = [&](const std::string &port_id,
                                                const std::string &contract_id) -> const Json * {
@@ -1199,12 +1395,16 @@ namespace streamfind
                     if (result.contains(port.id)) payload = result.at(port.id);
                     else if (result.contains(port.semantic_contract)) payload = result.at(port.semantic_contract);
                 }
-                const Json allocation = context.outputs().begin(Json{
+                Json output_descriptor = Json{
                     {"contract_id", port.semantic_contract}, {"kind", "json"},
+                    {"output_port", port.id},
                     {"format", "json"}, {"media_type", "application/json"},
                     {"producer_operation", definition_.id},
                     {"producer_instance", operation_instance},
-                    {"workflow_revision", context.workflow_revision()}});
+                    {"workflow_revision", context.workflow_revision()}};
+                const auto artifact = typed_artifact_descriptor(port.schema, payload);
+                if (!artifact.is_null()) output_descriptor["artifact"] = artifact;
+                const Json allocation = context.outputs().begin(output_descriptor);
                 const auto handle = allocation.value("output_handle", std::string{});
                 if (handle.empty()) throw Error(ErrorCode::MethodExecution,
                                                 "runtime did not allocate JSON output " + port.semantic_contract);
@@ -1265,6 +1465,7 @@ namespace streamfind
         Json output = {{"id", workflow_instance_id_json(id)}, {"operation", operation},
                        {"parameters", parameters.to_json()}, {"inputs", inputs}};
         if (!position.empty()) output["position"] = position;
+        if (parameters_expanded.has_value()) output["parameters_expanded"] = *parameters_expanded;
         return output;
     }
 
@@ -1276,7 +1477,9 @@ namespace streamfind
             throw Error(ErrorCode::WorkflowValidation,
                         "Workflow operation requires an id and non-empty operation");
         for (auto item = value.begin(); item != value.end(); ++item)
-            if (item.key() != "id" && item.key() != "operation" && item.key() != "parameters" && item.key() != "inputs" && item.key() != "position")
+            if (item.key() != "id" && item.key() != "operation" && item.key() != "parameters" &&
+                item.key() != "inputs" && item.key() != "position" &&
+                item.key() != "parameters_expanded")
                 throw Error(ErrorCode::WorkflowValidation, "Unknown workflow operation field: " + item.key());
         WorkflowOperation output;
         output.id = workflow_instance_id(value.at("id"), "Workflow operation id");
@@ -1289,6 +1492,12 @@ namespace streamfind
             throw Error(ErrorCode::WorkflowValidation,
                         "Workflow operation inputs must be an object: " + output.id);
         output.position = value.value("position", Json::object());
+        if (value.contains("parameters_expanded")) {
+            if (!value.at("parameters_expanded").is_boolean())
+                throw Error(ErrorCode::WorkflowValidation,
+                            "Workflow operation parameters_expanded must be Boolean: " + output.id);
+            output.parameters_expanded = value.at("parameters_expanded").get<bool>();
+        }
         if (!output.position.is_object())
             throw Error(ErrorCode::WorkflowValidation,
                         "Workflow operation position must be an object: " + output.id);
@@ -1337,8 +1546,154 @@ namespace streamfind
     }
 
 
+    static bool workflow_parameter_accepts_output(ParameterType target_kind,
+                                                  const Json &source_schema)
+    {
+        const auto source_type = source_schema.value("type", std::string{});
+        if (source_type.empty()) return false;
+        if (source_schema.value("x-streamfind-json-value", false))
+            return target_kind == ParameterType::json_value;
+        switch (target_kind) {
+        case ParameterType::string:
+            return source_type == "string" || source_type == "path";
+        case ParameterType::integer:
+            return source_type == "integer";
+        case ParameterType::real:
+            return source_type == "real" || source_type == "number";
+        case ParameterType::boolean:
+            return source_type == "boolean";
+        case ParameterType::array:
+            return source_type == "array";
+        case ParameterType::object:
+            return source_type == "json" || source_type == "object";
+        case ParameterType::table:
+            return source_type == "table";
+        case ParameterType::json_value:
+            return source_type == "json";
+        }
+        return false;
+    }
+
+    static bool workflow_port_accepts_output(const OperationDefinition::Port &target,
+                                             const OperationDefinition::Port &source)
+    {
+        const auto source_type = source.schema.value("type", std::string{});
+        const auto target_type = target.schema.value("type", std::string{});
+        if (source_type.empty() || target_type.empty()) return false;
+        if (source_type == "table" || target_type == "table")
+            return table_contracts_compatible(source.semantic_contract, target.semantic_contract,
+                                              source_type, target_type);
+        const bool source_is_dynamic_value = source.schema.value("x-streamfind-json-value", false);
+        if (target.schema.value("x-streamfind-accept-scalar-conversion", false))
+            return (source_type == "integer" || source_type == "real" || source_type == "number" ||
+                    source_type == "boolean" || source_type == "string" || source_type == "path" ||
+                    source_type == "json") &&
+                   (!source.schema.value("x-streamfind-allow-structured-value", false) || source_type == "json");
+        if (target.schema.value("x-streamfind-allow-any-array", false))
+            return source_type == "array";
+        const bool target_is_dynamic_value = target.schema.value("x-streamfind-json-value", false);
+        const auto normalized_base_type = [](const std::string &type) {
+            return type == "number" ? std::string("real") : type;
+        };
+        if (target_is_dynamic_value) {
+            if (source_type != "json" && source_type != "object" && source_type != "array") return false;
+            const bool source_is_structured = source_type == "array" || source_type == "object" ||
+                (source_type == "json" && !source_is_dynamic_value);
+            if (source_is_structured &&
+                !target.schema.value("x-streamfind-allow-structured-value", false))
+                return false;
+            return source_is_dynamic_value || source_type == "boolean" ||
+                   source_type == "integer" || source_type == "number" ||
+                   source_type == "real" || source_type == "string" ||
+                   source_type == "path" || source_type == "array" ||
+                   source_type == "object" || source_type == "json";
+        }
+        if (target_type == "json" && target.semantic_contract == "json" && source_type == "json")
+            return true;
+        if (!source.semantic_contract.empty() && !target.semantic_contract.empty() &&
+            source.semantic_contract != target.semantic_contract)
+            return false;
+        if (normalized_base_type(source_type) == normalized_base_type(target_type)) {
+            if (source_type != "array") return true;
+            const auto source_items = source.schema.find("items");
+            const auto target_items = target.schema.find("items");
+            if (target_items == target.schema.end())
+                return true;
+            if (source_items == source.schema.end()) return false;
+            if (!source_items->is_object() || !target_items->is_object()) return false;
+            const auto source_item_type = source_items->value("type", std::string{});
+            const auto target_item_type = target_items->value("type", std::string{});
+            if (target_item_type.empty()) return true;
+            if (source_item_type.empty()) return false;
+            return normalized_base_type(source_item_type) == normalized_base_type(target_item_type);
+        }
+        return false;
+    }
+
     void Workflow::validate(const OperationRegistry &registry, bool require_connected_inputs) const
     {
+        if (!subgraphs.empty() || !subgraph_calls.empty() || !conditional_calls.empty() ||
+            !control_connections.empty() || !for_each_calls.empty()) {
+            auto normalized = expand_subgraphs(&registry);
+            auto normalized_registry = registry;
+            for (const auto &loop : normalized.for_each_runtime) {
+                if (normalized_registry.find(loop.operation)) continue;
+                OperationDefinition loop_definition;
+                loop_definition.id = loop.operation;
+                loop_definition.name = "Bounded for each";
+                loop_definition.plugin = "streamfind";
+                loop_definition.cacheable = false;
+                for (auto item = loop.input_schemas.begin(); item != loop.input_schemas.end(); ++item) {
+                    const auto &schema = item.value();
+                    const auto is_table = schema.value("type", std::string{}) == "table";
+                    loop_definition.input_ports.push_back({item.key(),
+                        schema.value("x-streamfind-semantic-contract", std::string{}), "one",
+                        is_table ? std::vector<std::string>{"arrow-ipc-file"}
+                                 : std::vector<std::string>{"json"}, false, schema});
+                }
+                for (auto item = loop.outputs.begin(); item != loop.outputs.end(); ++item) {
+                    const auto schema = item.value().value("schema", Json::object());
+                    const auto is_table = schema.value("type", std::string{}) == "table";
+                    loop_definition.output_ports.push_back({item.key(),
+                        schema.value("x-streamfind-semantic-contract", std::string{}), "one",
+                        is_table ? std::vector<std::string>{"arrow-ipc-file"}
+                                 : std::vector<std::string>{"json"}, false, schema});
+                }
+                normalized_registry.register_operation(Operation(std::move(loop_definition)));
+            }
+            if (!normalized.conditional_runtime.empty() &&
+                !normalized_registry.find("streamfind.controls.if")) {
+                OperationDefinition if_definition;
+                if_definition.id = "streamfind.controls.if";
+                if_definition.name = "If";
+                if_definition.plugin = "streamfind";
+                if_definition.cacheable = false;
+                normalized_registry.register_operation(Operation(std::move(if_definition)));
+            }
+            // The expander validates and normalizes execution edges. They are
+            // removed from this data-port validation pass because they are not
+            // artifact connections.
+            normalized.control_connections = Json::array();
+            normalized.validate(normalized_registry, require_connected_inputs);
+            std::set<std::string> validated_definitions;
+            for (const auto &definition : subgraphs) {
+                const auto id = definition.value("id", std::string{});
+                const auto version = definition.value("version", 0);
+                const auto key = id + "\n" + std::to_string(version);
+                if (!validated_definitions.insert(key).second) continue;
+                Workflow probe = *this;
+                probe.operations.clear();
+                probe.connections.clear();
+                probe.conditional_calls = Json::array();
+                probe.control_connections = Json::array();
+                probe.for_each_calls = Json::array();
+                probe.subgraph_calls = Json::array({
+                    Json{{"id", 1}, {"subgraph_id", id}, {"version", version}}});
+                auto body = probe.expand_subgraphs(&registry, true);
+                body.validate(registry, false);
+            }
+            return;
+        }
         if (schema_version != 3)
             throw Error(ErrorCode::SchemaMismatch,
                         "Unsupported workflow schema version: " + std::to_string(schema_version));
@@ -1356,11 +1711,128 @@ namespace streamfind
         require_metadata_text("name");
         require_metadata_text("description");
 
-        if (operations.empty() && connections.empty()) return;
+        Json annotation_bindings = Json::array();
+        if (metadata.contains("workflow_annotations")) {
+            const auto &annotations = metadata.at("workflow_annotations");
+            if (!annotations.is_object() || !annotations.contains("version") ||
+                !annotations.at("version").is_number_integer() || annotations.at("version") != 1 ||
+                !annotations.contains("bindings") || !annotations.at("bindings").is_array())
+                throw Error(ErrorCode::WorkflowValidation,
+                            "workflow_annotations requires version 1 and a bindings array");
+            for (auto item = annotations.begin(); item != annotations.end(); ++item)
+                if (item.key() != "version" && item.key() != "bindings")
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Unknown workflow_annotations field: " + item.key());
+            annotation_bindings = annotations.at("bindings");
+            std::set<std::string> selectors;
+            for (const auto &binding : annotation_bindings) {
+                if (!binding.is_object() || !binding.contains("selector") ||
+                    !binding.contains("meaning") || !binding.contains("source") ||
+                    !binding.contains("usage"))
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Each workflow annotation requires selector, meaning, source, and usage");
+                for (auto item = binding.begin(); item != binding.end(); ++item)
+                    if (item.key() != "selector" && item.key() != "meaning" &&
+                        item.key() != "unit" && item.key() != "source" && item.key() != "usage" &&
+                        item.key() != "title" && item.key() != "description")
+                        throw Error(ErrorCode::WorkflowValidation,
+                                    "Unknown workflow annotation field: " + item.key());
+
+                bool has_annotation_value = false;
+                for (const auto *field : {"title", "description"})
+                    if (binding.contains(field)) {
+                        if (!binding.at(field).is_string() || binding.at(field).get<std::string>().empty())
+                            throw Error(ErrorCode::WorkflowValidation,
+                                        std::string("Workflow annotation ") + field + " must be a non-empty string");
+                        has_annotation_value = true;
+                    }
+
+                const auto &selector = binding.at("selector");
+                if (!selector.is_object() || !selector.contains("node_id") ||
+                    !selector.at("node_id").is_number_integer() ||
+                    selector.at("node_id").get<std::int64_t>() < 1 ||
+                    !selector.contains("port") || !selector.at("port").is_string() ||
+                    selector.at("port").get<std::string>().empty())
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Workflow annotation selector requires a positive node_id and non-empty port");
+                const bool selects_column = selector.contains("column");
+                const bool selects_axis = selector.contains("axis");
+                if (selects_column && selects_axis)
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Workflow annotation selector cannot contain both column and axis");
+                for (auto item = selector.begin(); item != selector.end(); ++item) {
+                    if (item.key() != "node_id" && item.key() != "port" &&
+                        item.key() != "column" && item.key() != "axis")
+                        throw Error(ErrorCode::WorkflowValidation,
+                                    "Unknown workflow annotation selector field: " + item.key());
+                    if (item.key() == "column" || item.key() == "axis")
+                        if (!item.value().is_string() || item.value().get<std::string>().empty())
+                            throw Error(ErrorCode::WorkflowValidation,
+                                        "Workflow annotation column and axis selectors must be non-empty strings");
+                }
+
+                if (binding.contains("meaning")) {
+                    const auto &meaning = binding.at("meaning");
+                    if (!meaning.is_object() || !meaning.contains("id") ||
+                        !meaning.at("id").is_string() || meaning.at("id").get<std::string>().empty() ||
+                        !meaning.contains("label") || !meaning.at("label").is_string() ||
+                        meaning.at("label").get<std::string>().empty())
+                        throw Error(ErrorCode::WorkflowValidation,
+                                    "Workflow annotation meaning requires non-empty id and label");
+                    for (auto item = meaning.begin(); item != meaning.end(); ++item)
+                        if (item.key() != "id" && item.key() != "label" &&
+                            item.key() != "description" && item.key() != "quantity_kind" &&
+                            item.key() != "vocabulary_id")
+                            throw Error(ErrorCode::WorkflowValidation,
+                                        "Unknown workflow annotation meaning field: " + item.key());
+                    for (const auto *field : {"description", "quantity_kind", "vocabulary_id"})
+                        if (meaning.contains(field) &&
+                            (!meaning.at(field).is_string() || meaning.at(field).get<std::string>().empty()))
+                            throw Error(ErrorCode::WorkflowValidation,
+                                        std::string("Workflow annotation meaning ") + field + " must be a non-empty string");
+                    has_annotation_value = true;
+                }
+
+                if (binding.contains("unit")) {
+                    const auto &unit = binding.at("unit");
+                    if (!unit.is_object() || !unit.contains("system") ||
+                        !unit.at("system").is_string() || unit.at("system").get<std::string>().empty() ||
+                        !unit.contains("code") || !unit.at("code").is_string() ||
+                        unit.at("code").get<std::string>().empty() || unit.size() != 2)
+                        throw Error(ErrorCode::WorkflowValidation,
+                                    "Workflow annotation unit requires non-empty system and code");
+                    has_annotation_value = true;
+                }
+                if (!has_annotation_value)
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Workflow annotation must declare title, description, meaning, or unit");
+                const auto source = binding.at("source");
+                if (!source.is_string() ||
+                    (source != "workflow_author" && source != "file_metadata" && source != "derived"))
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Workflow annotation source must be workflow_author, file_metadata, or derived");
+                const auto usage = binding.at("usage");
+                if (!usage.is_string() || (usage != "descriptive" && usage != "computational"))
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Workflow annotation usage must be descriptive or computational");
+                if (!selectors.insert(selector.dump()).second)
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Workflow annotation selectors must be unique");
+            }
+        }
+
+        if (operations.empty() && connections.empty()) {
+            if (!annotation_bindings.empty())
+                throw Error(ErrorCode::WorkflowValidation,
+                            "Workflow annotation selector references an operation in an empty workflow");
+            return;
+        }
 
         std::set<std::string> operation_ids;
         std::map<std::string, const OperationDefinition *> definitions;
         std::map<std::string, std::set<std::string>> connected_inputs;
+        std::map<std::string, std::size_t> connected_route_counts;
+        std::set<std::string> connected_connection_keys;
         std::map<std::string, std::vector<std::string>> outgoing;
         std::map<std::string, std::size_t> indegree;
         for (const auto &operation : operations) {
@@ -1381,7 +1853,12 @@ namespace streamfind
                         [&](const WorkflowConnection &connection) {
                             return connection.target_operation == operation.id &&
                                    connection.target_port == binding;
-                        });
+                        }) || (operation.inputs.contains("$streamfind_boundary_parameters") &&
+                               operation.inputs.at("$streamfind_boundary_parameters").is_array() &&
+                               std::find(operation.inputs.at("$streamfind_boundary_parameters").begin(),
+                                         operation.inputs.at("$streamfind_boundary_parameters").end(),
+                                         Json(parameter->name)) !=
+                                   operation.inputs.at("$streamfind_boundary_parameters").end());
                     if (is_bound && !operation.parameters.values.contains(parameter->name)) {
                         parameter = parameters.definitions.erase(parameter);
                     } else {
@@ -1395,6 +1872,52 @@ namespace streamfind
             }
             definitions.emplace(operation.id, &definition);
             indegree.emplace(operation.id, 0);
+        }
+        for (const auto &binding : annotation_bindings) {
+            const auto &selector = binding.at("selector");
+            const auto node_id = std::to_string(selector.at("node_id").get<std::int64_t>());
+            const auto definition = definitions.find(node_id);
+            if (definition == definitions.end())
+                throw Error(ErrorCode::WorkflowValidation,
+                            "Workflow annotation references unknown node " + node_id);
+            const auto port_id = selector.at("port").get<std::string>();
+            const auto port = std::find_if(definition->second->output_ports.begin(),
+                definition->second->output_ports.end(), [&](const auto &candidate) {
+                    return candidate.id == port_id;
+                });
+            if (port == definition->second->output_ports.end())
+                throw Error(ErrorCode::WorkflowValidation,
+                            "Workflow annotation references unknown output port " + port_id +
+                                " on node " + node_id);
+            if (selector.contains("column")) {
+                if (port->schema.value("type", "") != "table")
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Workflow annotation column selector requires a table output port");
+                const auto properties = port->schema.value("properties", Json::object());
+                if (properties.is_object() && !properties.empty() &&
+                    !properties.contains(selector.at("column").get<std::string>()))
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Workflow annotation references unknown table column " +
+                                    selector.at("column").get<std::string>());
+                if (properties.empty() &&
+                    !port->schema.value("x-streamfind-dynamic-schema", false))
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Workflow annotation column cannot be validated against an undeclared schema");
+            }
+            if (selector.contains("axis")) {
+                if (port->schema.value("type", "") != "array")
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Workflow annotation axis selector requires an array output port");
+                const auto axes = port->schema.value("x-streamfind-axes", Json::array());
+                const auto axis_id = selector.at("axis").get<std::string>();
+                const bool found_axis = axes.is_array() && std::any_of(axes.begin(), axes.end(),
+                    [&](const Json &axis) {
+                        return axis.is_object() && axis.value("id", std::string{}) == axis_id;
+                    });
+                if (!found_axis)
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Workflow annotation references an undeclared array axis " + axis_id);
+            }
         }
         for (const auto &connection : connections) {
             const auto source = definitions.find(connection.source_operation);
@@ -1423,23 +1946,32 @@ namespace streamfind
                 throw Error(ErrorCode::WorkflowValidation,
                             "Workflow connection references unknown input port " + connection.target_port +
                             " on " + connection.target_operation);
-            if (!connected_inputs[connection.target_operation].insert(connection.target_port).second)
+            const auto target_key = connection.target_operation + "\n" + connection.target_port;
+            const auto connection_key = target_key + "\n" + connection.source_operation + "\n" +
+                connection.source_port;
+            if (!connected_connection_keys.insert(connection_key).second)
+                throw Error(ErrorCode::WorkflowValidation,
+                            "Workflow contains a duplicate connection to " + connection.target_operation +
+                            "." + connection.target_port);
+            auto &connection_count = connected_route_counts[target_key];
+            const bool accepts_many = input_port != target->second->input_ports.end() &&
+                input_port->cardinality == "many";
+            if (connection_count > 0 && !accepts_many)
                 throw Error(ErrorCode::WorkflowValidation,
                             "Workflow target port has more than one connection: " + connection.target_operation +
                             "." + connection.target_port);
+            ++connection_count;
+            connected_inputs[connection.target_operation].insert(connection.target_port);
             if (input_port != target->second->input_ports.end() &&
-                !table_contracts_compatible(source_port->semantic_contract,
-                                            input_port->semantic_contract,
-                                            source_port->schema.value("type", ""),
-                                            input_port->schema.value("type", "")))
+                !workflow_port_accepts_output(*input_port, *source_port))
                 throw Error(ErrorCode::WorkflowValidation,
                             "Workflow connection has incompatible contracts: " + connection.source_port +
                             " -> " + connection.target_port);
-            if (parameter_binding && target_parameter->type.kind == ParameterType::table &&
-                source_port->schema.value("type", "") != "table")
+            if (parameter_binding &&
+                !workflow_parameter_accepts_output(target_parameter->type.kind, source_port->schema))
                 throw Error(ErrorCode::WorkflowValidation,
-                            "Workflow table parameter requires a table: " + connection.source_port +
-                            " -> " + connection.target_port);
+                            "Workflow connection has an incompatible value type: " +
+                            connection.source_port + " -> " + connection.target_port);
             if (parameter_binding && target_parameter->type.kind != ParameterType::table &&
                 !target_parameter->semantic_contract.empty() &&
                 source_port->semantic_contract != target_parameter->semantic_contract)
@@ -1448,6 +1980,14 @@ namespace streamfind
                             " -> " + connection.target_port);
             outgoing[connection.source_operation].push_back(connection.target_operation);
             ++indegree[connection.target_operation];
+        }
+        for (const auto &dependency : execution_dependencies) {
+            if (!operation_ids.contains(dependency.source_operation) ||
+                !operation_ids.contains(dependency.target_operation))
+                throw Error(ErrorCode::WorkflowValidation,
+                            "Workflow control dependency references an unknown operation instance");
+            outgoing[dependency.source_operation].push_back(dependency.target_operation);
+            ++indegree[dependency.target_operation];
         }
         for (const auto &[operation_id, definition] : definitions)
             for (const auto &port : definition->input_ports)
@@ -1467,6 +2007,51 @@ namespace streamfind
                         "Workflow operation connections contain a cycle");
     }
 
+    Json Workflow::effective_annotations_for_output(int node_id, const std::string &port,
+                                                    const Json &resolved_schema,
+                                                    const Json &artifact) const
+    {
+        const auto declared = metadata.find("workflow_annotations");
+        if (declared == metadata.end()) return Json();
+        if (node_id < 1 || port.empty())
+            throw Error(ErrorCode::WorkflowValidation,
+                        "Effective workflow annotations require a positive node ID and output port");
+
+        Json selected = Json::array();
+        for (const auto &binding : declared->at("bindings")) {
+            const auto &selector = binding.at("selector");
+            if (selector.at("node_id").get<int>() != node_id ||
+                selector.at("port").get<std::string>() != port)
+                continue;
+            if (selector.contains("column")) {
+                const auto column = selector.at("column").get<std::string>();
+                if (!resolved_schema.is_array() ||
+                    std::none_of(resolved_schema.begin(), resolved_schema.end(), [&](const Json &field) {
+                        return field.is_object() && field.value("name", std::string{}) == column;
+                    }))
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Workflow annotation column is absent from the resolved output schema: " + column);
+            }
+            if (selector.contains("axis")) {
+                const auto axis = selector.at("axis").get<std::string>();
+                const auto axes = artifact.value("axes", Json::array());
+                if (!axes.is_array() ||
+                    std::none_of(axes.begin(), axes.end(), [&](const Json &value) {
+                        return value.is_object() && value.value("id", std::string{}) == axis;
+                    }))
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Workflow annotation axis is absent from the resolved output artifact: " + axis);
+            }
+            selected.push_back(binding);
+        }
+        if (selected.empty()) return Json();
+        return Json{{"schema_version", 1},
+                    {"workflow_id", workflow_id},
+                    {"workflow_version", version},
+                    {"definition_revision", definition_revision},
+                    {"bindings", std::move(selected)}};
+    }
+
     Json Workflow::to_json() const
     {
         Json serialized_metadata = metadata;
@@ -1480,6 +2065,11 @@ namespace streamfind
             output["operations"].push_back(operation.to_json());
         for (const auto &connection : connections)
             output["connections"].push_back(connection.to_json());
+        if (!subgraphs.empty()) output["subgraphs"] = subgraphs;
+        if (!subgraph_calls.empty()) output["subgraph_calls"] = subgraph_calls;
+        if (!conditional_calls.empty()) output["conditional_calls"] = conditional_calls;
+        if (!control_connections.empty()) output["control_connections"] = control_connections;
+        if (!for_each_calls.empty()) output["for_each_calls"] = for_each_calls;
         return output;
     }
 
@@ -1493,9 +2083,12 @@ namespace streamfind
         if (!value.is_object())
             throw Error(ErrorCode::WorkflowValidation, "Workflow must be an operation graph object");
         for (auto item = value.begin(); item != value.end(); ++item)
-            if (item.key() != "metadata" && item.key() != "operations" && item.key() != "connections")
+            if (item.key() != "metadata" && item.key() != "operations" && item.key() != "connections" &&
+                item.key() != "subgraphs" && item.key() != "subgraph_calls" &&
+                item.key() != "conditional_calls" && item.key() != "control_connections" &&
+                item.key() != "for_each_calls")
                 throw Error(ErrorCode::SchemaMismatch,
-                            "Workflow root field must be metadata, operations, or connections: " + item.key());
+                            "Workflow root field must be metadata, operations, connections, subgraphs, subgraph_calls, conditional_calls, control_connections, or for_each_calls: " + item.key());
         if (!value.contains("metadata") || !value.at("metadata").is_object())
             throw Error(ErrorCode::WorkflowValidation, "Workflow metadata must be an object");
         workflow.metadata = value.at("metadata");
@@ -1540,6 +2133,16 @@ namespace streamfind
             throw Error(ErrorCode::WorkflowValidation, "Workflow connections must be an array");
         for (const auto &item : value.at("connections"))
             workflow.connections.push_back(WorkflowConnection::from_json(item));
+        workflow.subgraphs = value.value("subgraphs", Json::array());
+        workflow.subgraph_calls = value.value("subgraph_calls", Json::array());
+        workflow.conditional_calls = value.value("conditional_calls", Json::array());
+        workflow.control_connections = value.value("control_connections", Json::array());
+        workflow.for_each_calls = value.value("for_each_calls", Json::array());
+        if (!workflow.subgraphs.is_array() || !workflow.subgraph_calls.is_array() ||
+            !workflow.conditional_calls.is_array() || !workflow.control_connections.is_array() ||
+            !workflow.for_each_calls.is_array())
+            throw Error(ErrorCode::WorkflowValidation,
+                        "Workflow subgraphs, subgraph_calls, conditional_calls, control_connections, and for_each_calls must be arrays");
         return workflow;
     }
 
@@ -1555,6 +2158,7 @@ namespace streamfind
         Project::OperationEventCallback operation_event_callback;
         ResultCacheLookup result_cache_lookup;
         WorkflowInputResolver workflow_input_resolver;
+        WorkflowResultPayloadResolver workflow_result_payload_resolver;
         std::string active_operation_id;
     };
 
@@ -2201,6 +2805,7 @@ namespace streamfind
         ensure_active(*impl_);
         Connection connection(*impl_);
         std::set<std::string> changed_operations;
+        bool invalidate_all_results = false;
         for (const auto &operation : previous_workflow.operations) {
             const auto current = std::find_if(workflow_value.operations.begin(), workflow_value.operations.end(),
                                               [&](const auto &candidate) { return candidate.id == operation.id; });
@@ -2218,13 +2823,42 @@ namespace streamfind
                 previous->parameters.values.dump() != operation.parameters.values.dump())
                 changed_operations.insert(operation.id);
         }
+        if (previous_workflow.subgraphs != workflow_value.subgraphs ||
+            previous_workflow.subgraph_calls != workflow_value.subgraph_calls ||
+            previous_workflow.conditional_calls != workflow_value.conditional_calls ||
+            previous_workflow.control_connections != workflow_value.control_connections ||
+            previous_workflow.for_each_calls != workflow_value.for_each_calls) {
+            try {
+                const auto previous_expanded = previous_workflow.expand_subgraphs();
+                for (const auto &operation : previous_expanded.operations)
+                    if (!operation.scope_path.empty()) changed_operations.insert(operation.id);
+                for (const auto &loop : previous_expanded.for_each_runtime)
+                    for (const auto &operation : loop.operations)
+                        changed_operations.insert(operation.id);
+            } catch (const Error &) {
+                // A valid replacement must be able to repair an invalid persisted graph.
+                // Its previous scoped producers cannot be enumerated reliably, so stale every result.
+                invalidate_all_results = true;
+            }
+            const auto current_expanded = workflow_value.expand_subgraphs();
+            for (const auto &operation : current_expanded.operations)
+                if (!operation.scope_path.empty()) changed_operations.insert(operation.id);
+            for (const auto &loop : current_expanded.for_each_runtime)
+                for (const auto &operation : loop.operations)
+                    changed_operations.insert(operation.id);
+        }
         prepared(connection.get(), "UPDATE PROJECT SET workflow = ?, updated_at = CURRENT_TIMESTAMP", "update operation workflow", [&](Statement statement)
                  { bind_text(statement, 1, json_text(workflow_value.to_json())); }, [](duckdb_result &) {});
         prepared(connection.get(), "INSERT OR REPLACE INTO WORKFLOW_REVISION (revision, workflow) VALUES (?, ?)", "save operation workflow revision", [&](Statement statement)
                  { duckdb_bind_int32(statement, 1, workflow_value.version); bind_text(statement, 2, json_text(workflow_value.to_json())); }, [](duckdb_result &) {});
-        for (const auto &operation_id : changed_operations)
-            query(connection.get(), "UPDATE RESULT_REGISTRY SET status = 'stale' WHERE producer_instance = " + detail::sql_quote(operation_id),
-                  "invalidate changed operation artifacts");
+        if (invalidate_all_results) {
+            query(connection.get(), "UPDATE RESULT_REGISTRY SET status = 'stale'",
+                  "invalidate artifacts from invalid previous workflow");
+        } else {
+            for (const auto &operation_id : changed_operations)
+                query(connection.get(), "UPDATE RESULT_REGISTRY SET status = 'stale' WHERE producer_instance = " + detail::sql_quote(operation_id),
+                      "invalidate changed operation artifacts");
+        }
         audit(connection.get(), "update", "workflow", workflow_value.to_json());
         impl_->workflow = workflow_value;
     }
@@ -2236,7 +2870,8 @@ namespace streamfind
         const auto lineage_rows = query_json("SELECT result_id, source_result_id FROM RESULT_LINEAGE");
 
         std::unordered_set<std::string> current_instances;
-        for (const auto &operation : current.operations)
+        const auto execution_workflow = current.expand_subgraphs();
+        for (const auto &operation : execution_workflow.operations)
             current_instances.insert(operation.id);
 
         const auto revision_of = [](const Json &artifact) {
@@ -2577,23 +3212,29 @@ namespace streamfind
         }
     }
 
-    Json Project::query_json(const std::string &sql) const
+    Json Project::query_json(const std::string &sql, std::uint64_t timeout_ms) const
     {
         std::lock_guard lock(impl_->mutex);
         ensure_active(*impl_);
         Connection connection(*impl_);
+        detail::QueryDeadlineWatchdog deadline(connection.get(), timeout_ms);
         Json rows = Json::array();
         duckdb_result result;
         if (duckdb_query(connection.get(), sql.c_str(), &result) == DuckDBError)
         {
-            const std::string message = duckdb_result_error(&result) ? duckdb_result_error(&result) : "query failed";
+            const std::string message = deadline.expired()
+                ? "query exceeded its configured time limit"
+                : duckdb_result_error(&result) ? duckdb_result_error(&result) : "query failed";
             duckdb_destroy_result(&result);
             throw Error(ErrorCode::DatabaseError, message);
         }
+        detail::ResultGuard result_guard(result);
         const auto columns = duckdb_column_count(&result);
         const auto count = duckdb_row_count(&result);
         for (idx_t row = 0; row < count; ++row)
         {
+            if (deadline.expired())
+                throw Error(ErrorCode::DatabaseError, "query exceeded its configured time limit");
             Json object = Json::object();
             for (idx_t column = 0; column < columns; ++column)
             {
@@ -2610,105 +3251,11 @@ namespace streamfind
             }
             rows.push_back(std::move(object));
         }
-        duckdb_destroy_result(&result);
+        if (deadline.expired())
+            throw Error(ErrorCode::DatabaseError, "query exceeded its configured time limit");
+        deadline.stop();
         return rows;
     }
-
-    void Project::query_arrow_batches(
-        const std::string &sql,
-        const std::function<void(const std::shared_ptr<arrow::Schema> &)> &on_schema,
-        const std::function<void(const std::shared_ptr<arrow::RecordBatch> &)> &on_batch) const
-    {
-        if (!on_schema || !on_batch)
-            throw Error(ErrorCode::InvalidArgument, "Arrow query callbacks are required");
-        std::lock_guard lock(impl_->mutex);
-        ensure_active(*impl_);
-        Connection connection(*impl_);
-        duckdb_result result{};
-        if (duckdb_query(connection.get(), sql.c_str(), &result) == DuckDBError)
-        {
-            const std::string message = duckdb_result_error(&result)
-                ? duckdb_result_error(&result) : "Arrow query failed";
-            duckdb_destroy_result(&result);
-            throw Error(ErrorCode::DatabaseError, message);
-        }
-        ResultGuard result_guard(result);
-
-        const auto column_count = duckdb_column_count(&result);
-        std::vector<duckdb_logical_type> logical_types;
-        std::vector<const char *> column_names;
-        logical_types.reserve(column_count);
-        column_names.reserve(column_count);
-        try
-        {
-            for (idx_t column = 0; column < column_count; ++column)
-            {
-                logical_types.push_back(duckdb_column_logical_type(&result, column));
-                column_names.push_back(duckdb_column_name(&result, column));
-            }
-
-            duckdb_arrow_options arrow_options = nullptr;
-            duckdb_connection_get_arrow_options(connection.get(), &arrow_options);
-            if (!arrow_options)
-                throw Error(ErrorCode::DatabaseError, "DuckDB Arrow conversion options are unavailable");
-            struct ArrowOptionsGuard
-            {
-                duckdb_arrow_options value;
-                ~ArrowOptionsGuard() { if (value) duckdb_destroy_arrow_options(&value); }
-            } arrow_options_guard{arrow_options};
-
-            ArrowSchema c_schema{};
-            auto schema_error = duckdb_to_arrow_schema(
-                arrow_options, logical_types.data(), column_names.data(), column_count, &c_schema);
-            if (schema_error)
-            {
-                const auto *message = duckdb_error_data_message(schema_error);
-                const std::string detail = message ? message : "DuckDB could not export the Arrow schema";
-                duckdb_destroy_error_data(&schema_error);
-                throw Error(ErrorCode::DatabaseError, detail);
-            }
-            auto imported_schema = arrow::ImportSchema(&c_schema);
-            if (!imported_schema.ok())
-            {
-                if (c_schema.release) c_schema.release(&c_schema);
-                throw Error(ErrorCode::DatabaseError, imported_schema.status().ToString());
-            }
-            const auto schema = *imported_schema;
-            on_schema(schema);
-
-            for (;;)
-            {
-                auto chunk = duckdb_fetch_chunk(result);
-                if (!chunk) break;
-                ArrowArray c_array{};
-                auto array_error = duckdb_data_chunk_to_arrow(arrow_options, chunk, &c_array);
-                duckdb_destroy_data_chunk(&chunk);
-                if (array_error)
-                {
-                    const auto *message = duckdb_error_data_message(array_error);
-                    const std::string detail = message ? message : "DuckDB could not export an Arrow batch";
-                    duckdb_destroy_error_data(&array_error);
-                    throw Error(ErrorCode::DatabaseError, detail);
-                }
-                auto imported_batch = arrow::ImportRecordBatch(&c_array, schema);
-                if (!imported_batch.ok())
-                {
-                    if (c_array.release) c_array.release(&c_array);
-                    throw Error(ErrorCode::DatabaseError, imported_batch.status().ToString());
-                }
-                on_batch(*imported_batch);
-            }
-        }
-        catch (...)
-        {
-            for (auto &type : logical_types)
-                if (type) duckdb_destroy_logical_type(&type);
-            throw;
-        }
-        for (auto &type : logical_types)
-            if (type) duckdb_destroy_logical_type(&type);
-    }
-
 
     std::vector<AuditEntry> Project::get_audit_trail() const
     {
@@ -2828,16 +3375,48 @@ namespace streamfind
     Json Project::resolve_workflow_inputs(const std::string &operation_id,
                                           const Json &current_artifacts) const
     {
+        return resolve_workflow_inputs(get_workflow(), operation_id, current_artifacts);
+    }
+
+    Json Project::resolve_workflow_inputs(const Workflow &workflow,
+                                          const std::string &operation_id,
+                                          const Json &current_artifacts,
+                                          const OperationRegistry *registry) const
+    {
         if (operation_id.empty())
             throw Error(ErrorCode::InvalidArgument, "operation_id is required");
-        const auto workflow = get_workflow();
         const auto inventory = get_result_inventory();
         Json resolved = Json::object();
+        const auto accepts_many = [&](const std::string &target_port) {
+            if (!registry) return false;
+            const auto instance = std::find_if(workflow.operations.begin(), workflow.operations.end(),
+                [&](const WorkflowOperation &candidate) { return candidate.id == operation_id; });
+            if (instance == workflow.operations.end()) return false;
+            const auto *operation = registry->find(instance->operation);
+            if (!operation) return false;
+            const auto &ports = operation->definition().input_ports;
+            const auto port = std::find_if(ports.begin(), ports.end(), [&](const auto &candidate) {
+                return candidate.id == target_port;
+            });
+            return port != ports.end() && port->cardinality == "many";
+        };
+        const auto assign_input = [&](const std::string &target_port, Json value) {
+            if (accepts_many(target_port)) {
+                if (!resolved.contains(target_port)) resolved[target_port] = Json::array();
+                resolved[target_port].push_back(std::move(value));
+            } else {
+                resolved[target_port] = std::move(value);
+            }
+        };
         for (const auto &connection : workflow.connections) {
             if (connection.target_operation != operation_id) continue;
             const Json *selected = nullptr;
             const auto current_source = current_artifacts.value(connection.source_operation, Json::object());
             const auto current_reference = current_source.value(connection.source_port, Json{});
+            if (connection.source_port.rfind("input:", 0) == 0 && current_source.contains(connection.source_port)) {
+                assign_input(connection.target_port, current_reference);
+                continue;
+            }
             const auto current_result_id = current_reference.is_string()
                 ? current_reference.get<std::string>()
                 : current_reference.is_object() ? current_reference.value("result_id", std::string{}) : std::string{};
@@ -2910,24 +3489,24 @@ namespace streamfind
                         throw Error(ErrorCode::WorkflowValidation,
                                     "Table result has no result_id for connection " +
                                     connection.source_operation + "." + connection.source_port);
-                    resolved[connection.target_port] = Json{
+                    assign_input(connection.target_port, Json{
                         {"$result_ref", result_id}, {"result_id", result_id},
                         {"output_port_id", connection.source_port},
                         {"contract_id", selected->value("contract_id", std::string{})},
                         {"producer_operation", selected->value("producer_operation", std::string{})},
-                        {"producer_instance", selected->value("producer_instance", connection.source_operation)}};
+                        {"producer_instance", selected->value("producer_instance", connection.source_operation)}});
                 } else if (representation == "json") {
                     const auto payload = selected->find("payload");
                     if (payload != selected->end())
-                        resolved[connection.target_port] = *payload;
+                        assign_input(connection.target_port, *payload);
                     else
                         throw Error(ErrorCode::WorkflowValidation,
                                     "JSON result payload is unavailable for connection " +
                                     connection.source_operation + "." + connection.source_port);
                 } else
-                    resolved[connection.target_port] = nullptr;
+                    assign_input(connection.target_port, nullptr);
             } else {
-                resolved[connection.target_port] = *selected;
+                assign_input(connection.target_port, *selected);
             }
         }
         return resolved;
@@ -2942,6 +3521,7 @@ namespace streamfind
         std::lock_guard execution_lock(impl_->workflow_execution_mutex);
         const auto workflow = get_workflow();
         workflow.validate(registry);
+        const auto execution_workflow = workflow.expand_subgraphs(&registry);
         const std::string launch_snapshot = workflow.to_json().dump();
         {
             std::lock_guard lock(impl_->mutex);
@@ -2952,23 +3532,734 @@ namespace streamfind
         std::map<std::string, const WorkflowOperation *> by_id;
         std::map<std::string, std::size_t> indegree;
         std::map<std::string, std::vector<std::string>> outgoing;
-        for (const auto &operation : workflow.operations) {
+        for (const auto &operation : execution_workflow.operations) {
             by_id.emplace(operation.id, &operation);
             indegree[operation.id] = 0;
         }
-        for (const auto &connection : workflow.connections) {
+        for (const auto &connection : execution_workflow.connections) {
             outgoing[connection.source_operation].push_back(connection.target_operation);
             ++indegree[connection.target_operation];
+        }
+        for (const auto &dependency : execution_workflow.execution_dependencies) {
+            outgoing[dependency.source_operation].push_back(dependency.target_operation);
+            ++indegree[dependency.target_operation];
         }
         std::vector<std::string> ready;
         for (const auto &[id, degree] : indegree) if (degree == 0) ready.push_back(id);
         Json executions = Json::array();
         Json current_artifacts = Json::object();
+        std::unordered_set<std::string> completed_control_nodes;
+        current_artifacts["$streamfind_conditional_selection"] = Json::object();
+        const auto output_context_parameter = [](const OperationDefinition &definition,
+                                                 const std::string &port_id,
+                                                 const std::string &suffix,
+                                                 bool single_output) -> const ParameterDefinition * {
+            const auto find_parameter = [&](const std::string &name) -> const ParameterDefinition * {
+                const auto found = std::find_if(definition.parameters.definitions.begin(),
+                    definition.parameters.definitions.end(), [&](const ParameterDefinition &parameter) {
+                        return parameter.name == name;
+                    });
+                return found == definition.parameters.definitions.end() ? nullptr : &*found;
+            };
+            if (const auto *specific = find_parameter(port_id + suffix)) return specific;
+            return single_output ? find_parameter(suffix == "_pref_label" ? "pref_label" : "definition") : nullptr;
+        };
+        const auto apply_output_context = [&](Json &reference, const OperationDefinition &definition,
+                                              const Json &parameters, const std::string &port_id) {
+            if (!reference.is_object()) return;
+            const bool single_output = definition.output_ports.size() == 1;
+            if (const auto *label_parameter = output_context_parameter(
+                    definition, port_id, "_pref_label", single_output)) {
+                const auto value = parameters.find(label_parameter->name);
+                if (value != parameters.end() && value->is_string()) {
+                    const auto label = value->get<std::string>();
+                    if (!label.empty()) reference["pref_label"] = label;
+                }
+            }
+            if (const auto *definition_parameter = output_context_parameter(
+                    definition, port_id, "_definition", single_output)) {
+                const auto value = parameters.find(definition_parameter->name);
+                if (value != parameters.end() && value->is_string() && !value->get<std::string>().empty())
+                    reference["definition"] = value->get<std::string>();
+            }
+        };
+        const auto conditional_selection = [&](const std::string &branch_id) -> std::string {
+            auto &selections = current_artifacts["$streamfind_conditional_selection"];
+            const auto prior = selections.find(branch_id);
+            if (prior != selections.end() && prior->is_string())
+                return prior->get<std::string>();
+            const auto branch = std::find_if(execution_workflow.conditional_runtime.begin(),
+                execution_workflow.conditional_runtime.end(), [&](const Json &candidate) {
+                    return candidate.is_object() && candidate.value("id", std::string{}) == branch_id;
+                });
+            if (branch == execution_workflow.conditional_runtime.end())
+                throw Error(ErrorCode::WorkflowValidation,
+                            "Conditional branch runtime metadata is missing: " + branch_id);
+            const auto source_operation = branch->value("condition_operation", std::string{});
+            const auto source_port = branch->value("condition_port", std::string{});
+            Json condition;
+            Json output_reference;
+            const auto current_source = current_artifacts.find(source_operation);
+            if (current_source != current_artifacts.end() && current_source->is_object()) {
+                const auto output = current_source->find(source_port);
+                if (output != current_source->end()) output_reference = *output;
+                if (output_reference.is_null()) {
+                    const auto source = by_id.find(source_operation);
+                    if (source != by_id.end()) {
+                        const auto *producer = registry.find(source->second->operation);
+                        if (producer) {
+                            const auto port = std::find_if(
+                                producer->definition().output_ports.begin(),
+                                producer->definition().output_ports.end(),
+                                [&](const OperationDefinition::Port &candidate) {
+                                    return candidate.id == source_port;
+                                });
+                            if (port != producer->definition().output_ports.end()) {
+                                for (auto item = current_source->begin(); item != current_source->end(); ++item) {
+                                    if (item.key() == port->semantic_contract ||
+                                        (item.key().size() > port->id.size() + 1 &&
+                                         item.key().ends_with("#" + port->id))) {
+                                        output_reference = item.value();
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (output_reference.is_boolean()) condition = output_reference;
+            else if (output_reference.is_object() && output_reference.contains("result_id")) {
+                WorkflowResultPayloadResolver payload_resolver;
+                {
+                    std::lock_guard lock(impl_->mutex);
+                    payload_resolver = impl_->workflow_result_payload_resolver;
+                }
+                if (payload_resolver)
+                    condition = payload_resolver(output_reference);
+            }
+            if (condition.is_null() && output_reference.is_object() &&
+                output_reference.contains("payload") && !output_reference.at("payload").is_null()) {
+                const auto &inline_payload = output_reference.at("payload");
+                if (!inline_payload.is_string()) condition = inline_payload;
+                else {
+                    try { condition = Json::parse(inline_payload.get<std::string>()); }
+                    catch (...) { condition = Json(); }
+                }
+            }
+            if (condition.is_null() && output_reference.is_object() &&
+                output_reference.contains("result_id")) {
+                const auto result_id = output_reference.value("result_id", std::string{});
+                for (const auto &artifact : get_result_inventory())
+                    if (artifact.value("result_id", std::string{}) == result_id) {
+                        const auto payload = artifact.value("payload", Json{});
+                        if (!payload.is_string()) condition = payload;
+                        else {
+                            try { condition = Json::parse(payload.get<std::string>()); }
+                            catch (...) { condition = Json(); }
+                        }
+                        break;
+                    }
+            }
+            if (condition.is_null()) {
+                const auto source = by_id.find(source_operation);
+                const auto *producer = source == by_id.end()
+                    ? nullptr : registry.find(source->second->operation);
+                const auto port = producer ? std::find_if(
+                    producer->definition().output_ports.begin(),
+                    producer->definition().output_ports.end(),
+                    [&](const OperationDefinition::Port &candidate) {
+                        return candidate.id == source_port;
+                    }) : std::vector<OperationDefinition::Port>::const_iterator{};
+                if (producer && port != producer->definition().output_ports.end()) {
+                    const auto inventory = get_result_inventory();
+                    const Json *selected = nullptr;
+                    std::string selected_created_at;
+                    for (const auto &artifact : inventory) {
+                        if (!artifact.is_object() ||
+                            artifact.value("producer_instance", std::string{}) != source_operation ||
+                            artifact.value("status", std::string{}) != "published") continue;
+                        const auto contract = artifact.value("contract_id", std::string{});
+                        if (contract != port->semantic_contract && contract != port->id) continue;
+                        const auto created_at = artifact.value("created_at", std::string{});
+                        if (selected && created_at <= selected_created_at) continue;
+                        selected = &artifact;
+                        selected_created_at = created_at;
+                    }
+                    if (selected) {
+                        const auto result_id = selected->value("result_id", std::string{});
+                        WorkflowResultPayloadResolver payload_resolver;
+                        {
+                            std::lock_guard lock(impl_->mutex);
+                            payload_resolver = impl_->workflow_result_payload_resolver;
+                        }
+                        if (payload_resolver && !result_id.empty())
+                            condition = payload_resolver(Json{{"result_id", result_id},
+                                {"representation", selected->value("representation", std::string{})}});
+                        else if (selected->contains("payload"))
+                            condition = selected->at("payload");
+                    }
+                }
+            }
+            if (condition.is_string()) {
+                try { condition = Json::parse(condition.get<std::string>()); }
+                catch (...) { condition = Json(); }
+            }
+            if (!condition.is_boolean()) {
+                Json available_outputs = Json::array();
+                if (current_source != current_artifacts.end() && current_source->is_object())
+                    for (auto item = current_source->begin(); item != current_source->end(); ++item)
+                        available_outputs.push_back(item.key());
+                bool has_payload_resolver = false;
+                {
+                    std::lock_guard lock(impl_->mutex);
+                    has_payload_resolver = static_cast<bool>(impl_->workflow_result_payload_resolver);
+                }
+                throw Error(ErrorCode::WorkflowValidation,
+                            "Conditional branch " + branch_id + " requires a published Boolean condition from " +
+                            source_operation + "." + source_port + " (resolved type: " + condition.type_name() +
+                            ", reference: " + output_reference.dump() + ", available outputs: " +
+                            available_outputs.dump() + ", payload resolver: " +
+                            (has_payload_resolver ? std::string("available") : std::string("missing")) + ")");
+            }
+            const auto selected = condition.get<bool>() ? std::string("true") : std::string("false");
+            selections[branch_id] = selected;
+            return selected;
+        };
+        const auto control_input_is_active = [&](const Json &edge) {
+            const auto source_id = edge.value("source_operation", std::string{});
+            if (!completed_control_nodes.contains(source_id)) return false;
+            const auto source = by_id.find(source_id);
+            if (source == by_id.end()) return false;
+            const auto source_port = edge.value("source_port", std::string{});
+            if (source->second->control.is_object() &&
+                source->second->control.contains("if_call_id")) {
+                const auto branch_id = source->second->control.at("if_call_id").get<std::string>();
+                const auto selected = conditional_selection(branch_id);
+                return source_port == selected;
+            }
+            return source_port == "next";
+        };
         for (std::size_t index = 0; index < ready.size(); ++index) {
             if (cancellation_requested())
                 throw Error(ErrorCode::Cancelled, "Workflow cancellation requested");
             const auto &operation_id = ready[index];
             const auto &operation = *by_id.at(operation_id);
+            const auto has_control_input = std::any_of(
+                execution_workflow.control_connections.begin(), execution_workflow.control_connections.end(),
+                [&](const Json &edge) {
+                    return edge.value("target_operation", std::string{}) == operation_id;
+                });
+            const auto active_control_input = std::any_of(
+                execution_workflow.control_connections.begin(), execution_workflow.control_connections.end(),
+                [&](const Json &edge) {
+                    return edge.value("target_operation", std::string{}) == operation_id &&
+                           control_input_is_active(edge);
+                });
+            bool if_condition_inactive = false;
+            if (operation.control.is_object() && operation.control.contains("if_call_id")) {
+                const auto branch_id = operation.control.at("if_call_id").get<std::string>();
+                const auto branch = std::find_if(execution_workflow.conditional_runtime.begin(),
+                    execution_workflow.conditional_runtime.end(), [&](const Json &candidate) {
+                        return candidate.is_object() && candidate.value("id", std::string{}) == branch_id;
+                    });
+                if (branch == execution_workflow.conditional_runtime.end())
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Conditional execution metadata is missing: " + branch_id);
+                if_condition_inactive = !completed_control_nodes.contains(
+                    branch->value("condition_operation", std::string{}));
+            }
+            if ((has_control_input && !active_control_input) || if_condition_inactive) {
+                OperationEventCallback skipped_callback;
+                {
+                    std::lock_guard lock(impl_->mutex);
+                    ensure_active(*impl_);
+                    skipped_callback = impl_->operation_event_callback;
+                    Connection connection(*impl_);
+                    execution_row(connection.get(), workflow.version, index, operation.operation,
+                        fingerprint::hash("{}"), Json::object(), "skipped", "", launch_snapshot,
+                        "execution_input_not_active");
+                }
+                const Json skipped_reference{{"status", "skipped"},
+                                             {"reason", "execution_input_not_active"}};
+                execute_sql("UPDATE WORKFLOW_EXECUTION_STEP SET result_reference = " +
+                    detail::sql_quote(skipped_reference.dump()) +
+                    "::JSON, error_message = 'execution_input_not_active', completed_at = CURRENT_TIMESTAMP, "
+                    "updated_at = CURRENT_TIMESTAMP WHERE step_index = " + std::to_string(index));
+                if (skipped_callback)
+                    skipped_callback(operation.id, "operation.skipped", skipped_reference);
+                executions.push_back({{"operation_id", operation.id}, {"operation", operation.operation},
+                    {"status", "skipped"}, {"skip_reason", "execution_input_not_active"}});
+                for (const auto &target : outgoing[operation_id])
+                    if (--indegree[target] == 0) ready.push_back(target);
+                continue;
+            }
+            if (operation.control.is_object() && operation.control.contains("if_call_id")) {
+                const auto branch_id = operation.control.at("if_call_id").get<std::string>();
+                OperationEventCallback if_callback;
+                {
+                    std::lock_guard lock(impl_->mutex);
+                    ensure_active(*impl_);
+                    impl_->active_operation_id = operation.id;
+                    if_callback = impl_->operation_event_callback;
+                    Connection connection(*impl_);
+                    execution_row(connection.get(), workflow.version, index, operation.operation,
+                        fingerprint::hash(branch_id), Json::object(), "completed", "", launch_snapshot);
+                }
+                if (if_callback) if_callback(operation.id, "operation.started", Json::object());
+                const Json if_result{{"selected_output", conditional_selection(branch_id)}};
+                execute_sql("UPDATE WORKFLOW_EXECUTION_STEP SET result_reference = " +
+                    detail::sql_quote(if_result.dump()) + "::JSON, updated_at = CURRENT_TIMESTAMP WHERE step_index = " +
+                    std::to_string(index));
+                current_artifacts[operation.id] = if_result;
+                completed_control_nodes.insert(operation.id);
+                executions.push_back({{"operation_id", operation.id}, {"operation", "if"},
+                    {"status", "completed"}, {"result", if_result}});
+                if (if_callback) if_callback(operation.id, "operation.completed", if_result);
+                {
+                    std::lock_guard lock(impl_->mutex);
+                    impl_->active_operation_id.clear();
+                }
+                for (const auto &target : outgoing[operation_id])
+                    if (--indegree[target] == 0) ready.push_back(target);
+                continue;
+            }
+            if (operation.control.is_object() && operation.control.contains("for_each_call_id")) {
+                const auto loop_id = operation.control.at("for_each_call_id").get<std::string>();
+                const auto loop = std::find_if(execution_workflow.for_each_runtime.begin(),
+                    execution_workflow.for_each_runtime.end(), [&](const WorkflowForEachRuntime &candidate) {
+                        return candidate.id == loop_id;
+                    });
+                if (loop == execution_workflow.for_each_runtime.end())
+                    throw Error(ErrorCode::WorkflowValidation,
+                                "Bounded loop runtime metadata is missing: " + loop_id);
+                OperationEventCallback loop_callback;
+                {
+                    std::lock_guard lock(impl_->mutex);
+                    ensure_active(*impl_);
+                    impl_->active_operation_id = operation.id;
+                    loop_callback = impl_->operation_event_callback;
+                }
+                Json loop_inputs;
+                try {
+                    loop_inputs = [&]() {
+                        WorkflowInputResolver resolver;
+                        {
+                            std::lock_guard lock(impl_->mutex);
+                            resolver = impl_->workflow_input_resolver;
+                        }
+                        return resolver ? resolver(execution_workflow, operation_id, current_artifacts)
+                                        : resolve_workflow_inputs(execution_workflow, operation_id,
+                                                                  current_artifacts, &registry);
+                    }();
+                    if (!loop_inputs.contains("items"))
+                        throw Error(ErrorCode::WorkflowValidation,
+                                    "for_each call " + loop_id + " has no resolved items array");
+                    auto items = loop_inputs.at("items");
+                    if (items.is_object() && items.contains("payload"))
+                        items = items.at("payload");
+                    if (items.is_string()) {
+                        try { items = Json::parse(items.get<std::string>()); }
+                        catch (...) { items = Json(); }
+                    }
+                    if (!items.is_array())
+                        throw Error(ErrorCode::WorkflowValidation,
+                                    "for_each call " + loop_id + " requires an array payload");
+                    if (items.empty())
+                        throw Error(ErrorCode::WorkflowValidation,
+                                    "for_each call " + loop_id + " received no items; empty_input_policy is fail");
+                    if (!loop->key_values.is_null() && loop->key_values.size() != items.size())
+                        throw Error(ErrorCode::WorkflowValidation,
+                                    "for_each call " + loop_id + " key_values count must match items count");
+                    if (items.size() > loop->max_iterations)
+                        throw Error(ErrorCode::WorkflowValidation,
+                                    "for_each call " + loop_id + " has " + std::to_string(items.size()) +
+                                    " items, exceeding max_iterations=" +
+                                    std::to_string(loop->max_iterations));
+                    if (loop->operations.empty() ||
+                        items.size() > loop->max_work_items / loop->operations.size())
+                        throw Error(ErrorCode::WorkflowValidation,
+                                    "for_each call " + loop_id + " exceeds max_work_items=" +
+                                    std::to_string(loop->max_work_items));
+                    std::vector<std::string> keys;
+                    keys.reserve(items.size());
+                    std::set<std::string> unique_keys;
+                    for (std::size_t item_index = 0; item_index < items.size(); ++item_index) {
+                        const auto &item = items.at(item_index);
+                        Json key_value;
+                        if (!loop->key_values.is_null()) {
+                            key_value = loop->key_values.at(item_index);
+                        } else if (!loop->key_field.empty()) {
+                            if (!item.is_object() || !item.contains(loop->key_field))
+                                throw Error(ErrorCode::WorkflowValidation,
+                                            "for_each item " + std::to_string(item_index) +
+                                            " has no key field " + loop->key_field);
+                            key_value = item.at(loop->key_field);
+                            if (!key_value.is_string())
+                                throw Error(ErrorCode::WorkflowValidation,
+                                    "for_each key field " + loop->key_field + " must contain strings");
+                        } else {
+                            if (item.is_object() || item.is_array() || item.is_null())
+                                throw Error(ErrorCode::WorkflowValidation,
+                                            "for_each object items require an explicit key_field");
+                            key_value = item;
+                        }
+                        const auto key = key_value.is_string()
+                            ? key_value.get<std::string>() : key_value.dump();
+                        if (key.empty() || !unique_keys.insert(key).second)
+                            throw Error(ErrorCode::WorkflowValidation,
+                                        "for_each item keys must be non-empty and unique; duplicate key: " + key);
+                        keys.push_back(key);
+                    }
+                    const auto parameter_hash = fingerprint::hash(fingerprint::canonical_json(
+                        Json{{"for_each_call_id", loop_id}, {"inputs", loop_inputs}, {"items", items},
+                             {"max_iterations", loop->max_iterations},
+                             {"max_work_items", loop->max_work_items},
+                             {"key_field", loop->key_field},
+                             {"key_values", loop->key_values}}));
+                    {
+                        std::lock_guard lock(impl_->mutex);
+                        ensure_active(*impl_);
+                        Connection connection(*impl_);
+                        execution_row(connection.get(), workflow.version, index, operation.operation,
+                                      parameter_hash, loop_inputs, "running", "", launch_snapshot);
+                    }
+                    if (loop_callback)
+                        loop_callback(operation.id, "operation.started",
+                                      Json{{"item_count", items.size()}, {"loop_id", loop_id}});
+
+                    const auto dynamic_node_id = [](const std::string &scope_path) {
+                        return "loop-node-" + fingerprint::hash(scope_path);
+                    };
+                    Json iteration_diagnostics = Json::array();
+                    std::map<std::string, Json> final_output_references;
+                    const auto json_payload_for = [&](const Json &reference) -> Json {
+                        const auto result_id = reference.is_object()
+                            ? reference.value("result_id", std::string{}) : std::string{};
+                        WorkflowResultPayloadResolver payload_resolver;
+                        {
+                            std::lock_guard lock(impl_->mutex);
+                            payload_resolver = impl_->workflow_result_payload_resolver;
+                        }
+                        if (!result_id.empty() && payload_resolver)
+                            return payload_resolver(reference);
+                        if (reference.is_object() && reference.contains("payload")) {
+                            const auto payload = reference.at("payload");
+                            if (!payload.is_string()) return payload;
+                            try { return Json::parse(payload.get<std::string>()); }
+                            catch (...) { return payload; }
+                        }
+                        if (result_id.empty()) return reference;
+                        const auto inventory = get_result_inventory();
+                        const auto artifact = std::find_if(inventory.begin(), inventory.end(),
+                            [&](const Json &candidate) {
+                                return candidate.is_object() &&
+                                       candidate.value("result_id", std::string{}) == result_id;
+                            });
+                        if (artifact == inventory.end() || !artifact->contains("payload"))
+                            throw Error(ErrorCode::MethodExecution,
+                                        "for_each body JSON output payload is unavailable: " + result_id);
+                        const auto payload = artifact->at("payload");
+                        if (!payload.is_string()) return payload;
+                        try { return Json::parse(payload.get<std::string>()); }
+                        catch (...) { return payload; }
+                    };
+                    for (std::size_t item_index = 0; item_index < items.size(); ++item_index) {
+                        if (cancellation_requested())
+                            throw Error(ErrorCode::Cancelled, "Workflow cancellation requested during for_each");
+                        const auto &item = items.at(item_index);
+                        const auto &key = keys.at(item_index);
+                        std::map<std::string, std::string> scoped_ids;
+                        std::vector<WorkflowOperation> scoped_operations;
+                        scoped_operations.reserve(loop->operations.size());
+                        for (const auto &template_operation : loop->operations) {
+                            const auto node_marker = template_operation.scope_path.rfind("/node:");
+                            if (node_marker == std::string::npos)
+                                throw Error(ErrorCode::WorkflowValidation,
+                                            "for_each body operation has no scoped node path");
+                            const auto scoped_path = template_operation.scope_path.substr(0, node_marker) +
+                                "/iteration:" + std::to_string(item_index) + "/key:" +
+                                fingerprint::hash(key) + template_operation.scope_path.substr(node_marker);
+                            auto scoped_operation = template_operation;
+                            scoped_operation.id = dynamic_node_id(scoped_path);
+                            scoped_operation.scope_path = scoped_path;
+                            scoped_ids.emplace(template_operation.id, scoped_operation.id);
+                            scoped_operations.push_back(std::move(scoped_operation));
+                        }
+                        std::map<std::string, std::size_t> body_indegree;
+                        std::map<std::string, std::vector<std::string>> body_outgoing;
+                        for (const auto &body_operation : scoped_operations)
+                            body_indegree[body_operation.id] = 0;
+                        std::vector<WorkflowConnection> scoped_connections;
+                        scoped_connections.reserve(loop->connections.size());
+                        for (auto input = loop->inputs.begin(); input != loop->inputs.end(); ++input) {
+                            const auto input_id = input.key();
+                            for (const auto &target : input.value()) {
+                                WorkflowConnection boundary;
+                                boundary.source_operation = loop_id;
+                                boundary.source_port = std::string("input:") + input_id;
+                                boundary.target_operation = scoped_ids.at(
+                                    target.at("operation_id").get<std::string>());
+                                boundary.target_port = target.at("target_port").get<std::string>();
+                                scoped_connections.push_back(std::move(boundary));
+                            }
+                        }
+                        for (const auto &template_connection : loop->connections) {
+                            auto scoped_connection = template_connection;
+                            scoped_connection.source_operation = scoped_ids.at(template_connection.source_operation);
+                            scoped_connection.target_operation = scoped_ids.at(template_connection.target_operation);
+                            body_outgoing[scoped_connection.source_operation].push_back(
+                                scoped_connection.target_operation);
+                            ++body_indegree[scoped_connection.target_operation];
+                            scoped_connections.push_back(std::move(scoped_connection));
+                        }
+                        for (const auto &template_edge : loop->control_connections) {
+                            auto edge = template_edge;
+                            edge["source_operation"] = scoped_ids.at(
+                                template_edge.at("source_operation").get<std::string>());
+                            edge["target_operation"] = scoped_ids.at(
+                                template_edge.at("target_operation").get<std::string>());
+                            const auto source_id = edge.at("source_operation").get<std::string>();
+                            const auto target_id = edge.at("target_operation").get<std::string>();
+                            body_outgoing[source_id].push_back(target_id);
+                            ++body_indegree[target_id];
+                        }
+                        Json iteration_artifacts = current_artifacts;
+                        iteration_artifacts[loop_id] = {
+                            {"input:item", item}, {"input:index", item_index}, {"input:key", key}};
+                        for (auto input = loop->inputs.begin(); input != loop->inputs.end(); ++input) {
+                            const auto input_id = input.key();
+                            if (input_id == "item" || input_id == "index" || input_id == "key") continue;
+                            if (!loop_inputs.contains(input_id))
+                                throw Error(ErrorCode::WorkflowValidation,
+                                            "for_each call " + loop_id + " has no resolved capture " + input_id);
+                            auto captured = loop_inputs.at(input_id);
+                            if (captured.is_object() && captured.value("representation", std::string{}) == "json")
+                                captured = json_payload_for(captured);
+                            iteration_artifacts[loop_id]["input:" + input_id] = std::move(captured);
+                        }
+                        Workflow nested_workflow = execution_workflow;
+                        nested_workflow.operations = scoped_operations;
+                        nested_workflow.connections = scoped_connections;
+                        nested_workflow.execution_dependencies.clear();
+                        nested_workflow.conditional_runtime = Json::array();
+                        nested_workflow.for_each_runtime.clear();
+                        std::vector<std::string> body_ready;
+                        for (const auto &[node_id, degree] : body_indegree)
+                            if (degree == 0) body_ready.push_back(node_id);
+                        std::map<std::string, const WorkflowOperation *> body_by_id;
+                        for (const auto &body_operation : scoped_operations)
+                            body_by_id.emplace(body_operation.id, &body_operation);
+                        Json body_results = Json::array();
+                        std::size_t body_completed = 0;
+                        for (std::size_t body_index = 0; body_index < body_ready.size(); ++body_index) {
+                            if (cancellation_requested())
+                                throw Error(ErrorCode::Cancelled,
+                                            "Workflow cancellation requested during for_each body");
+                            const auto &body_id = body_ready[body_index];
+                            const auto &body_operation = *body_by_id.at(body_id);
+                            const auto *body_executor = registry.find(body_operation.operation);
+                            if (!body_executor)
+                                throw Error(ErrorCode::WorkflowValidation,
+                                            "Unknown for_each body operation: " + body_operation.operation);
+                            auto body_inputs = [&]() {
+                                WorkflowInputResolver resolver;
+                                {
+                                    std::lock_guard lock(impl_->mutex);
+                                    resolver = impl_->workflow_input_resolver;
+                                }
+                                return resolver ? resolver(nested_workflow, body_id, iteration_artifacts)
+                                                : resolve_workflow_inputs(nested_workflow, body_id,
+                                                                          iteration_artifacts, &registry);
+                            }();
+                            for (const auto &connection : nested_workflow.connections) {
+                                if (connection.target_operation != body_id ||
+                                    connection.target_port.rfind("parameter:", 0) != 0 ||
+                                    body_inputs.contains(connection.target_port))
+                                    continue;
+                                const auto source = iteration_artifacts.find(connection.source_operation);
+                                if (source == iteration_artifacts.end() || !source->is_object()) continue;
+                                const auto emitted = source->find(connection.source_port);
+                                if (emitted != source->end()) body_inputs[connection.target_port] = *emitted;
+                            }
+                            Json body_parameters = body_operation.parameters.values;
+                            for (const auto &[name, value] : body_inputs.items())
+                                if (name.rfind("parameter:", 0) == 0)
+                                    body_parameters[name.substr(std::string("parameter:").size())] = value;
+                            const auto resolved_parameters = body_executor->resolve_parameters(body_parameters);
+                            auto runner_inputs = body_inputs;
+                            runner_inputs["$streamfind_scope_path"] = body_operation.scope_path;
+                            runner_inputs["$streamfind_iteration"] = {
+                                {"index", item_index}, {"key", key}, {"loop_id", loop_id}};
+                            const auto cache_key = body_executor->definition().cacheable
+                                ? fingerprint::operation(body_operation.operation, body_id,
+                                    body_executor->definition().version, resolved_parameters, body_inputs)
+                                : std::string{};
+                            if (loop_callback)
+                                loop_callback(body_id, "operation.started",
+                                    Json{{"scope_path", body_operation.scope_path},
+                                         {"iteration_index", item_index}, {"iteration_key", key}});
+                            const bool is_loop_output = std::any_of(
+                                loop->outputs.begin(), loop->outputs.end(), [&](const auto &output) {
+                                    return scoped_ids.at(output.value("operation_id", std::string{})) == body_id;
+                                });
+                            auto body_result = runner(body_operation.operation, resolved_parameters,
+                                body_id, runner_inputs, cache_key,
+                                body_outgoing[body_id].empty() || is_loop_output);
+                            if (body_result.contains("emitted_results") &&
+                                body_result.at("emitted_results").is_object()) {
+                                for (auto &[output_port, reference] : body_result["emitted_results"].items()) {
+                                    const auto declared = std::find_if(
+                                        body_executor->definition().output_ports.begin(),
+                                        body_executor->definition().output_ports.end(),
+                                        [&](const OperationDefinition::Port &port) {
+                                            return output_port == port.id || output_port == port.semantic_contract ||
+                                                (output_port.size() > port.id.size() + 1 &&
+                                                 output_port.ends_with("#" + port.id));
+                                        });
+                                    if (declared != body_executor->definition().output_ports.end())
+                                        apply_output_context(reference, body_executor->definition(),
+                                                             resolved_parameters, declared->id);
+                                }
+                            }
+                            if (body_result.contains("emitted_results") &&
+                                body_result.at("emitted_results").is_object())
+                                iteration_artifacts[body_id] = body_result.at("emitted_results");
+                            body_results.push_back({{"operation_id", body_id},
+                                {"operation", body_operation.operation},
+                                {"scope_path", body_operation.scope_path},
+                                {"status", body_result.value("status", std::string{"completed"})}});
+                            if (loop_callback)
+                                loop_callback(body_id, "operation.completed",
+                                    Json{{"scope_path", body_operation.scope_path},
+                                         {"iteration_index", item_index}, {"iteration_key", key}});
+                            ++body_completed;
+                            for (const auto &target : body_outgoing[body_id])
+                                if (--body_indegree[target] == 0) body_ready.push_back(target);
+                        }
+                        if (body_completed != scoped_operations.size())
+                            throw Error(ErrorCode::WorkflowValidation,
+                                        "for_each body contains a dependency cycle");
+                        Json iteration_outputs = Json::object();
+                        Json iteration_output_result_ids = Json::object();
+                        for (auto output = loop->outputs.begin(); output != loop->outputs.end(); ++output) {
+                            const auto output_id = output.key();
+                            const auto scoped_output_operation = scoped_ids.at(
+                                output.value().at("operation_id").get<std::string>());
+                            const auto output_results = iteration_artifacts.find(scoped_output_operation);
+                            const auto output_port = output.value().at("source_port").get<std::string>();
+                            if (output_results == iteration_artifacts.end() ||
+                                !output_results->is_object() || !output_results->contains(output_port))
+                                throw Error(ErrorCode::MethodExecution,
+                                    "for_each body did not publish output " + output_id);
+                            auto reference = output_results->at(output_port);
+                            if (reference.is_object() && reference.contains("result_id") &&
+                                reference.at("result_id").is_string())
+                                iteration_output_result_ids[output_id] = reference.at("result_id");
+                            const auto body_schema = output.value().value("schema", Json::object());
+                            final_output_references[output_id] = reference;
+                            if (loop->carried_inputs_by_output.contains(output_id)) {
+                                const auto input_id = loop->carried_inputs_by_output.at(output_id)
+                                                          .get<std::string>();
+                                loop_inputs[input_id] = reference;
+                            }
+                            if (body_schema.value("type", std::string{}) == "table") {
+                                if (!reference.is_object())
+                                    throw Error(ErrorCode::MethodExecution,
+                                                "for_each table output " + output_id + " has no result reference");
+                                const auto result_id = reference.value("result_id", std::string{});
+                                if (result_id.empty())
+                                    throw Error(ErrorCode::MethodExecution,
+                                                "for_each table output " + output_id + " has no result ID");
+                                iteration_outputs[output_id] = {{"result_id", result_id}};
+                            } else {
+                                const auto payload = json_payload_for(reference);
+                                iteration_outputs[output_id] = payload;
+                            }
+                        }
+                        iteration_diagnostics.push_back({{"index", item_index}, {"key", key},
+                            {"status", "completed"}, {"operations", std::move(body_results)},
+                            {"outputs", std::move(iteration_outputs)}});
+                        if (loop_callback)
+                            loop_callback(operation.id, "workflow.iteration.progress",
+                                Json{{"completed_iterations", item_index + 1},
+                                     {"total_iterations", items.size()}, {"iteration_key", key},
+                                     {"output_result_ids", iteration_output_result_ids}});
+                    }
+                    if (cancellation_requested())
+                        throw Error(ErrorCode::Cancelled,
+                                    "Workflow cancellation requested before for_each completion");
+                    Json emitted_outputs = Json::object();
+                    Json output_result_ids = Json::object();
+                    for (auto output = loop->outputs.begin(); output != loop->outputs.end(); ++output) {
+                        const auto output_id = output.key();
+                        const auto final_reference = final_output_references.find(output_id);
+                        if (final_reference == final_output_references.end())
+                            throw Error(ErrorCode::MethodExecution,
+                                        "for_each did not produce output " + output_id);
+                        emitted_outputs[output_id] = final_reference->second;
+                        if (final_reference->second.is_object() &&
+                            final_reference->second.contains("result_id") &&
+                            final_reference->second.at("result_id").is_string())
+                            output_result_ids[output_id] = final_reference->second.at("result_id");
+                    }
+                    Json loop_result{{"status", "completed"},
+                                     {"emitted_results", emitted_outputs},
+                                     {"iterations", std::move(iteration_diagnostics)}};
+                    {
+                        std::lock_guard lock(impl_->mutex);
+                        ensure_active(*impl_);
+                        Connection connection(*impl_);
+                        execution_row(connection.get(), workflow.version, index, operation.operation,
+                                      parameter_hash, loop_inputs, "completed", "", launch_snapshot);
+                    }
+                    execute_sql("UPDATE WORKFLOW_EXECUTION_STEP SET result_reference = " +
+                                detail::sql_quote(loop_result.at("emitted_results").dump()) +
+                                "::JSON, updated_at = CURRENT_TIMESTAMP WHERE step_index = " +
+                                std::to_string(index));
+                    current_artifacts[operation.id] = loop_result.at("emitted_results");
+                    completed_control_nodes.insert(operation.id);
+                    executions.push_back({{"operation_id", operation.id}, {"operation", "for_each"},
+                                          {"inputs", loop_inputs}, {"result", loop_result}});
+                    if (loop_callback)
+                        loop_callback(operation.id, "operation.completed",
+                                      Json{{"iteration_count", items.size()},
+                                           {"output_result_ids", output_result_ids}});
+                    {
+                        std::lock_guard lock(impl_->mutex);
+                        impl_->active_operation_id.clear();
+                    }
+                    for (const auto &target : outgoing[operation_id])
+                        if (--indegree[target] == 0) ready.push_back(target);
+                    continue;
+                } catch (const Error &error) {
+                    if (loop_callback)
+                        loop_callback(operation.id, "operation.failed", Json{{"message", error.what()}});
+                    {
+                        std::lock_guard lock(impl_->mutex);
+                        impl_->active_operation_id.clear();
+                    }
+                    const auto status = error.code() == ErrorCode::Cancelled ? "cancelled" : "failed";
+                    execute_sql("UPDATE WORKFLOW_EXECUTION_STEP SET status = " +
+                                detail::sql_quote(status) + ", error_message = " +
+                                detail::sql_quote(error.what()) +
+                                ", updated_at = CURRENT_TIMESTAMP WHERE step_index = " +
+                                std::to_string(index));
+                    throw;
+                } catch (const std::exception &error) {
+                    if (loop_callback)
+                        loop_callback(operation.id, "operation.failed", Json{{"message", error.what()}});
+                    {
+                        std::lock_guard lock(impl_->mutex);
+                        impl_->active_operation_id.clear();
+                    }
+                    execute_sql("UPDATE WORKFLOW_EXECUTION_STEP SET status = 'failed', error_message = " +
+                                detail::sql_quote(error.what()) +
+                                ", updated_at = CURRENT_TIMESTAMP WHERE step_index = " +
+                                std::to_string(index));
+                    throw;
+                }
+            }
             OperationEventCallback event_callback;
             {
                 std::lock_guard lock(impl_->mutex);
@@ -2987,13 +4278,14 @@ namespace streamfind
                     std::lock_guard lock(impl_->mutex);
                     resolver = impl_->workflow_input_resolver;
                 }
-                return resolver ? resolver(operation_id, current_artifacts)
-                                : resolve_workflow_inputs(operation_id, current_artifacts);
+                return resolver ? resolver(execution_workflow, operation_id, current_artifacts)
+                                : resolve_workflow_inputs(execution_workflow, operation_id,
+                                                          current_artifacts, &registry);
             }();
             // The graph's current run is authoritative while node outputs are
             // being produced. Pipeline mode registers retained results when
             // the run reaches a terminal state.
-            for (const auto &connection : workflow.connections) {
+            for (const auto &connection : execution_workflow.connections) {
                 if (connection.target_operation != operation_id) continue;
                 if (connection.target_port.rfind("parameter:", 0) == 0 &&
                     inputs.contains(connection.target_port)) continue;
@@ -3084,6 +4376,8 @@ namespace streamfind
                         ? payload_value->get<std::string>() : std::string{};
                     if (!payload.empty() && payload != "null")
                         reference["payload"] = parse_json(payload, "cached result payload");
+                    apply_output_context(reference, executor->definition(), effective_parameters,
+                                         declared_port->id);
                     cached_result["emitted_results"][output_port] = std::move(reference);
                 }
                 bool service_cache = false;
@@ -3122,19 +4416,39 @@ namespace streamfind
                                    (output_port.size() > port.id.size() + 1 && output_port.ends_with("#" + port.id));
                         });
                     if (declared_port == executor->definition().output_ports.end()) continue;
-                    current_artifacts[operation.id][output_port] = artifact.contains("result_id")
+                    Json reference = artifact.contains("result_id")
                         ? Json{{"result_id", artifact.value("result_id", "")},
                                {"payload_ref", artifact.value("payload_ref", "")},
                                {"contract_id", artifact.value("contract_id", output_port)},
                                {"representation", artifact.value("representation", "")}}
                         : Json(artifact.value("result_id", ""));
+                    apply_output_context(reference, executor->definition(), effective_parameters,
+                                         declared_port->id);
+                    current_artifacts[operation.id][output_port] = std::move(reference);
                 }
+                completed_control_nodes.insert(operation.id);
                 for (const auto &target : outgoing[operation_id])
                     if (--indegree[target] == 0) ready.push_back(target);
                 continue;
             }
-            const auto result = runner(operation.operation, effective_parameters, operation.id,
-                                       inputs, cache_key, outgoing[operation_id].empty());
+            auto runner_inputs = inputs;
+            if (!operation.scope_path.empty())
+                runner_inputs["$streamfind_scope_path"] = operation.scope_path;
+            auto result = runner(operation.operation, effective_parameters, operation.id,
+                                 runner_inputs, cache_key, outgoing[operation_id].empty());
+            if (result.contains("emitted_results") && result.at("emitted_results").is_object()) {
+                for (auto &[output_port, reference] : result["emitted_results"].items()) {
+                    const auto declared = std::find_if(
+                        executor->definition().output_ports.begin(), executor->definition().output_ports.end(),
+                        [&](const OperationDefinition::Port &port) {
+                            return output_port == port.id || output_port == port.semantic_contract ||
+                                (output_port.size() > port.id.size() + 1 &&
+                                 output_port.ends_with("#" + port.id));
+                        });
+                    if (declared != executor->definition().output_ports.end())
+                        apply_output_context(reference, executor->definition(), effective_parameters, declared->id);
+                }
+            }
             if (!cache_key.empty() && result.contains("emitted_results") && result.at("emitted_results").is_object()) {
                 bool complete_outputs = true;
                 for (const auto &port : executor->definition().output_ports) {
@@ -3193,6 +4507,7 @@ namespace streamfind
             if (result.contains("emitted_results") && result.at("emitted_results").is_object())
                 for (const auto &[output_port, artifact] : result.at("emitted_results").items())
                     current_artifacts[operation.id][output_port] = artifact;
+            completed_control_nodes.insert(operation.id);
             for (const auto &target : outgoing[operation_id])
                 if (--indegree[target] == 0) ready.push_back(target);
             } catch (const std::exception &error) {
@@ -3216,7 +4531,7 @@ namespace streamfind
                 throw;
             }
         }
-        if (executions.size() != workflow.operations.size())
+        if (executions.size() != execution_workflow.operations.size())
             throw Error(ErrorCode::WorkflowValidation,
                         "Workflow operation graph could not be scheduled");
         return {{"status", "completed"}, {"operations", executions}};
@@ -3269,6 +4584,12 @@ namespace streamfind
     {
         std::lock_guard lock(impl_->mutex);
         impl_->workflow_input_resolver = std::move(callback);
+    }
+
+    void Project::set_workflow_result_payload_resolver(WorkflowResultPayloadResolver callback)
+    {
+        std::lock_guard lock(impl_->mutex);
+        impl_->workflow_result_payload_resolver = std::move(callback);
     }
 
     bool Project::cancellation_requested() const noexcept

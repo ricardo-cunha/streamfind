@@ -23,8 +23,45 @@ sfcore:file_path_column
     skos:definition "A filesystem file or directory path selected as workflow input." ;
     sf:column_name "path" ;
     sf:type sf:string ;
+    sf:nullable false ;
     sf:path_kind "file-or-directory" ;
     sf:storage_type "VARCHAR" .
+
+sfcore:real_array_item_column
+    a sf:column ;
+    sf:asset_id "streamfind.real_array_item_column" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "One finite real value in a typed real array." ;
+    sf:column_name "value" ;
+    sf:type sf:real ;
+    sf:nullable false ;
+    sf:storage_type "DOUBLE" .
+
+sfcore:integer_array_item_column
+    a sf:column ;
+    sf:asset_id "streamfind.integer_array_item_column" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "One non-null integer value in a typed row-index array." ;
+    sf:column_name "value" ;
+    sf:type sf:integer ;
+    sf:nullable false ;
+    sf:storage_type "BIGINT" .
+
+sfcore:any_array_item_column
+    a sf:column ;
+    sf:asset_id "streamfind.any_array_item_column" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "One item in an array input whose scalar value is checked against the declared table column type at runtime." ;
+    sf:column_name "value" ;
+    sf:type sf:json ;
+    sf:nullable true ;
+    sf:storage_type "JSON" .
 
 sfcore:project_workflow_column
     a sf:column ;

@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://streamfind.dev/schemas/artifact-descriptor.schema.json",
+  "title": "Streamfind artifact descriptor",
+  "description": "Versioned shape, type, nullability, schema, axis, and layout contract attached to a published result.",
+  "oneOf": [
+    { "$ref": "#/$defs/scalar" },
+    { "$ref": "#/$defs/array" },
+    { "$ref": "#/$defs/record" },
+    { "$ref": "#/$defs/table" }
+  ],
+  "$defs": {
+    "primitiveType": {
+      "enum": ["string", "boolean", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64", "float32", "float64"]
+    },
+    "scalar": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "shape", "element_type", "nullable"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "shape": { "const": "scalar" },
+        "element_type": { "$ref": "#/$defs/primitiveType" },
+        "nullable": { "type": "boolean" }
+      }
+    },
+    "array": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "shape", "element_type", "dimensions", "axes", "element_nullable", "layout"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "shape": { "const": "array" },
+        "element_type": { "$ref": "#/$defs/primitiveType" },
+        "dimensions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 }
+        },
+        "axes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/axis" }
+        },
+        "element_nullable": { "type": "boolean" },
+        "layout": { "enum": ["row_major", "column_major"] },
+        "meaning": { "type": "string", "minLength": 1, "maxLength": 256 }
+      }
+    },
+    "axis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "oneOf": [
+        { "not": { "required": ["keys_result_id", "coordinates_result_id"] } },
+        { "required": ["keys_result_id"], "not": { "required": ["coordinates_result_id"] } },
+        { "required": ["coordinates_result_id"], "not": { "required": ["keys_result_id"] } }
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
+        "keys_result_id": { "type": "string", "minLength": 1 },
+        "coordinates_result_id": { "type": "string", "minLength": 1 }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "shape", "nullable", "fields"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "shape": { "const": "record" },
+        "nullable": { "type": "boolean" },
+        "fields": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/recordField" }
+        }
+      }
+    },
+    "recordField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "element_type", "required", "nullable"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "element_type": { "$ref": "#/$defs/primitiveType" },
+        "required": { "type": "boolean" },
+        "nullable": { "type": "boolean" }
+      }
+    },
+    "table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "shape", "schema"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "shape": { "const": "table" },
+        "schema": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/tableColumn" }
+        }
+      }
+    },
+    "tableColumn": {
+      "type": "object",
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "type": { "type": "string", "minLength": 1 },
+        "nullable": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    }
+  }
+}

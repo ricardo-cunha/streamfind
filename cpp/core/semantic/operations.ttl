@@ -4,100 +4,883 @@
 
 sfcore:select_paths
     a sf:operation ;
-    sf:asset_id "streamfind.base.select_paths" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.inputs.select_paths" ;
     sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:base ;
+    sf:from_module sfcore:inputs ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Select files and folders" ;
-    skos:definition "Publish a user-provided JSON array of files and vendor directories for connection to a workflow input." ;
+    skos:prefLabel "Select paths" ;
+    skos:definition "Publish a user-provided JSON array of file and folder path strings for connection to a workflow input." ;
     sf:category "workflow-input" ;
     sf:guidance "Provide paths as a JSON array of strings, for example [\"/data/run1.mzML\", \"/data/vendor-directory\"]. Connect selectedPaths to the file-path input of an import operation. This operation only publishes the selected paths; it does not scan directories or read the files." ;
-    sf:has_parameter sfcore:paths_parameter ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:paths_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:selected_paths_result .
+
+sfcore:constant_value
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.inputs.constant_value" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "JSON value" ;
+    skos:definition "Publish one configured JSON value as a workflow result." ;
+    sf:category "workflow-input" ;
+    sf:guidance "Use this source for a fixed JSON value. Set its label and definition to explain its meaning; the output remains JSON." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:constant_value_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:json_value_result .
+
+sfcore:string_value
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.inputs.string_value" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "String value" ;
+    skos:definition "Publish one configured string value as a typed workflow result." ;
+    sf:category "workflow-input" ;
+    sf:guidance "Set the value, then optionally add a label and definition to explain its role. The output type remains string." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:string_value_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:string_value_result .
+
+sfcore:integer_value
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.inputs.integer_value" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Integer value" ;
+    skos:definition "Publish one configured integer value as a typed workflow result." ;
+    sf:category "workflow-input" ;
+    sf:guidance "Set the value, then optionally add a label and definition to explain its role. The output type remains integer." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:integer_value_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:integer_value_result .
+
+sfcore:real_value
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.inputs.real_value" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Real value" ;
+    skos:definition "Publish one configured finite real value as a typed workflow result." ;
+    sf:category "workflow-input" ;
+    sf:guidance "Set the value, then optionally add a label and definition to explain its role. The output type remains real." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:real_value_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:real_value_result .
+
+sfcore:boolean_value
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.inputs.boolean_value" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Boolean value" ;
+    skos:definition "Publish one configured Boolean value as a typed workflow result." ;
+    sf:category "workflow-input" ;
+    sf:guidance "Set the value, then optionally add a label and definition to explain its role. The output type remains Boolean." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:boolean_value_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_value_result .
 
 sfcore:write_table_csv
     a sf:operation ;
-    sf:asset_id "streamfind.base.write_table_csv" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.outputs.write_table_csv" ;
     sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:base ;
+    sf:from_module sfcore:outputs ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Write table to CSV" ;
-    skos:definition "Write a connected published Arrow table result to a CSV file with column headers. The input result is not modified." ;
+    skos:definition "Write a connected published table result to a CSV file with column headers. The input result is not modified." ;
     sf:category "data-export" ;
     sf:guidance "Connect a table output to the table input, choose a writable CSV path, and run the operation. The exporter preserves the table columns and values and writes a header row." ;
+    sf:cacheable false ;
+    sf:execution_effect "external_write" ;
+    sf:retry_safety "reconcile_uncertain" ;
     sf:has_input_port sfcore:table_result ;
     sf:has_parameter sfcore:csv_path_parameter .
 
 sfcore:write_json
     a sf:operation ;
-    sf:asset_id "streamfind.base.write_json" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.outputs.write_json" ;
     sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:base ;
+    sf:from_module sfcore:outputs ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Write JSON" ;
     skos:definition "Write a connected JSON artifact to a formatted UTF-8 JSON file without changing the artifact." ;
     sf:category "data-export" ;
     sf:guidance "Connect a JSON result, choose a writable JSON path, and run the operation. The result payload is written with readable indentation." ;
+    sf:cacheable false ;
+    sf:execution_effect "external_write" ;
+    sf:retry_safety "reconcile_uncertain" ;
     sf:has_input_port sfcore:json_result ;
     sf:has_parameter sfcore:json_path_parameter .
 
 sfcore:read_csv
     a sf:operation ;
-    sf:asset_id "streamfind.base.read_csv" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.inputs.read_csv" ;
     sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:base ;
+    sf:from_module sfcore:inputs ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Read CSV" ;
-    skos:definition "Read a headered UTF-8 CSV file and publish its rows as an Arrow table result with a runtime-resolved generic table schema." ;
+    skos:definition "Read a CSV file and publish its rows as a table with a runtime-resolved column schema." ;
     sf:category "data-import" ;
-    sf:guidance "Choose a CSV file with a header row. The reader infers the column names and data types at execution time, and the published table result can connect to a generic table input." ;
-    sf:has_parameter sfcore:csv_input_path_parameter ;
+    sf:guidance "Headered UTF-8 CSV with inferred columns is the default. Set header, delimiter, encoding, column_names, and column_types for other formats. Headerless files require column_names. column_types uses string, integer, real, or boolean for each column. Parsing is strict and fail-fast. Types are inferred from the first input block; set column_types when later rows may need a wider type. The worker streams parsed batches into the table, and max_rows sets the output row limit." ;
+    sf:cacheable false ;
+    sf:execution_effect "external_read" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:csv_input_path_parameter,
+        sfcore:csv_header_parameter,
+        sfcore:csv_delimiter_parameter,
+        sfcore:csv_encoding_parameter,
+        sfcore:csv_quote_parameter,
+        sfcore:csv_escape_parameter,
+        sfcore:csv_null_tokens_parameter,
+        sfcore:csv_column_names_parameter,
+        sfcore:csv_column_types_parameter,
+        sfcore:csv_max_rows_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:table_result .
+
+sfcore:list_files
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.inputs.list_files" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "List file paths" ;
+    skos:definition "Return regular file paths as a string array from below an explicit root using a deterministic, bounded glob search." ;
+    sf:category "workflow-input" ;
+    sf:guidance "A pattern without a slash matches file names at every searched depth. A pattern with a slash matches a normalized path relative to root. * and ? match within one path segment, while ** may cross directory separators. Symbolic links are never followed. Matches are unique and sorted ordinally; inaccessible paths, duplicate file identities, and exceeded limits fail with a path diagnostic." ;
+    sf:cacheable false ;
+    sf:execution_effect "external_read" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:file_discovery_root_parameter,
+        sfcore:file_pattern_parameter,
+        sfcore:file_recursive_parameter,
+        sfcore:file_case_sensitive_parameter,
+        sfcore:file_allow_empty_parameter,
+        sfcore:file_max_entries_parameter,
+        sfcore:file_max_results_parameter,
+        sfcore:file_absolute_paths_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:discovered_file_paths_result .
 
 sfcore:bind_table_rows
     a sf:operation ;
-    sf:asset_id "streamfind.base.bind_table_rows" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.table_operations.bind_table_rows" ;
     sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:base ;
+    sf:from_module sfcore:table_operations ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Bind table rows" ;
-    skos:definition "Append the rows of two published Arrow table results vertically after runtime validation that their column names and types match exactly." ;
+    skos:prefLabel "Append table rows" ;
+    skos:definition "Append rows from an ordered set of tables after validating that their schemas match exactly." ;
     sf:category "table-binding" ;
-    sf:guidance "Connect two Arrow table results with the same runtime schema. The result preserves the left table column order and contains all rows from both inputs." ;
-    sf:has_input_port
-        sfcore:left_table_result,
-        sfcore:right_table_result ;
+    sf:guidance "Connect one or more tables in the order to append. Every table must have the same column names, order, and types. The result contains their rows in input order and keeps the original schema." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:many_input_port sfcore:tables_input_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:table_result .
+
+sfcore:table_row_count
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.table_operations.table_row_count" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:table_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Count table rows" ;
+    skos:definition "Return the row count recorded for a published table result." ;
+    sf:category "table-inspection" ;
+    sf:guidance "Connect a table. The operation reads its published row-count metadata without scanning table rows. An empty table returns 0. Connect the integer output to a comparison such as Greater than." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:table_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:integer_value_result .
 
 sfcore:bind_table_columns
     a sf:operation ;
-    sf:asset_id "streamfind.base.bind_table_columns" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.table_operations.bind_table_columns" ;
     sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:base ;
+    sf:from_module sfcore:table_operations ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Bind table columns" ;
-    skos:definition "Concatenate columns from two published Arrow table results by row position after validating equal row counts and unique output column names." ;
+    skos:prefLabel "Join table columns" ;
+    skos:definition "Concatenate columns from two tables by row position after validating equal row counts and unique output column names." ;
     sf:category "table-binding" ;
-    sf:guidance "Connect two Arrow table results with the same number of rows. Columns are appended horizontally by row position, preserving each input's row order; output column names must be unique across both inputs." ;
+    sf:guidance "Connect two tables with the same number of rows. Columns are appended horizontally by row position, preserving each input's row order; output column names must be unique across both inputs." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
     sf:has_input_port
         sfcore:left_table_result,
         sfcore:right_table_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:table_result .
 
 sfcore:filter_table_regex
     a sf:operation ;
-    sf:asset_id "streamfind.base.filter_table_regex" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.table_operations.filter_table_regex" ;
     sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:base ;
+    sf:from_module sfcore:table_operations ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Regex filter table rows" ;
-    skos:definition "Select rows of a published table by matching a string column against inclusion and exclusion patterns. Preserves column types and row order." ;
+    skos:prefLabel "Filter table by regex" ;
+    skos:definition "Select rows of a table by matching a string column against inclusion and exclusion patterns. Preserves column types and row order." ;
     sf:category "table-filtering" ;
-    sf:guidance "Choose a string column, such as analysis. Empty inclusion rules select every non-null value. An exclusion match takes precedence. An empty result retains the original schema." ;
+    sf:guidance "Choose a string column, such as analysis. Empty inclusion rules select every non-null value. An exclusion match takes precedence. An empty table retains the original schema." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
     sf:has_parameter
         sfcore:regex_filter_column_parameter,
         sfcore:include_regex_parameter,
         sfcore:exclude_regex_parameter,
-        sfcore:regex_ignore_case_parameter ;
+        sfcore:regex_ignore_case_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:table_result ;
     sf:has_output_port sfcore:table_result .
+
+sfcore:table_column_to_array
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.converters.table_column_to_array" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Table column to array" ;
+    skos:definition "Convert one numeric table column to a one-dimensional array of real (float64) values and publish the one-based integer source row indices used." ;
+    sf:category "data-conversion" ;
+    sf:guidance "Declare the source column and null policy. The output is a real (float64) array. Integer values that cannot be represented exactly as float64 and non-finite values fail. Dropped nulls retain their original positions in the integer source_rows array." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:conversion_column_parameter,
+        sfcore:values_pref_label_parameter,
+        sfcore:values_definition_parameter,
+        sfcore:conversion_null_policy_parameter,
+        sfcore:conversion_max_rows_parameter,
+        sfcore:source_rows_pref_label_parameter,
+        sfcore:source_rows_definition_parameter ;
+    sf:has_input_port sfcore:table_result ;
+    sf:has_output_port
+        sfcore:numeric_array_result,
+        sfcore:source_rows_result .
+
+sfcore:table_xy_to_arrays
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.converters.table_xy_to_arrays" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Table columns to paired arrays" ;
+    skos:definition "Convert two numeric table columns to aligned real (float64) arrays and publish their shared one-based integer source-row coordinates." ;
+    sf:category "data-conversion" ;
+    sf:guidance "Choose x and y columns and describe the real values and units represented by each array. One row mapping is applied to both columns. drop_pair removes a row from both real arrays together; source_rows is an integer array of the original one-based table positions." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:x_column_parameter,
+        sfcore:y_column_parameter,
+        sfcore:x_values_pref_label_parameter,
+        sfcore:x_values_definition_parameter,
+        sfcore:y_values_pref_label_parameter,
+        sfcore:y_values_definition_parameter,
+        sfcore:conversion_null_policy_parameter,
+        sfcore:conversion_max_rows_parameter,
+        sfcore:source_rows_pref_label_parameter,
+        sfcore:source_rows_definition_parameter ;
+    sf:has_input_port sfcore:table_result ;
+    sf:has_output_port
+        sfcore:x_values_result,
+        sfcore:y_values_result,
+        sfcore:source_rows_result .
+
+sfcore:arrays_to_table
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.converters.arrays_to_table" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Arrays to table" ;
+    skos:definition "Assemble connected arrays into a table using the declared column names and primitive types, including string, integer, real, and boolean." ;
+    sf:category "data-conversion" ;
+    sf:guidance "Connect one array output for each table column. Numbered incoming wires define the order: connection 1 supplies the first column_names and column_types entry, connection 2 supplies the second, and so on. All arrays must have equal lengths and each non-null value must match its declared type. Include source_rows as a column when row provenance must be retained." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:conversion_column_names_parameter,
+        sfcore:conversion_column_types_parameter,
+        sfcore:conversion_max_rows_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:many_input_port sfcore:column_arrays_result ;
+    sf:has_output_port sfcore:table_result .
+
+sfcore:record_to_table
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.converters.record_to_table" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "JSON to table" ;
+    skos:definition "Convert one JSON object into a one-row table using explicitly declared column names and primitive types." ;
+    sf:category "data-conversion" ;
+    sf:guidance "Declare the JSON property order and primitive types using column_names and column_types. The JSON object must have exactly those properties; nulls are retained in nullable columns and values are never guessed or discarded." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:conversion_column_names_parameter,
+        sfcore:conversion_column_types_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:record_value_result ;
+    sf:has_output_port sfcore:table_result .
+
+sfcore:table_row_to_record
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.converters.table_row_to_record" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Table row to JSON" ;
+    skos:definition "Convert one selected table row into a JSON object carrying the source table's primitive property names, types, and nullability." ;
+    sf:category "data-conversion" ;
+    sf:guidance "row_index is a zero-based integer. The row is selected without reordering, and the JSON object descriptor records every supported source property type and nullability. Unsupported nested or temporal fields fail explicitly." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:table_row_index_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:table_result ;
+    sf:has_output_port sfcore:record_value_result .
+
+sfcore:scalar_to_string
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.converters.scalar_to_string" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scalar to string" ;
+    skos:definition "Convert a JSON scalar to text. Strings are unchanged; numbers, Booleans, and null use their JSON spelling." ;
+    sf:category "data-conversion" ;
+    sf:guidance "Connect a scalar value when a string parameter or input is required. Objects and arrays are rejected instead of being silently serialized." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:scalar_value_result ;
+    sf:has_output_port sfcore:text_result .
+
+sfcore:scalar_to_integer
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.converters.scalar_to_integer" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value to integer" ;
+    skos:definition "Convert a JSON number to an integer when it has no fractional part and fits the integer range." ;
+    sf:category "data-conversion" ;
+    sf:guidance "Connect a numeric JSON value. Fractional, non-finite, and out-of-range values are rejected." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:scalar_value_result ;
+    sf:has_output_port sfcore:integer_value_result .
+
+sfcore:scalar_to_json
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.converters.scalar_to_json" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scalar to JSON" ;
+    skos:definition "Publish a scalar as a JSON value." ;
+    sf:category "data-conversion" ;
+    sf:guidance "Connect a scalar output to represent it as JSON. Arrays and objects are rejected." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:scalar_value_result ;
+    sf:has_output_port sfcore:json_value_result .
+
+sfcore:integer_to_real
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.converters.integer_to_real" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Integer to real" ;
+    skos:definition "Convert an integer to a real value when it can be represented exactly." ;
+    sf:category "data-conversion" ;
+    sf:guidance "Connect an integer output. Integers outside the exact real range are rejected." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:integer_value_result ;
+    sf:has_output_port sfcore:real_value_result .
+
+sfcore:json_to_real
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.converters.json_to_real" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "JSON to real" ;
+    skos:definition "Convert a JSON number to a finite real value." ;
+    sf:category "data-conversion" ;
+    sf:guidance "Connect a JSON output containing a number. Other JSON values and integers that cannot be represented exactly are rejected." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:json_value_result ;
+    sf:has_output_port sfcore:real_value_result .
+
+sfcore:scalar_to_boolean
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.converters.scalar_to_boolean" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value to Boolean" ;
+    skos:definition "Convert a Boolean, true or false string, or numeric zero or one to a Boolean value." ;
+    sf:category "data-conversion" ;
+    sf:guidance "Accepted values are Boolean values, the exact strings true and false, and numeric zero or one. Other values fail." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:scalar_value_result ;
+    sf:has_output_port sfcore:boolean_scalar_result .
+
+sfcore:boolean_and
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.operators.boolean_and" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "AND" ;
+    skos:definition "Return true when every supplied Boolean operand is true." ;
+    sf:category "workflow-logic" ;
+    sf:guidance "Connect one or more Boolean outputs. Each input must be a non-null Boolean." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:many_input_port sfcore:boolean_operand_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:boolean_or
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.operators.boolean_or" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "OR" ;
+    skos:definition "Return true when at least one supplied Boolean operand is true." ;
+    sf:category "workflow-logic" ;
+    sf:guidance "Connect one or more Boolean outputs. Each input must be a non-null Boolean." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:many_input_port sfcore:boolean_operand_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:boolean_not
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.operators.boolean_not" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "NOT" ;
+    skos:definition "Return the inverse of one strict Boolean value." ;
+    sf:category "workflow-logic" ;
+    sf:guidance "Connect one non-null Boolean value." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:boolean_value_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:equal
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.operators.equal" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Equal" ;
+    skos:definition "Compare two non-null scalar strings, Booleans, or numbers for equality." ;
+    sf:category "workflow-logic" ;
+    sf:guidance "String equality is ordinal and case-sensitive. Numeric promotion is allowed only when it preserves integer values. Null, objects, and arrays require explicit handling and are rejected." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port
+        sfcore:left_value_result,
+        sfcore:right_value_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:greater_than
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.operators.greater_than" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Greater than" ;
+    skos:definition "Compare two finite non-null numeric values." ;
+    sf:category "workflow-logic" ;
+    sf:guidance "Integer comparisons are exact. Mixed integer and real comparisons are rejected when conversion would lose integer precision." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port
+        sfcore:left_numeric_value_result,
+        sfcore:right_numeric_value_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:less_than
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.operators.less_than" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Less than" ;
+    skos:definition "Compare two finite non-null numeric values." ;
+    sf:category "workflow-logic" ;
+    sf:guidance "Integer comparisons are exact. Mixed integer and real comparisons are rejected when conversion would lose integer precision." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port
+        sfcore:left_numeric_value_result,
+        sfcore:right_numeric_value_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:approx_equal
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.operators.approx_equal" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Approximately equal" ;
+    skos:definition "Compare finite non-null real values using absolute and relative tolerances." ;
+    sf:category "workflow-logic" ;
+    sf:guidance "Returns abs(left - right) <= atol + rtol * max(abs(left), abs(right)). Tolerances must be finite and non-negative." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:approx_absolute_tolerance_parameter,
+        sfcore:approx_relative_tolerance_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port
+        sfcore:left_numeric_value_result,
+        sfcore:right_numeric_value_result ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:in_range
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.operators.in_range" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "In range" ;
+    skos:definition "Test a finite non-null real value against explicit interval bounds." ;
+    sf:category "workflow-logic" ;
+    sf:guidance "The minimum must not exceed the maximum. Configure each endpoint as inclusive or exclusive." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:include_minimum_parameter,
+        sfcore:include_maximum_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port
+        sfcore:range_value_result,
+        sfcore:minimum_value_result,
+        sfcore:maximum_value_result ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:is_null
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.operators.is_null" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Is null" ;
+    skos:definition "Report whether a value is explicitly null." ;
+    sf:category "workflow-logic" ;
+    sf:guidance "This predicate inspects explicit null data. An absent binding is a validation error, not a null value." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:value_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:is_finite
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.operators.is_finite" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Is finite" ;
+    skos:definition "Report whether a numeric value is finite." ;
+    sf:category "workflow-logic" ;
+    sf:guidance "Requires a non-null numeric value. Null and non-numeric inputs produce an actionable type diagnostic." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:range_value_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:coalesce
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.operators.coalesce" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Coalesce" ;
+    skos:definition "Return the first non-null value from two compatible scalar inputs." ;
+    sf:category "workflow-logic" ;
+    sf:guidance "The two values must have the same scalar type. Upstream failures are not converted to null." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port
+        sfcore:coalesce_left_value_result,
+        sfcore:coalesce_right_value_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:value_result .
+
+sfcore:if_value
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.operators.if_value" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Select value" ;
+    skos:definition "Select one of two already-resolved values using a strict Boolean condition." ;
+    sf:category "workflow-logic" ;
+    sf:guidance "Both values are ordinary DAG dependencies and are evaluated before selection. Use structural branch nodes when an unselected side effect must not run." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port
+        sfcore:boolean_condition_result,
+        sfcore:when_true_value_result,
+        sfcore:when_false_value_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:value_result .
+
+sfcore:assert
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.controls.assert" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:controls ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Assert condition" ;
+    skos:definition "Return true when a strict Boolean condition holds; otherwise fail with the supplied diagnostic." ;
+    sf:category "workflow-validation" ;
+    sf:guidance "Place the assertion on the dependency path of the operation it protects. A failed assertion terminates the workflow with the supplied message." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:diagnostic_message_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:boolean_condition_result ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:fail
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.controls.fail" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:controls ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Fail workflow" ;
+    skos:definition "Terminate the workflow with a deterministic user-supplied diagnostic." ;
+    sf:category "workflow-validation" ;
+    sf:guidance "Use to stop a workflow when a previously computed condition or assertion identifies invalid data." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:diagnostic_message_parameter .
+
+sfcore:for_each
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.controls.for_each" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:controls ;
+    sf:invocation_model "workflow_construct" ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "For each" ;
+    skos:definition "Run a workflow body once for each item in an array, passing explicitly connected values into each iteration." ;
+    sf:category "workflow-control" ;
+    sf:guidance "Connect an array to Items. Connect any other typed output to the node to capture that value for use in the body. The body runs sequentially once per item. A captured value carries forward only when a body operation consumes it and its updated value is returned through the matching loop output. Outputs expose the final iteration's values; the loop does not automatically collect or append results. Build an explicit array or table accumulation path when every iteration's result must be kept. For each is a structural workflow construct saved in for_each_calls; it is not invoked as a standalone worker operation." ;
+    sf:has_input_port sfcore:for_each_items_result .
+
+sfcore:if
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:if_true_execution_result, sfcore:if_false_execution_result ;
+    sf:asset_id "streamfind.controls.if" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:controls ;
+    sf:invocation_model "workflow_construct" ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "If" ;
+    skos:definition "Route workflow execution to the True or False branch on the main workflow canvas based on a Boolean condition." ;
+    sf:category "workflow-control" ;
+    sf:guidance "Connect a Boolean value to Condition. Connect If.Execute when this decision belongs to an existing execution chain. Connect the True or False execution output to the Execute input of the first operation on that branch. Use each operation's Next output to explicitly chain subsequent operations. Only operations reached by the selected execution route run; their typed data inputs remain separate connections. If is stored as a workflow control construct in conditional_calls, while its branch routes are stored as control_connections." ;
+    sf:has_input_port sfcore:boolean_condition_result .
+
+sfcore:loop_inputs
+    a sf:operation ;
+    sf:asset_id "streamfind.controls.loop_inputs" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:controls ;
+    sf:invocation_model "workflow_boundary" ;
+    sf:exposed false ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Loop inputs" ;
+    skos:definition "Expose the values captured by a For each node as typed outputs inside its body graph." ;
+    sf:category "workflow-boundary" ;
+    sf:guidance "Each output represents a typed value captured from the parent workflow and is available to every iteration. The item output is the current array element. Other outputs represent values connected to For each on the parent canvas. A captured value carries into the next iteration only when a body operation consumes it and its updated value is returned through the matching Loop outputs input." .
+
+sfcore:loop_outputs
+    a sf:operation ;
+    sf:asset_id "streamfind.controls.loop_outputs" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:controls ;
+    sf:invocation_model "workflow_boundary" ;
+    sf:exposed false ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Loop outputs" ;
+    skos:definition "Expose selected outputs from the For each body as dynamically typed outputs on its parent node." ;
+    sf:category "workflow-boundary" ;
+    sf:guidance "Connect a body operation output to an input here to publish that value through the For each node. The parent receives the value produced by the final iteration; outputs are not automatically collected across iterations. Build an explicit array or table accumulation path in the body when results from every iteration must be retained." .

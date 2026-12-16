@@ -26,8 +26,14 @@ export function operationDeckDensity(title: string, metadata: string): 'regular'
 }
 
 export function capabilityTemplates(capabilities: ServiceCapabilities): NodeTemplate[] {
-  return capabilities.operations
-    .filter((capability) => capability.kind === 'operation')
+  const workflowConstructs = capabilities.operations.filter((capability) =>
+    capability.kind === 'operation' && capability.exposed !== false &&
+      capability.interface?.invocation_model === 'workflow_construct');
+  return [
+    ...capabilities.operations
+    .filter((capability) => capability.kind === 'operation' &&
+      capability.exposed !== false && capability.executable !== false &&
+      capability.interface?.invocation_model !== 'workflow_construct')
     .map((capability: BackendCapability) => ({
       id: capability.canonical_id,
       kind: 'operation' as const,
@@ -41,5 +47,35 @@ export function capabilityTemplates(capabilities: ServiceCapabilities): NodeTemp
       pluginLabel: capability.plugin_label,
       module: capability.module_id,
       moduleLabel: capability.module_label,
-    }));
+    })),
+    ...workflowConstructs.flatMap((capability): NodeTemplate[] => {
+      if (capability.canonical_id === 'streamfind.controls.for_each') return [{
+          id: capability.canonical_id,
+          kind: 'for_each' as const,
+          title: capability.label,
+          description: capability.definition,
+          icon: 'fa-solid fa-repeat',
+          outputsToCanvas: true,
+          capabilityId: capability.canonical_id,
+          plugin: capability.plugin,
+          pluginLabel: capability.plugin_label,
+          module: capability.module_id,
+          moduleLabel: capability.module_label,
+        }];
+      if (capability.canonical_id === 'streamfind.controls.if') return [{
+            id: capability.canonical_id,
+            kind: 'if' as const,
+            title: capability.label,
+            description: capability.definition,
+            icon: 'fa-solid fa-code-branch',
+            outputsToCanvas: true,
+            capabilityId: capability.canonical_id,
+            plugin: capability.plugin,
+            pluginLabel: capability.plugin_label,
+            module: capability.module_id,
+            moduleLabel: capability.module_label,
+          }];
+      return [];
+    }),
+  ];
 }

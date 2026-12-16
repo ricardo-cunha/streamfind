@@ -1,6 +1,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <utility>
 
 #include "streamfind/sdk/dynamic_plugin_manager.hpp"
 
@@ -50,15 +51,47 @@ int main() {
             {"executable", true},
             {"operation_version", "2"},
             {"cacheable", false},
+            {"execution_effect", "external_write"},
+            {"retry_safety", "reconcile_uncertain"},
             {"parameters", streamfind::Json::array()},
             {"output_ports", streamfind::Json::array()},
             {"effects", streamfind::Json{{"reads", streamfind::Json::array()},
                                            {"writes", streamfind::Json::array()}}}}}),
         methods, operations);
     const auto *ping = operations.find("stage9.ping");
-    if (ping == nullptr || ping->definition().version != "2" || ping->definition().cacheable) {
+    if (ping == nullptr || ping->definition().version != "2" || ping->definition().cacheable ||
+        ping->definition().execution_effect != "external_write" ||
+        ping->definition().retry_safety != "reconcile_uncertain") {
         return 3;
     }
+    const auto ping_json = ping->to_json();
+    if (ping_json.value("execution_effect", std::string{}) != "external_write" ||
+        ping_json.value("retry_safety", std::string{}) != "reconcile_uncertain" ||
+        ping_json.value("cacheable", true)) {
+        return 8;
+    }
+
+    streamfind::OperationDefinition invalid_effect;
+    invalid_effect.id = "stage9.invalid_effect";
+    invalid_effect.execution_effect = "unclassified-effect";
+    bool invalid_effect_rejected = false;
+    try {
+        streamfind::Operation rejected(std::move(invalid_effect));
+    } catch (const std::exception &) {
+        invalid_effect_rejected = true;
+    }
+    if (!invalid_effect_rejected) return 9;
+
+    streamfind::OperationDefinition cached_write;
+    cached_write.id = "stage9.cached_write";
+    cached_write.execution_effect = "external_write";
+    bool cached_write_rejected = false;
+    try {
+        streamfind::Operation rejected(std::move(cached_write));
+    } catch (const std::exception &) {
+        cached_write_rejected = true;
+    }
+    if (!cached_write_rejected) return 10;
     if (plugin.plugin.invoke == nullptr || plugin.plugin.release_buffer == nullptr) {
         return 4;
     }

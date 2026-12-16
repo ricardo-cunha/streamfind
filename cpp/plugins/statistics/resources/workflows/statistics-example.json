@@ -13,7 +13,7 @@
   "operations": [
     {
       "id": 1,
-      "operation": "streamfind.base.read_csv",
+      "operation": "streamfind.inputs.read_csv",
       "parameters": {
         "csv_input_path": "demo-resource:statistics-example.csv"
       },

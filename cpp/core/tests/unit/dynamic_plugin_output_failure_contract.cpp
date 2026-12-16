@@ -52,8 +52,6 @@ public:
     explicit Context(RecordingSink &sink) : sink_(sink) {}
     std::string operation_instance() const override { return "7"; }
     int workflow_revision() const override { return 4; }
-    Json query(std::string_view) override { throw std::runtime_error("unexpected query"); }
-    void execute(std::string_view) override { throw std::runtime_error("unexpected execute"); }
     void log(std::string_view) override {}
     Json resolve_inputs(const Json &inputs) override { return inputs; }
     Json request_data(const data_proxy::Envelope &) override { throw std::runtime_error("unexpected proxy request"); }

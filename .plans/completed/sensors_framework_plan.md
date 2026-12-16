@@ -60,7 +60,7 @@ generic persistence and data-flow operations.
 - [x] Add the first time-series processing operation, a non-mutating validator
   for the canonical table contract.
 - [x] Implement the CSV-to-`SENSOR_TIMESERIES` workflow through generic
-  `streamfind.base.read_csv` and explicit long/wide normalization mappings.
+  `streamfind.inputs.read_csv` and explicit long/wide normalization mappings.
 - [x] Add protocol-independent inclusive-start/exclusive-end time filtering
   over `SENSOR_TIMESERIES`, preserving typed values, quality, and provenance.
 - [x] Add fixed-window UTC resampling with explicit `mean`/`last`
@@ -224,7 +224,7 @@ inside the sensors plugin and use the existing SDK batch facilities.
 | MQTT | Bounded topic subscription | QoS, retained messages, duplicates, payload mapping |
 | Modbus/serial | Future bounded polling adapter | Registers, scaling, device timestamps |
 
-CSV should reuse the generic `streamfind.base.read_csv` operation. A sensors-owned
+CSV should reuse the generic `streamfind.inputs.read_csv` operation. A sensors-owned
 `sensors.base.normalize_sensor_table` operation can map arbitrary imported columns
 into `SENSOR_TIMESERIES`, supporting explicit mappings for both wide and long
 inputs without duplicating CSV parsing.
@@ -329,7 +329,7 @@ timestamps, quality, and status semantics.
 
 ### M2 — CSV-to-time-series workflow
 
-Reuse `streamfind.base.read_csv`; implement explicit time, signal, value, unit, and
+Reuse `streamfind.inputs.read_csv`; implement explicit time, signal, value, unit, and
 quality mappings for long and wide inputs.
 
 **Exit:** CSV → `SENSOR_TIMESERIES` works in a packaged `.sf` project.

@@ -82,12 +82,20 @@ OperationDefinition operation_definition(const Json &entry) {
     definition.plugin = entry.value("plugin", "");
     definition.version = entry.value("operation_version", "1");
     definition.cacheable = entry.value("cacheable", true);
+    definition.execution_effect = entry.value("execution_effect", "unspecified");
+    definition.retry_safety = entry.value("retry_safety", "unspecified");
     definition.project_entry = entry.value("project_entry", false);
     definition.parameters = parameter_schema(entry);
-    for (const auto &port : entry.value("input_ports", Json::array()))
-        definition.input_ports.push_back(OperationDefinition::Port::from_json(port));
-    for (const auto &port : entry.value("output_ports", Json::array()))
-        definition.output_ports.push_back(OperationDefinition::Port::from_json(port));
+    for (const auto &port : entry.value("input_ports", Json::array())) {
+        auto parsed = OperationDefinition::Port::from_json(port);
+        (parsed.schema.value("type", "") == "execution" ? definition.execution_inputs : definition.input_ports)
+            .push_back(std::move(parsed));
+    }
+    for (const auto &port : entry.value("output_ports", Json::array())) {
+        auto parsed = OperationDefinition::Port::from_json(port);
+        (parsed.schema.value("type", "") == "execution" ? definition.execution_outputs : definition.output_ports)
+            .push_back(std::move(parsed));
+    }
     if (definition.project_entry && !definition.input_ports.empty())
         throw std::invalid_argument("catalogue: project-entry operation has input ports: " + definition.id);
     return definition;
