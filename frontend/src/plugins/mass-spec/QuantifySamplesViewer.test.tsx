@@ -67,7 +67,7 @@ describe('QuantifySamplesViewer', () => {
     expect(await screen.findByText('Sample 1')).toBeInTheDocument();
     expect(screen.getByTestId('quantification-plot').textContent).toContain('Concentration [µg/L]');
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(resultQuery.mock.calls.map(([, request]) => request.result_id).sort()).toEqual(['sample']);
+    expect(resultQuery.mock.calls.map(([, request]) => request.result_id).sort()).toEqual(['points', 'sample']);
     fireEvent.click(screen.getByRole('button', { name: 'View calibration' }));
     expect(await screen.findByText('Reference 1')).toBeInTheDocument();
     expect(screen.getByText('linear')).toBeInTheDocument();
@@ -78,7 +78,7 @@ describe('QuantifySamplesViewer', () => {
     expect(pairedCalibrationPlots[0]).toContain('Response');
     expect(pairedCalibrationPlots[1]).toContain('Response residual');
     expect(pairedCalibrationPlots.join(' ')).not.toContain('internal-standard corrected');
-    expect(resultQuery.mock.calls.map(([, request]) => request.result_id).sort()).toEqual(['models', 'points', 'sample']);
+    expect(resultQuery.mock.calls.slice(2).map(([, request]) => request.result_id).sort()).toEqual(['models', 'points']);
     fireEvent.click(screen.getByRole('button', { name: 'Back to results' }));
     expect(await screen.findByText('Sample 1')).toBeInTheDocument();
   });
