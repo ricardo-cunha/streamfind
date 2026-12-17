@@ -402,6 +402,8 @@ sfdev workflows run nta
 sfdev workflows run impurities --fixture-path 'PATH_TO_ACC1_27166_4_FIXTURES'
 sfdev workflows run quantification --without-internal-standards
 sfdev workflows run opcua-ph
+sfdev workflows generic-nodes --url http://127.0.0.1:8890
+sfdev workflows run generic-nodes --url http://127.0.0.1:8890
 ```
 
 They call the native MCP interface and require an already-running streamfind

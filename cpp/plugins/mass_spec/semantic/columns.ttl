@@ -1948,7 +1948,7 @@ sfms:peak_id_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Peak ID" ;
-    skos:definition "Sequential peak identifier within a chromatogram." ;
+    skos:definition "Sequential integer identifier assigned to each accepted integrated peak row in the operation output; it is contiguous after filtering and does not reset for each chromatogram." ;
     sf:column_name "peak_id" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
@@ -2921,7 +2921,7 @@ sfms:peak_height_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Peak height" ;
-    skos:definition "Maximum intensity of the chromatographic peak." ;
+    skos:definition "Maximum intensity-column value within the assigned peak interval. This value is taken before the straight-line boundary baseline used to calculate area is subtracted." ;
     sf:column_name "height" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
@@ -2932,7 +2932,7 @@ sfms:peak_raw_height_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Raw peak height" ;
-    skos:definition "Maximum raw intensity of the chromatographic peak before baseline correction." ;
+    skos:definition "Maximum raw-intensity value within the assigned peak interval, before source-baseline correction." ;
     sf:column_name "raw_height" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
@@ -2943,7 +2943,7 @@ sfms:area_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Area" ;
-    skos:definition "Integrated signal area represented by the row." ;
+    skos:definition "Trapezoidal area of max(0, intensity minus the straight line joining the intensity values at rt_start and rt_end), integrated across the assigned interval." ;
     sf:column_name "area" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
@@ -2954,7 +2954,7 @@ sfms:peak_raw_area_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Raw peak area" ;
-    skos:definition "Integrated area of the chromatographic peak using raw intensity." ;
+    skos:definition "Trapezoidal area under the nonnegative raw-intensity trace across the assigned peak interval, without baseline subtraction." ;
     sf:column_name "raw_area" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
@@ -2965,7 +2965,7 @@ sfms:peak_baseline_area_column
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Baseline area" ;
-    skos:definition "Area under the baseline within the peak boundaries." ;
+    skos:definition "Trapezoidal area under the nonnegative source-baseline trace across the assigned peak interval; zero when no source baseline is available." ;
     sf:column_name "baseline_area" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
@@ -3704,3 +3704,135 @@ sfms:mrm_transition_tolerance_column
     sf:type sf:real ;
     sf:storage_type "DOUBLE" ;
     sf:required true .
+
+sfms:quantifier_snr_column
+    a sf:column ;
+    sf:asset_id "mass_spec.quantifier_snr_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Quantifier S/N" ;
+    skos:definition "Signal-to-noise ratio of the selected quantifier peak." ;
+    sf:column_name "quantifier_snr" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:qualifier_snr_column
+    a sf:column ;
+    sf:asset_id "mass_spec.qualifier_snr_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Qualifier S/N" ;
+    skos:definition "Signal-to-noise ratio of the selected coeluting qualifier peak." ;
+    sf:column_name "qualifier_snr" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:internal_standard_snr_column
+    a sf:column ;
+    sf:asset_id "mass_spec.internal_standard_snr_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Internal-standard S/N" ;
+    skos:definition "Signal-to-noise ratio of the selected internal-standard peak." ;
+    sf:column_name "internal_standard_snr" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:qualifier_ratio_reference_column
+    a sf:column ;
+    sf:asset_id "mass_spec.qualifier_ratio_reference_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Reference ion ratio" ;
+    skos:definition "Mean qualifier-to-quantifier response ratio of accepted calibrators, or the configured reference." ;
+    sf:column_name "qualifier_ratio_reference" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:qualifier_ratio_sd_column
+    a sf:column ;
+    sf:asset_id "mass_spec.qualifier_ratio_sd_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Reference ion ratio SD" ;
+    skos:definition "Sample standard deviation of the calibrator ion ratios." ;
+    sf:column_name "qualifier_ratio_sd" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:qualifier_ratio_deviation_percent_column
+    a sf:column ;
+    sf:asset_id "mass_spec.qualifier_ratio_deviation_percent_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Ion ratio deviation (%)" ;
+    skos:definition "Signed percentage deviation from the reference ion ratio." ;
+    sf:column_name "qualifier_ratio_deviation_percent" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:qualifier_ratio_reference_count_column
+    a sf:column ;
+    sf:asset_id "mass_spec.qualifier_ratio_reference_count_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Ion ratio reference count" ;
+    skos:definition "Number of calibrator ion ratios used for the reference." ;
+    sf:column_name "qualifier_ratio_reference_count" ;
+    sf:type sf:integer ;
+    sf:storage_type "BIGINT" .
+
+sfms:internal_standard_response_reference_column
+    a sf:column ;
+    sf:asset_id "mass_spec.internal_standard_response_reference_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Reference internal-standard response" ;
+    skos:definition "Median internal-standard response in eligible calibrators." ;
+    sf:column_name "internal_standard_response_reference" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:internal_standard_fraction_column
+    a sf:column ;
+    sf:asset_id "mass_spec.internal_standard_fraction_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Internal-standard response fraction" ;
+    skos:definition "Sample internal-standard response divided by its calibrator median." ;
+    sf:column_name "internal_standard_fraction" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:quality_status_column
+    a sf:column ;
+    sf:asset_id "mass_spec.quality_status_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Peak quality status" ;
+    skos:definition "Pass, failed, or unconfirmed according to the configured peak quality checks. A required but unconfigured qualifier leaves the result unconfirmed." ;
+    sf:column_name "quality_status" ;
+    sf:type sf:string ;
+    sf:storage_type "VARCHAR" .
+
+sfms:quality_flags_column
+    a sf:column ;
+    sf:asset_id "mass_spec.quality_flags_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Peak quality flags" ;
+    skos:definition "Comma-separated reasons for failed peak quality checks." ;
+    sf:column_name "quality_flags" ;
+    sf:type sf:string ;
+    sf:storage_type "VARCHAR" .
+
+sfms:blank_status_column
+    a sf:column ;
+    sf:asset_id "mass_spec.blank_status_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Blank status" ;
+    skos:definition "Blank result relative to the calibration lower limit or unreliable when quality checks fail." ;
+    sf:column_name "blank_status" ;
+    sf:type sf:string ;
+    sf:storage_type "VARCHAR" .

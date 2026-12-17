@@ -3,6 +3,20 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import type { ResultDataResponse } from '../../../framework/backend/streamfindApiClient';
 import { LoadingLogo } from '../../../framework/ui/LoadingLogo';
 
+function displayCellValue(value: unknown): string {
+  if (value == null) return 'NULL';
+  if (typeof value === 'string') return value;
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function measureTextWidth(value: string, context: CanvasRenderingContext2D | null): number {
+  return context ? context.measureText(value).width : value.length * 8;
+}
+
 export function VirtualArtifactTable({
   columns,
   pages,
@@ -20,15 +34,32 @@ export function VirtualArtifactTable({
   const rowHeight = 34;
   const headerHeight = 48;
   const columnWidths = useMemo(
-    () =>
-      columns.map((column) => {
-        const longestValue = (pages[pageOffset]?.rows ?? []).reduce((longest, row) => {
-          const value = row[column.name];
-          const valueLength = typeof value === 'string' ? value.length : value == null ? 4 : 20;
-          return Math.max(longest, valueLength);
-        }, column.name.length);
-        return Math.max(longestValue, column.type.length) * 8 + 32;
-      }),
+    () => {
+      const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
+      const context = canvas?.getContext('2d') ?? null;
+      if (context && typeof document !== 'undefined') {
+        const font = getComputedStyle(document.body).font;
+        if (font) context.font = font;
+      }
+      const widthCache = new Map<string, number>();
+      const measuredWidth = (value: string) => {
+        const cached = widthCache.get(value);
+        if (cached !== undefined) return cached;
+        const width = measureTextWidth(value, context);
+        widthCache.set(value, width);
+        return width;
+      };
+      const rows = pages[pageOffset]?.rows ?? [];
+      return columns.map((column) => {
+        let contentWidth = Math.max(measuredWidth(column.name), measuredWidth(column.type)) + 18;
+        for (const row of rows) {
+          contentWidth = Math.max(contentWidth, measuredWidth(displayCellValue(row[column.name])) + 18);
+        }
+        // Keep the full cell value in the column. The table's horizontal
+        // scroll area provides room for long names instead of ellipsizing them.
+        return Math.ceil(contentWidth + 2);
+      });
+    },
     [columns, pageOffset, pages],
   );
   // Only the active server-side page is kept in the vertical DOM window.
@@ -95,7 +126,7 @@ export function VirtualArtifactTable({
           return virtualColumns.map((virtualColumn) => {
             const column = columns[virtualColumn.index];
             const value = row?.[column.name];
-            const cellValue = !row ? 'Loading…' : value == null ? 'NULL' : typeof value === 'string' ? value : JSON.stringify(value);
+            const cellValue = !row ? 'Loading…' : displayCellValue(value);
             return (
               <div
                 className="sf-artifact-virtual-cell sf-artifact-virtual-body-cell"

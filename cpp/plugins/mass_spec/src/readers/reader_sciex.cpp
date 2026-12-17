@@ -1,4 +1,5 @@
 #include "readers/reader_sciex.hpp"
+#include "readers/reader_sciex_analysis_name.hpp"
 #include "readers/reader.hpp"
 #include "readers/reader_sciex_polarity.hpp"
 
@@ -434,14 +435,16 @@ struct TofMetadata
   std::vector<float> isolation_width_by_experiment;
 };
 
-std::vector<int> read_tof_polarities(const std::string &wiff_path,
-                                     const std::size_t experiment_count)
+std::vector<int> read_method_polarities(const std::string &wiff_path,
+                                        const int period,
+                                        const std::size_t experiment_count)
 {
   std::vector<int> polarities(experiment_count, 0);
   const auto streams = ole::list_streams(wiff_path);
   for (std::size_t experiment = 0; experiment < experiment_count; ++experiment)
   {
-    const auto suffix = "/period0/experiment" + std::to_string(experiment) + "/experimentheader";
+    const auto suffix = "/period" + std::to_string(period) + "/experiment" +
+                        std::to_string(experiment) + "/experimentheader";
     std::optional<int> observed;
     bool conflict = false;
     for (const auto &stream : streams)
@@ -464,6 +467,12 @@ std::vector<int> read_tof_polarities(const std::string &wiff_path,
       polarities[experiment] = *observed;
   }
   return polarities;
+}
+
+std::vector<int> read_tof_polarities(const std::string &wiff_path,
+                                     const std::size_t experiment_count)
+{
+  return read_method_polarities(wiff_path, 0, experiment_count);
 }
 
 std::vector<TofDdeRecord> read_tof_dde_records(const std::string &wiff_path, int source_analysis_number)
@@ -866,34 +875,8 @@ std::vector<MASS_SPEC_ANALYSIS> read_analysis_catalog(const std::string &wiff_pa
       const auto data = ole::read_stream(
           wiff_path,
           "SampleSubtree/Sample" + std::to_string(source_number) + "/SampleDABE/DATA");
-      std::vector<std::string> candidates;
-      std::string candidate;
-      for (std::size_t pos = 0; pos + 1 < data.size(); pos += 2)
-      {
-        const auto c = data[pos];
-        const auto high = data[pos + 1];
-        if (high == 0 && c >= 32 && c <= 126)
-        {
-          candidate.push_back(static_cast<char>(c));
-          continue;
-        }
-        if (candidate.size() >= 3)
-          candidates.push_back(candidate);
-        candidate.clear();
-      }
-      if (candidate.size() >= 3)
-        candidates.push_back(candidate);
-      for (auto value : candidates)
-      {
-        while (!value.empty() && (value.front() == ' ' || value.front() == ',' ||
-                                   value.front() == '*' || value.front() == '&'))
-          value.erase(value.begin());
-        if (value.empty() || value == "none" || value == "d" ||
-            value.find(".wiff") != std::string::npos || value.find(".dam") != std::string::npos)
-          continue;
-        name = value;
-        break;
-      }
+      if (const auto sample_name = detail::analysis_name_from_dabe_data(data))
+        name = *sample_name;
     }
     catch (const std::exception &)
     {
@@ -1491,6 +1474,18 @@ public:
     }
     mrm_metadata_.sparse_tagged = mrm_metadata_.experiments.size() == 1 &&
                                   mrm_metadata_.experiments.front().transitions.size() != 2;
+    std::vector<int> mrm_polarities(mrm_metadata_.experiments.size(), 0);
+    for (const auto &experiment : mrm_metadata_.experiments)
+    {
+      // MRM experiment_index stores the WIFF period; each period's selected
+      // transition metadata comes from experiment 0 within that period.
+      const auto period_polarities = read_method_polarities(
+          file, experiment.experiment_index, 1);
+      if (experiment.experiment_index >= 0 &&
+          static_cast<std::size_t>(experiment.experiment_index) < mrm_polarities.size())
+        mrm_polarities[static_cast<std::size_t>(experiment.experiment_index)] =
+            period_polarities.front();
+    }
     const auto count = 2 + std::accumulate(mrm_metadata_.experiments.begin(), mrm_metadata_.experiments.end(), std::size_t{0},
                                            [](std::size_t total, const auto &experiment) { return total + experiment.transitions.size(); });
     headers_.resize_all(count);
@@ -1509,6 +1504,10 @@ public:
     for (const auto &experiment : mrm_metadata_.experiments)
     {
       std::size_t transition_index = 0;
+      const auto polarity = experiment.experiment_index >= 0 &&
+                                    static_cast<std::size_t>(experiment.experiment_index) < mrm_polarities.size()
+                                ? mrm_polarities[static_cast<std::size_t>(experiment.experiment_index)]
+                                : 0;
       for (const auto &transition : experiment.transitions)
       {
         headers_.chromatogram_id[output] =
@@ -1526,6 +1525,7 @@ public:
         headers_.precursor_mz[output] = transition.precursor_mz;
         headers_.product_mz[output] = transition.product_mz;
         headers_.activation_ce[output] = transition.collision_energy;
+        headers_.polarity[output] = polarity;
         headers_.start_time[output] = transition.start_time * 60.0f;
         headers_.end_time[output] = transition.end_time * 60.0f;
         ++transition_index;

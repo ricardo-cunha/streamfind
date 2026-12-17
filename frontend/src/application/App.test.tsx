@@ -297,7 +297,8 @@ describe('application shell', () => {
 
     const projectFileList = within(screen.getByRole('main', { name: 'Files and folders' }));
     expect(projectFileList.getByRole('button', { name: /existing\.sf/ })).toBeInTheDocument();
-    expect(projectFileList.queryByRole('button', { name: /ordinary-folder/ })).not.toBeInTheDocument();
+    fireEvent.click(projectFileList.getByRole('button', { name: /ordinary-folder/ }));
+    expect(screen.getByRole('button', { name: 'Choose selected folder' })).toBeDisabled();
     expect(projectFileList.queryByRole('button', { name: /notes\.txt/ })).not.toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Choose a streamfind project' })).getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('heading', { name: 'Open project' })).toBeInTheDocument();

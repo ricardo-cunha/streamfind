@@ -57,8 +57,8 @@ function Show-Help([string]$Topic) {
         'script list' = @('script list [--json]', 'List development scripts under scripts/dev/ and show interpreter availability.', 'Build, setup, workflow, release, and packaged-test helpers have dedicated command folders and are not listed here.')
         'script info' = @('script info PATH', 'Show the interpreter, working directory, and invocation for a script.', 'Use a path from script list. Example: sfdev script info cpp/test-data.ps1')
         'script run' = @('script run PATH [--dry-run] [-- ARGUMENTS]', 'Run a development script from the checkout root and log to tmp/logs/.', 'Pass the script arguments after --. Python scripts use the repository .venv.', 'Example: sfdev script run cpp/test-data.ps1')
-        'workflows' = @('workflows nta|impurities|quantification|opcua-ph [--without-internal-standards] [--project-name NAME] [--url ENDPOINT] [--fixture-path PATH] [--force] [--dry-run]', 'Create a validated, editable workflow project through MCP in a running service.', 'Creates a .sf folder under tmp/projects/ and does not execute operations. NTA and MRM quantification use the configured shared streamfind.data checkout. Quantification includes internal-standard normalization by default; pass --without-internal-standards for direct analyte-response quantification. opcua-ph targets the local LADS pH meter server at opc.tcp://localhost:4841. --url selects the streamfind service endpoint. For impurities, --fixture-path selects the ACC1_27166_4 fixture directory; STREAMFIND_IMPURITIES_FIXTURE_ROOT can set a per-machine default. --force replaces the named project; close it in the app first.')
-        'workflows run' = @('workflows run nta|impurities|quantification|opcua-ph [--without-internal-standards] [--project-name NAME] [--ph-server-path PATH] [--fixture-path PATH] [--force] [--dry-run]', 'Run a saved demo project through the packaged service.', 'Uses tmp/packaged_build/bin/streamfind(.exe), starts or reuses its tray-managed service on port 8787, and ensures the tray manager is open. Creates the named project if missing; an existing project is reused as-is unless --force replaces it from the current demo. For opcua-ph, starts the pH server from the LADS server collection when localhost:4841 is not already listening; --ph-server-path overrides the collection directory. For impurities, --fixture-path overrides STREAMFIND_IMPURITIES_FIXTURE_ROOT when creating the project. Runs through the packaged CLI so the project remains available for app inspection.')
+        'workflows' = @('workflows nta|impurities|quantification|opcua-ph|generic-nodes [--without-internal-standards] [--project-name NAME] [--url ENDPOINT] [--fixture-path PATH] [--force] [--dry-run]', 'Create a validated, editable workflow project through MCP in a running service.', 'Creates a .sf folder under tmp/projects/ without executing operations. Generic nodes demonstrates typed variables and explicit table accumulation. --url selects the service endpoint. For impurities, --fixture-path selects the ACC1_27166_4 fixture directory. --force replaces the named project; close it in the app first.')
+        'workflows run' = @('workflows run nta|impurities|quantification|opcua-ph|generic-nodes [--without-internal-standards] [--project-name NAME] [--url ENDPOINT] [--ph-server-path PATH] [--fixture-path PATH] [--force] [--dry-run]', 'Run a saved demo project through the packaged service.', 'Uses the checkout package CLI and starts or reuses its service. Select a loopback endpoint with --url. Existing projects are reused unless --force replaces them. OPC UA requires the LADS pH server. Impurities requires the configured fixture directory.')
         'version show' = @('version show', 'Print the canonical streamfind version from VERSION.')
         'version bump' = @('version bump patch|minor|major [--dry-run]', 'Advance the canonical VERSION.', 'Resets lower components and prints the previous and next version.')
         'plugin list' = @('plugin list', 'List the bundled native plugin directories.')
@@ -134,11 +134,12 @@ try {
         'script/list' { 'json' }
         'script/info' { }
         'script/run' { 'dry-run' }
+        'workflows/generic-nodes' { 'project-name', 'url', 'force', 'dry-run' }
         'workflows/nta' { 'project-name', 'url', 'force', 'dry-run' }
         'workflows/impurities' { 'project-name', 'url', 'fixture-path', 'force', 'dry-run' }
         'workflows/quantification' { 'project-name', 'url', 'force', 'dry-run', 'without-internal-standards' }
         'workflows/opcua-ph' { 'project-name', 'url', 'force', 'dry-run' }
-        'workflows/run' { 'project-name', 'force', 'dry-run', 'without-internal-standards', 'ph-server-path', 'fixture-path' }
+        'workflows/run' { 'project-name', 'url', 'force', 'dry-run', 'without-internal-standards', 'ph-server-path', 'fixture-path' }
         'doctor/' { 'json', 'workflow' }
         'setup/' { 'components', 'dry-run' }
         'plugin/list' { }
@@ -477,8 +478,8 @@ try {
     }
     if ($command -eq 'workflows') {
         if ($subject -eq 'run') {
-            if ($workflowRunName -notin 'nta', 'impurities', 'quantification', 'opcua-ph') {
-                throw 'Choose a workflow to run: nta, impurities, quantification, or opcua-ph.'
+            if ($workflowRunName -notin 'nta', 'impurities', 'quantification', 'opcua-ph', 'generic-nodes') {
+                throw 'Choose a workflow to run: nta, impurities, quantification, opcua-ph, or generic-nodes.'
             }
             if ($options['without-internal-standards'] -and $workflowRunName -ne 'quantification') {
                 throw '--without-internal-standards is only valid when running quantification.'
@@ -492,6 +493,7 @@ try {
             $runScript = Join-Path $PSScriptRoot 'workflows/run.ps1'
             if (-not (Test-Path -LiteralPath $runScript -PathType Leaf)) { throw "Workflow runner is missing: $runScript" }
             $workflowArguments = @('-NoProfile', '-File', $runScript, '-WorkflowName', $workflowRunName)
+            if ($options.url) { $workflowArguments += '-ServiceEndpoint', $options.url }
             if ($options['project-name']) { $workflowArguments += '-ProjectName', $options['project-name'] }
             if ($options['without-internal-standards']) { $workflowArguments += '-WithoutInternalStandards' }
             if ($options['ph-server-path']) { $workflowArguments += '-PhServerDirectory', $options['ph-server-path'] }
@@ -502,9 +504,10 @@ try {
                 impurities = 'impurities.ps1'
                 quantification = 'quantification.ps1'
                 'opcua-ph' = 'opcua-ph.ps1'
+                'generic-nodes' = 'generic-nodes.ps1'
             }
             if (-not $workflowScripts.ContainsKey($subject)) {
-                throw 'Choose a workflow template: nta, impurities, quantification, or opcua-ph.'
+                throw 'Choose a workflow template: nta, impurities, quantification, opcua-ph, or generic-nodes.'
             }
             if ($options['without-internal-standards'] -and $subject -ne 'quantification') {
                 throw '--without-internal-standards is only valid for workflows quantification.'

@@ -8,6 +8,7 @@
 #include "readers/reader_agilent_chemstation.hpp"
 #include "readers/reader_bruker.hpp"
 #include "readers/reader_sciex.hpp"
+#include "readers/reader_shimadzu_tlm_intensity.hpp"
 #include <simdutf.h>
 
 #include <algorithm>
@@ -3506,10 +3507,10 @@ namespace mass_spec
         }
         const auto bytes = ole::read_stream(file_path, mass_parameters->normalized_path);
         constexpr std::size_t header_size = 256;
-        constexpr std::size_t compound_record_size = 760;
         constexpr std::size_t transition_record_offset = 512;
         constexpr std::size_t transition_record_size = 110;
-        if (bytes.size() < header_size + compound_record_size)
+        constexpr std::size_t compound_header_and_trailer_size = 540;
+        if (bytes.size() < header_size + transition_record_offset + transition_record_size)
         {
           return {};
         }
@@ -3521,33 +3522,29 @@ namespace mass_spec
 
         std::vector<TlmMethodTransitionSet> out;
         std::vector<std::pair<float, float>> windows;
-        const std::size_t compounds = (bytes.size() - header_size) / compound_record_size;
-        for (std::size_t compound = 0; compound < compounds; ++compound)
+        std::size_t base = header_size;
+        int compound = 0;
+        while (base + transition_record_offset + transition_record_size <= bytes.size())
         {
-          const std::size_t base = header_size + compound * compound_record_size;
-          if (base + transition_record_offset + transition_record_size > bytes.size())
-          {
-            break;
-          }
+          ++compound;
           const float window_start = static_cast<float>(read_u32_le(bytes, base + 144)) / 1000.0f;
           const float window_end = static_cast<float>(read_u32_le(bytes, base + 148)) / 1000.0f;
-          const auto transition_count = static_cast<int>(read_u32_le(bytes, base + 156));
           const int group_id = find_window_group(windows, window_start, window_end);
           TlmMethodTransitionSet set;
           set.group_id = group_id;
-          set.transition_id = static_cast<int>(compound + 1);
+          set.transition_id = compound;
           set.window_start = window_start;
           set.window_end = window_end;
           set.label = read_ascii_z(bytes, base + 16, 128);
 
           int polarity_score = 0;
-          const int n_transitions = std::min(transition_count, 2);
-          for (int slot = 0; slot < n_transitions; ++slot)
+          std::size_t n_transitions = 0;
+          for (; n_transitions < 2; ++n_transitions)
           {
-            const std::size_t t = base + transition_record_offset + static_cast<std::size_t>(slot) * transition_record_size;
-            if (read_u32_le(bytes, t) != transition_record_size || read_u16_le(bytes, t + 4) != 11)
+            const std::size_t t = base + transition_record_offset + n_transitions * transition_record_size;
+            if (t + transition_record_size > bytes.size() || read_u32_le(bytes, t) != transition_record_size || read_u16_le(bytes, t + 4) != 11)
             {
-              continue;
+              break;
             }
             const float precursor = static_cast<float>(read_u32_le(bytes, t + 6)) / 10000.0f;
             const float product = static_cast<float>(read_u32_le(bytes, t + 10)) / 10000.0f;
@@ -3574,6 +3571,11 @@ namespace mass_spec
             set.polarity = polarity_score > 0 ? -1 : 1;
             out.push_back(std::move(set));
           }
+          if (n_transitions == 0)
+          {
+            break;
+          }
+          base += compound_header_and_trailer_size + n_transitions * transition_record_size;
         }
         return out;
       }
@@ -3587,14 +3589,14 @@ namespace mass_spec
       {
         for (const auto &set : sets)
         {
-          if (std::fabs(set.precursor_mz - spectrum.precursor_mz) > 0.05f || set.product_mz.size() != spectrum.binary_data[0].size())
+          if (std::fabs(set.precursor_mz - spectrum.precursor_mz) > 0.05f || set.product_mz.size() < spectrum.binary_data[0].size())
           {
             continue;
           }
           bool same = true;
-          for (std::size_t i = 0; i < set.product_mz.size(); ++i)
+          for (std::size_t i = 0; i < spectrum.binary_data[0].size(); ++i)
           {
-            if (!same_mz(set.product_mz[i], spectrum.binary_data[0][i]))
+            if (std::none_of(set.product_mz.begin(), set.product_mz.end(), [&](float product) { return same_mz(product, spectrum.binary_data[0][i]); }))
             {
               same = false;
               break;
@@ -3640,7 +3642,7 @@ namespace mass_spec
           }
           const std::string compressed(reinterpret_cast<const char *>(raw_bytes.data() + chunk_offset + 12), chunk_size - 12);
           const std::string payload = utils::decompress_zlib(compressed);
-          if (payload.size() < 68)
+          if (payload.size() < 56)
           {
             continue;
           }
@@ -3683,7 +3685,7 @@ namespace mass_spec
           {
             const std::size_t point = 48 + static_cast<std::size_t>(j) * 12;
             const float mz = static_cast<float>(read_u32_le(payload, point)) / 100.0f;
-            const float intensity = static_cast<float>(read_u32_le(payload, point + 4));
+            const float intensity = static_cast<float>(detail::tlm_intensity(read_u32_le(payload, point + 4)));
             spectrum.binary_data[0].push_back(mz);
             spectrum.binary_data[1].push_back(intensity);
             spectrum.lowmz = std::min(spectrum.lowmz, mz);

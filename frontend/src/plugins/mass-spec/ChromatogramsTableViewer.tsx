@@ -109,7 +109,7 @@ function filterRows(rows: ChromatogramRow[], filters: MassSpecFilterValues): Chr
 function compactLabel(row: ChromatogramRow, selectBy: SelectByColumn[]): string {
   const selected = new Set(selectBy);
   const parts: string[] = [];
-  if (selected.has('analysis')) parts.push(shortText(text(row, 'analysis') || '(unassigned)'));
+  if (selected.has('analysis')) parts.push(text(row, 'analysis') || '(unassigned)');
   if (selected.has('precursor_mz') && selected.has('product_mz')) {
     parts.push(`Q1 ${text(row, 'precursor_mz') || '?'} → Q3 ${text(row, 'product_mz') || '?'}`);
   } else {

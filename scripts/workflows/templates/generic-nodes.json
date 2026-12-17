@@ -1,0 +1,448 @@
+{
+  "conditional_calls": [
+    {
+      "condition": {
+        "source_operation": 8,
+        "source_port": "value"
+      },
+      "id": 13,
+      "position": {
+        "x": 2641.2852601931904,
+        "y": -522.5214325203007
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source_operation": 1,
+      "source_port": "selected_paths_result",
+      "target_operation": 3,
+      "target_port": "input:items"
+    },
+    {
+      "source_operation": 2,
+      "source_port": "value",
+      "target_operation": 3,
+      "target_port": "input:value"
+    },
+    {
+      "source_operation": 6,
+      "source_port": "value",
+      "target_operation": 9,
+      "target_port": "value"
+    },
+    {
+      "source_operation": 9,
+      "source_port": "value",
+      "target_operation": 8,
+      "target_port": "left"
+    },
+    {
+      "source_operation": 7,
+      "source_port": "value",
+      "target_operation": 8,
+      "target_port": "right"
+    },
+    {
+      "source_operation": 5,
+      "source_port": "table",
+      "target_operation": 15,
+      "target_port": "table"
+    },
+    {
+      "source_operation": 18,
+      "source_port": "table",
+      "target_operation": 6,
+      "target_port": "table"
+    },
+    {
+      "source_operation": 18,
+      "source_port": "table",
+      "target_operation": 4,
+      "target_port": "table"
+    }
+  ],
+  "control_connections": [
+    {
+      "source_operation": 13,
+      "source_port": "true",
+      "target_operation": 4,
+      "target_port": "execution"
+    },
+    {
+      "source_operation": 13,
+      "source_port": "false",
+      "target_operation": 14,
+      "target_port": "execution"
+    },
+    {
+      "source_operation": 15,
+      "source_port": "next",
+      "target_operation": 3,
+      "target_port": "execution"
+    },
+    {
+      "source_operation": 3,
+      "source_port": "next",
+      "target_operation": 18,
+      "target_port": "execution"
+    }
+  ],
+  "for_each_calls": [
+    {
+      "empty_input_policy": "fail",
+      "id": 3,
+      "max_iterations": 2,
+      "max_work_items": 10,
+      "position": {
+        "x": 826.9974919028773,
+        "y": -314.57510221200283
+      },
+      "subgraph_id": "read_and_summarize_one_csv",
+      "version": 2
+    }
+  ],
+  "metadata": {
+    "definition_revision": 1,
+    "description": "Read CSV files in a loop, append rows through a workflow table variable, and export the combined table when it contains rows.",
+    "name": "Generic nodes",
+    "schema_version": 3,
+    "version": 1,
+    "workflow_id": "generic-nodes"
+  },
+  "operations": [
+    {
+      "id": 1,
+      "inputs": {},
+      "operation": "streamfind.inputs.select_paths",
+      "parameters": {
+        "definition": "Custom path to csv exported files.",
+        "paths": [
+          "fixture:sample-a.csv",
+          "fixture:sample-b.csv"
+        ],
+        "pref_label": "Mass Spec Paths"
+      },
+      "parameters_expanded": false,
+      "position": {
+        "x": -19.204502421581964,
+        "y": -692.0575553766594
+      }
+    },
+    {
+      "id": 2,
+      "inputs": {},
+      "operation": "streamfind.inputs.string_value",
+      "parameters": {
+        "definition": "Field separator used to parse each input file.",
+        "pref_label": "CSV delimiter",
+        "value": ";"
+      },
+      "parameters_expanded": false,
+      "position": {
+        "x": -8.103714384277112,
+        "y": -408.21934804463683
+      }
+    },
+    {
+      "id": 5,
+      "inputs": {},
+      "operation": "streamfind.inputs.read_csv",
+      "parameters": {
+        "column_names": [
+          "sample",
+          "response"
+        ],
+        "column_types": [
+          "string",
+          "real"
+        ],
+        "csv_input_path": "fixture:empty-table.csv",
+        "definition": "An empty table that provides the column schema for appending the current file rows.",
+        "delimiter": ";",
+        "encoding": "utf-8",
+        "header": true,
+        "pref_label": "Initial table"
+      },
+      "parameters_expanded": false,
+      "position": {
+        "x": -3.906250914886101,
+        "y": -93.83533789223773
+      }
+    },
+    {
+      "id": 6,
+      "inputs": {},
+      "operation": "streamfind.table_operations.table_row_count",
+      "parameters": {
+        "definition": "Number of rows in the combined table retrieved after the loop.",
+        "pref_label": "Row count"
+      },
+      "parameters_expanded": false,
+      "position": {
+        "x": 1562.1339898314452,
+        "y": -439.05993815140965
+      }
+    },
+    {
+      "id": 7,
+      "inputs": {},
+      "operation": "streamfind.inputs.real_value",
+      "parameters": {
+        "definition": "The minimum row count required before writing the table.",
+        "pref_label": "Zero rows",
+        "value": 0
+      },
+      "parameters_expanded": false,
+      "position": {
+        "x": 1949.3040940170595,
+        "y": -483.8558341923856
+      }
+    },
+    {
+      "id": 8,
+      "inputs": {},
+      "operation": "streamfind.operators.greater_than",
+      "parameters": {
+        "definition": "True when the final table contains at least one row.",
+        "pref_label": "Has rows"
+      },
+      "parameters_expanded": false,
+      "position": {
+        "x": 2340.602114032584,
+        "y": -621.4624157859123
+      }
+    },
+    {
+      "id": 9,
+      "inputs": {},
+      "operation": "streamfind.converters.integer_to_real",
+      "parameters": {
+        "definition": "Explicit numeric conversion for the greater-than comparison.",
+        "pref_label": "Row count as real"
+      },
+      "parameters_expanded": false,
+      "position": {
+        "x": 1929.982481482444,
+        "y": -834.6992677990678
+      }
+    },
+    {
+      "id": 4,
+      "inputs": {},
+      "operation": "streamfind.outputs.write_table_csv",
+      "parameters": {
+        "csv_path": "output:combined.csv"
+      },
+      "parameters_expanded": false,
+      "position": {
+        "x": 2996.343837934605,
+        "y": -186.62089926830913
+      }
+    },
+    {
+      "id": 14,
+      "inputs": {},
+      "operation": "streamfind.controls.fail",
+      "parameters": {
+        "message": "The For each workflow produced no rows; CSV export was not run."
+      },
+      "parameters_expanded": false,
+      "position": {
+        "x": 2962.3538655609027,
+        "y": 190.4230381120821
+      }
+    },
+    {
+      "id": 15,
+      "inputs": {},
+      "operation": "streamfind.variables.set_table",
+      "parameters": {
+        "definition": "Seed table for the workflow variable.",
+        "name": "combined_table",
+        "pref_label": "Initial combined table"
+      },
+      "parameters_expanded": false,
+      "position": {
+        "x": 422.95913464885166,
+        "y": -126.01368313632504
+      }
+    },
+    {
+      "id": 18,
+      "inputs": {},
+      "operation": "streamfind.variables.get_table",
+      "parameters": {
+        "definition": "Final table stored by the loop after all files have been processed.",
+        "name": "combined_table",
+        "pref_label": "Combined table"
+      },
+      "parameters_expanded": false,
+      "position": {
+        "x": 1225.1625878388825,
+        "y": -177.07874969016828
+      }
+    }
+  ],
+  "subgraphs": [
+    {
+      "connections": [
+        {
+          "source_operation": 16,
+          "source_port": "table",
+          "target_operation": 12,
+          "target_port": "tables"
+        },
+        {
+          "source_operation": 10,
+          "source_port": "table",
+          "target_operation": 11,
+          "target_port": "table"
+        },
+        {
+          "source_operation": 10,
+          "source_port": "table",
+          "target_operation": 12,
+          "target_port": "tables"
+        },
+        {
+          "source_operation": 12,
+          "source_port": "table",
+          "target_operation": 17,
+          "target_port": "table"
+        }
+      ],
+      "id": "read_and_summarize_one_csv",
+      "input_node_position": {
+        "x": 291.1372226773067,
+        "y": -271.3982968121941
+      },
+      "inputs": [
+        {
+          "id": "item",
+          "schema": {
+            "type": "string"
+          },
+          "targets": [
+            {
+              "operation_id": 10,
+              "target_port": "parameter:csv_input_path"
+            }
+          ]
+        },
+        {
+          "definition": "Field separator used to parse each input file.",
+          "id": "value",
+          "pref_label": "CSV delimiter",
+          "schema": {
+            "type": "string"
+          },
+          "targets": [
+            {
+              "operation_id": 10,
+              "target_port": "parameter:delimiter"
+            }
+          ]
+        }
+      ],
+      "operations": [
+        {
+          "id": 10,
+          "inputs": {},
+          "operation": "streamfind.inputs.read_csv",
+          "parameters": {
+            "definition": "The table read from the current file for this iteration.",
+            "encoding": "utf-8",
+            "header": true,
+            "pref_label": "Current input table"
+          },
+          "parameters_expanded": false,
+          "position": {
+            "x": 718.6447454374711,
+            "y": -309.22149098224463
+          }
+        },
+        {
+          "id": 11,
+          "inputs": {},
+          "operation": "streamfind.converters.table_row_to_record",
+          "parameters": {
+            "definition": "The selected row represented as a JSON object.",
+            "pref_label": "value2",
+            "row_index": 0
+          },
+          "parameters_expanded": false,
+          "position": {
+            "x": 1157.9830702096,
+            "y": -457.58314860283076
+          }
+        },
+        {
+          "id": 12,
+          "inputs": {},
+          "operation": "streamfind.table_operations.bind_table_rows",
+          "parameters": {
+            "definition": "The initial table with rows from the current file appended.",
+            "pref_label": "Rows appended for this file"
+          },
+          "parameters_expanded": false,
+          "position": {
+            "x": 1166.9973679903023,
+            "y": -0.7357201729720089
+          }
+        },
+        {
+          "id": 16,
+          "inputs": {},
+          "operation": "streamfind.variables.get_table",
+          "parameters": {
+            "definition": "Table stored by the preceding iteration, or the seed table on the first iteration.",
+            "name": "combined_table",
+            "pref_label": "Previous combined table"
+          },
+          "parameters_expanded": false,
+          "position": {
+            "x": 620.4918858113016,
+            "y": 74.97611787220488
+          }
+        },
+        {
+          "id": 17,
+          "inputs": {},
+          "operation": "streamfind.variables.set_table",
+          "parameters": {
+            "definition": "Combined table after appending the current file.",
+            "name": "combined_table",
+            "pref_label": "Rows appended for this file"
+          },
+          "parameters_expanded": false,
+          "position": {
+            "x": 1616.6499539561698,
+            "y": 133.98997237370196
+          }
+        }
+      ],
+      "output_node_position": {
+        "x": 2103.017454999005,
+        "y": -114.85213773466292
+      },
+      "outputs": [
+        {
+          "definition": "The selected row represented as a JSON object.",
+          "id": "first_record",
+          "pref_label": "value2",
+          "schema": {
+            "description": "One JSON object produced from a declared table row.",
+            "title": "Row data",
+            "type": "json",
+            "x-streamfind-asset-id": "streamfind.record_value_result",
+            "x-streamfind-nullable": false
+          },
+          "source_operation": 11,
+          "source_port": "record"
+        }
+      ],
+      "version": 2
+    }
+  ]
+}

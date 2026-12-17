@@ -10,6 +10,7 @@ sfdev workflows impurities [--project-name NAME] [--url ENDPOINT] [--fixture-pat
 sfdev workflows quantification [--project-name NAME] [--url ENDPOINT] [--force]
 sfdev workflows quantification --without-internal-standards [--project-name NAME] [--url ENDPOINT] [--force]
 sfdev workflows opcua-ph [--project-name NAME] [--url ENDPOINT] [--force]
+sfdev workflows generic-nodes [--project-name NAME] [--url ENDPOINT] [--force]
 ```
 
 NTA uses the bundled wastewater demo. Quantification uses the MRM calibration
@@ -54,19 +55,26 @@ Close an open project in the app before replacing it. Builder `--dry-run`
 prints the helper invocation and does not contact MCP or create a project.
 
 To create a demo project when needed and run it through the package service on
-port 8787:
+the selected endpoint:
 
 ```powershell
 sfdev workflows run nta [--project-name NAME] [--force]
 sfdev workflows run impurities [--project-name NAME] [--fixture-path PATH] [--force]
 sfdev workflows run quantification [--without-internal-standards] [--project-name NAME] [--force]
 sfdev workflows run opcua-ph [--project-name NAME] [--ph-server-path PATH] [--force]
+sfdev workflows run generic-nodes [--project-name NAME] [--url ENDPOINT] [--force]
 ```
 
-The run command uses `tmp/packaged_build/bin/streamfind(.exe)`, starts or reuses
-its tray-managed service, and opens the tray manager. Existing projects are
-reused as-is; `--force` replaces the project from the selected demo before
-running. Use the tray menu to open the app and inspect the project.
+The run command uses `tmp/packaged_build/bin/streamfind(.exe)` and starts or
+reuses its tray-managed service. The default port is 8787 for the main
+checkout and 8890 for a worktree. Pass `--url` for another allocated port.
+Existing projects are reused as-is; `--force` replaces the project from the
+selected demo before running. The command waits for completion.
+
+The generic-nodes demo uses bundled CSV fixtures and a typed table variable.
+It initializes the variable, appends each file's rows in a For each body,
+then reads the final table and conditionally writes it to CSV. The runner
+checks the four exported rows.
 
 For `opcua-ph`, the run command starts `npm run lads-ph-meter` from
 `$HOME/Documents/GitHub/lads-server-collection` when no process is listening on

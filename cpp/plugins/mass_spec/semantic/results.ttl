@@ -361,7 +361,19 @@ sfms:mrm_quantification_result
         sfms:flags_column,
         sfms:calibration_range_status_column,
         sfms:qc_status_column,
-        sfms:dilution_status_column .
+        sfms:dilution_status_column,
+        sfms:quantifier_snr_column,
+        sfms:qualifier_snr_column,
+        sfms:internal_standard_snr_column,
+        sfms:qualifier_ratio_reference_column,
+        sfms:qualifier_ratio_sd_column,
+        sfms:qualifier_ratio_deviation_percent_column,
+        sfms:qualifier_ratio_reference_count_column,
+        sfms:internal_standard_response_reference_column,
+        sfms:internal_standard_fraction_column,
+        sfms:quality_status_column,
+        sfms:quality_flags_column,
+        sfms:blank_status_column .
 
 sfms:mrm_calibration_observations_result
     a sf:result ;
@@ -371,18 +383,35 @@ sfms:mrm_calibration_observations_result
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "MRM calibration observations" ;
-    skos:definition "One analyte calibrator observation per assigned analysis and target, with nominal and regression concentrations, measured response, back-calculation diagnostics, and the calibration_id linking it to fitted models. QC and non-calibrator samples are not included." ;
+    skos:definition "One analyte calibrator observation per assigned analysis and target, with selected quantifier, qualifier, and internal-standard peak measurements and integration boundaries, nominal and regression concentrations, measured response, back-calculation diagnostics, and the calibration_id linking it to fitted models. QC and non-calibrator samples are not included." ;
     sf:has_column
         sfms:quant_target_id_column,
         sfms:analysis_name_column,
         sfms:normalization_column,
+        sfms:internal_standard_id_column,
         sfms:peak_id_column,
+        sfms:quant_peak_rt_column,
+        sfms:quant_peak_rt_start_column,
+        sfms:quant_peak_rt_end_column,
+        sfms:quant_peak_area_column,
+        sfms:quant_peak_height_column,
         sfms:eic_size_column,
         sfms:eic_rt_column,
         sfms:eic_intensity_column,
+        sfms:qualifier_peak_id_column,
+        sfms:qualifier_peak_rt_column,
+        sfms:qualifier_peak_rt_start_column,
+        sfms:qualifier_peak_rt_end_column,
+        sfms:qualifier_peak_area_column,
+        sfms:qualifier_peak_height_column,
         sfms:qualifier_eic_size_column,
         sfms:qualifier_eic_rt_column,
         sfms:qualifier_eic_intensity_column,
+        sfms:internal_standard_peak_rt_column,
+        sfms:internal_standard_peak_rt_start_column,
+        sfms:internal_standard_peak_rt_end_column,
+        sfms:internal_standard_peak_area_column,
+        sfms:internal_standard_peak_height_column,
         sfms:internal_standard_eic_size_column,
         sfms:internal_standard_eic_rt_column,
         sfms:internal_standard_eic_intensity_column,
@@ -402,6 +431,19 @@ sfms:mrm_calibration_observations_result
         sfms:exclusion_reason_column,
         sfms:calibration_replicate_count_column,
         sfms:calibration_level_status_column,
+        sfms:qualifier_ratio_column,
+        sfms:quantifier_snr_column,
+        sfms:qualifier_snr_column,
+        sfms:internal_standard_snr_column,
+        sfms:qualifier_ratio_reference_column,
+        sfms:qualifier_ratio_sd_column,
+        sfms:qualifier_ratio_deviation_percent_column,
+        sfms:qualifier_ratio_reference_count_column,
+        sfms:internal_standard_response_reference_column,
+        sfms:internal_standard_fraction_column,
+        sfms:quality_status_column,
+        sfms:quality_flags_column,
+        sfms:blank_status_column,
         sfms:mrm_calibration_id_column .
 
 sfms:mrm_calibration_models_result

@@ -3643,7 +3643,7 @@ h2 {
   padding: 7px 9px;
   border-bottom: 1px solid var(--sf-border);
   text-align: left;
-  text-overflow: ellipsis;
+  text-overflow: clip;
   white-space: nowrap;
 }
 .sf-artifact-virtual-header-cell {

@@ -1,18 +1,28 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('nta', 'impurities', 'quantification', 'opcua-ph')]
+    [ValidateSet('nta', 'impurities', 'quantification', 'opcua-ph', 'generic-nodes')]
     [string]$WorkflowName,
     [string]$ProjectName = '',
     [string]$PhServerDirectory = '',
     [string]$FixturePath = '',
+    [string]$ServiceEndpoint = '',
     [switch]$WithoutInternalStandards,
     [switch]$Force
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$endpoint = 'http://127.0.0.1:8787'
+if (-not $ServiceEndpoint) {
+    $defaultPort = if (Test-Path -LiteralPath (Join-Path $repoRoot '.git') -PathType Leaf) { 8890 } else { 8787 }
+    $ServiceEndpoint = "http://127.0.0.1:$defaultPort"
+}
+$endpointUri = [Uri]$ServiceEndpoint
+if (-not $endpointUri.IsAbsoluteUri -or $endpointUri.Scheme -ne 'http' -or
+    $endpointUri.Host -notin '127.0.0.1', 'localhost' -or $endpointUri.IsDefaultPort) {
+    throw 'ServiceEndpoint must be an HTTP loopback endpoint with an explicit port.'
+}
+$endpoint = $ServiceEndpoint.TrimEnd('/')
 $packageBin = Join-Path $repoRoot 'tmp/packaged_build/bin'
 $cliName = if ($IsWindows) { 'streamfind.exe' } else { 'streamfind' }
 $cli = Join-Path $packageBin $cliName
@@ -124,25 +134,27 @@ $healthy = @($services | Where-Object { $_.health -eq 'healthy' })
 $atDefaultEndpoint = @($healthy | Where-Object {
     $parsedEndpoint = $null
     [uri]::TryCreate([string]$_.endpoint, [UriKind]::Absolute, [ref]$parsedEndpoint) -and
-        $parsedEndpoint.Port -eq 8787
+        $parsedEndpoint.Port -eq $endpointUri.Port
 })
 if ($healthy.Count -gt 0 -and $atDefaultEndpoint.Count -eq 0) {
     $activeEndpoint = ($healthy | ForEach-Object endpoint) -join ', '
-    throw "The packaged service is already running at $activeEndpoint. Stop it or use its existing endpoint before running workflows on port 8787."
+    throw "The packaged service is already running at $activeEndpoint. Select its endpoint with --url."
 }
 if ($atDefaultEndpoint.Count -eq 0) {
-    Write-Host "Starting packaged service on port 8787: $packageBin"
-    Invoke-PackagedCli -Arguments @('service', 'start', '--port', '8787')
+    $port = [string]$endpointUri.Port
+    $listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+    if ($listeners.Port -contains $endpointUri.Port) {
+        throw "Port $port is already in use."
+    }
+    Write-Host "Starting packaged service on port ${port}: $packageBin"
+    Invoke-PackagedCli -Arguments @('service', 'start', '--port', $port)
 }
-
-# The service start command starts the tray manager too. Calling tray also
-# ensures the package tray lifecycle is active when reusing an existing service.
-Invoke-PackagedCli -Arguments @('service', 'tray')
 
 $defaultProject = switch ($WorkflowName) {
     nta { 'dev-nta-wastewater' }
     impurities { 'dev-impurities-acc1-27166' }
     'opcua-ph' { 'dev-opcua-ph-meter' }
+    'generic-nodes' { 'dev-generic-nodes' }
     quantification {
         if ($WithoutInternalStandards) { 'dev-mrm-quantification-without-internal-standards' }
         else { 'dev-mrm-quantification-with-internal-standards' }
@@ -163,6 +175,7 @@ if (-not (Test-Path -LiteralPath $projectPath -PathType Container) -or $Force) {
         nta { 'nta.ps1' }
         impurities { 'impurities.ps1' }
         'opcua-ph' { 'opcua-ph.ps1' }
+        'generic-nodes' { 'generic-nodes.ps1' }
         quantification { 'quantification.ps1' }
     }
     $builder = Join-Path $PSScriptRoot $builderName
@@ -186,5 +199,29 @@ if (-not (Test-Path -LiteralPath $projectPath -PathType Container) -or $Force) {
 if ($WorkflowName -eq 'opcua-ph') { Ensure-PhServer }
 
 Write-Host "Running workflow project: $projectPath"
-Invoke-PackagedCli -Arguments @('workflow', 'run', '--project-path', $projectPath)
-Write-Host "Workflow submitted to $endpoint. Use the tray's Open streamfind app command to inspect it."
+$runOutput = Invoke-PackagedCli -Arguments @('workflow', 'run', '--project-path', $projectPath, '--execution-mode', 'detailed')
+$deadline = [DateTime]::UtcNow.AddMinutes(15)
+while ($true) {
+    try {
+        $executionText = Invoke-PackagedCli -Arguments @('workflow', 'execution', 'get', '--project-path', $projectPath)
+        $execution = ($executionText -join "`n") | ConvertFrom-Json
+    } catch {
+        if ([DateTime]::UtcNow -ge $deadline) { throw }
+        Start-Sleep -Seconds 2
+        continue
+    }
+    $state = if ($execution.result) { $execution.result.state } else { $execution.state }
+    if ($state -notin @('queued', 'running', 'cancelling')) { break }
+    if ([DateTime]::UtcNow -ge $deadline) { throw 'Workflow execution timed out.' }
+    Start-Sleep -Milliseconds 1000
+}
+if ($state -ne 'completed') {
+    throw "Workflow ended in state '$state': $($execution | ConvertTo-Json -Depth 12 -Compress)"
+}
+if ($WorkflowName -eq 'generic-nodes') {
+    $output = Join-Path $repoRoot "tmp/projects/$ProjectName-output.csv"
+    if (-not (Test-Path -LiteralPath $output -PathType Leaf)) { throw "Missing output: $output" }
+    $rows = @(Import-Csv -LiteralPath $output)
+    if (($rows.sample -join ',') -ne 'A,B,C,D') { throw "Unexpected combined table: $output" }
+}
+Write-Host "Workflow completed at $endpoint. Project: $projectPath"

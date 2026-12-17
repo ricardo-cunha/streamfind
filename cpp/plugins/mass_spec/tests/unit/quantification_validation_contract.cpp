@@ -1,4 +1,5 @@
 #include "utils/quantification.hpp"
+#include "utils/peak_selection.hpp"
 
 #include <iostream>
 
@@ -25,6 +26,17 @@ Json targets()
 
 int main()
 {
+    using streamfind::mass_spec::quantification::detail::peak_selection_score;
+    using streamfind::mass_spec::quantification::detail::peak_intervals_coelute;
+    if (peak_selection_score(100.0, 100.0, 194.0, 194.0, 15.0, true, 20.0) <=
+        peak_selection_score(300.0, 300.0, 203.0, 194.0, 15.0, false, 1.0))
+        return 14;
+    if (peak_selection_score(100.0, 100.0, 194.0, std::nullopt, 15.0, false, 5.0) >=
+        peak_selection_score(300.0, 300.0, 203.0, std::nullopt, 15.0, false, 5.0))
+        return 15;
+    if (!peak_intervals_coelute(194.0, 192.0, 196.0, 194.5, 193.0, 197.0) ||
+        peak_intervals_coelute(194.0, 192.0, 196.0, 203.0, 201.0, 205.0))
+        return 16;
     const auto target_rows = streamfind::mass_spec::quantification::test_detail::targets();
     if (!streamfind::mass_spec::quantification::utils::validate_method(target_rows).empty())
         return 2;
