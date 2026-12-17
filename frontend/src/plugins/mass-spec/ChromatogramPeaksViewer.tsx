@@ -120,7 +120,7 @@ function shortText(value: string, maximum = 42): string {
 function compactLegendLabel(row: PeakRow, selectBy: SelectByColumn[]): string {
   const selected = new Set(selectBy);
   const labelParts: string[] = [];
-  if (selected.has('analysis')) labelParts.push(shortText(text(row, 'analysis') || '(unassigned)'));
+  if (selected.has('analysis')) labelParts.push(text(row, 'analysis') || '(unassigned)');
   if (selected.has('precursor_mz') && selected.has('product_mz')) {
     const precursor = text(row, 'precursor_mz');
     const product = text(row, 'product_mz');

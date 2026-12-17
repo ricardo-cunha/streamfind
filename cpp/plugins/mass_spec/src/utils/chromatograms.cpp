@@ -1194,6 +1194,9 @@ std::vector<Peak> find_peaks(
         std::size_t integration_end_idx = rp.end_idx;
 
         const std::size_t best_idx = rp.apex_idx;
+        // Shared boundaries can move past a candidate's re-anchored apex.
+        // Such a candidate has no valid integration interval of its own.
+        if (best_idx <= integration_start_idx || best_idx >= integration_end_idx) continue;
         const double best_intensity = intensity[best_idx];
         double pk_width = rt[integration_end_idx] - rt[integration_start_idx];
         if (!(pk_width > 0.0) || !std::isfinite(pk_width) ||

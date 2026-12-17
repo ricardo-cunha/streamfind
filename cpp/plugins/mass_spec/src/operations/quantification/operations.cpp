@@ -6,6 +6,7 @@
 #include "utils/calibration.hpp"
 #include "utils/chromatograms.hpp"
 #include "utils/quantification.hpp"
+#include "utils/peak_selection.hpp"
 
 #include <algorithm>
 #include <set>
@@ -206,6 +207,7 @@ struct PeakRecord
     std::optional<double> rt_end;
     std::optional<double> height;
     std::optional<double> area;
+    std::optional<double> snr;
     std::optional<double> precursor_mz;
     std::optional<double> product_mz;
     std::optional<double> wavelength_nm;
@@ -317,9 +319,11 @@ std::string candidate_peak_ids_text(const PeakSelection &selection)
 }
 
 PeakSelection select_peak(const Json &method, const std::string &prefix, const std::string &analysis,
-                          const std::map<std::pair<std::string, int>, std::vector<PeakRecord>> &peaks_by_chromatogram)
+                          const std::map<std::pair<std::string, int>, std::vector<PeakRecord>> &peaks_by_chromatogram,
+                          const PeakRecord *reference = nullptr)
 {
     std::vector<PeakRecord> candidates;
+    std::vector<PeakRecord> qualifiers;
     bool channel_matches = false;
     const auto has_rt = has_value(method, "rt");
     const auto expected_rt = has_rt ? number_value(method, "rt") : 0.0;
@@ -330,30 +334,45 @@ PeakSelection select_peak(const Json &method, const std::string &prefix, const s
     {
         for (const auto &peak : it->second)
         {
+            if (prefix == "quantifier" && has_value(method, "qualifier_product_mz") &&
+                number_value(method, "qualifier_product_mz") > 0.0 &&
+                transition_matches(method, peak, "qualifier") &&
+                (!has_rt || (peak.rt && std::abs(*peak.rt - expected_rt) <= rt_tolerance)) &&
+                peak.height.value_or(0.0) > 0.0 && peak.snr.value_or(3.0) >= 3.0)
+                qualifiers.push_back(peak);
             if (!transition_matches(method, peak, prefix)) continue;
             channel_matches = true;
-            if (has_rt && std::abs(number_value(peak, "rt") - expected_rt) > rt_tolerance) continue;
+            if (has_rt && (!peak.rt || std::abs(*peak.rt - expected_rt) > rt_tolerance)) continue;
+            if (reference && reference->rt && reference->rt_start && reference->rt_end &&
+                (!peak.rt || !peak.rt_start || !peak.rt_end ||
+                 *peak.rt < *reference->rt_start || *peak.rt > *reference->rt_end ||
+                 *reference->rt < *peak.rt_start || *reference->rt > *peak.rt_end)) continue;
             candidates.push_back(peak);
         }
     }
     if (candidates.empty())
     {
         PeakSelection result;
-        result.status = channel_matches ? "peak_not_found" : "channel_mismatch";
+        result.status = channel_matches ? (reference ? "not_coeluting" : "peak_not_found") : "channel_mismatch";
         return result;
     }
-    // The retention-time window limits eligibility; it must not make a
-    // multi-peak result ambiguous. Once candidates are inside the window,
-    // choose the most intense apex. Area is retained as the quantification
-    // response, but peak selection must prefer the highest intensity when a
-    // trace contains multiple eligible peaks in the window.
+    const auto score = [&](const PeakRecord &peak) {
+        const bool coelutes = peak.rt && peak.rt_start && peak.rt_end &&
+            std::any_of(qualifiers.begin(), qualifiers.end(), [&](const PeakRecord &qualifier) {
+                return qualifier.rt && qualifier.rt_start && qualifier.rt_end &&
+                    peak_intervals_coelute(*peak.rt, *peak.rt_start, *peak.rt_end,
+                        *qualifier.rt, *qualifier.rt_start, *qualifier.rt_end);
+            });
+        return peak_selection_score(number_value(peak, "height"), number_value(peak, "area"),
+            number_value(peak, "rt"), has_rt ? std::optional<double>(expected_rt) : std::nullopt,
+            rt_tolerance, coelutes, peak.snr);
+    };
     std::sort(candidates.begin(), candidates.end(), [&](const PeakRecord &left, const PeakRecord &right) {
-        if (number_value(left, "height") != number_value(right, "height"))
-            return number_value(left, "height") > number_value(right, "height");
+        const auto left_score = score(left);
+        const auto right_score = score(right);
+        if (left_score != right_score) return left_score > right_score;
         if (number_value(left, "area") != number_value(right, "area"))
             return number_value(left, "area") > number_value(right, "area");
-        if (number_value(left, "height") != number_value(right, "height"))
-            return number_value(left, "height") > number_value(right, "height");
         if (has_rt)
         {
             const auto left_distance = std::abs(number_value(left, "rt") - expected_rt);
@@ -394,7 +413,10 @@ const std::vector<std::string> quantification_columns{
     "back_calculated_concentration", "regression_concentration", "residual", "relative_residual", "exclusion_reason", "rt_error", "calculated_concentration",
     "final_concentration", "concentration_unit", "qualifier_ratio_pass", "accuracy_percent", "flags",
     "calibration_range_status", "calibration_level_status", "calibration_replicate_count",
-    "qc_status", "dilution_status"};
+    "qc_status", "dilution_status", "quantifier_snr", "qualifier_snr", "internal_standard_snr",
+    "qualifier_ratio_reference", "qualifier_ratio_sd", "qualifier_ratio_deviation_percent",
+    "qualifier_ratio_reference_count", "internal_standard_response_reference", "internal_standard_fraction",
+    "quality_status", "quality_flags", "blank_status"};
 
 const std::vector<std::string> quantification_types{
     "string", // analysis
@@ -469,7 +491,8 @@ const std::vector<std::string> quantification_types{
     "string", // calibration_level_status
     "integer", // calibration_replicate_count
     "string", // qc_status
-    "string" // dilution_status
+    "string", // dilution_status
+    "real", "real", "real", "real", "real", "real", "integer", "real", "real", "string", "string", "string"
 };
 
 const std::vector<std::string> mrm_quantification_output_columns = [] {
@@ -638,6 +661,7 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
                 const auto rt_end_col = column("rt_end");
                 const auto height_col = column("height");
                 const auto area_col = column("area");
+                const auto snr_col = column("snr");
                 const auto polarity_col = column("polarity");
                 const auto precursor_col = column("precursor_mz");
                 const auto product_col = column("product_mz");
@@ -665,6 +689,7 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
                     if (!batch.is_null(rt_end_col, row)) peak.rt_end = batch.real(rt_end_col, row);
                     if (!batch.is_null(height_col, row)) peak.height = batch.real(height_col, row);
                     if (!batch.is_null(area_col, row)) peak.area = batch.real(area_col, row);
+                    if (!batch.is_null(snr_col, row)) peak.snr = batch.real(snr_col, row);
                     if (!batch.is_null(polarity_col, row)) peak.polarity = batch.integer(polarity_col, row);
                     if (!batch.is_null(precursor_col, row)) peak.precursor_mz = batch.real(precursor_col, row);
                     if (!batch.is_null(product_col, row)) peak.product_mz = batch.real(product_col, row);
@@ -759,11 +784,14 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
             detail::set_channel_provenance(row, "quantifier", quantifier.peak);
             detail::set_eic_columns(row, "eic", quantifier.peak);
             detail::set_cell(row, detail::quantification_columns, "response", detail::response_value(quantifier.peak, target));
+            if (quantifier.peak.snr && std::isfinite(*quantifier.peak.snr))
+                detail::set_cell(row, detail::quantification_columns, "quantifier_snr", *quantifier.peak.snr);
         }
         if (detail::has_value(target, "qualifier_precursor_mz") &&
             detail::has_value(target, "qualifier_product_mz"))
         {
-            auto qualifier = detail::select_peak(target, "qualifier", analysis, peaks_by_chromatogram);
+            auto qualifier = detail::select_peak(target, "qualifier", analysis, peaks_by_chromatogram,
+                quantifier.status == "matched" ? &quantifier.peak : nullptr);
             if (!available_analyses.contains(analysis)) qualifier.status = "analysis_not_found";
             detail::set_cell(row, detail::quantification_columns, "qualifier_status", qualifier.status);
             detail::set_cell(row, detail::quantification_columns, "qualifier_candidate_count",
@@ -772,6 +800,8 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
                              detail::candidate_peak_ids_text(qualifier));
             if (qualifier.status == "matched")
             {
+                if (qualifier.peak.snr && std::isfinite(*qualifier.peak.snr))
+                    detail::set_cell(row, detail::quantification_columns, "qualifier_snr", *qualifier.peak.snr);
                 detail::set_channel_provenance(row, "qualifier", qualifier.peak);
                 detail::set_cell(row, detail::quantification_columns, "qualifier_chromatogram_index",
                                  static_cast<std::int64_t>(qualifier.peak.chromatogram_index.value_or(0)));
@@ -789,10 +819,6 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
                 {
                     const auto ratio = qualifier_response / response;
                     detail::set_cell(row, detail::quantification_columns, "qualifier_ratio", ratio);
-                    if (detail::has_value(target, "expected_ratio") && detail::has_value(target, "ratio_tolerance"))
-                        detail::set_cell(row, detail::quantification_columns, "qualifier_status",
-                            std::string(std::abs(ratio - detail::number_value(target, "expected_ratio")) <=
-                            detail::number_value(target, "ratio_tolerance") ? "pass" : "ratio_out_of_range"));
                 }
             }
         }
@@ -841,6 +867,8 @@ std::vector<detail::TypedRow> extract_response_rows(sdk::PluginProjectAccess &ac
                 continue;
             }
             detail::set_cell(row, detail::quantification_columns, "internal_standard_status", std::string("matched"));
+            detail::set_cell(row, detail::quantification_columns, "internal_standard_snr",
+                detail::get_cell(is_row, detail::quantification_columns, "quantifier_snr"));
             const auto is_response = detail::row_number(is_row, detail::quantification_columns, "response");
             const auto is_concentration = detail::row_number(is_row, detail::quantification_columns, "nominal_concentration");
             detail::set_cell(row, detail::quantification_columns, "internal_standard_response", is_response);
@@ -925,7 +953,10 @@ const std::vector<std::string> mrm_calibration_columns{
     "calibration_level", "nominal_concentration", "concentration_unit", "regression_concentration",
     "dilution_factor", "response", "internal_standard_response", "internal_standard_concentration", "response_ratio",
     "included", "back_calculated_concentration", "residual", "relative_residual", "exclusion_reason",
-    "calibration_replicate_count", "calibration_level_status", "calibration_id"};
+    "calibration_replicate_count", "calibration_level_status", "qualifier_ratio", "quantifier_snr", "qualifier_snr",
+    "internal_standard_snr", "qualifier_ratio_reference", "qualifier_ratio_sd", "qualifier_ratio_deviation_percent",
+    "qualifier_ratio_reference_count", "internal_standard_response_reference", "internal_standard_fraction",
+    "quality_status", "quality_flags", "blank_status", "calibration_id"};
 const std::vector<std::string> mrm_calibration_types{
     "string", "string", "string", "string",
     "integer", "real", "real", "real", "real", "real",
@@ -936,7 +967,8 @@ const std::vector<std::string> mrm_calibration_types{
     "integer", "array", "array",
     "integer", "real", "string",
     "real", "real", "real", "real", "real", "real", "boolean", "real", "real", "real", "string",
-    "integer", "string", "string"};
+    "integer", "string", "real", "real", "real", "real", "real", "real", "real", "integer", "real", "real",
+    "string", "string", "string", "string"};
 
 double regression_concentration(const TypedRow &row)
 {
@@ -955,12 +987,191 @@ double response_for_calibration(const TypedRow &row, const Json &method)
         : row_number(row, quantification_columns, "response");
 }
 
+struct QualityLimits
+{
+    double quantifier_snr = 0;
+    double qualifier_snr = 0;
+    double internal_standard_snr = 0;
+    double ratio_tolerance_percent = 30;
+    double internal_standard_fraction = 0;
+    bool require_qualifier = false;
+};
+
+QualityLimits quality_limits(const Json &parameters)
+{
+    QualityLimits limits;
+    limits.quantifier_snr = parameters.value("min_quantifier_snr", 0.0);
+    limits.qualifier_snr = parameters.value("min_qualifier_snr", 0.0);
+    limits.internal_standard_snr = parameters.value("min_internal_standard_snr", 0.0);
+    limits.ratio_tolerance_percent = parameters.value("qualifier_ratio_tolerance_percent", 30.0);
+    limits.internal_standard_fraction = parameters.value("min_internal_standard_fraction", 0.0);
+    limits.require_qualifier = parameters.value("require_qualifier", false);
+    for (const auto value : {limits.quantifier_snr, limits.qualifier_snr, limits.internal_standard_snr,
+                             limits.ratio_tolerance_percent, limits.internal_standard_fraction})
+        if (!std::isfinite(value) || value < 0)
+            throw std::invalid_argument("MRM quality thresholds must be finite and non-negative.");
+    return limits;
+}
+
+struct QualityReference
+{
+    std::vector<double> ratios;
+    std::vector<double> internal_standard_responses;
+    double ratio_mean() const
+    {
+        return std::accumulate(ratios.begin(), ratios.end(), 0.0) / static_cast<double>(ratios.size());
+    }
+    double ratio_sd() const
+    {
+        const auto mean = ratio_mean();
+        double sum = 0;
+        for (const auto value : ratios) sum += (value - mean) * (value - mean);
+        return std::sqrt(sum / static_cast<double>(ratios.size() - 1));
+    }
+    double standard_median() const
+    {
+        auto values = internal_standard_responses;
+        std::sort(values.begin(), values.end());
+        const auto n = values.size();
+        return n % 2 ? values[n / 2] : (values[n / 2 - 1] + values[n / 2]) / 2;
+    }
+};
+
+using QualityReferences = std::map<std::string, QualityReference>;
+
+void add_quality_reference(QualityReferences &references, const std::string &target,
+                           double ratio, double standard_response)
+{
+    auto &reference = references[target];
+    if (std::isfinite(ratio) && ratio > 0) reference.ratios.push_back(ratio);
+    if (std::isfinite(standard_response) && standard_response > 0)
+        reference.internal_standard_responses.push_back(standard_response);
+}
+
+bool snr_pass(const TypedRow &row, const char *field, double minimum)
+{
+    const auto value = row_number(row, quantification_columns, field);
+    return minimum == 0 || (std::isfinite(value) && value >= minimum);
+}
+
+QualityReferences calibration_quality_references(const std::vector<TypedRow> &rows,
+                                                  const QualityLimits &limits, bool accepted_only)
+{
+    QualityReferences references;
+    for (const auto &row : rows)
+    {
+        if (row_text(row, quantification_columns, "status") != "matched" ||
+            !snr_pass(row, "quantifier_snr", limits.quantifier_snr)) continue;
+        if (accepted_only && !row_boolean(row, quantification_columns, "included")) continue;
+        const auto qualifier_status = row_text(row, quantification_columns, "qualifier_status");
+        const bool qualifier_ok = (qualifier_status == "matched" || qualifier_status == "pass" ||
+            qualifier_status == "ratio_out_of_range") &&
+            snr_pass(row, "qualifier_snr", limits.qualifier_snr);
+        const bool normalized = row_text(row, quantification_columns, "normalization") == "internal_standard";
+        const bool standard_ok = !normalized || snr_pass(row, "internal_standard_snr", limits.internal_standard_snr);
+        if ((limits.require_qualifier && qualifier_status != "not_configured" && !qualifier_ok) || !standard_ok) continue;
+        add_quality_reference(references, row_text(row, quantification_columns, "target_id"),
+            qualifier_ok ? row_number(row, quantification_columns, "qualifier_ratio") : NAN,
+            row_number(row, quantification_columns, "internal_standard_response"));
+    }
+    return references;
+}
+
+void trim_initial_ratio_outliers(QualityReferences &references, double tolerance_percent)
+{
+    for (auto &[target, reference] : references)
+    {
+        auto &ratios = reference.ratios;
+        if (ratios.size() < 3) continue;
+        auto sorted = ratios;
+        std::sort(sorted.begin(), sorted.end());
+        const auto n = sorted.size();
+        const auto median = n % 2 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+        ratios.erase(std::remove_if(ratios.begin(), ratios.end(), [&](double value) {
+            return std::abs(100 * (value - median) / median) > tolerance_percent;
+        }), ratios.end());
+    }
+}
+
+void evaluate_quality(TypedRow &row, const Json &method, const QualityReferences &references,
+                      const QualityLimits &limits)
+{
+    std::vector<std::string> flags;
+    const auto target = row_text(row, quantification_columns, "target_id");
+    const auto found = references.find(target);
+    const auto qualifier = row_text(row, quantification_columns, "qualifier_status");
+    const bool require_qualifier = limits.require_qualifier && qualifier != "not_configured";
+    const auto ratio = row_number(row, quantification_columns, "qualifier_ratio");
+    const bool normalized = row_text(row, quantification_columns, "normalization") == "internal_standard";
+    if (!snr_pass(row, "quantifier_snr", limits.quantifier_snr)) flags.push_back("quantifier_low_snr");
+    if (qualifier == "matched" && !snr_pass(row, "qualifier_snr", limits.qualifier_snr))
+        flags.push_back("qualifier_low_snr");
+    if (normalized && !snr_pass(row, "internal_standard_snr", limits.internal_standard_snr))
+        flags.push_back("internal_standard_low_snr");
+    double reference_ratio = NAN;
+    const bool configured_reference = has_value(method, "expected_ratio") && number_value(method, "expected_ratio") > 0;
+    if (configured_reference)
+        reference_ratio = number_value(method, "expected_ratio");
+    else if (found != references.end() && found->second.ratios.size() >= 3)
+    {
+        reference_ratio = found->second.ratio_mean();
+        set_cell(row, quantification_columns, "qualifier_ratio_sd", found->second.ratio_sd());
+        set_cell(row, quantification_columns, "qualifier_ratio_reference_count",
+                 static_cast<std::int64_t>(found->second.ratios.size()));
+    }
+    if (std::isfinite(reference_ratio) && reference_ratio > 0)
+    {
+        set_cell(row, quantification_columns, "qualifier_ratio_reference", reference_ratio);
+        if (std::isfinite(ratio) && ratio > 0)
+        {
+            const auto deviation = 100 * (ratio - reference_ratio) / reference_ratio;
+            set_cell(row, quantification_columns, "qualifier_ratio_deviation_percent", deviation);
+            const bool pass = configured_reference && has_value(method, "ratio_tolerance")
+                ? std::abs(ratio - reference_ratio) <= number_value(method, "ratio_tolerance")
+                : std::abs(deviation) <= limits.ratio_tolerance_percent;
+            set_cell(row, quantification_columns, "qualifier_ratio_pass", pass);
+            set_cell(row, quantification_columns, "qualifier_status", std::string(pass ? "pass" : "ratio_out_of_range"));
+            if (!pass && require_qualifier) flags.push_back("qualifier_ratio_out_of_range");
+        }
+        else if (require_qualifier) flags.push_back("qualifier_missing");
+    }
+    else if (require_qualifier) flags.push_back("qualifier_reference_unavailable");
+    if (require_qualifier && qualifier != "matched" && qualifier != "pass" && qualifier != "ratio_out_of_range")
+        flags.push_back("qualifier_" + qualifier);
+    if (normalized && found != references.end() && !found->second.internal_standard_responses.empty())
+    {
+        const auto reference = found->second.standard_median();
+        const auto response = row_number(row, quantification_columns, "internal_standard_response");
+        set_cell(row, quantification_columns, "internal_standard_response_reference", reference);
+        if (std::isfinite(response))
+        {
+            const auto fraction = response / reference;
+            set_cell(row, quantification_columns, "internal_standard_fraction", fraction);
+            if (fraction < limits.internal_standard_fraction) flags.push_back("internal_standard_weak");
+        }
+    }
+    else if (normalized && limits.internal_standard_fraction > 0) flags.push_back("internal_standard_reference_unavailable");
+    if (normalized && limits.internal_standard_fraction > 0 &&
+        !std::isfinite(row_number(row, quantification_columns, "internal_standard_response")))
+        flags.push_back("internal_standard_missing");
+    const bool unconfirmed = limits.require_qualifier && qualifier == "not_configured";
+    const bool failed = !flags.empty();
+    if (unconfirmed) flags.push_back("qualifier_not_configured");
+    std::ostringstream joined;
+    for (std::size_t i = 0; i < flags.size(); ++i) { if (i) joined << ','; joined << flags[i]; }
+    set_cell(row, quantification_columns, "quality_status",
+             std::string(failed ? "failed" : unconfirmed ? "unconfirmed" : "pass"));
+    if (!flags.empty()) set_cell(row, quantification_columns, "quality_flags", joined.str());
+}
+
 std::string calibration_exclusion_reason(const TypedRow &row, const Json &method)
 {
     if (row_text(row, quantification_columns, "role") != "analyte") return "not_analyte";
     if (row_text(row, quantification_columns, "sample_type") != "calibrator") return "not_calibrator";
     if (!std::isfinite(row_number(row, quantification_columns, "nominal_concentration"))) return "missing_nominal_concentration";
     if (row_text(row, quantification_columns, "status") != "matched") return "response_status_" + row_text(row, quantification_columns, "status");
+    if (row_text(row, quantification_columns, "quality_status") == "failed")
+        return "quality_failed:" + row_text(row, quantification_columns, "quality_flags");
     if (text_value(method, "normalization") == "internal_standard" &&
         row_text(row, quantification_columns, "internal_standard_status") != "matched")
         return "internal_standard_" + row_text(row, quantification_columns, "internal_standard_status");
@@ -1269,7 +1480,7 @@ std::pair<std::vector<TypedRow>, std::vector<TypedRow>> fit_quantification_calib
 
 void quantify_samples(const std::map<std::string, Json> &methods,
                       std::vector<TypedRow> &responses, const std::vector<TypedRow> &models,
-                      const bool require_qualifier, const double max_qc_error)
+                      const double max_qc_error)
 {
     std::map<std::string, const TypedRow *> model_by_target;
     for (const auto &model : models) model_by_target[row_text(model, calibration_model_columns, "target_id")] = &model;
@@ -1286,6 +1497,8 @@ void quantify_samples(const std::map<std::string, Json> &methods,
         if (std::isfinite(peak_rt) && std::isfinite(method_rt))
             set_cell(row, quantification_columns, "rt_error", peak_rt - method_rt);
         std::vector<std::string> flags;
+        const auto quality_flags = row_text(row, quantification_columns, "quality_flags");
+        if (!quality_flags.empty()) flags.push_back(quality_flags);
         const auto qualifier_status = row_text(row, quantification_columns, "qualifier_status");
         if (qualifier_status == "pass") set_cell(row, quantification_columns, "qualifier_ratio_pass", true);
         else if (qualifier_status != "not_configured" && qualifier_status != "matched" && !qualifier_status.empty()) {
@@ -1385,17 +1598,38 @@ void quantify_samples(const std::map<std::string, Json> &methods,
                 set_cell(row, quantification_columns, "calibration_range_status",
                          status == "ok" ? std::string("in_range") : status);
                 if (status != "ok") flags.push_back(status);
-                else if (require_qualifier && std::holds_alternative<bool>(get_cell(row, quantification_columns, "qualifier_ratio_pass")) &&
-                         !row_boolean(row, quantification_columns, "qualifier_ratio_pass")) { status = "qualifier_failed"; flags.push_back(status); }
+                else if (row_text(row, quantification_columns, "quality_status") == "failed")
+                {
+                    status = "quality_failed";
+                    flags.push_back(status);
+                }
+                else if (row_text(row, quantification_columns, "quality_status") == "unconfirmed")
+                {
+                    status = "quality_unconfirmed";
+                    flags.push_back(status);
+                }
+                if (sample_type == "blank")
+                {
+                    const auto reporting_limit = row_number(model, calibration_model_columns, "range_min");
+                    const bool quality_failed = row_text(row, quantification_columns, "quality_status") != "pass";
+                    set_cell(row, quantification_columns, "blank_status",
+                        std::string(quality_failed ? "unreliable" :
+                        std::isfinite(reporting_limit) && inverse.concentration >= reporting_limit
+                            ? "above_calibration_lower_limit" : "below_calibration_lower_limit"));
+                    if (!quality_failed && std::isfinite(reporting_limit) && inverse.concentration >= reporting_limit)
+                        flags.push_back("blank_above_calibration_lower_limit");
+                }
                 const auto nominal = row_number(row, quantification_columns, "nominal_concentration");
                 if (std::isfinite(nominal) && nominal != 0.0) {
                     const auto accuracy = 100.0 * final_value / nominal;
                     set_cell(row, quantification_columns, "accuracy_percent", accuracy);
                     if (sample_type == "qc") {
-                        const auto qc_pass = std::abs(accuracy - 100.0) <= max_qc_error;
+                        const auto qc_pass = std::abs(accuracy - 100.0) <= max_qc_error &&
+                            row_text(row, quantification_columns, "quality_status") == "pass";
                         set_cell(row, quantification_columns, "qc_status", qc_pass ? std::string("pass") : std::string("failed"));
                         if (!qc_pass) {
-                            flags.push_back("qc_accuracy_out_of_range"); status = "qc_failed";
+                            if (std::abs(accuracy - 100.0) > max_qc_error) flags.push_back("qc_accuracy_out_of_range");
+                            status = "qc_failed";
                         }
                     }
                 }
@@ -1419,13 +1653,19 @@ void quantify_samples(const std::map<std::string, Json> &methods,
 
 static void apply_models(const std::map<std::string, Json> &methods,
                          std::vector<detail::TypedRow> &responses,
-                         const std::vector<detail::TypedRow> &models, const Json &parameters)
+                         const std::vector<detail::TypedRow> &models, const Json &parameters,
+                         const detail::QualityReferences &references)
 {
     const auto maximum_qc_error = parameters.value("qc_max_relative_error", 20.0);
     if (!std::isfinite(maximum_qc_error) || maximum_qc_error < 0.0)
         throw std::invalid_argument("qc_max_relative_error must be a finite non-negative percentage.");
-    detail::quantify_samples(methods, responses, models, parameters.value("require_qualifier", false),
-                             maximum_qc_error);
+    const auto limits = detail::quality_limits(parameters);
+    for (auto &row : responses)
+    {
+        const auto target = detail::row_text(row, detail::quantification_columns, "target_id");
+        if (methods.contains(target)) detail::evaluate_quality(row, methods.at(target), references, limits);
+    }
+    detail::quantify_samples(methods, responses, models, maximum_qc_error);
 }
 
 class CalibrationDigest {
@@ -1591,7 +1831,21 @@ Json mrm_calibration(sdk::PluginProjectAccess &access, const Json &parameters)
     auto assignments = mrm_assignments(access, parameters, true);
     const auto methods = enabled_methods(method.get<std::vector<Json>>());
     auto responses = extract_response_rows(access, parameters, &method, &assignments);
+    const auto limits = quality_limits(parameters);
+    auto initial_references = calibration_quality_references(responses, limits, false);
+    trim_initial_ratio_outliers(initial_references, limits.ratio_tolerance_percent);
+    for (auto &row : responses)
+    {
+        const auto target = row_text(row, quantification_columns, "target_id");
+        if (methods.contains(target)) evaluate_quality(row, methods.at(target), initial_references, limits);
+    }
     auto [models, points] = fit_quantification_calibration(methods, responses, minimum_points);
+    const auto accepted_references = calibration_quality_references(responses, limits, true);
+    for (auto &row : responses)
+    {
+        const auto target = row_text(row, quantification_columns, "target_id");
+        if (methods.contains(target)) evaluate_quality(row, methods.at(target), accepted_references, limits);
+    }
     if (models.empty()) throw std::invalid_argument("MRM calibration requires an enabled analyte.");
     if (responses.empty()) throw std::invalid_argument("MRM calibration requires assigned calibrator analyses.");
     if (points.empty()) throw std::invalid_argument("MRM calibration produced no calibrator observations.");
@@ -1643,6 +1897,11 @@ Json mrm_calibration(sdk::PluginProjectAccess &access, const Json &parameters)
                 column == "internal_standard_eic_size" || column == "internal_standard_eic_rt" ||
                 column == "internal_standard_eic_intensity";
             const bool is_peak_observation_column =
+                column == "qualifier_ratio" || column == "quantifier_snr" || column == "qualifier_snr" ||
+                column == "internal_standard_snr" || column == "qualifier_ratio_reference" || column == "qualifier_ratio_sd" ||
+                column == "qualifier_ratio_deviation_percent" || column == "qualifier_ratio_reference_count" ||
+                column == "internal_standard_response_reference" || column == "internal_standard_fraction" ||
+                column == "quality_status" || column == "quality_flags" || column == "blank_status" ||
                 column == "internal_standard_id" ||
                 column == "peak_rt" || column == "peak_rt_start" || column == "peak_rt_end" ||
                 column == "peak_area" || column == "peak_height" ||
@@ -1743,7 +2002,18 @@ Json mrm_quantification(sdk::PluginProjectAccess &access, const Json &parameters
         if (row.at("concentration_unit").get<std::string>() != calibration_unit)
             throw std::invalid_argument("MRM quantification assignment concentration_unit must match the calibration unit " + calibration_unit + ".");
     auto responses = extract_response_rows(access, parameters, &method, &assignments);
-    apply_models(methods, responses, models, parameters);
+    QualityReferences references;
+    for (const auto &row : observations)
+    {
+        if (!row.value("included", false)) continue;
+        const auto number = [&](const char *field) -> double {
+            const auto it = row.find(field);
+            return it != row.end() && it->is_number() ? it->get<double>() : NAN;
+        };
+        add_quality_reference(references, row.at("target_id").get<std::string>(),
+                              number("qualifier_ratio"), number("internal_standard_response"));
+    }
+    apply_models(methods, responses, models, parameters, references);
     std::vector<TypedRow> output_rows;
     output_rows.reserve(responses.size());
     for (const auto &response : responses) {

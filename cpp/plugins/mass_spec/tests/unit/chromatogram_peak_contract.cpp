@@ -628,5 +628,10 @@ int main()
         throw std::runtime_error("the Matrix shoulder was not anchored to its positive-area apex:" + details);
     }
 
+    for (const auto &peaks : {gemcitabine_monotone_peaks, zero_area_mrm_peaks})
+        for (const auto &peak : peaks)
+            if (!(peak.rt_start < peak.rt && peak.rt < peak.rt_end))
+                throw std::runtime_error("A reported apex lies outside its integration boundaries.");
+
     return 0;
 }

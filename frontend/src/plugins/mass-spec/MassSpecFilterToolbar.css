@@ -103,6 +103,11 @@
   box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
 }
 
+.sf-mass-spec-filter[data-filter-column='analysis'] .sf-mass-spec-filter-menu {
+  width: max-content;
+  max-width: min(760px, calc(100vw - 32px));
+}
+
 .sf-mass-spec-filter--right .sf-mass-spec-filter-menu {
   right: 0;
   left: auto;
@@ -162,6 +167,18 @@
 .sf-mass-spec-filter-options label span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.sf-mass-spec-filter[data-filter-column='analysis'] .sf-mass-spec-filter-options label {
+  white-space: normal;
+}
+
+.sf-mass-spec-filter[data-filter-column='analysis'] .sf-mass-spec-filter-options label span {
+  min-width: 0;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  line-height: 1.35;
 }
 
 .sf-mass-spec-filter-empty {

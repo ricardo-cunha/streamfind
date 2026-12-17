@@ -3704,3 +3704,135 @@ sfms:mrm_transition_tolerance_column
     sf:type sf:real ;
     sf:storage_type "DOUBLE" ;
     sf:required true .
+
+sfms:quantifier_snr_column
+    a sf:column ;
+    sf:asset_id "mass_spec.quantifier_snr_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Quantifier S/N" ;
+    skos:definition "Signal-to-noise ratio of the selected quantifier peak." ;
+    sf:column_name "quantifier_snr" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:qualifier_snr_column
+    a sf:column ;
+    sf:asset_id "mass_spec.qualifier_snr_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Qualifier S/N" ;
+    skos:definition "Signal-to-noise ratio of the selected coeluting qualifier peak." ;
+    sf:column_name "qualifier_snr" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:internal_standard_snr_column
+    a sf:column ;
+    sf:asset_id "mass_spec.internal_standard_snr_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Internal-standard S/N" ;
+    skos:definition "Signal-to-noise ratio of the selected internal-standard peak." ;
+    sf:column_name "internal_standard_snr" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:qualifier_ratio_reference_column
+    a sf:column ;
+    sf:asset_id "mass_spec.qualifier_ratio_reference_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Reference ion ratio" ;
+    skos:definition "Mean qualifier-to-quantifier response ratio of accepted calibrators, or the configured reference." ;
+    sf:column_name "qualifier_ratio_reference" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:qualifier_ratio_sd_column
+    a sf:column ;
+    sf:asset_id "mass_spec.qualifier_ratio_sd_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Reference ion ratio SD" ;
+    skos:definition "Sample standard deviation of the calibrator ion ratios." ;
+    sf:column_name "qualifier_ratio_sd" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:qualifier_ratio_deviation_percent_column
+    a sf:column ;
+    sf:asset_id "mass_spec.qualifier_ratio_deviation_percent_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Ion ratio deviation (%)" ;
+    skos:definition "Signed percentage deviation from the reference ion ratio." ;
+    sf:column_name "qualifier_ratio_deviation_percent" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:qualifier_ratio_reference_count_column
+    a sf:column ;
+    sf:asset_id "mass_spec.qualifier_ratio_reference_count_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Ion ratio reference count" ;
+    skos:definition "Number of calibrator ion ratios used for the reference." ;
+    sf:column_name "qualifier_ratio_reference_count" ;
+    sf:type sf:integer ;
+    sf:storage_type "BIGINT" .
+
+sfms:internal_standard_response_reference_column
+    a sf:column ;
+    sf:asset_id "mass_spec.internal_standard_response_reference_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Reference internal-standard response" ;
+    skos:definition "Median internal-standard response in eligible calibrators." ;
+    sf:column_name "internal_standard_response_reference" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:internal_standard_fraction_column
+    a sf:column ;
+    sf:asset_id "mass_spec.internal_standard_fraction_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Internal-standard response fraction" ;
+    skos:definition "Sample internal-standard response divided by its calibrator median." ;
+    sf:column_name "internal_standard_fraction" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" .
+
+sfms:quality_status_column
+    a sf:column ;
+    sf:asset_id "mass_spec.quality_status_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Peak quality status" ;
+    skos:definition "Pass, failed, or unconfirmed according to the configured peak quality checks. A required but unconfigured qualifier leaves the result unconfirmed." ;
+    sf:column_name "quality_status" ;
+    sf:type sf:string ;
+    sf:storage_type "VARCHAR" .
+
+sfms:quality_flags_column
+    a sf:column ;
+    sf:asset_id "mass_spec.quality_flags_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Peak quality flags" ;
+    skos:definition "Comma-separated reasons for failed peak quality checks." ;
+    sf:column_name "quality_flags" ;
+    sf:type sf:string ;
+    sf:storage_type "VARCHAR" .
+
+sfms:blank_status_column
+    a sf:column ;
+    sf:asset_id "mass_spec.blank_status_column" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Blank status" ;
+    skos:definition "Blank result relative to the calibration lower limit or unreliable when quality checks fail." ;
+    sf:column_name "blank_status" ;
+    sf:type sf:string ;
+    sf:storage_type "VARCHAR" .

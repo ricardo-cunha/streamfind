@@ -355,7 +355,7 @@ sfms:require_qualifier_parameter
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Require qualifier" ;
     sf:parameter_name "require_qualifier" ;
-    skos:definition "When enabled, a result with a missing or failing qualifier is not accepted as quantified." ;
+    skos:definition "Require a coeluting qualifier and an acceptable ion ratio for targets with a configured qualifier. Targets without a qualifier remain unconfirmed." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default_required true ;
@@ -2260,3 +2260,73 @@ sfms:fragmentation_tree_maximum_mass_parameter
     sf:default "null" ;
     sf:example 1000.0 ;
     sf:constraints "{\"minimum\":0}" .
+
+sfms:min_quantifier_snr_parameter
+    a sf:parameter ;
+    sf:asset_id "mass_spec.min_quantifier_snr_parameter" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Minimum quantifier S/N" ;
+    sf:parameter_name "min_quantifier_snr" ;
+    skos:definition "Minimum selected quantifier S/N. Zero disables the check." ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:default_required true ;
+    sf:default 0.0 ;
+    sf:example 0.0 .
+
+sfms:min_qualifier_snr_parameter
+    a sf:parameter ;
+    sf:asset_id "mass_spec.min_qualifier_snr_parameter" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Minimum qualifier S/N" ;
+    sf:parameter_name "min_qualifier_snr" ;
+    skos:definition "Minimum selected qualifier S/N. Zero disables the check." ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:default_required true ;
+    sf:default 0.0 ;
+    sf:example 0.0 .
+
+sfms:min_internal_standard_snr_parameter
+    a sf:parameter ;
+    sf:asset_id "mass_spec.min_internal_standard_snr_parameter" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Minimum internal-standard S/N" ;
+    sf:parameter_name "min_internal_standard_snr" ;
+    skos:definition "Minimum selected internal-standard S/N. Zero disables the check." ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:default_required true ;
+    sf:default 0.0 ;
+    sf:example 0.0 .
+
+sfms:qualifier_ratio_tolerance_percent_parameter
+    a sf:parameter ;
+    sf:asset_id "mass_spec.qualifier_ratio_tolerance_percent_parameter" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Ion ratio tolerance (%)" ;
+    sf:parameter_name "qualifier_ratio_tolerance_percent" ;
+    skos:definition "Maximum absolute relative deviation from the reference ion ratio in percent." ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:default_required true ;
+    sf:default 30.0 ;
+    sf:example 30.0 .
+
+sfms:min_internal_standard_fraction_parameter
+    a sf:parameter ;
+    sf:asset_id "mass_spec.min_internal_standard_fraction_parameter" ;
+    sf:from_plugin sfms:mass_spec ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Minimum internal-standard fraction" ;
+    sf:parameter_name "min_internal_standard_fraction" ;
+    skos:definition "Minimum sample internal-standard response divided by the calibrator median. Zero disables the check." ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:default_required true ;
+    sf:default 0.0 ;
+    sf:example 0.0 .

@@ -361,7 +361,19 @@ sfms:mrm_quantification_result
         sfms:flags_column,
         sfms:calibration_range_status_column,
         sfms:qc_status_column,
-        sfms:dilution_status_column .
+        sfms:dilution_status_column,
+        sfms:quantifier_snr_column,
+        sfms:qualifier_snr_column,
+        sfms:internal_standard_snr_column,
+        sfms:qualifier_ratio_reference_column,
+        sfms:qualifier_ratio_sd_column,
+        sfms:qualifier_ratio_deviation_percent_column,
+        sfms:qualifier_ratio_reference_count_column,
+        sfms:internal_standard_response_reference_column,
+        sfms:internal_standard_fraction_column,
+        sfms:quality_status_column,
+        sfms:quality_flags_column,
+        sfms:blank_status_column .
 
 sfms:mrm_calibration_observations_result
     a sf:result ;
@@ -419,6 +431,19 @@ sfms:mrm_calibration_observations_result
         sfms:exclusion_reason_column,
         sfms:calibration_replicate_count_column,
         sfms:calibration_level_status_column,
+        sfms:qualifier_ratio_column,
+        sfms:quantifier_snr_column,
+        sfms:qualifier_snr_column,
+        sfms:internal_standard_snr_column,
+        sfms:qualifier_ratio_reference_column,
+        sfms:qualifier_ratio_sd_column,
+        sfms:qualifier_ratio_deviation_percent_column,
+        sfms:qualifier_ratio_reference_count_column,
+        sfms:internal_standard_response_reference_column,
+        sfms:internal_standard_fraction_column,
+        sfms:quality_status_column,
+        sfms:quality_flags_column,
+        sfms:blank_status_column,
         sfms:mrm_calibration_id_column .
 
 sfms:mrm_calibration_models_result

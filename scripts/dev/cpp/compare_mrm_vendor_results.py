@@ -61,6 +61,7 @@ CALIBRATION_COLUMNS = [
     "concentration_unit", "regression_concentration", "dilution_factor", "response",
     "internal_standard_response", "internal_standard_concentration", "response_ratio",
     "included", "back_calculated_concentration", "residual", "relative_residual",
+    "quality_status", "quality_flags",
     "exclusion_reason", "calibration_level_status",
 ]
 QUANTIFICATION_COLUMNS = [
@@ -69,6 +70,11 @@ QUANTIFICATION_COLUMNS = [
     "quantifier_chromatogram_id", "response_metric", "response",
     "calculated_concentration", "final_concentration", "concentration_unit",
     "accuracy_percent", "status", "calibration_range_status", "qc_status", "flags",
+    "quality_status", "quality_flags", "qualifier_status", "quantifier_snr",
+    "qualifier_snr", "internal_standard_snr", "qualifier_ratio_deviation_percent",
+    "rt_error",
+    "quality_status", "quality_flags", "qualifier_status", "quantifier_snr",
+    "qualifier_snr", "internal_standard_snr", "qualifier_ratio_deviation_percent",
 ]
 MODEL_COLUMNS = [
     "target_id", "model", "weighting", "intercept_mode", "coefficient_0",
@@ -137,14 +143,15 @@ tbody tr.selected-row td{background:var(--selection)!important;box-shadow:inset 
 <section id="comparisonView" class="dashboard-view">
 <nav class="tabs" aria-label="Sample class">
  <button class="active" data-category="all">All</button><button data-category="calibration">Calibration</button>
- <button data-category="qc">QC</button><button data-category="samples">Samples</button>
+ <button data-category="qc">QC</button><button data-category="samples">Samples</button><button data-category="blank">Blanks</button>
 </nav>
 <section class="panel controls">
  <label>Compound<select id="compound"><option value="">All compounds</option></select></label>
- <label>Comparison metric<select id="metric"><option value="area">Peak area</option><option value="rt">Retention time (s)</option><option value="concentration">Calculated concentration</option></select></label>
+ <label>Comparison metric<select id="metric"><option value="area">Peak area</option><option value="rt">Retention time (s)</option><option value="reportable" selected>Reportable concentration</option><option value="concentration">Calculated concentration</option></select></label>
  <div class="mode-control"><span>Bar values</span><div class="mode-buttons" role="group" aria-label="Error bar value mode"><button id="relativeMode" type="button" aria-pressed="true" class="active" title="Percent mode is unavailable for retention time.">Percent</button><button id="absoluteMode" type="button" aria-pressed="false">Difference</button></div></div>
  <label>Search<input id="search" type="search" placeholder="Sample, analysis, compound…"></label>
  <label class="check"><input id="matchedOnly" type="checkbox"> Matched rows only</label>
+ <label class="check" title="Show rows with passing Streamfind peak quality. Calibration rows must also be included in the fit."><input id="qualityOnly" type="checkbox"> Quality passed only</label>
  <label class="check"><input id="includeBelowLimit" type="checkbox"> Include below-limit sample bars</label>
 </section>
 <section class="plots-row">
@@ -160,12 +167,12 @@ tbody tr.selected-row td{background:var(--selection)!important;box-shadow:inset 
  <div class="table-wrap"><table><thead><tr>
  <th>Class</th><th>Compound</th><th>Vendor sample</th><th>Project analysis</th><th>Nominal / actual</th>
  <th>Vendor area</th><th>Project area</th><th>Area Δ%</th><th>Vendor selected RT (s)</th><th>Project selected RT (s)</th><th>RT Δ (s)</th>
- <th>Vendor calculated</th><th>Project calculated</th><th>Conc. Δ%</th><th>Vendor QC acceptance</th><th>Project QC</th><th>Project status</th><th>Used</th>
+ <th>Vendor calculated</th><th>Project calculated</th><th>Project reportable</th><th>Conc. Δ%</th><th>Vendor QC acceptance</th><th>Project QC</th><th>Project status</th><th>Quality</th><th>Quality flags</th><th>Quantifier S/N</th><th>RT error vs method (s)</th><th>Used</th>
  </tr></thead><tbody id="rows"></tbody></table></div>
 </section>
 </section>
 <section id="modelsView" class="dashboard-view" hidden>
- <article class="panel"><h2>Calibration models</h2><p class="sub">Each panel compares project calibration observations and its fitted curve with the vendor report's calibrator areas and back-calculated concentrations. The vendor TXT does not include model coefficients, so its curve connects level medians of reported Area versus Calculated Concentration; nominal concentrations and raw values are available on hover. The Streamfind curve uses its published model equation.</p><div class="model-list" id="models"></div></article>
+ <article class="panel"><h2>Calibration models</h2><p class="sub">The project curve uses its published model equation. Vendor markers use nominal concentration and reported area. The dashed line connects medians of vendor-used calibrators at each nominal level. Hover for calculated concentrations and acceptance. Vendor model coefficients are unavailable.</p><div class="model-list" id="models"></div></article>
 </section>
 </main>
 <script>__PLOTLY_JS__</script>
@@ -173,7 +180,7 @@ tbody tr.selected-row td{background:var(--selection)!important;box-shadow:inset 
 <script>
 "use strict";
 const data=JSON.parse(document.getElementById("payload").textContent),rows=data.rows||[],models=data.models||[],calibrationPoints=data.calibration_points||[];
-let category="all";const barModes={area:"relative",rt:"absolute",concentration:"absolute"};
+let category="all";const barModes={area:"relative",rt:"absolute",concentration:"absolute",reportable:"absolute"};
 let modelPlotsRendered=false,modelPlotsTheme=null;
 const num=v=>Number.isFinite(Number(v))&&v!==null&&v!==""?Number(v):null;
 const fmt=(v,d=4)=>{const n=num(v);return n===null?"—":new Intl.NumberFormat(undefined,{maximumFractionDigits:d}).format(n)};
@@ -182,10 +189,10 @@ function plotTheme(){
  const light=document.body.dataset.theme==="light";
  return light?{
   paper:"#ffffff",plot:"#ffffff",modelPanel:"#eaf0f6",text:"#243342",muted:"#657585",grid:"#d6dfe8",axis:"#718191",diagonal:"#718191",markerLine:"#ffffff",
-  categories:{calibration:"#0879bd",qc:"#a96600",samples:"#16804b"},included:"#16804b",excluded:"#a96600",modelCurve:"#7d3c98",vendor:"#086da8"
+  categories:{calibration:"#0879bd",qc:"#a96600",samples:"#16804b",blank:"#9564a6"},included:"#16804b",excluded:"#a96600",modelCurve:"#7d3c98",vendor:"#086da8"
  }:{
   paper:"#121b25",plot:"#121b25",modelPanel:"#172330",text:"#d2dce6",muted:"#9aabba",grid:"#263746",axis:"#d7e2ed",diagonal:"#d7e2ed",markerLine:"#091019",
-  categories:{calibration:"#59b9ff",qc:"#ffbd59",samples:"#42d392"},included:"#42d392",excluded:"#ffbd59",modelCurve:"#c792ea",vendor:"#59b9ff"
+  categories:{calibration:"#59b9ff",qc:"#ffbd59",samples:"#42d392",blank:"#c792ea"},included:"#42d392",excluded:"#ffbd59",modelCurve:"#c792ea",vendor:"#59b9ff"
  };
 }
 function median(values){
@@ -221,8 +228,8 @@ function belowCalibrationLimit(row,metric,value){
  return floor!==null&&floor!==undefined&&reference!==null&&reference>0&&reference<floor;
 }
 function selected(){
- const compound=document.getElementById("compound").value,q=document.getElementById("search").value.trim().toLowerCase(),matched=document.getElementById("matchedOnly").checked;
- return rows.filter(r=>(category==="all"||r.category===category)&&(!compound||r.target_id===compound)&&(!matched||r.project_matched)&&(!q||[r.compound,r.sample_name,r.analysis,r.target_id,r.sample_type].join(" ").toLowerCase().includes(q)));
+ const compound=document.getElementById("compound").value,q=document.getElementById("search").value.trim().toLowerCase(),matched=document.getElementById("matchedOnly").checked,quality=document.getElementById("qualityOnly").checked;
+ return rows.filter(r=>(category==="all"||r.category===category)&&(!compound||r.target_id===compound)&&(!matched||r.project_matched)&&(!quality||(r.project_matched&&r.project_quality_status==="pass"&&(r.category!=="calibration"||r.project_included===true)))&&(!q||[r.compound,r.sample_name,r.analysis,r.target_id,r.sample_type].join(" ").toLowerCase().includes(q)));
 }
 function update(){
  const filtered=selected(),metric=document.getElementById("metric").value;
@@ -232,32 +239,33 @@ function update(){
  absoluteButton.classList.toggle("active",mode==="absolute");absoluteButton.setAttribute("aria-pressed",String(mode==="absolute"));
  belowLimitToggle.disabled=mode!=="relative";
  document.getElementById("visibleRows").textContent=filtered.length.toLocaleString()+" rows shown";
- document.getElementById("chartTitle").textContent="Vendor vs project: "+({area:"peak area",rt:"retention time",concentration:"calculated concentration"}[metric]);
+ document.getElementById("chartTitle").textContent="Vendor vs project: "+({area:"peak area",rt:"retention time",concentration:"calculated concentration",reportable:"reportable concentration"}[metric]);
  drawTable(filtered);drawChart(filtered,metric,mode,belowLimitToggle.checked);
 }
 function drawChart(items,metric,mode,includeBelowLimit){
  const chart=document.getElementById("chart");
  const errorChart=document.getElementById("errorChart");
  const theme=plotTheme(),colors=theme.categories;
- const get=(r,side)=>metric==="area"?r[side+"_area"]:metric==="rt"?r[side+"_rt_seconds"]:r[side+"_concentration"];
+ const get=(r,side)=>metric==="area"?r[side+"_area"]:metric==="rt"?r[side+"_rt_seconds"]:
+  metric==="reportable"&&side==="project"?r.project_reportable_concentration:r[side+"_concentration"];
  const pairedPoints=items.map(r=>({r:r,x:get(r,"vendor"),y:get(r,"project")})).filter(p=>{
   const vendorValue=num(p.x);
   const projectPeakMissing=/peak[ _-]*not[ _-]*found/i.test(String(p.r.project_status||""));
   return vendorValue!==null&&vendorValue!==0&&num(p.y)!==null&&!projectPeakMissing;
  }).map(p=>({...p,barValue:mode==="relative"?(p.y-p.x)/Math.abs(p.x)*100:p.y-p.x,
-  barUnit:mode==="relative"?"%":metric==="rt"?"s":metric==="concentration"?String(p.r.concentration_unit||""):""}));
+  barUnit:mode==="relative"?"%":metric==="rt"?"s":["concentration","reportable"].includes(metric)?String(p.r.concentration_unit||""):""}));
  const applyBelowLimit=mode==="relative"&&metric!=="rt";
  const points=pairedPoints.filter(p=>!applyBelowLimit||includeBelowLimit||!belowCalibrationLimit(p.r,metric,p.x))
   .map((p,index)=>({...p,index:index+1}));
  const xLabel=metric==="area"?"Vendor area":metric==="rt"?"Vendor selected peak RT (s)":"Vendor calculated concentration";
- const yLabel=metric==="area"?"Project area":metric==="rt"?"Project selected peak RT (s)":"Project final concentration";
- const metricLabel=metric==="area"?"Peak area":metric==="rt"?"Selected RT": "Calculated concentration";
+ const yLabel=metric==="area"?"Project area":metric==="rt"?"Project selected peak RT (s)":metric==="reportable"?"Project reportable concentration":"Project calculated concentration";
+ const metricLabel=metric==="area"?"Peak area":metric==="rt"?"Selected RT":metric==="reportable"?"Reportable concentration":"Calculated concentration";
  const concentrationUnits=Array.from(new Set(pairedPoints.map(p=>String(p.r.concentration_unit||"").trim()).filter(Boolean)));
- const differenceLabel=metric==="rt"?"Retention time difference (s)":metric==="concentration"?
+ const differenceLabel=metric==="rt"?"Retention time difference (s)":["concentration","reportable"].includes(metric)?
   "Concentration difference ("+(concentrationUnits.length===1?concentrationUnits[0]:concentrationUnits.length?"row units":"unit unavailable")+")":"Peak area difference";
  const barTitle=mode==="relative"?metricLabel+" percent error":differenceLabel;
  document.getElementById("errorTitle").textContent=barTitle;
- const categories=[{key:"calibration",name:"Calibration"},{key:"qc",name:"QC"},{key:"samples",name:"Samples"}];
+ const categories=[{key:"calibration",name:"Calibration"},{key:"qc",name:"QC"},{key:"samples",name:"Samples"},{key:"blank",name:"Blanks"}];
  const customData=p=>[p.r.row_id,p.r.branch,p.r.compound||p.r.target_id,p.r.sample_name,p.r.analysis,p.r.sample_type,
   fmt(p.r.vendor_area,6),fmt(p.r.project_area,6),fmt(p.r.area_difference_percent,4)+"%",
   fmt(p.r.vendor_rt_seconds,4),fmt(p.r.project_rt_seconds,4),fmt(p.r.rt_difference_seconds,4),
@@ -333,12 +341,12 @@ function drawTable(items){
  const body=document.getElementById("rows");
  if(!items.length){body.innerHTML='<tr><td class="empty" colspan="18">No rows match these filters.</td></tr>';return;}
  const limit=1200,shown=items.slice(0,limit);
- body.innerHTML=shown.map(r=>'<tr id="row-'+esc(r.row_id)+'"><td>'+pill(({calibration:"Calibration",qc:"QC",samples:"Sample"})[r.category]||r.category)+'</td>'+
+ body.innerHTML=shown.map(r=>'<tr id="row-'+esc(r.row_id)+'"><td>'+pill(({calibration:"Calibration",qc:"QC",samples:"Sample",blank:"Blank"})[r.category]||r.category)+'</td>'+
  '<td>'+esc(r.compound||r.target_id)+'</td><td>'+esc(r.sample_name)+'</td><td title="'+esc(r.analysis)+'">'+esc(r.analysis||"—")+'</td>'+
  '<td>'+fmt(r.actual_concentration,5)+' '+esc(r.concentration_unit||"")+'</td><td>'+fmt(r.vendor_area,5)+'</td><td>'+fmt(r.project_area,5)+'</td><td>'+fmt(r.area_difference_percent,3)+'%</td>'+
  '<td>'+fmt(r.vendor_rt_seconds,4)+'</td><td>'+fmt(r.project_rt_seconds,4)+'</td><td>'+fmt(r.rt_difference_seconds,4)+'</td>'+
- '<td>'+fmt(r.vendor_concentration,5)+'</td><td>'+fmt(r.project_concentration,5)+'</td><td>'+fmt(r.concentration_difference_percent,3)+'%</td>'+
- '<td>'+pill(r.vendor_acceptance)+'</td><td>'+pill(r.project_qc_status)+'</td><td>'+pill(r.project_status)+'</td><td>'+pill(r.vendor_used)+'</td></tr>').join("");
+ '<td>'+fmt(r.vendor_concentration,5)+'</td><td>'+fmt(r.project_concentration,5)+'</td><td>'+fmt(r.project_reportable_concentration,5)+'</td><td>'+fmt(r.concentration_difference_percent,3)+'%</td>'+
+ '<td>'+pill(r.vendor_acceptance)+'</td><td>'+pill(r.project_qc_status)+'</td><td>'+pill(r.project_status)+'</td><td>'+pill(r.project_quality_status)+'</td><td>'+esc(r.project_quality_flags||"—")+'</td><td>'+fmt(r.project_quantifier_snr,2)+'</td><td>'+fmt(r.project_rt_error_seconds,3)+'</td><td>'+pill(r.vendor_used)+'</td></tr>').join("");
  if(items.length>limit)body.insertAdjacentHTML("beforeend",'<tr><td colspan="18" class="empty">Showing first '+limit.toLocaleString()+' of '+items.length.toLocaleString()+' filtered rows. Narrow the filters to inspect more.</td></tr>');
 }
 function modelEquation(m){
@@ -375,6 +383,15 @@ function renderModels(){
  if(!models.length){el.innerHTML='<p class="muted">No calibration model table was published.</p>';return;}
  el.innerHTML=models.map((m,index)=>{
   const observations=calibrationPoints.filter(p=>p.branch===m.branch&&p.target_id===m.target_id);
+  const included=new Set(observations.filter(p=>p.included===true).map(p=>p.analysis));
+  const vendorCal=rows.filter(r=>r.branch===m.branch&&r.target_id===m.target_id&&r.category==="calibration");
+  const shared=vendorCal.filter(r=>r.vendor_used===true&&included.has(r.analysis));
+  const differences=shared.map(r=>{
+   const vendor=num(r.vendor_concentration),project=num(r.project_concentration);
+   return vendor!==null&&vendor!==0&&project!==null?Math.abs((project/vendor-1)*100):null;
+  }).filter(v=>v!==null);
+  const selectionDisagreements=vendorCal.filter(r=>r.vendor_used!==null&&
+   (r.vendor_used===true)!==included.has(r.analysis)).length;
   return '<div class="model"><strong>'+esc(m.compound||m.target_id)+' <span class="pill">'+esc(m.branch||"")+'</span></strong>'+
    '<span>Model: '+esc(m.model||"—")+'</span><span>Normalization: '+esc(m.normalization||"none")+'</span>'+
    '<span>Weighting: '+esc(m.weighting||"none")+'</span><span>R²: '+fmt(m.r_squared,6)+'</span>'+
@@ -382,6 +399,8 @@ function renderModels(){
    '<span>Fit points: '+fmt(m.n_points,0)+' / observations: '+observations.length.toLocaleString()+'</span>'+
    '<span>Range: '+fmt(m.range_min,5)+'–'+fmt(m.range_max,5)+' '+esc(m.concentration_unit||"")+'</span>'+
    '<span>Acceptance: '+esc(m.calibration_acceptance_status||"—")+'</span><span>Equation: '+esc(modelEquation(m))+'</span>'+
+   '<span>Shared used calibrators: '+fmt(shared.length,0)+'</span><span>Median absolute back-calculation Δ: '+fmt(median(differences),2)+'%</span>'+
+   '<span>Calibrator use disagreements: '+fmt(selectionDisagreements,0)+'</span>'+
    '<div id="model-plot-'+index+'" class="model-plot" role="img" aria-label="Calibration curve for '+esc(m.compound||m.target_id)+'"></div></div>';
  }).join("");
 }
@@ -413,10 +432,10 @@ function drawCalibrationPlot(m,index){
    hovertemplate:pointHover});
  }
  const vendorPoints=rows.filter(r=>r.category==="calibration"&&r.branch===m.branch&&r.target_id===m.target_id)
-  .map(r=>({r,x:num(r.vendor_concentration),y:num(r.vendor_area)}))
+  .map(r=>({r,x:num(r.actual_concentration),y:m.normalization==="internal_standard"?num(r.vendor_response_ratio):num(r.vendor_area)}))
   .filter(p=>p.x!==null&&p.y!==null&&p.x>=0&&p.y>=0)
   .sort((a,b)=>a.x-b.x);
- const vendorPointData=p=>[p.r.sample_name,p.r.analysis,fmt(p.r.actual_concentration,6),fmt(p.x,6),fmt(p.y,6),
+ const vendorPointData=p=>[p.r.sample_name,p.r.analysis,fmt(p.r.actual_concentration,6),fmt(p.r.vendor_concentration,6),fmt(p.y,6),
   fmt(p.r.vendor_rt_seconds,4),fmt(p.r.vendor_accuracy_percent,4),String(p.r.vendor_used),String(p.r.vendor_reportable),p.r.vendor_index].map(esc);
  for(const group of [{used:true,name:"Vendor reported calibrators (used)",color:theme.vendor,symbol:"square"},
   {used:false,name:"Vendor reported calibrators (not used)",color:theme.excluded,symbol:"square-open"}]){
@@ -425,7 +444,7 @@ function drawCalibrationPlot(m,index){
   traces.push({type:"scatter",mode:"markers",name:group.name,x:subset.map(p=>p.x),y:subset.map(p=>p.y),
    customdata:subset.map(vendorPointData),marker:{color:group.color,size:7,symbol:group.symbol,line:{color:group.color,width:1.1}},
    hovertemplate:"<b>Vendor calibration report</b><br>Sample: %{customdata[0]}<br>Analysis: %{customdata[1]}<br>Nominal concentration: %{customdata[2]} "+esc(unit)+
-    "<br>Vendor calculated concentration: %{customdata[3]} "+esc(unit)+"<br>Vendor area: %{customdata[4]}<br>Vendor RT: %{customdata[5]} min<br>Vendor accuracy: %{customdata[6]}%<br>Used / reportable: %{customdata[7]} / %{customdata[8]}<br>Report row: %{customdata[9]}<extra></extra>"});
+    "<br>Vendor calculated concentration: %{customdata[3]} "+esc(unit)+"<br>Vendor response: %{customdata[4]}<br>Vendor RT: %{customdata[5]} s<br>Vendor accuracy: %{customdata[6]}%<br>Used / reportable: %{customdata[7]} / %{customdata[8]}<br>Report row: %{customdata[9]}<extra></extra>"});
  }
  const usedVendorPoints=vendorPoints.filter(p=>p.r.vendor_used===true),vendorLevels=new Map();
  for(const point of usedVendorPoints){
@@ -442,7 +461,7 @@ function drawCalibrationPlot(m,index){
    x:vendorCurve.map(p=>p.x),y:vendorCurve.map(p=>p.y),
    customdata:vendorCurve.map(p=>[fmt(p.nominal,6),fmt(p.x,6),fmt(p.y,6),fmt(p.count,0),"true",unit].map(esc)),
    line:{color:theme.vendor,width:2,dash:"dash"},marker:{color:theme.vendor,size:7,symbol:"diamond"},
-   hovertemplate:"<b>Vendor implied calibration curve</b><br>Nominal concentration: %{customdata[0]} %{customdata[5]}<br>Median vendor calculated concentration: %{customdata[1]} %{customdata[5]}<br>Median vendor area: %{customdata[2]}<br>Used calibrator replicates: %{customdata[3]}<extra></extra>"});
+   hovertemplate:"<b>Vendor calibration levels</b><br>Nominal concentration: %{customdata[0]} %{customdata[5]}<br>Median nominal concentration: %{customdata[1]}<br>Median vendor response: %{customdata[2]}<br>Used calibrator replicates: %{customdata[3]}<extra></extra>"});
  }
  let xMin=num(m.range_min),xMax=num(m.range_max);
  const positiveX=valid.map(p=>num(p.regression_concentration)).filter(x=>x!==null&&x>0);
@@ -510,7 +529,7 @@ document.querySelectorAll(".dashboard-tabs button[data-view]").forEach(button=>b
 document.getElementById("themeToggle").addEventListener("click",()=>setTheme(document.body.dataset.theme==="light"?"dark":"light"));
 document.getElementById("relativeMode").addEventListener("click",()=>{const metric=document.getElementById("metric").value;if(metric!=="rt"){barModes[metric]="relative";update();}});
 document.getElementById("absoluteMode").addEventListener("click",()=>{barModes[document.getElementById("metric").value]="absolute";update();});
-["compound","metric","search","matchedOnly","includeBelowLimit"].forEach(id=>document.getElementById(id).addEventListener(id==="search"?"input":"change",update));
+["compound","metric","search","matchedOnly","qualityOnly","includeBelowLimit"].forEach(id=>document.getElementById(id).addEventListener(id==="search"?"input":"change",update));
 init();
 </script></body></html>
 """
@@ -557,6 +576,8 @@ def branch_from_text(value: Any) -> str | None:
 
 def sample_category(sample_type: str) -> str:
     value = sample_type.casefold()
+    if "blank" in value:
+        return "blank"
     if "standard" in value or "calibrat" in value:
         return "calibration"
     if "quality control" in value or value.strip() == "qc" or value.startswith("qc "):
@@ -685,6 +706,7 @@ def read_vendor(path: Path, branch: str, rt_unit: str) -> list[dict[str, Any]]:
                     "project_rt_start_seconds": None,
                     "project_rt_end_seconds": None,
                     "project_concentration": None,
+                    "project_reportable_concentration": None,
                     "project_accuracy_percent": None,
                     "project_qc_status": None,
                     "project_status": None,
@@ -906,9 +928,13 @@ def build_dashboard_data(
 
         if project_row:
             if record["category"] == "calibration":
+                record["project_quality_status"] = project_row.get("quality_status")
+                record["project_quality_flags"] = project_row.get("quality_flags")
                 record["project_concentration"] = finite_number(
                     project_row.get("back_calculated_concentration")
                 )
+                if project_row.get("included") is True:
+                    record["project_reportable_concentration"] = record["project_concentration"]
                 record["project_status"] = project_row.get("calibration_level_status")
                 record["project_included"] = project_row.get("included")
                 record["project_exclusion_reason"] = project_row.get("exclusion_reason")
@@ -923,6 +949,19 @@ def build_dashboard_data(
                     )
                 record["project_status"] = project_row.get("status")
                 record["project_qc_status"] = project_row.get("qc_status")
+                record["project_quality_status"] = project_row.get("quality_status")
+                record["project_quality_flags"] = project_row.get("quality_flags")
+                record["project_quantifier_snr"] = project_row.get("quantifier_snr")
+                record["project_rt_error_seconds"] = project_row.get("rt_error")
+                record["project_reportable_concentration"] = (
+                    finite_number(project_row.get("final_concentration"))
+                    if project_row.get("quality_status") == "pass"
+                    and project_row.get("qualifier_status") == "pass"
+                    and project_row.get("calibration_range_status") == "in_range"
+                    and project_row.get("sample_type") != "blank"
+                    and (project_row.get("sample_type") != "qc" or project_row.get("qc_status") == "pass")
+                    else None
+                )
                 record["project_accuracy_percent"] = finite_number(
                     project_row.get("accuracy_percent")
                 )
