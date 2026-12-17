@@ -1154,6 +1154,8 @@ namespace streamfind
             definition_.execution_effect == "pure" ||
             definition_.execution_effect == "external_read" ||
             definition_.execution_effect == "external_write" ||
+            definition_.execution_effect == "workflow_state_read" ||
+            definition_.execution_effect == "workflow_state_write" ||
             definition_.execution_effect == "fresh_acquisition";
         if (!valid_effect)
             throw Error(ErrorCode::SchemaMismatch,
@@ -1169,9 +1171,11 @@ namespace streamfind
                         "Invalid operation retry safety: " + definition_.retry_safety);
         if (definition_.cacheable &&
             (definition_.execution_effect == "external_write" ||
+             definition_.execution_effect == "workflow_state_read" ||
+             definition_.execution_effect == "workflow_state_write" ||
              definition_.execution_effect == "fresh_acquisition"))
             throw Error(ErrorCode::SchemaMismatch,
-                        "Operations with external writes or fresh acquisitions cannot be cacheable: " +
+                          "Operations with workflow state, external writes or fresh acquisitions cannot be cacheable: " +
                             definition_.id);
     }
     const OperationDefinition &Operation::definition() const noexcept { return definition_; }
@@ -1241,8 +1245,9 @@ namespace streamfind
             Json{{"method", "describe_result"}, {"result_id", id}})));
         if (!descriptor.error_code.empty())
             throw Error(ErrorCode::WorkflowValidation, label + ": " + descriptor.error_message);
+        const auto format = descriptor.payload.value("format", std::string{});
         if (descriptor.payload.value("kind", "") != "table" ||
-            descriptor.payload.value("format", "") != "arrow-ipc-file")
+            (format != "arrow-ipc-file" && format != "table-segments"))
             throw Error(ErrorCode::WorkflowValidation, label + " requires an Arrow table");
         const auto expected = expected_schema.value("properties", Json::object());
         const auto actual = descriptor.payload.value("schema", Json::array());
@@ -1610,7 +1615,10 @@ namespace streamfind
         }
         if (target_type == "json" && target.semantic_contract == "json" && source_type == "json")
             return true;
-        if (!source.semantic_contract.empty() && !target.semantic_contract.empty() &&
+        const bool typed_array_target = target_type == "array" &&
+            (target.semantic_contract == "string_array" || target.semantic_contract == "integer_array" ||
+             target.semantic_contract == "real_array" || target.semantic_contract == "boolean_array");
+        if (!typed_array_target && !source.semantic_contract.empty() && !target.semantic_contract.empty() &&
             source.semantic_contract != target.semantic_contract)
             return false;
         if (normalized_base_type(source_type) == normalized_base_type(target_type)) {
@@ -3548,6 +3556,41 @@ namespace streamfind
         for (const auto &[id, degree] : indegree) if (degree == 0) ready.push_back(id);
         Json executions = Json::array();
         Json current_artifacts = Json::object();
+        // Values are immutable result references (or small inline boundary values).
+        // The map belongs to this run and is shared by all iteration scopes.
+        std::map<std::string, std::pair<std::string, Json>> workflow_variables;
+        const auto run_variable = [&](const OperationDefinition &definition, const Json &parameters,
+                                      const Json &inputs) -> Json {
+            const auto name = parameters.at("name").get<std::string>();
+            if (name.empty()) throw Error(ErrorCode::WorkflowValidation, "Variable name must not be empty");
+            if (definition.output_ports.size() != 1)
+                throw Error(ErrorCode::WorkflowValidation, "Variable operation requires one output");
+            const auto &port = definition.output_ports.front();
+            const auto type = port.schema.value("type", std::string{}) + ":" + port.schema.dump();
+            const auto found = workflow_variables.find(name);
+            if (found != workflow_variables.end() && found->second.first != type)
+                throw Error(ErrorCode::WorkflowValidation, "Variable type mismatch: " + name);
+            if (definition.execution_effect == "workflow_state_write") {
+                if (!inputs.contains(port.id))
+                    throw Error(ErrorCode::WorkflowValidation, "Variable set requires a value: " + name);
+                workflow_variables[name] = {type, inputs.at(port.id)};
+            } else if (found == workflow_variables.end()) {
+                throw Error(ErrorCode::WorkflowValidation, "Variable has not been set: " + name);
+            }
+            return Json{{"status", "completed"}, {"emitted_results", {{port.id, workflow_variables.at(name).second}}}};
+        };
+        const auto is_variable = [](const OperationDefinition &definition) {
+            return definition.execution_effect == "workflow_state_read" ||
+                   definition.execution_effect == "workflow_state_write";
+        };
+        const auto output_result_ids = [](const Json &result) {
+            Json ids = Json::object();
+            if (!result.contains("emitted_results") || !result.at("emitted_results").is_object()) return ids;
+            for (const auto &[port, reference] : result.at("emitted_results").items())
+                if (reference.is_object() && reference.contains("result_id") && reference.at("result_id").is_string())
+                    ids[port] = reference.at("result_id");
+            return ids;
+        };
         std::unordered_set<std::string> completed_control_nodes;
         current_artifacts["$streamfind_conditional_selection"] = Json::object();
         const auto output_context_parameter = [](const OperationDefinition &definition,
@@ -4034,7 +4077,10 @@ namespace streamfind
                                 throw Error(ErrorCode::WorkflowValidation,
                                             "for_each call " + loop_id + " has no resolved capture " + input_id);
                             auto captured = loop_inputs.at(input_id);
-                            if (captured.is_object() && captured.value("representation", std::string{}) == "json")
+                            const bool array_capture = loop->input_schemas.contains(input_id) &&
+                                loop->input_schemas.at(input_id).value("type", std::string{}) == "array";
+                            if (!array_capture && captured.is_object() &&
+                                captured.value("representation", captured.value("kind", std::string{})) == "json")
                                 captured = json_payload_for(captured);
                             iteration_artifacts[loop_id]["input:" + input_id] = std::move(captured);
                         }
@@ -4089,6 +4135,7 @@ namespace streamfind
                             const auto resolved_parameters = body_executor->resolve_parameters(body_parameters);
                             auto runner_inputs = body_inputs;
                             runner_inputs["$streamfind_scope_path"] = body_operation.scope_path;
+                            runner_inputs["$streamfind_node_number"] = body_operation.node_number;
                             runner_inputs["$streamfind_iteration"] = {
                                 {"index", item_index}, {"key", key}, {"loop_id", loop_id}};
                             const auto cache_key = body_executor->definition().cacheable
@@ -4103,9 +4150,11 @@ namespace streamfind
                                 loop->outputs.begin(), loop->outputs.end(), [&](const auto &output) {
                                     return scoped_ids.at(output.value("operation_id", std::string{})) == body_id;
                                 });
-                            auto body_result = runner(body_operation.operation, resolved_parameters,
-                                body_id, runner_inputs, cache_key,
-                                body_outgoing[body_id].empty() || is_loop_output);
+                            auto body_result = is_variable(body_executor->definition())
+                                ? run_variable(body_executor->definition(), resolved_parameters, body_inputs)
+                                : runner(body_operation.operation, resolved_parameters,
+                                    body_id, runner_inputs, cache_key,
+                                    body_outgoing[body_id].empty() || is_loop_output);
                             if (body_result.contains("emitted_results") &&
                                 body_result.at("emitted_results").is_object()) {
                                 for (auto &[output_port, reference] : body_result["emitted_results"].items()) {
@@ -4129,10 +4178,18 @@ namespace streamfind
                                 {"operation", body_operation.operation},
                                 {"scope_path", body_operation.scope_path},
                                 {"status", body_result.value("status", std::string{"completed"})}});
-                            if (loop_callback)
-                                loop_callback(body_id, "operation.completed",
-                                    Json{{"scope_path", body_operation.scope_path},
-                                         {"iteration_index", item_index}, {"iteration_key", key}});
+                            if (loop_callback) {
+                                Json event{{"scope_path", body_operation.scope_path},
+                                           {"iteration_index", item_index}, {"iteration_key", key}};
+                                if (body_result.contains("emitted_results") &&
+                                    body_result.at("emitted_results").is_object()) {
+                                    event["output_result_ids"] = output_result_ids(body_result);
+                                    event["loop_node_id"] = operation.id;
+                                    event["local_node_id"] = body_operation.scope_path.substr(
+                                        body_operation.scope_path.rfind("/node:") + 6);
+                                }
+                                loop_callback(body_id, "operation.completed", event);
+                            }
                             ++body_completed;
                             for (const auto &target : body_outgoing[body_id])
                                 if (--body_indegree[target] == 0) body_ready.push_back(target);
@@ -4158,11 +4215,6 @@ namespace streamfind
                                 iteration_output_result_ids[output_id] = reference.at("result_id");
                             const auto body_schema = output.value().value("schema", Json::object());
                             final_output_references[output_id] = reference;
-                            if (loop->carried_inputs_by_output.contains(output_id)) {
-                                const auto input_id = loop->carried_inputs_by_output.at(output_id)
-                                                          .get<std::string>();
-                                loop_inputs[input_id] = reference;
-                            }
                             if (body_schema.value("type", std::string{}) == "table") {
                                 if (!reference.is_object())
                                     throw Error(ErrorCode::MethodExecution,
@@ -4172,6 +4224,9 @@ namespace streamfind
                                     throw Error(ErrorCode::MethodExecution,
                                                 "for_each table output " + output_id + " has no result ID");
                                 iteration_outputs[output_id] = {{"result_id", result_id}};
+                            } else if (body_schema.value("type", std::string{}) == "array" &&
+                                       reference.is_object() && reference.contains("result_id")) {
+                                iteration_outputs[output_id] = {{"result_id", reference.at("result_id")}};
                             } else {
                                 const auto payload = json_payload_for(reference);
                                 iteration_outputs[output_id] = payload;
@@ -4432,10 +4487,13 @@ namespace streamfind
                 continue;
             }
             auto runner_inputs = inputs;
+            runner_inputs["$streamfind_node_number"] = operation.node_number;
             if (!operation.scope_path.empty())
                 runner_inputs["$streamfind_scope_path"] = operation.scope_path;
-            auto result = runner(operation.operation, effective_parameters, operation.id,
-                                 runner_inputs, cache_key, outgoing[operation_id].empty());
+            auto result = is_variable(executor->definition())
+                ? run_variable(executor->definition(), resolved_parameters, inputs)
+                : runner(operation.operation, effective_parameters, operation.id,
+                         runner_inputs, cache_key, outgoing[operation_id].empty());
             if (result.contains("emitted_results") && result.at("emitted_results").is_object()) {
                 for (auto &[output_port, reference] : result["emitted_results"].items()) {
                     const auto declared = std::find_if(
@@ -4499,7 +4557,11 @@ namespace streamfind
             executions.push_back({{"operation_id", operation.id},
                                   {"operation", operation.operation},
                                   {"inputs", inputs}, {"result", result}});
-            if (event_callback) event_callback(operation.id, "operation.completed", Json{{"cache_hit", false}});
+            if (event_callback) {
+                Json event{{"cache_hit", false}};
+                if (is_variable(executor->definition())) event["output_result_ids"] = output_result_ids(result);
+                event_callback(operation.id, "operation.completed", event);
+            }
             {
                 std::lock_guard lock(impl_->mutex);
                 impl_->active_operation_id.clear();

@@ -845,6 +845,7 @@ Json ProjectRuntimeManager::clear_node_results(const std::string &session_id, co
                 result != manifest.end() && result->is_string() && !result->get<std::string>().empty())
                 result_ids.push_back(result->get<std::string>());
         }
+        ResultStore(database_path).validate_result_deletion(result_ids);
         iterator->second->clear_results_for_producer_instance(producer_instance);
         workflow_json = iterator->second->get_workflow().to_json();
         clear_decoded_trace_cache_locked();
@@ -1259,7 +1260,8 @@ Json ProjectRuntimeManager::result_query(const std::string &session_id, const Js
         if (descriptor.value("kind", std::string{}) != "table")
             throw std::invalid_argument("result is not a table");
         if (descriptor.value("kind", std::string{}) == "table" &&
-            descriptor.value("format", std::string{}) == "arrow-ipc-file") {
+            (descriptor.value("format", std::string{}) == "arrow-ipc-file" ||
+             descriptor.value("format", std::string{}) == "table-segments")) {
             const auto mode = request.value("mode", std::string{"page"});
             if (mode != "page" && mode != "sample" && mode != "detail" && mode != "eic" &&
                 mode != "visualization" && mode != "distinct")
@@ -1333,7 +1335,7 @@ Json ProjectRuntimeManager::result_query(const std::string &session_id, const Js
                 // Arrow payloads contain only operation columns.  Give every
                 // immutable row the same stable offset key used by the query
                 // and trace APIs without storing a redundant key column.
-                if (format == "arrow-ipc-file" && !compact_rows) {
+                if (!compact_rows) {
                     auto &batch_rows = batch["rows"];
                     if (batch_rows.is_array()) {
                         for (std::size_t index = 0; index < batch_rows.size(); ++index)
@@ -1623,7 +1625,7 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
                                                     const std::string &operation_id,
                                                     const Json &current_results) const {
     if (operation_id.empty()) throw std::invalid_argument("operation_id is required");
-    const auto inventory = current_result_inventory(session_id);
+    std::optional<Json> inventory;
     const auto project_snapshot = [&]() {
         std::lock_guard lock(mutex_);
         const auto iterator = projects_.find(session_id);
@@ -1638,7 +1640,10 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
                                                    artifact.value("kind", std::string{}));
         if (result_id.empty() || representation != "json") return artifact;
         const auto payload = artifact.find("payload");
-        if (payload == artifact.end() || payload->is_string()) {
+        const auto format = artifact.value("format", std::string{});
+        if (format == "array-segments") {
+            artifact["payload"] = store.read_json_payload(result_id);
+        } else if (payload == artifact.end() || payload->is_string()) {
             try {
                 artifact["payload"] = store.read_json_payload(result_id);
             } catch (...) {
@@ -1702,7 +1707,21 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
                     else
                         assign_input(connection.target_port, *output);
                 } else {
-                    assign_input(connection.target_port, materialize_json_artifact(*output));
+                    const auto target = std::find_if(workflow.operations.begin(), workflow.operations.end(),
+                        [&](const WorkflowOperation &op) { return op.id == operation_id; });
+                    const auto *target_definition = target != workflow.operations.end() && operations_
+                        ? operations_->find(target->operation) : nullptr;
+                    const bool variable_write = target_definition &&
+                        target_definition->definition().execution_effect == "workflow_state_write";
+                    const bool array_append = target != workflow.operations.end() &&
+                        target->operation.rfind("streamfind.array_operations.append_", 0) == 0;
+                    const bool loop_capture = target != workflow.operations.end() &&
+                        target->control.is_object() && target->control.contains("for_each_call_id") &&
+                        connection.target_port != "items";
+                    if (array_append || loop_capture || variable_write)
+                        assign_input(connection.target_port, *output);
+                    else
+                        assign_input(connection.target_port, materialize_json_artifact(*output));
                 }
                 continue;
             }
@@ -1711,7 +1730,8 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
         int selected_revision = -1;
         std::string selected_created_at;
         std::string selected_id;
-        for (const auto &result : inventory) {
+        if (!inventory) inventory = current_result_inventory(session_id);
+        for (const auto &result : *inventory) {
             if (result.value("producer_instance", std::string{}) != connection.source_operation ||
                 result.value("status", std::string{}) != "published") continue;
             const auto contract = result.value("contract_id", std::string{});
@@ -1758,7 +1778,14 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
                 assign_input(connection.target_port, nullptr);
             }
         } else {
-            assign_input(connection.target_port, materialize_json_artifact(*selected));
+            const auto target = std::find_if(workflow.operations.begin(), workflow.operations.end(),
+                [&](const WorkflowOperation &op) { return op.id == operation_id; });
+            const bool preserve_reference = target != workflow.operations.end() &&
+                (target->operation.rfind("streamfind.array_operations.append_", 0) == 0 ||
+                 (target->control.is_object() && target->control.contains("for_each_call_id") &&
+                  connection.target_port != "items"));
+            if (preserve_reference) assign_input(connection.target_port, *selected);
+            else assign_input(connection.target_port, materialize_json_artifact(*selected));
         }
     }
     return resolved;
@@ -1926,7 +1953,8 @@ Json ProjectRuntimeManager::data_proxy(const std::string &session_id,
         const auto descriptor = store.describe_result(result_id);
         if (descriptor.value("state", std::string{}) != "published" ||
             descriptor.value("kind", std::string{}) != "table" ||
-            descriptor.value("format", std::string{}) != "arrow-ipc-file")
+            (descriptor.value("format", std::string{}) != "arrow-ipc-file" &&
+             descriptor.value("format", std::string{}) != "table-segments"))
             throw std::invalid_argument("result_ref does not identify a published Arrow table: " + result_id);
         return data_proxy::response(
             request, {{"row_count", descriptor.value("row_count", std::uint64_t{0})}}).to_json();
@@ -2400,8 +2428,13 @@ Json ProjectRuntimeManager::run_operation(const std::string &session_id,
                                {"payload_ref", result.value("payload_ref", std::string{})},
                                {"contract_id", result.value("contract_id", output_port)},
                                {"representation", result.value("representation", result.value("kind", std::string{}))}};
-                if (reference.value("representation", std::string{}) == "json")
-                    reference["payload"] = store.read_json_payload(reference.value("result_id", std::string{}));
+                if (reference.value("representation", std::string{}) == "json") {
+                    const auto id = reference.value("result_id", std::string{});
+                    const auto descriptor = store.describe_result(id);
+                    reference["format"] = descriptor.value("format", std::string{});
+                    if (descriptor.value("artifact", Json::object()).value("shape", std::string{}) != "array")
+                        reference["payload"] = store.read_json_payload(id);
+                }
                 emitted_results[output_port] = std::move(reference);
             }
             if (operation_log_callback_)

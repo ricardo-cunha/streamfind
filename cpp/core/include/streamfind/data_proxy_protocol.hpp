@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <memory>
+#include <functional>
 
 #include <nlohmann/json.hpp>
 #include <arrow/api.h>
@@ -53,6 +54,10 @@ STREAMFIND_CORE_API Envelope failure(const Envelope &request,
 class STREAMFIND_CORE_API ArrowFileBatchReader {
 public:
     explicit ArrowFileBatchReader(std::intptr_t owned_native_handle);
+    using Describe = std::function<Json(const std::string &)>;
+    using Open = std::function<std::intptr_t(const std::string &)>;
+    /** Read an immutable table, including tables composed of published segments. */
+    ArrowFileBatchReader(std::string result_id, Describe describe, Open open);
     ~ArrowFileBatchReader();
     ArrowFileBatchReader(const ArrowFileBatchReader &) = delete;
     ArrowFileBatchReader &operator=(const ArrowFileBatchReader &) = delete;

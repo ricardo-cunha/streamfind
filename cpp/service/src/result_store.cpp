@@ -555,7 +555,8 @@ Json validated_manifest(const std::filesystem::path &root,
         if (indexed_rows != manifest.value("row_count", std::uint64_t{0}))
             throw std::runtime_error("Arrow result row-batch directory does not match its manifest");
     }
-    if (validate_payload_contents && manifest.contains("artifact"))
+    if (validate_payload_contents && manifest.contains("artifact") &&
+        manifest.value("format", std::string{}) != "array-segments")
         validate_artifact_payload(manifest.at("artifact"), native_payload_path, size,
                                   manifest.value("format", std::string{}),
                                   manifest.value("schema", Json::object()));
@@ -594,6 +595,33 @@ void validate_array_artifact_references(const std::filesystem::path &root,
             throw std::invalid_argument("array axis references must not contain nullable values: " +
                                         axis.at("id").get<std::string>());
     }
+}
+
+// Segment manifests form an immutable DAG. Traverse iteratively so long
+// accumulator chains do not consume the C++ call stack.
+std::vector<std::pair<std::string, std::uint64_t>> result_segments(
+    const std::filesystem::path &root, const std::string &result_id,
+    const std::string &segment_format, const char *count_field) {
+    std::vector<std::pair<std::string, std::uint64_t>> leaves;
+    std::vector<std::string> pending{result_id};
+    while (!pending.empty()) {
+        auto id = std::move(pending.back());
+        pending.pop_back();
+        const auto manifest = validated_manifest(root, id, false);
+        if (manifest.value("format", std::string{}) == segment_format) {
+            const auto &segments = manifest.at("segments");
+            if (!segments.is_array() || segments.empty())
+                throw std::runtime_error("invalid result segments: " + id);
+            for (auto it = segments.rbegin(); it != segments.rend(); ++it)
+                pending.push_back(it->get<std::string>());
+        } else {
+            const auto count = segment_format == "array-segments"
+                ? manifest.at("artifact").at("dimensions").at(0).get<std::uint64_t>()
+                : manifest.at(count_field).get<std::uint64_t>();
+            leaves.emplace_back(std::move(id), count);
+        }
+    }
+    return leaves;
 }
 
 }  // namespace detail
@@ -1078,6 +1106,7 @@ std::size_t ResultStore::clear_cache() const {
 }
 
 void ResultStore::remove_published_results(const std::vector<std::string> &result_ids) const {
+    validate_result_deletion(result_ids);
     for (const auto &result_id : result_ids) {
         require_component(result_id, "result_id");
         const auto directory = root_ / "results" / result_id;
@@ -1089,6 +1118,21 @@ void ResultStore::remove_published_results(const std::vector<std::string> &resul
         write_json_file(directory / ".delete-pending", {{"result_id", result_id}});
     }
     cleanup_empty_runs();
+}
+
+void ResultStore::validate_result_deletion(const std::vector<std::string> &result_ids) const {
+    const std::unordered_set<std::string> removing(result_ids.begin(), result_ids.end());
+    if (removing.empty()) return;
+    for (const auto &manifest : published_results()) {
+        const auto format = manifest.value("format", std::string{});
+        if (format != "table-segments" && format != "array-segments") continue;
+        const auto id = manifest.at("result_id").get<std::string>();
+        if (removing.contains(id)) continue;
+        for (const auto &segment : manifest.at("segments"))
+            if (removing.contains(segment.get<std::string>()))
+                throw std::invalid_argument("result " + segment.get<std::string>() +
+                    " is referenced by retained result " + id + "; clear the dependent result first");
+    }
 }
 
 std::size_t ResultStore::remove_published_results_for_run(const std::string &run_id) const {
@@ -1107,14 +1151,16 @@ Json ResultStore::describe_result(const std::string &result_id) const {
     detail::validate_array_artifact_references(root_, result_id,
                                                manifest.value("artifact", Json::object()));
     if (manifest.value("kind", std::string{}) == "table" &&
-        manifest.value("format", std::string{}) != "arrow-ipc-file")
+        manifest.value("format", std::string{}) != "arrow-ipc-file" &&
+        manifest.value("format", std::string{}) != "table-segments")
         throw std::runtime_error("table result uses an unsupported format; clear and regenerate this result");
     Json descriptor = manifest;
     descriptor.erase("payload");
     descriptor["payload_ref"] = "result:" + result_id;
     descriptor["capabilities"] = {"describe", "read_range"};
     if (descriptor.value("kind", std::string{}) == "table" &&
-        descriptor.value("format", std::string{}) == "arrow-ipc-file")
+        (descriptor.value("format", std::string{}) == "arrow-ipc-file" ||
+         descriptor.value("format", std::string{}) == "table-segments"))
         descriptor["capabilities"].push_back("read_batches");
     return descriptor;
 }
@@ -1122,14 +1168,16 @@ Json ResultStore::describe_result(const std::string &result_id) const {
 Json ResultStore::describe_result_metadata(const std::string &result_id) const {
     const auto manifest = detail::validated_manifest(root_, result_id, false);
     if (manifest.value("kind", std::string{}) == "table" &&
-        manifest.value("format", std::string{}) != "arrow-ipc-file")
+        manifest.value("format", std::string{}) != "arrow-ipc-file" &&
+        manifest.value("format", std::string{}) != "table-segments")
         throw std::runtime_error("table result uses an unsupported format; clear and regenerate this result");
     Json descriptor = manifest;
     descriptor.erase("payload");
     descriptor["payload_ref"] = "result:" + result_id;
     descriptor["capabilities"] = {"describe", "read_range"};
     if (descriptor.value("kind", std::string{}) == "table" &&
-        descriptor.value("format", std::string{}) == "arrow-ipc-file")
+        (descriptor.value("format", std::string{}) == "arrow-ipc-file" ||
+         descriptor.value("format", std::string{}) == "table-segments"))
         descriptor["capabilities"].push_back("read_batches");
     return descriptor;
 }
@@ -1242,6 +1290,16 @@ Json ResultStore::read_json_payload(const std::string &result_id) const {
     // do not reject valid canvas payloads just above the table chunk limit.
     constexpr std::uintmax_t max_json_payload = 16 * 1024 * 1024;
     const auto manifest = detail::validated_manifest(root_, result_id);
+    if (manifest.value("format", std::string{}) == "array-segments") {
+        Json result = Json::array();
+        const auto leaves = detail::result_segments(root_, result_id, "array-segments", "row_count");
+        for (const auto &[id, count] : leaves) {
+            const auto part = read_json_payload(id);
+            if (!part.is_array()) throw std::runtime_error("array segment is not an array");
+            for (const auto &value : part) result.push_back(value);
+        }
+        return result;
+    }
     if (manifest.value("format", std::string{}) != "json")
         throw std::invalid_argument("result is not a JSON payload: " + result_id);
     const auto size = manifest.at("payload_size").get<std::uintmax_t>();
@@ -1264,6 +1322,20 @@ Json ResultStore::read_arrow_ipc_batch(const std::string &result_id,
                                        const std::vector<std::string> &columns) const {
     if (limit == 0 || limit > 65536) throw std::invalid_argument("result batch limit is invalid");
     const auto manifest = detail::validated_manifest(root_, result_id);
+    if (manifest.value("format", std::string{}) == "table-segments") {
+        Json rows = Json::array();
+        std::uint64_t start = 0;
+        for (const auto &[id, count] : detail::result_segments(root_, result_id, "table-segments", "row_count")) {
+            if (offset >= start + count) { start += count; continue; }
+            if (rows.size() == limit) break;
+            const auto part = read_arrow_ipc_batch(id, offset > start ? offset - start : 0,
+                                                   limit - rows.size(), columns);
+            for (const auto &row : part.at("rows")) rows.push_back(row);
+            start += count;
+        }
+        return {{"rows", rows}, {"offset", offset}, {"limit", limit},
+                {"has_more", offset + rows.size() < manifest.at("row_count").get<std::uint64_t>()}};
+    }
     if (manifest.value("format", std::string{}) != "arrow-ipc-file")
         throw std::invalid_argument("result is not an Arrow IPC table result: " + result_id);
     const auto batch_row_counts = manifest.value("batch_row_counts", Json::array());
@@ -1346,6 +1418,35 @@ Json ResultStore::read_arrow_ipc_rows(const std::string &result_id,
                                       const std::vector<std::string> &columns) const {
     if (offsets.empty()) return Json::array();
     const auto manifest = detail::validated_manifest(root_, result_id);
+    if (manifest.value("format", std::string{}) == "table-segments") {
+        Json rows = Json::array();
+        rows.get_ref<Json::array_t &>().resize(offsets.size());
+        const auto leaves = detail::result_segments(root_, result_id, "table-segments", "row_count");
+        std::vector<std::vector<std::pair<std::uintmax_t, std::size_t>>> selected(leaves.size());
+        std::uint64_t start = 0;
+        std::size_t leaf = 0;
+        std::vector<std::pair<std::uintmax_t, std::size_t>> ordered;
+        for (std::size_t index = 0; index < offsets.size(); ++index)
+            ordered.emplace_back(offsets[index], index);
+        std::sort(ordered.begin(), ordered.end());
+        for (const auto &[offset, index] : ordered) {
+            while (leaf < leaves.size() && offset - start >= leaves[leaf].second) {
+                start += leaves[leaf].second;
+                ++leaf;
+            }
+            if (leaf == leaves.size()) throw std::out_of_range("selected table row is outside the result");
+            selected[leaf].emplace_back(offset - start, index);
+        }
+        for (std::size_t index = 0; index < leaves.size(); ++index) {
+            if (selected[index].empty()) continue;
+            std::vector<std::uintmax_t> local;
+            for (const auto &[offset, _] : selected[index]) local.push_back(offset);
+            const auto part = read_arrow_ipc_rows(leaves[index].first, local, columns);
+            for (std::size_t row = 0; row < selected[index].size(); ++row)
+                rows[selected[index][row].second] = part.at(row);
+        }
+        return rows;
+    }
     if (manifest.value("format", std::string{}) != "arrow-ipc-file")
         throw std::invalid_argument("selected row read requires an Arrow IPC table result");
     const auto counts = manifest.value("batch_row_counts", Json::array());
@@ -1410,6 +1511,21 @@ Json ResultStore::distinct_arrow_values(const std::string &result_id,
                                         const std::vector<std::string> &columns) const {
     if (columns.empty()) throw std::invalid_argument("distinct Arrow scan requires columns");
     const auto manifest = detail::validated_manifest(root_, result_id);
+    if (manifest.value("format", std::string{}) == "table-segments") {
+        std::map<std::string, std::map<std::string, Json>> unique;
+        for (const auto &name : columns) unique[name];
+        for (const auto &[id, count] : detail::result_segments(root_, result_id, "table-segments", "row_count")) {
+            const auto values = distinct_arrow_values(id, columns);
+            for (const auto &name : columns)
+                for (const auto &value : values.at(name)) unique[name].emplace(value.dump(), value);
+        }
+        Json result = Json::object();
+        for (const auto &[name, values] : unique) {
+            result[name] = Json::array();
+            for (const auto &[key, value] : values) result[name].push_back(value);
+        }
+        return result;
+    }
     if (manifest.value("format", std::string{}) != "arrow-ipc-file")
         throw std::invalid_argument("distinct Arrow scan requires an Arrow IPC table result");
     auto index_descriptor = manifest.value("navigation_index", Json{});
@@ -1513,6 +1629,36 @@ Json ResultStore::scan_arrow_scalar_filters(const std::string &result_id,
                                             bool descending) const {
     if (!filters.is_array() || (filters.empty() && search.empty() && sort_column.empty()) || limit == 0) return nullptr;
     const auto manifest = detail::validated_manifest(root_, result_id);
+    if (manifest.value("format", std::string{}) == "table-segments") {
+        struct Match { std::uint64_t offset; Json key; };
+        std::vector<Match> matches;
+        std::uint64_t start = 0, scanned = 0;
+        for (const auto &[id, count] : detail::result_segments(root_, result_id, "table-segments", "row_count")) {
+            if (count) {
+                const auto scan = scan_arrow_scalar_filters(id, filters, 0, count, search, sort_column, descending);
+                if (!scan.is_object()) return nullptr;
+                const auto offsets = scan.at("offsets").get<std::vector<std::uintmax_t>>();
+                Json keys;
+                if (!sort_column.empty()) keys = read_arrow_ipc_rows(id, offsets, {sort_column});
+                for (std::size_t index = 0; index < offsets.size(); ++index)
+                    matches.push_back({start + offsets[index],
+                        sort_column.empty() ? Json{} : keys.at(index).at(sort_column)});
+                scanned += scan.value("batches_scanned", std::uint64_t{0});
+            }
+            start += count;
+        }
+        if (!sort_column.empty())
+            std::stable_sort(matches.begin(), matches.end(), [descending](const Match &a, const Match &b) {
+                if (a.key.is_null() != b.key.is_null()) return !a.key.is_null();
+                if (a.key == b.key) return a.offset < b.offset;
+                return descending ? a.key > b.key : a.key < b.key;
+            });
+        Json selected = Json::array();
+        for (std::uint64_t index = offset; index < matches.size() && selected.size() < limit; ++index)
+            selected.push_back(matches[index].offset);
+        return {{"total_rows", matches.size()}, {"offsets", selected},
+                {"batches_scanned", scanned}, {"batches_skipped", 0}, {"indexed", true}};
+    }
     if (manifest.value("format", std::string{}) != "arrow-ipc-file") return nullptr;
     auto index_descriptor = manifest.value("navigation_index", Json{});
     Json navigation_index;
@@ -1961,13 +2107,12 @@ ResultLease ResultStore::allocate(const std::string &run_id,
     require_component(format, "format");
     if (format == "arrow-ipc-file" && extension != "arrow")
         throw std::invalid_argument("Arrow IPC table results must use the .arrow payload extension");
-    // Allocating a new result validates store identity, manifests, and payload
-    // file presence without measuring or reading unrelated payloads. Digests
-    // are checked before cache reuse, avoiding a full-store content scan for
-    // every output allocation.
-    const auto inspection = inspect(false, false);
-    if (inspection.status != ResultStoreStatus::ready)
-        throw std::runtime_error("result store is not ready: " + inspection.error);
+    // Publication validates the referenced results. Checking every unrelated
+    // manifest here makes repeated append allocations quadratic in result count.
+    const auto store_manifest = read_json_file(root_ / "store.json");
+    if (store_manifest.value("layout_version", std::string{}) != kLayoutVersion ||
+        store_manifest.value("store_id", std::string{}).empty())
+        throw std::runtime_error("result store identity or layout version is invalid");
 
     const auto staging_directory = root_ / "runs" / run_id / "staging" / result_id;
     const auto published_directory = root_ / "results" / result_id;
@@ -2142,7 +2287,62 @@ Json ResultStore::publish(const ResultLease &lease, const Json &metadata) {
     }
     std::uintmax_t payload_size = 0;
     const auto payload_digest_value = detail::payload_digest(native_staging_payload, payload_size);
-    if (metadata.contains("artifact")) {
+    std::uint64_t logical_payload_size = payload_size;
+    if (lease.format == "table-segments" || lease.format == "array-segments") {
+        logical_payload_size = 0;
+        const bool table = lease.format == "table-segments";
+        const auto segments = metadata.value("segments", Json::array());
+        if (!segments.is_array() || segments.empty() ||
+            metadata.value("kind", std::string{}) != (table ? "table" : "json"))
+            throw std::invalid_argument("segmented result requires compatible input segments");
+        if (payload_size > 16 * 1024 * 1024)
+            throw std::invalid_argument("segmented result manifest payload is too large");
+        {
+            std::ifstream input(native_staging_payload, std::ios::binary);
+            Json payload;
+            input >> payload;
+            if (payload != segments)
+                throw std::invalid_argument("segmented result payload does not match its references");
+        }
+        std::uint64_t total = 0;
+        const auto artifact = metadata.value("artifact", Json::object());
+        if (!table) {
+            detail::validate_array_artifact_structure(artifact);
+            detail::validate_array_artifact_references(root_, lease.result_id, artifact);
+        }
+        for (const auto &segment : segments) {
+            const auto id = segment.get<std::string>();
+            if (id == lease.result_id) throw std::invalid_argument("result cannot reference itself");
+            const auto child = detail::validated_manifest(root_, id, false);
+            const auto format = child.value("format", std::string{});
+            const auto bytes = child.value("logical_payload_size", child.value("payload_size", std::uint64_t{0}));
+            if (bytes > std::numeric_limits<std::uint64_t>::max() - logical_payload_size)
+                throw std::invalid_argument("segmented result byte count overflow");
+            logical_payload_size += bytes;
+            std::uint64_t count;
+            if (table) {
+                if ((format != "arrow-ipc-file" && format != "table-segments") ||
+                    child.value("schema", Json::array()) != metadata.at("schema"))
+                    throw std::invalid_argument("table segment schema mismatch");
+                count = child.at("row_count").get<std::uint64_t>();
+            } else {
+                const auto child_artifact = child.value("artifact", Json::object());
+                if ((format != "json" && format != "array-segments") ||
+                    child_artifact.value("shape", std::string{}) != "array" ||
+                    child_artifact.at("element_type") != artifact.at("element_type") ||
+                    child_artifact.at("element_nullable") != artifact.at("element_nullable") ||
+                    child_artifact.at("dimensions").size() != 1)
+                    throw std::invalid_argument("array segment type mismatch");
+                count = child_artifact.at("dimensions").at(0).get<std::uint64_t>();
+            }
+            if (count > std::numeric_limits<std::uint64_t>::max() - total)
+                throw std::invalid_argument("segmented result length overflow");
+            total += count;
+        }
+        const auto declared = table ? metadata.at("row_count").get<std::uint64_t>()
+            : artifact.at("dimensions").at(0).get<std::uint64_t>();
+        if (total != declared) throw std::invalid_argument("segmented result length mismatch");
+    } else if (metadata.contains("artifact")) {
         detail::validate_artifact_payload(metadata.at("artifact"), native_staging_payload,
                                           payload_size, lease.format,
                                           metadata.value("schema", Json::object()));
@@ -2164,6 +2364,8 @@ Json ResultStore::publish(const ResultLease &lease, const Json &metadata) {
     if (std::filesystem::exists(native_published_directory, error))
         throw std::runtime_error("result has already been published: " + lease.result_id);
     Json manifest = metadata;
+    if (lease.format == "table-segments" || lease.format == "array-segments")
+        manifest["logical_payload_size"] = logical_payload_size;
     if (lease.format == "arrow-ipc-file") {
         manifest["batch_row_counts"] = std::move(batch_row_counts);
         manifest["row_batch_directory_version"] = 1;
@@ -2196,7 +2398,11 @@ Json ResultStore::publish(const ResultLease &lease, const Json &metadata) {
     write_json_file(detail::storage_path(lease.staging_directory / "manifest.json"), manifest);
     std::filesystem::rename(detail::storage_path(lease.staging_directory), native_published_directory, error);
     if (error) throw std::runtime_error("cannot publish result payload: " + error.message());
-    cleanup_empty_runs();
+    // Remove only this completed lease's empty staging directories. A global
+    // cleanup walks all published results and is reserved for lifecycle cleanup.
+    std::filesystem::remove(detail::storage_path(lease.staging_directory.parent_path()), error);
+    error.clear();
+    std::filesystem::remove(detail::storage_path(lease.staging_directory.parent_path().parent_path()), error);
     return manifest;
 }
 

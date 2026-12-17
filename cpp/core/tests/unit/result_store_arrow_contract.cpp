@@ -206,6 +206,85 @@ int main() {
             {"meaning", "signal response (mAU)"}};
         publish_typed_array("typed-array-keys", {"sample-a", "sample-b", "sample-c"}, key_array_artifact);
         publish_typed_array("typed-array-coordinates", {0.0, 0.5}, coordinate_array_artifact);
+        auto combined_artifact = key_array_artifact;
+        combined_artifact["dimensions"] = {6};
+        auto combined_array = store.allocate("typed-array-run", "combined-array", "array-segments", "json");
+        const streamfind::Json array_segments = {"typed-array-keys", "typed-array-keys"};
+        write_lease_bytes(combined_array, array_segments.dump());
+        store.publish(combined_array, {{"kind", "json"}, {"format", "array-segments"},
+                                      {"artifact", combined_artifact}, {"segments", array_segments}});
+        require(store.read_json_payload("combined-array") ==
+                    streamfind::Json({"sample-a", "sample-b", "sample-c", "sample-a", "sample-b", "sample-c"}),
+                "segmented array did not preserve ordered values");
+        bool rejected_shared_deletion = false;
+        try { store.remove_published_results({"typed-array-keys"}); }
+        catch (const std::invalid_argument &) { rejected_shared_deletion = true; }
+        require(rejected_shared_deletion, "result store allowed deletion of a referenced array");
+        const auto first_segment = publish_small_table(store, "segment-run", "segment-table");
+        const auto table_schema = store.describe_result(first_segment).at("schema");
+        const streamfind::Json table_segments = {first_segment, first_segment};
+        auto combined_table = store.allocate("segment-run", "combined-table", "table-segments", "json");
+        write_lease_bytes(combined_table, table_segments.dump());
+        store.publish(combined_table, {{"kind", "table"}, {"format", "table-segments"},
+                                      {"schema", table_schema}, {"row_count", 4}, {"segments", table_segments}});
+        require(store.read_arrow_ipc_batch("combined-table", 1, 2).at("rows").size() == 2 &&
+                    store.read_arrow_ipc_rows("combined-table", {3, 0, 2}).at(0).at("value") == 43 &&
+                    store.read_arrow_ipc_rows("combined-table", {3, 0, 2}).at(1).at("value") == 42,
+                "segmented table did not preserve row order across segments");
+        streamfind::data_proxy::ArrowFileBatchReader segmented_reader(
+            "combined-table",
+            [&store](const std::string &id) { return store.describe_result(id); },
+            [&store](const std::string &id) {
+                const auto handle = store.open_published_result(id);
+                return duplicate_native_handle(handle->native_handle());
+            });
+        std::vector<std::int64_t> segment_values;
+        for (std::uint64_t offset = 0;;) {
+            const auto page = segmented_reader.read_typed(offset, 2, {"value"});
+            if (!page) break;
+            const auto values = std::static_pointer_cast<arrow::Int64Array>(page->column(0));
+            for (std::int64_t row = 0; row < page->num_rows(); ++row)
+                segment_values.push_back(values->Value(row));
+            offset += static_cast<std::uint64_t>(page->num_rows());
+        }
+        require(segment_values == std::vector<std::int64_t>({42, 43, 42, 43}),
+                "segmented Arrow reader did not preserve repeated table segments");
+        // Repeated appends retain only references to earlier immutable results.
+        // Check a chain as well as a single append, including its logical size.
+        std::string accumulated_table = first_segment;
+        std::string accumulated_array = "typed-array-keys";
+        const auto initial_table_size = store.describe_result(first_segment).at("payload_size").get<std::uint64_t>();
+        const auto initial_array_size = store.describe_result(accumulated_array).at("payload_size").get<std::uint64_t>();
+        for (std::uint64_t iteration = 1; iteration <= 12; ++iteration) {
+            const auto table_id = "table-chain-" + std::to_string(iteration);
+            const streamfind::Json table_parts = {accumulated_table, first_segment};
+            auto table_lease = store.allocate("segment-run", table_id, "table-segments", "json");
+            write_lease_bytes(table_lease, table_parts.dump());
+            const auto table_manifest = store.publish(table_lease, {{"kind", "table"},
+                {"schema", table_schema}, {"row_count", 2 * (iteration + 1)}, {"segments", table_parts}});
+            require(table_manifest.at("logical_payload_size") == initial_table_size * (iteration + 1),
+                    "table append did not preserve logical size");
+            accumulated_table = table_id;
+
+            const auto array_id = "array-chain-" + std::to_string(iteration);
+            const streamfind::Json array_parts = {accumulated_array, "typed-array-keys"};
+            auto artifact = key_array_artifact;
+            artifact["dimensions"] = {3 * (iteration + 1)};
+            auto array_lease = store.allocate("typed-array-run", array_id, "array-segments", "json");
+            write_lease_bytes(array_lease, array_parts.dump());
+            const auto array_manifest = store.publish(array_lease, {{"kind", "json"},
+                {"artifact", artifact}, {"segments", array_parts}});
+            require(array_manifest.at("logical_payload_size") == initial_array_size * (iteration + 1),
+                    "array append did not preserve logical size");
+            accumulated_array = array_id;
+        }
+        require(store.read_arrow_ipc_rows(accumulated_table, {25, 0}).at(0).at("value") == 43 &&
+                    store.read_json_payload(accumulated_array).size() == 39,
+                "nested append results were not readable");
+        bool rejected_table_deletion = false;
+        try { store.remove_published_results({first_segment}); }
+        catch (const std::invalid_argument &) { rejected_table_deletion = true; }
+        require(rejected_table_deletion, "result store allowed deletion of a referenced table");
         const auto matrix_artifact = streamfind::Json{
             {"schema_version", 1}, {"shape", "array"}, {"element_type", "float64"}, {"dimensions", {3, 2}},
             {"axes", {{{"id", "series"}, {"keys_result_id", "typed-array-keys"}},

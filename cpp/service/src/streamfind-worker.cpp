@@ -323,14 +323,19 @@ int main(int argc, char **argv) {
         auto operation_inputs = request_line.value("inputs", Json(nullptr));
         const auto scope_path = operation_inputs.is_object()
             ? operation_inputs.value("$streamfind_scope_path", std::string{}) : std::string{};
-        if (operation_inputs.is_object()) operation_inputs.erase("$streamfind_scope_path");
+        const auto node_number = operation_inputs.is_object()
+            ? operation_inputs.value("$streamfind_node_number", std::string{}) : std::string{};
+        if (operation_inputs.is_object()) {
+            operation_inputs.erase("$streamfind_scope_path");
+            operation_inputs.erase("$streamfind_node_number");
+        }
         auto output_sink = std::make_shared<DataProxyOutputSink>(
             [service_port](const data_proxy::Envelope &request) {
                 return detail::request_data_proxy(service_port, request.session_id, request.run_id,
                                                   request.operation_id, request.operation_instance,
                                                   request.lease_id, request.payload);
             }, session_id, run_id, operation_id, operation_instance,
-            std::move(navigation_columns_by_contract), receive_handle, workflow, scope_path);
+            std::move(navigation_columns_by_contract), receive_handle, workflow, scope_path, node_number);
         const auto workflow_revision = workflow.at("metadata").value("version", 0);
         detail::WorkerExecutionContext context(service_port, session_id, run_id, operation_id,
             operation_instance, workflow_revision, operation_inputs,

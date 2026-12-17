@@ -26,7 +26,8 @@ public:
                         Json navigation_columns_by_contract,
                         ReceiveWriter receive_writer,
                         Json workflow_definition = Json::object(),
-                        std::string scope_path = {});
+                        std::string scope_path = {},
+                        std::string node_number = {});
     ~DataProxyOutputSink() override;
 
     Json begin(const Json &descriptor) override;
@@ -74,6 +75,7 @@ private:
     ReceiveWriter receive_writer_;
     Json workflow_definition_ = Json::object();
     std::string scope_path_;
+    std::string node_number_;
     std::unordered_map<std::string, Lease> leases_;
 };
 

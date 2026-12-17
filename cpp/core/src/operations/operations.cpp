@@ -42,6 +42,9 @@
 namespace streamfind::core_operations {
 namespace detail {
 
+std::unique_ptr<data_proxy::ArrowFileBatchReader> open_result_reader(
+    OperationExecutionContext &, const std::string &, const std::string &, const std::string &);
+
 void validate_paths(const Json &parameters) {
     const auto &paths = parameters.at("paths");
     if (!paths.is_array())
@@ -323,6 +326,10 @@ Json select_paths(OperationExecutionContext &, const Json &parameters,
 Json constant_value(OperationExecutionContext &, const Json &parameters,
                     const std::string &, const Json &) {
     return parameters.at("value");
+}
+
+Json workflow_variable(OperationExecutionContext &, const Json &, const std::string &, const Json &) {
+    throw std::logic_error("Workflow variables are handled by the workflow executor");
 }
 
 Json scalar_to_string(OperationExecutionContext &, const Json &, const std::string &, const Json &inputs) {
@@ -1153,13 +1160,6 @@ Json write_table_csv(OperationExecutionContext &context, const Json &parameters,
 
     static std::atomic_uint64_t request_sequence{0};
     const auto request_id = "csv-export-" + std::to_string(request_sequence.fetch_add(1));
-    const auto grant_request = data_proxy::request(
-        request_id, context.data_proxy_session_id(), context.data_proxy_run_id(), {},
-        operation_instance, {}, Json{{"method", "lease_result_input"}, {"result_id", result_id}});
-    const auto grant_response = data_proxy::Envelope::from_json(context.request_data(grant_request));
-    if (!grant_response.error_code.empty())
-        throw std::runtime_error(grant_response.error_code + ": " + grant_response.error_message);
-
     const auto schema_request = data_proxy::request(
         request_id + "-describe", context.data_proxy_session_id(), context.data_proxy_run_id(), {},
         operation_instance, {}, Json{{"method", "describe_result"}, {"result_id", result_id}});
@@ -1207,13 +1207,10 @@ Json write_table_csv(OperationExecutionContext &context, const Json &parameters,
     }
     output << "\r\n";
 
-    const auto lease_id = grant_response.payload.value("lease_id", std::string{});
-    if (lease_id.empty()) throw std::runtime_error("Service did not grant a result read handle.");
-    const auto native_handle = context.receive_result_input_handle();
-    data_proxy::ArrowFileBatchReader reader(native_handle);
+    auto reader = open_result_reader(context, operation_instance, result_id, request_id);
     std::uint64_t offset = 0;
     for (;;) {
-        const auto batch = reader.read_typed(offset, 4096, columns);
+        const auto batch = reader->read_typed(offset, 4096, columns);
         if (!batch) break;
         for (std::int64_t row = 0; row < batch->num_rows(); ++row) {
             for (std::size_t index = 0; index < columns.size(); ++index) {
@@ -1450,8 +1447,9 @@ Json request_result_descriptor(OperationExecutionContext &context, const std::st
         Json{{"method", "describe_result"}, {"result_id", result_id}})));
     if (!response.error_code.empty())
         throw std::runtime_error(response.error_code + ": " + response.error_message);
+    const auto format = response.payload.value("format", std::string{});
     if (response.payload.value("kind", std::string{}) != "table" ||
-        response.payload.value("format", std::string{}) != "arrow-ipc-file")
+        (format != "arrow-ipc-file" && format != "table-segments"))
         throw std::invalid_argument("Connected result is not a published Arrow table: " + result_id);
     return response.payload;
 }
@@ -1459,14 +1457,21 @@ Json request_result_descriptor(OperationExecutionContext &context, const std::st
 std::unique_ptr<data_proxy::ArrowFileBatchReader> open_result_reader(
     OperationExecutionContext &context, const std::string &instance,
     const std::string &result_id, const std::string &request_id) {
-    const auto response = data_proxy::Envelope::from_json(context.request_data(data_proxy::request(
-        request_id, context.data_proxy_session_id(), context.data_proxy_run_id(), {}, instance, {},
-        Json{{"method", "lease_result_input"}, {"result_id", result_id}})));
-    if (!response.error_code.empty())
-        throw std::runtime_error(response.error_code + ": " + response.error_message);
-    if (response.payload.value("lease_id", std::string{}).empty())
-        throw std::runtime_error("Service did not grant a result read handle for " + result_id);
-    return std::make_unique<data_proxy::ArrowFileBatchReader>(context.receive_result_input_handle());
+    const auto request = [&context, instance, request_id](const std::string &method, const std::string &id) {
+        const auto response = data_proxy::Envelope::from_json(context.request_data(data_proxy::request(
+            request_id + "-" + method, context.data_proxy_session_id(), context.data_proxy_run_id(), {},
+            instance, {}, Json{{"method", method}, {"result_id", id}})));
+        if (!response.error_code.empty())
+            throw std::runtime_error(response.error_code + ": " + response.error_message);
+        return response.payload;
+    };
+    return std::make_unique<data_proxy::ArrowFileBatchReader>(result_id,
+        [request](const std::string &id) { return request("describe_result", id); },
+        [&context, request](const std::string &id) {
+            if (request("lease_result_input", id).value("lease_id", std::string{}).empty())
+                throw std::runtime_error("Service did not grant a result read handle for " + id);
+            return context.receive_result_input_handle();
+        });
 }
 
 std::string artifact_element_type(const std::string &declared_type) {
@@ -2116,7 +2121,6 @@ Json bind_table_rows(OperationExecutionContext &context, const Json &, const std
     };
     std::vector<SourceTable> sources;
     sources.reserve(table_inputs.size());
-    std::set<std::string> unique_ids;
     Json schema;
     std::uint64_t source_bytes = 0;
     Json lineage = Json::array();
@@ -2126,8 +2130,6 @@ Json bind_table_rows(OperationExecutionContext &context, const Json &, const std
             throw Error(ErrorCode::Cancelled, "table row append was cancelled");
         const auto &table_input = table_inputs.at(index);
         const auto result_id = required_result_id(table_input, "tables");
-        if (!unique_ids.insert(result_id).second)
-            throw std::invalid_argument("tables must not contain duplicate table results");
 
         const auto descriptor = request_result_descriptor(
             context, instance, result_id, "append-table-schema-" + std::to_string(index));
@@ -2143,7 +2145,7 @@ Json bind_table_rows(OperationExecutionContext &context, const Json &, const std
                 (!descriptor.at("payload_size").is_number_unsigned() &&
                  !descriptor.at("payload_size").is_number_integer()))
                 throw std::invalid_argument("table result " + result_id + " has no verified payload size");
-            const auto &payload_size = descriptor.at("payload_size");
+            const auto payload_size = descriptor.value("logical_payload_size", descriptor.at("payload_size"));
             std::uint64_t bytes = 0;
             if (payload_size.is_number_unsigned()) {
                 bytes = payload_size.get<std::uint64_t>();
@@ -2165,8 +2167,17 @@ Json bind_table_rows(OperationExecutionContext &context, const Json &, const std
                            {"target_port", "tables"}});
     }
 
+    Json segments = Json::array();
+    std::uint64_t total_rows = 0;
+    for (const auto &source : sources) {
+        if (source.rows > std::numeric_limits<std::uint64_t>::max() - total_rows)
+            throw std::invalid_argument("table row count overflow");
+        total_rows += source.rows;
+        segments.push_back(source.result_id);
+    }
     const auto descriptor = Json{
-        {"contract_id", "table"}, {"kind", "table"}, {"format", "arrow-ipc-file"},
+        {"contract_id", "table"}, {"kind", "table"}, {"format", "table-segments"},
+        {"segments", segments}, {"row_count", total_rows},
         {"schema", schema}, {"producer_operation", "streamfind.table_operations.bind_table_rows"},
         {"producer_instance", instance}, {"workflow_revision", context.workflow_revision()},
         {"provenance", {{"lineage_inputs", std::move(lineage)}}}};
@@ -2175,34 +2186,73 @@ Json bind_table_rows(OperationExecutionContext &context, const Json &, const std
     if (handle.empty()) throw std::runtime_error("Runtime did not allocate table row append output.");
 
     try {
-        std::uint64_t sequence = 0;
-        for (const auto &source : sources) {
-            auto reader = open_result_reader(
-                context, instance, source.result_id, "append-table-read-" + source.result_id);
-            std::uint64_t offset = 0;
-            while (offset < source.rows) {
-                if (context.cancellation_requested())
-                    throw Error(ErrorCode::Cancelled, "table row append was cancelled");
-                const auto batch = reader->read_typed(
-                    offset, std::min<std::uint64_t>(4096, source.rows - offset));
-                if (!batch || batch->num_rows() <= 0)
-                    throw std::runtime_error("table result ended before its declared row count: " +
-                                             source.result_id);
-                const auto validation = batch->ValidateFull();
-                if (!validation.ok()) throw std::runtime_error(validation.ToString());
-                context.outputs().write_table_batch(handle, sequence++, batch);
-                offset += static_cast<std::uint64_t>(batch->num_rows());
-            }
-            if (reader->read_typed(source.rows, 1))
-                throw std::runtime_error("table result contains rows beyond its declared row count: " +
-                                         source.result_id);
-        }
+        const auto encoded = segments.dump();
+        context.outputs().write(handle, 0, std::vector<unsigned char>(encoded.begin(), encoded.end()));
         return {{"status", "finished"}, {"source_table_count", sources.size()},
                 {"emitted_results", {{"table", context.outputs().finish(handle)}}}};
     } catch (...) {
         context.outputs().abort(handle, "table row append failed");
         throw;
     }
+}
+
+Json append_arrays(OperationExecutionContext &context, const std::string &instance,
+                   const Json &inputs, const std::string &element_type) {
+    const auto &arrays = required_many_port_values(inputs, "arrays");
+    const auto storage_type = element_type == "integer" ? "int64" :
+                              element_type == "real" ? "float64" : element_type;
+    Json segments = Json::array();
+    std::uint64_t total = 0;
+    Json lineage = Json::array();
+    for (const auto &array : arrays) {
+        if (context.cancellation_requested()) throw Error(ErrorCode::Cancelled, "array append was cancelled");
+        const auto id = required_result_id(array, "arrays");
+        const auto response = data_proxy::Envelope::from_json(context.request_data(data_proxy::request(
+            "append-array-describe-" + id, context.data_proxy_session_id(), context.data_proxy_run_id(),
+            {}, instance, {}, Json{{"method", "describe_result"}, {"result_id", id}})));
+        if (!response.error_code.empty()) throw std::runtime_error(response.error_message);
+        const auto artifact = response.payload.value("artifact", Json::object());
+        if (artifact.value("shape", std::string{}) != "array" ||
+            artifact.value("element_type", std::string{}) != storage_type ||
+            artifact.value("element_nullable", true) ||
+            !artifact.contains("dimensions") || artifact.at("dimensions").size() != 1)
+            throw std::invalid_argument("array append requires non-null one-dimensional arrays of the declared type");
+        const auto count = artifact.at("dimensions").at(0).get<std::uint64_t>();
+        if (count > std::numeric_limits<std::uint64_t>::max() - total)
+            throw std::invalid_argument("array length overflow");
+        total += count;
+        segments.push_back(id);
+        lineage.push_back({{"result_id", id}, {"source_port", source_output_port(array, "values")},
+                           {"target_port", "arrays"}});
+    }
+    const auto descriptor = Json{{"contract_id", element_type + "_array"}, {"output_port", "values"},
+        {"kind", "json"}, {"format", "array-segments"}, {"media_type", "application/json"},
+        {"segments", segments}, {"artifact", array_artifact(storage_type, total, {{"id", "row"}})},
+        {"producer_instance", instance}, {"workflow_revision", context.workflow_revision()},
+        {"provenance", {{"lineage_inputs", lineage}}}};
+    const auto allocation = context.outputs().begin(descriptor);
+    const auto handle = allocation.at("output_handle").get<std::string>();
+    try {
+        const auto bytes = segments.dump();
+        context.outputs().write(handle, 0, std::vector<unsigned char>(bytes.begin(), bytes.end()));
+        return {{"status", "finished"}, {"emitted_results", {{"values", context.outputs().finish(handle)}}}};
+    } catch (...) {
+        context.outputs().abort(handle, "array append failed");
+        throw;
+    }
+}
+
+Json append_string_arrays(OperationExecutionContext &c, const Json &, const std::string &i, const Json &v) {
+    return append_arrays(c, i, v, "string");
+}
+Json append_integer_arrays(OperationExecutionContext &c, const Json &, const std::string &i, const Json &v) {
+    return append_arrays(c, i, v, "integer");
+}
+Json append_real_arrays(OperationExecutionContext &c, const Json &, const std::string &i, const Json &v) {
+    return append_arrays(c, i, v, "real");
+}
+Json append_boolean_arrays(OperationExecutionContext &c, const Json &, const std::string &i, const Json &v) {
+    return append_arrays(c, i, v, "boolean");
 }
 static Json filter_table_regex(OperationExecutionContext &context, const Json &parameters,
                                const std::string &instance, const Json &inputs) {
@@ -2363,7 +2413,11 @@ void register_operations(const Json &entries, OperationRegistry &operations) {
     for (const auto &entry : entries) {
         if (entry.value("kind", "") != "operation") continue;
         const auto canonical_id = entry.value("canonical_id", "");
-        if (canonical_id == "streamfind.inputs.select_paths") {
+        if (canonical_id.rfind("streamfind.variables.get_", 0) == 0 ||
+            canonical_id.rfind("streamfind.variables.set_", 0) == 0) {
+            auto definition = catalogue::operation_definition(entry);
+            operations.register_operation(Operation(std::move(definition), &detail::workflow_variable));
+        } else if (canonical_id == "streamfind.inputs.select_paths") {
             auto definition = catalogue::operation_definition(entry);
             operations.register_operation(
                 Operation(std::move(definition), &detail::select_paths, &detail::validate_paths));
@@ -2396,6 +2450,15 @@ void register_operations(const Json &entries, OperationRegistry &operations) {
             auto definition = catalogue::operation_definition(entry);
             operations.register_operation(
                 Operation(std::move(definition), &detail::bind_table_rows));
+        } else if (canonical_id == "streamfind.array_operations.append_string_arrays" ||
+                   canonical_id == "streamfind.array_operations.append_integer_arrays" ||
+                   canonical_id == "streamfind.array_operations.append_real_arrays" ||
+                   canonical_id == "streamfind.array_operations.append_boolean_arrays") {
+            auto definition = catalogue::operation_definition(entry);
+            const auto executor = canonical_id == "streamfind.array_operations.append_string_arrays" ? &detail::append_string_arrays :
+                canonical_id == "streamfind.array_operations.append_integer_arrays" ? &detail::append_integer_arrays :
+                canonical_id == "streamfind.array_operations.append_real_arrays" ? &detail::append_real_arrays : &detail::append_boolean_arrays;
+            operations.register_operation(Operation(std::move(definition), executor));
         } else if (canonical_id == "streamfind.table_operations.table_row_count") {
             auto definition = catalogue::operation_definition(entry);
             operations.register_operation(

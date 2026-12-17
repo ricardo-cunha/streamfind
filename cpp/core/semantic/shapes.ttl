@@ -102,7 +102,7 @@ sfcore:OperationShape
     a sh:NodeShape ;
     sh:targetClass sf:operation ;
     sh:property [ sh:path sf:cacheable ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
-    sh:property [ sh:path sf:execution_effect ; sh:maxCount 1 ; sh:in ( "unspecified" "pure" "external_read" "external_write" "fresh_acquisition" ) ] ;
+    sh:property [ sh:path sf:execution_effect ; sh:maxCount 1 ; sh:in ( "unspecified" "pure" "external_read" "external_write" "workflow_state_read" "workflow_state_write" "fresh_acquisition" ) ] ;
     sh:property [ sh:path sf:retry_safety ; sh:maxCount 1 ; sh:in ( "unspecified" "safe" "idempotent" "requires_idempotency_key" "reconcile_uncertain" "never" ) ] ;
     sh:property [ sh:path sf:operation_version ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
     sh:property [ sh:path sf:from_plugin ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:plugin ] ;
@@ -202,7 +202,7 @@ sfcore:OperationShape
         sh:select """ PREFIX sf: <https://streamfind.dev/vocabulary#>
             SELECT $this WHERE {
                 $this sf:execution_effect ?effect .
-                FILTER (?effect = "external_write" || ?effect = "fresh_acquisition")
+                FILTER (?effect = "external_write" || ?effect = "workflow_state_read" || ?effect = "workflow_state_write" || ?effect = "fresh_acquisition")
                 FILTER NOT EXISTS { $this sf:cacheable false }
             }
         """
@@ -212,7 +212,7 @@ sfcore:OperationShape
         sh:select """ PREFIX sf: <https://streamfind.dev/vocabulary#>
             SELECT $this WHERE {
                 $this sf:execution_effect ?effect .
-                FILTER (?effect = "external_write" || ?effect = "fresh_acquisition")
+                FILTER (?effect = "external_write" || ?effect = "workflow_state_read" || ?effect = "workflow_state_write" || ?effect = "fresh_acquisition")
                 FILTER NOT EXISTS { $this sf:retry_safety ?retry . FILTER (?retry != "unspecified") }
             }
         """

@@ -111,6 +111,20 @@ OperationDefinition side_effect() {
     return definition;
 }
 
+OperationDefinition table_variable(bool write) {
+    auto definition = table_seed();
+    definition.id = write ? "test.set_table" : "test.get_table";
+    definition.name = definition.id;
+    definition.execution_effect = write ? "workflow_state_write" : "workflow_state_read";
+    definition.parameters.definitions.push_back(parameter("name", ParameterType::string));
+    if (write) {
+        definition.input_ports.push_back({"table", "table", "one", {"arrow-ipc-file"}, false,
+                                          {{"type", "table"}}});
+        definition.execution_outputs.push_back({"next", "execution_flow", "one", {}, true, {{"type", "execution"}}});
+    }
+    return definition;
+}
+
 OperationRegistry registry(const Json &item_schema = {{"type", "string"}}) {
     OperationRegistry operations;
     operations.register_operation(Operation(items_source(item_schema)));
@@ -119,6 +133,8 @@ OperationRegistry registry(const Json &item_schema = {{"type", "string"}}) {
     operations.register_operation(Operation(capture_source()));
     operations.register_operation(Operation(table_sink()));
     operations.register_operation(Operation(side_effect()));
+    operations.register_operation(Operation(table_variable(false)));
+    operations.register_operation(Operation(table_variable(true)));
     return operations;
 }
 
@@ -181,18 +197,6 @@ Workflow workflow(const Json &items, std::size_t max_iterations = 4,
         {"for_each_calls", Json::array({std::move(loop)})}});
 }
 
-Workflow workflow_with_table_accumulator(const Json &items) {
-    auto definition = workflow(items).to_json();
-    definition["operations"].push_back({{"id", 5}, {"operation", "test.loop_table_seed"},
-                                         {"parameters", Json::object()}});
-    definition["connections"].push_back({{"source_operation", 5}, {"source_port", "table"},
-        {"target_operation", 2}, {"target_port", "input:state"}});
-    definition["subgraphs"][0]["inputs"].push_back({{"id", "state"},
-        {"schema", {{"type", "table"}}},
-        {"targets", Json::array({{{"operation_id", 10}, {"target_port", "state"}}})}});
-    return Workflow::from_json(definition);
-}
-
 struct Observation {
     Json result = Json::object();
     std::string failure;
@@ -207,6 +211,7 @@ struct Observation {
     std::size_t sink_calls{0};
     std::size_t side_effect_calls{0};
     std::vector<Json> progress;
+    std::vector<Json> variable_outputs;
 };
 
 Observation run(const Workflow &definition, const std::string &filename,
@@ -230,6 +235,8 @@ Observation run(const Workflow &definition, const std::string &filename,
     project.set_operation_event_callback([&observation](std::string_view, std::string_view event,
                                                         const Json &payload) {
         if (event == "workflow.iteration.progress") observation.progress.push_back(payload);
+        if (event == "operation.completed" && payload.contains("output_result_ids"))
+            observation.variable_outputs.push_back(payload);
     });
     try {
         observation.result = project.run_operation_graph(operations,
@@ -347,7 +354,6 @@ int main() {
                 "bounded loop did not normalize to one structural call and an isolated body template");
         require(expanded.for_each_runtime.front().outputs.at("table").at("schema") == Json{{"type", "table"}} &&
                     expanded.for_each_runtime.front().outputs.at("echo").at("schema") == Json{{"type", "string"}} &&
-                    expanded.for_each_runtime.front().carried_inputs_by_output.empty() &&
                     !expanded.for_each_runtime.front().outputs.at("table").contains("state_input") &&
                     !expanded.for_each_runtime.front().outputs.at("echo").contains("state_input"),
                 "For each output schemas changed or retained removed carried-state metadata");
@@ -374,14 +380,57 @@ int main() {
                     success.progress.size() == 2,
                 "loop child scopes, per-iteration effects, progress, or last-iteration output forwarding failed");
 
-        stage = "execute explicit table accumulator";
-        const auto accumulated = run(workflow_with_table_accumulator(items),
-                                     "streamfind-workflow-loop-table-accumulator.duckdb");
-        require(accumulated.failure.empty(),
-                "explicit For each table accumulator failed: " + accumulated.failure);
-        require(accumulated.table_states == std::vector<std::string>{"initial-table", "table-result-1"},
-                "For each did not pass the explicitly appended table to the next iteration: " +
-                    Json(accumulated.table_states).dump());
+        stage = "reject loop-specific feedback";
+        auto invalid_feedback = workflow(items).to_json();
+        invalid_feedback["for_each_calls"][0]["feedback"] = Json::array({{{"output", "table"}, {"input", "state"}}});
+        bool invalid_feedback_rejected = false;
+        try { Workflow::from_json(invalid_feedback).validate(operations); }
+        catch (const Error &) { invalid_feedback_rejected = true; }
+        require(invalid_feedback_rejected, "For each accepted feedback into the iteration item");
+
+        stage = "execute workflow variables across iterations";
+        auto variable_json = workflow(items).to_json();
+        variable_json["operations"].push_back({{"id", 5}, {"operation", "test.loop_table_seed"},
+                                               {"parameters", Json::object()}});
+        variable_json["operations"].push_back({{"id", 6}, {"operation", "test.set_table"},
+                                               {"parameters", {{"name", "accumulator"}}}});
+        variable_json["connections"].push_back({{"source_operation", 5}, {"source_port", "table"},
+            {"target_operation", 6}, {"target_port", "table"}});
+        variable_json["control_connections"] = Json::array({{{"source_operation", 6},
+            {"source_port", "next"}, {"target_operation", 2}, {"target_port", "execution"}}});
+        auto &body = variable_json["subgraphs"][0];
+        body["operations"].push_back({{"id", 20}, {"operation", "test.get_table"},
+                                       {"parameters", {{"name", "accumulator"}}}});
+        body["operations"].push_back({{"id", 21}, {"operation", "test.set_table"},
+                                       {"parameters", {{"name", "accumulator"}}}});
+        body["connections"].push_back({{"source_operation", 20}, {"source_port", "table"},
+            {"target_operation", 10}, {"target_port", "state"}});
+        body["connections"].push_back({{"source_operation", 10}, {"source_port", "table"},
+            {"target_operation", 21}, {"target_port", "table"}});
+        auto variable_workflow = Workflow::from_json(variable_json);
+        variable_workflow.validate(operations);
+        const auto variable_run = run(variable_workflow, "streamfind-workflow-variable.duckdb");
+        require(variable_run.failure.empty() &&
+                    variable_run.table_states == std::vector<std::string>{"initial-table", "table-result-1"},
+                "Workflow variables did not retain result references across iterations: " + variable_run.failure);
+        const auto has_variable_output = [&](const std::string &local_id, const std::string &result_id) {
+            return std::any_of(variable_run.variable_outputs.begin(), variable_run.variable_outputs.end(),
+                [&](const Json &event) {
+                    return event.value("local_node_id", std::string{}) == local_id &&
+                        event.value("loop_node_id", std::string{}) == "2" &&
+                        event.at("output_result_ids").value("table", std::string{}) == result_id;
+                });
+        };
+        require(has_variable_output("20", "initial-table") && has_variable_output("20", "table-result-1") &&
+                    has_variable_output("21", "table-result-2") &&
+                    has_variable_output("10", "table-result-1") &&
+                    has_variable_output("10", "table-result-2") &&
+                    std::any_of(variable_run.variable_outputs.begin(), variable_run.variable_outputs.end(),
+                        [](const Json &event) {
+                            return !event.contains("loop_node_id") &&
+                                event.at("output_result_ids").value("table", std::string{}) == "initial-table";
+                        }),
+                "Variable output events did not identify their referenced results");
 
         stage = "execute repeated items with positional ID array";
         const Json repeated_items = Json::array({second_path, second_path});

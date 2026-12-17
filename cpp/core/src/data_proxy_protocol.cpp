@@ -32,7 +32,33 @@ struct ArrowFileBatchReader::Impl {
     int next_batch{0};
     std::int64_t batch_row{0};
     std::uint64_t row_cursor{0};
+    std::vector<std::pair<std::string, std::uint64_t>> leaves;
+    std::size_t leaf_index{0};
+    std::uint64_t leaf_start{0};
+    std::unique_ptr<ArrowFileBatchReader> leaf_reader;
+    Open open;
 };
+
+ArrowFileBatchReader::ArrowFileBatchReader(std::string result_id, Describe describe, Open open)
+    : impl_(std::make_unique<Impl>()) {
+    impl_->open = std::move(open);
+    std::vector<std::string> pending{std::move(result_id)};
+    while (!pending.empty()) {
+        auto id = std::move(pending.back());
+        pending.pop_back();
+        const auto descriptor = describe(id);
+        const auto format = descriptor.value("format", std::string{});
+        if (format == "table-segments") {
+            const auto &segments = descriptor.at("segments");
+            if (!segments.is_array() || segments.empty())
+                throw std::runtime_error("invalid table segments");
+            for (auto it = segments.rbegin(); it != segments.rend(); ++it)
+                pending.push_back(it->get<std::string>());
+        } else if (format == "arrow-ipc-file") {
+            impl_->leaves.emplace_back(id, descriptor.at("row_count").get<std::uint64_t>());
+        } else throw std::invalid_argument("result is not a table: " + id);
+    }
+}
 
 ArrowFileBatchReader::ArrowFileBatchReader(std::intptr_t owned_native_handle)
     : impl_(std::make_unique<Impl>()) {
@@ -62,6 +88,24 @@ std::shared_ptr<arrow::RecordBatch> ArrowFileBatchReader::read_typed(
         throw std::invalid_argument("Arrow file batch limit must be between 1 and 16384 rows");
     if (offset < impl_->row_cursor)
         throw std::invalid_argument("Arrow file reader only supports forward sequential reads");
+    if (impl_->open) {
+        while (impl_->leaf_index < impl_->leaves.size()) {
+            const auto &[id, count] = impl_->leaves[impl_->leaf_index];
+            if (offset >= impl_->leaf_start + count) {
+                impl_->leaf_start += count;
+                ++impl_->leaf_index;
+                impl_->leaf_reader.reset();
+                continue;
+            }
+            if (!impl_->leaf_reader)
+                impl_->leaf_reader = std::make_unique<ArrowFileBatchReader>(impl_->open(id));
+            auto batch = impl_->leaf_reader->read_typed(offset - impl_->leaf_start, limit, columns);
+            if (!batch) throw std::runtime_error("table segment ended before its declared row count");
+            impl_->row_cursor = offset + static_cast<std::uint64_t>(batch->num_rows());
+            return batch;
+        }
+        return nullptr;
+    }
     while (!impl_->batch || impl_->batch_row >= impl_->batch->num_rows()) {
         if (impl_->next_batch >= impl_->reader->num_record_batches()) return nullptr;
         auto next = impl_->reader->ReadRecordBatch(impl_->next_batch++);

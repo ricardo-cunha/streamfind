@@ -366,7 +366,9 @@ export function portMatchesPort(sourcePort: NodePort, targetPort: NodePort): boo
     return sourceIsGenericJsonValue || !sourceIsStructured ||
       targetPort.schema?.['x-streamfind-allow-structured-value'] === true;
   }
-  if (sourcePort.semanticContract && targetPort.semanticContract &&
+  const typedArrayTarget = targetTypes.includes('array') &&
+    ['string_array', 'integer_array', 'real_array', 'boolean_array'].includes(targetPort.semanticContract ?? '');
+  if (!typedArrayTarget && sourcePort.semanticContract && targetPort.semanticContract &&
       sourcePort.semanticContract !== targetPort.semanticContract) return false;
   const compatible = schemaTypeSetsCompatible(sourceTypes, targetTypes);
   if (!compatible) return false;

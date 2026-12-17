@@ -339,6 +339,8 @@ struct STREAMFIND_CORE_API WorkflowOperation {
     std::optional<bool> parameters_expanded;
     /// Runtime-only path of reusable subgraph calls enclosing this operation.
     std::string scope_path;
+    /// Runtime canvas number, including enclosing node numbers for nested graphs.
+    std::string node_number;
     /// Runtime-only metadata for structural workflow control nodes.
     Json control = Json::object();
 
@@ -379,8 +381,6 @@ struct STREAMFIND_CORE_API WorkflowForEachRuntime {
     Json inputs = Json::object();
     Json input_schemas = Json::object();
     Json outputs = Json::object();
-    /// Captured typed inputs updated from returned outputs for the next iteration.
-    Json carried_inputs_by_output = Json::object();
 };
 
 /** @brief Versioned workflow graph owned by a Project. */

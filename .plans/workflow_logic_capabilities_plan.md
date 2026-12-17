@@ -19,8 +19,8 @@ store are starting points for the work below.
   outputs across the main canvas; skip inactive operation chains.
 - [x] **L3a — Bounded iteration.** Iterate ordered typed arrays with explicit
   per-iteration scopes. Expose outputs from connected body results, starting
-  with no outputs, and return only final-iteration values. Do not carry state
-  between iterations or merge outputs implicitly.
+  with no outputs, and return only final-iteration values. Use explicit
+  workflow variables to retain values across iterations without implicit merging.
 - [ ] **L3b — Generic numerical operations.** Process one trace, align six
   explicitly bound traces, then compare blank subtraction, baseline
   correction, and peak measurements with the reference script.
@@ -35,8 +35,8 @@ Current checkpoint: L0, L1, L2a, L2b, and L3a are complete. L3a delivers the
 bounded loop executor and dynamically exposed typed outputs. Every iteration
 gets its own body scope; a loop output is the connected body's value from the
 final iteration. The loop has no carry-state control and does not merge results
-across iterations. L4 must not assume a loop can accumulate a long table by
-feeding a previous iteration's value into the next.
+across iterations. Workflow-scoped variables now provide explicit state for
+accumulating tables and arrays. See the variables checkpoint below.
 Per-group grids and summaries move to L4, which wires the L3b numerical
 operations into the reference workflow.
 ### Current decisions and next checkpoint
@@ -72,11 +72,10 @@ Implement and validate L3b in this order
    against the reference script. Record intermediate values, tolerances,
    failures and validation commands before closing L3b.
 
-For L4, choose an explicit way to retain and group all results. For each
+For L4, use workflow variables to retain and group results explicitly. For each
 currently exposes only the final iteration's values. Start with a fixed
-graph of six explicit branches for L3b. Evaluate a separate result collection
-contract for the full 42-file workflow before relying on iteration to retain
-all files. Preserve group and replicate identities and compute grids and
+graph of six explicit branches for L3b. Validate variable-based accumulation for the
+full 42-file workflow. Preserve group and replicate identities and compute grids and
 summaries independently per group.
 
 L1's packaged-service run
@@ -299,10 +298,63 @@ separate `<port_id>_pref_label` and `<port_id>_definition` pair for every port.
 Outputless operations do not declare output context parameters. SHACL shapes
 enforce these catalogue rules.
 
+### L3a follow-up — Workflow variables and explicit accumulation
+
+The Variables module provides typed Get and Set operations for tables,
+strings, integers, reals, Booleans and arrays of those scalar types. Variable
+names are scoped to one workflow run and shared with its sequential loop
+bodies. Set initializes or replaces a value. Get reads the value at execution
+time and fails for an unset name or a conflicting type. Variables do not
+persist across runs. Use execution connections to order reads and writes where
+data dependencies do not establish the order.
+
+For each still starts with no data outputs and exposes only connected final
+iteration values. To accumulate, initialize a variable before the loop,
+Get it in the body, append the current table or array, and Set the variable
+to the new result. Connect Next to Execute to order initialization and
+the loop. Get the variable after the loop's Next to consume the final value.
+Loop outputs remain optional for this pattern. The review project is
+`tmp/projects/for-each-output-label-review/for-each-visual-demo.sf`.
+
+Append operations publish immutable segment references for tables and typed
+arrays. They leave earlier results available for inspection and avoid
+rewriting accumulated row or element data on each append. The result store
+protects referenced segments from deletion. Variable values hold references
+for the run. The frontend maps output anchors to the results used by each
+node, including nodes inside the loop.
+
+Review and remaining checks
+
+- The native bounded-iteration contract covers variable initialization,
+  updates and per-node result events. Result-store contracts cover segmented
+  tables and arrays. The packaged example previously produced 0, 2 and 4 rows.
+- Variable ordering is explicit. Independent Get and Set nodes have no
+  automatic dependency, so authors must wire execution when needed. Test
+  unset names, conflicting types, repeated runs and skipped branches.
+- Segmented storage avoids copying data during append. Reading a table still
+  traverses its segment manifests, and general array consumers can materialize
+  the entire array. Measure long chains and large arrays, including repeated
+  reads, before claiming linear end-to-end cost.
+- Test large typed-array accumulation through the worker and plugin data
+  interfaces, plus cancellation, cleanup and referenced-result deletion.
+  Keep the existing immutable result history available for inspection.
+- Variable operations require the workflow executor. Standalone operation
+  dispatch cannot retain workflow state; make that limitation explicit at
+  the standalone boundary and test its error response.
+
+Verification on 2026-12-17 used
+`sfdev build backend --target streamfind_aggregate_catalogue` and
+`sfdev package`. The catalogue conformed, all 62 CTest cases passed, and the
+Windows package was staged. The package service started successfully on
+port 8890 from this worktree. The focused bounded-iteration test also checks
+result IDs for ordinary body nodes alongside variable nodes. Large-array
+worker integration and performance checks remain open as listed above.
+
 ### Core operation discovery groups
 
 The core operation picker now groups operations into Inputs, Converters,
-Operators, Table operations, Controls, and Outputs. These are semantic
+Operators, Table operations, Array operations, Variables, Controls, and Outputs.
+These are semantic
 modules used for discovery and filtering. Existing operation asset IDs remain
 owned by their semantic module and follow the
 `<plugin>.<module>.<operation>` form. For example, CSV input operations use
@@ -1007,13 +1059,13 @@ the service. The package service runs from this worktree at
   scopes, and typed boundary ports. Body outputs are exposed only when the user
   connects them to Loop outputs; new For each nodes start with no outputs.
 - Return only the final iteration's connected outputs. Captured inputs remain
-  constant within the loop; do not carry state or combine results across
-  iterations.
+  constant within the loop. Use workflow variables for explicitly updated state.
+  The loop does not combine results across iterations.
 - Build the multi-file CSV chromatogram flow: list paths, validate the
   user-provided same-length ID array or an explicit keyed manifest, read and
   type each CSV, and attach `series_id` and source provenance where needed.
-  Retaining all per-iteration tables requires a separately designed workflow
-  mechanism; the loop does not accumulate them. Per-group
+  Retain all per-iteration tables with an initialized variable, Get, Append
+  table rows, and Set in the body. The loop does not accumulate them. Per-group
   independent grids and summaries are handled in L4 after
   L3b provides the generic numerical operations. The reference graph needs
   iteration but does not depend on true conditional branches.
@@ -1050,9 +1102,9 @@ evidence. L3b remains open until the reference comparisons pass.
 
 - Integrate generic tables with `SENSOR_TIMESERIES` validation, filtering,
   resampling, and alignment without protocol-specific logic.
-- Design an explicit data structure or operation for retaining all iteration
-  results before implementing workflows that need every file; `for_each`
-  returns only the final iteration's connected outputs.
+- Use typed workflow variables to retain results across iterations. Verify
+  ordering, schema agreement and storage costs. For each returns only the
+  final iteration's connected outputs.
 - After the all-results design is agreed, wire the L3b operations into one L2a
   group subgraph and invoke it inside `for_each`. Run one group first, then all
   seven groups and publish arrays,
@@ -1112,6 +1164,7 @@ knowledge.
 | Subgraphs | Pinned references, typed captures and outputs, invalid maps and recursion rejected, isolated scopes, portable round trips |
 | Branches | Both arms validate, unselected dispatch count is zero, selected output contract, cancellation and terminal reasons |
 | Loops | Typed inputs and outputs, initially empty output set, stable keys and iteration scopes, final-iteration outputs, no implicit aggregation or carried state, nested budgets, cancellation and fail-fast behavior |
+| Variables | Initialize, update, read, unset and conflicting types, execution ordering, run isolation, typed arrays and tables, segment retention and deletion, large-chain read costs |
 | Cache and effects | Changed CSV bytes or computational metadata trigger recomputation, display-only edits reuse numeric artifacts, fresh acquisition, uncertain writes require reconciliation |
 | Compatibility | Existing DAG workflows and existing plugin operations |
 | Integration | Intermediate and final Van Deemter parity with `analysis.py`, followed by runs across all groups. OPC UA acquisition with conditional quality handling in a `.sf` project. |
@@ -1192,8 +1245,8 @@ For each output exposure is explicit: connect a body operation output to Loop
 outputs. A newly created For each has no outputs until a body result is
 connected. Each output represents that operation's result from the final
 iteration. There is no `collect` policy, cross-iteration accumulator, or
-automatic concatenation in the loop contract. Retaining all per-iteration
-tables requires a separately designed workflow mechanism.
+automatic concatenation in the loop contract. Use typed workflow variables
+to retain tables across iterations.
 
 Attach shared time and byte limits to the parent run. Reference settings
 for the subgraph's CSV step are `encoding=utf-16`, a literal tab delimiter,
@@ -1209,7 +1262,8 @@ limit values apply to this fixture profile.
 data_root + manifest -> Validate manifest
   -> For each source -> Read CSV -> Add series ID if required -> final-item output
 
-[An explicit all-iteration retention mechanism is required before grouping all files]
+[Initialize a table variable, Get / Append table rows / Set in the body
+ then Get the final table after For each.Next]
 
 manifest + points -> Group by group_id -> For each group
   -> For each series -> Extract x, y -> Mask, sort and deduplicate paired arrays
@@ -1427,8 +1481,8 @@ The core logic expansion is complete when generic workflows can express typed
 conditions, comparisons, assertions, conditional values, and bounded
 conditional execution routes without domain-specific code, read CSV files into
 typed tables, convert between declared arrays, JSON and tables, and use bounded
-iteration with explicit outputs. Retaining all results from multiple files
-requires an explicit collection design for L4. Existing DAG workflows remain
+iteration with explicit outputs and variables for explicit accumulation. L4 must
+validate the full reference workflow and storage costs. Existing DAG workflows remain
 supported; side effects are
 not incorrectly cached or executed in skipped branches; and the scheduler can
 trigger these workflows without understanding their graph or operation

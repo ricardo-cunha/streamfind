@@ -107,6 +107,8 @@ int main() {
             if (!operation.scope_path.empty()) {
                 scope_paths.push_back(operation.scope_path);
                 scoped_ids.push_back(operation.id);
+                require(operation.node_number == (operation.scope_path.starts_with("call:2/") ? "2.1" : "4.1"),
+                        "subgraph result numbering did not follow its caller and local node");
             }
         std::sort(scope_paths.begin(), scope_paths.end());
         std::sort(scoped_ids.begin(), scoped_ids.end());

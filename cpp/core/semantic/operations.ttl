@@ -2,6 +2,357 @@
 @prefix sfcore: <https://streamfind.dev/catalogue/core#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
+sfcore:get_table_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.get_table" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Get table variable" ;
+    skos:definition "Read a table result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_read" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:table_result .
+
+sfcore:set_table_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.set_table" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Set table variable" ;
+    skos:definition "Store a table result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:table_result ;
+    sf:has_output_port sfcore:table_result .
+
+sfcore:get_string_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.get_string" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Get string variable" ;
+    skos:definition "Read a string result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_read" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:string_value_result .
+
+sfcore:set_string_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.set_string" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Set string variable" ;
+    skos:definition "Store a string result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:string_value_result ;
+    sf:has_output_port sfcore:string_value_result .
+
+sfcore:get_integer_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.get_integer" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Get integer variable" ;
+    skos:definition "Read a integer result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_read" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:integer_value_result .
+
+sfcore:set_integer_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.set_integer" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Set integer variable" ;
+    skos:definition "Store a integer result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:integer_value_result ;
+    sf:has_output_port sfcore:integer_value_result .
+
+sfcore:get_real_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.get_real" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Get real variable" ;
+    skos:definition "Read a real result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_read" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:real_value_result .
+
+sfcore:set_real_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.set_real" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Set real variable" ;
+    skos:definition "Store a real result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:real_value_result ;
+    sf:has_output_port sfcore:real_value_result .
+
+sfcore:get_boolean_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.get_boolean" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Get boolean variable" ;
+    skos:definition "Read a boolean result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_read" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:set_boolean_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.set_boolean" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Set boolean variable" ;
+    skos:definition "Store a boolean result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:boolean_value_result ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:get_string_array_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.get_string_array" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Get string array variable" ;
+    skos:definition "Read a string array result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_read" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:string_arrays_result .
+
+sfcore:set_string_array_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.set_string_array" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Set string array variable" ;
+    skos:definition "Store a string array result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:string_arrays_result ;
+    sf:has_output_port sfcore:string_arrays_result .
+
+sfcore:get_integer_array_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.get_integer_array" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Get integer array variable" ;
+    skos:definition "Read a integer array result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_read" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:integer_arrays_result .
+
+sfcore:set_integer_array_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.set_integer_array" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Set integer array variable" ;
+    skos:definition "Store a integer array result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:integer_arrays_result ;
+    sf:has_output_port sfcore:integer_arrays_result .
+
+sfcore:get_real_array_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.get_real_array" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Get real array variable" ;
+    skos:definition "Read a real array result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_read" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:real_arrays_result .
+
+sfcore:set_real_array_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.set_real_array" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Set real array variable" ;
+    skos:definition "Store a real array result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:real_arrays_result ;
+    sf:has_output_port sfcore:real_arrays_result .
+
+sfcore:get_boolean_array_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.get_boolean_array" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Get boolean array variable" ;
+    skos:definition "Read a boolean array result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_read" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_arrays_result .
+
+sfcore:set_boolean_array_variable
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.variables.set_boolean_array" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Set boolean array variable" ;
+    skos:definition "Store a boolean array result in the current workflow execution." ;
+    sf:category "workflow-variable" ;
+    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:cacheable false ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:boolean_arrays_result ;
+    sf:has_output_port sfcore:boolean_arrays_result .
+
 sfcore:select_paths
     a sf:operation ;
     sf:execution_input sfcore:execution_input_result ;
@@ -210,8 +561,93 @@ sfcore:list_files
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:discovered_file_paths_result .
 
+sfcore:append_string_arrays
+    a sf:operation ;
+    sf:cacheable false ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.append_string_arrays" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Append string arrays" ;
+    skos:definition "Append ordered arrays of string values, preserving their order." ;
+    sf:category "array-append" ;
+    sf:guidance "Connect arrays in the desired order. The result contains their values in that order. To accumulate across iterations, Get a workflow variable, append the new array, and Set the variable. Use execution connections to order the operations." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:many_input_port sfcore:string_arrays_input_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:string_arrays_result .
+
+sfcore:append_integer_arrays
+    a sf:operation ;
+    sf:cacheable false ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.append_integer_arrays" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Append integer arrays" ;
+    skos:definition "Append ordered arrays of integer values, preserving their order." ;
+    sf:category "array-append" ;
+    sf:guidance "Connect arrays in the desired order. The result contains their values in that order. To accumulate across iterations, Get a workflow variable, append the new array, and Set the variable. Use execution connections to order the operations." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:many_input_port sfcore:integer_arrays_input_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:integer_arrays_result .
+
+sfcore:append_real_arrays
+    a sf:operation ;
+    sf:cacheable false ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.append_real_arrays" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Append real arrays" ;
+    skos:definition "Append ordered arrays of real values, preserving their order." ;
+    sf:category "array-append" ;
+    sf:guidance "Connect arrays in the desired order. The result contains their values in that order. To accumulate across iterations, Get a workflow variable, append the new array, and Set the variable. Use execution connections to order the operations." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:many_input_port sfcore:real_arrays_input_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:real_arrays_result .
+
+sfcore:append_boolean_arrays
+    a sf:operation ;
+    sf:cacheable false ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.append_boolean_arrays" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Append boolean arrays" ;
+    skos:definition "Append ordered arrays of boolean values, preserving their order." ;
+    sf:category "array-append" ;
+    sf:guidance "Connect arrays in the desired order. The result contains their values in that order. To accumulate across iterations, Get a workflow variable, append the new array, and Set the variable. Use execution connections to order the operations." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:many_input_port sfcore:boolean_arrays_input_result ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_arrays_result .
+
 sfcore:bind_table_rows
     a sf:operation ;
+    sf:cacheable false ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "streamfind.table_operations.bind_table_rows" ;
@@ -841,7 +1277,7 @@ sfcore:for_each
     skos:prefLabel "For each" ;
     skos:definition "Run a workflow body once for each item in an array, passing explicitly connected values into each iteration." ;
     sf:category "workflow-control" ;
-    sf:guidance "Connect an array to Items. Connect any other typed output to the node to capture that value for use in the body. The body runs sequentially once per item. A captured value carries forward only when a body operation consumes it and its updated value is returned through the matching loop output. Outputs expose the final iteration's values; the loop does not automatically collect or append results. Build an explicit array or table accumulation path when every iteration's result must be kept. For each is a structural workflow construct saved in for_each_calls; it is not invoked as a standalone worker operation." ;
+    sf:guidance "Connect an array to Items. Connect any other typed output to the node to capture that value for use in the body. The body runs sequentially once per item. Outputs expose the final iteration's values; the loop does not automatically collect or append results. To retain results across iterations, initialize a workflow variable before the loop, then Get, update, and Set it in the body. Connect execution pins to order operations and Get the final value after For each completes. For each is a structural workflow construct saved in for_each_calls; it is not invoked as a standalone worker operation." ;
     sf:has_input_port sfcore:for_each_items_result .
 
 sfcore:if
@@ -870,7 +1306,7 @@ sfcore:loop_inputs
     skos:prefLabel "Loop inputs" ;
     skos:definition "Expose the values captured by a For each node as typed outputs inside its body graph." ;
     sf:category "workflow-boundary" ;
-    sf:guidance "Each output represents a typed value captured from the parent workflow and is available to every iteration. The item output is the current array element. Other outputs represent values connected to For each on the parent canvas. A captured value carries into the next iteration only when a body operation consumes it and its updated value is returned through the matching Loop outputs input." .
+    sf:guidance "Each output represents a typed value captured from the parent workflow and is available to every iteration. The item output is the current array element. Other outputs represent values connected to For each on the parent canvas. Captured values remain unchanged across iterations. Use workflow variables when values must be updated across iterations." .
 
 sfcore:loop_outputs
     a sf:operation ;
@@ -883,4 +1319,4 @@ sfcore:loop_outputs
     skos:prefLabel "Loop outputs" ;
     skos:definition "Expose selected outputs from the For each body as dynamically typed outputs on its parent node." ;
     sf:category "workflow-boundary" ;
-    sf:guidance "Connect a body operation output to an input here to publish that value through the For each node. The parent receives the value produced by the final iteration; outputs are not automatically collected across iterations. Build an explicit array or table accumulation path in the body when results from every iteration must be retained." .
+    sf:guidance "Connect a body operation output to an input here to publish that value through the For each node. The parent receives the value produced by the final iteration; outputs are not automatically collected across iterations. Use Get and Set workflow variable operations with an explicit append operation to retain results across iterations." .

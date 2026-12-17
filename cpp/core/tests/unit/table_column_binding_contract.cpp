@@ -116,7 +116,8 @@ public:
     void write(const std::string &handle, std::uint64_t,
                const std::vector<unsigned char> &bytes) override {
         require(descriptors.contains(handle), "operation wrote an unknown output handle");
-        require(descriptors.at(handle).value("kind", std::string{}) == "json",
+        require(descriptors.at(handle).value("kind", std::string{}) == "json" ||
+                    descriptors.at(handle).value("format", std::string{}) == "table-segments",
                 "column binder encoded table rows instead of writing Arrow batches");
         auto &payload = json_payloads[handle];
         payload.insert(payload.end(), bytes.begin(), bytes.end());
@@ -377,29 +378,31 @@ void verify_append_table_rows(const OperationRegistry &operations,
                            input.value("target_port", std::string{}) == "tables";
                 }),
             "append-table-rows did not record table-to-tables input lineage");
-    require(context.output.batches.size() == 6,
-            "append-table-rows emitted " + std::to_string(context.output.batches.size()) +
-                " batches for three two-batch tables");
-    Json observed_times = Json::array();
-    Json observed_signals = Json::array();
-    for (const auto &batch : context.output.batches) {
-        require(batch->num_rows() == 2 && batch->schema()->num_fields() == 2 &&
-                    batch->schema()->field(0)->name() == "time" &&
-                    batch->schema()->field(1)->name() == "signal",
-                "append-table-rows changed batch shape or column order");
-        const auto times = std::static_pointer_cast<arrow::DoubleArray>(batch->column(0));
-        const auto signals = std::static_pointer_cast<arrow::DoubleArray>(batch->column(1));
-        for (std::int64_t row = 0; row < batch->num_rows(); ++row) {
-            observed_times.push_back(times->IsNull(row) ? Json(nullptr) : Json(times->Value(row)));
-            observed_signals.push_back(signals->IsNull(row) ? Json(nullptr) : Json(signals->Value(row)));
-        }
-    }
-    const Json expected_times = {1.0, 2.0, nullptr, 4.0, 1.0, 2.0, nullptr, 4.0,
-                                 1.0, 2.0, nullptr, 4.0};
-    const Json expected_signals = {10.0, nullptr, 30.0, 40.0, 10.0, nullptr, 30.0, 40.0,
-                                   10.0, nullptr, 30.0, 40.0};
-    require(observed_times == expected_times && observed_signals == expected_signals,
-            "append-table-rows did not preserve input and row order");
+    const Json expected_segments = {"first-table", "second-table", "third-table"};
+    const auto &reference = result.at("emitted_results").at("table");
+    const auto id = reference.at("result_id").get<std::string>();
+    require(context.output.batches.empty() &&
+                context.output.output_descriptor.at("format") == "table-segments" &&
+                context.output.output_descriptor.at("row_count") == 12 &&
+                context.output.output_descriptor.at("segments") == expected_segments &&
+                Json::parse(context.output.payload_by_result.at(id)) == expected_segments,
+            "append-table-rows must publish ordered references without copying source batches");
+}
+
+void verify_append_arrays(const OperationRegistry &operations) {
+    const auto *append = operations.find("streamfind.array_operations.append_real_arrays");
+    require(append != nullptr, "append-real-arrays operation is not registered");
+    const Json artifact = {{"shape", "array"}, {"element_type", "float64"},
+                           {"element_nullable", false}, {"dimensions", {2}}};
+    BindingContext context({{"first-array", {{"artifact", artifact}}},
+                            {"second-array", {{"artifact", artifact}}}}, {});
+    const auto result = append->run_context(context, Json::object(), "array-append-contract",
+        {{"arrays", {{{"result_id", "first-array"}}, {{"result_id", "second-array"}}}}});
+    const auto &reference = result.at("emitted_results").at("values");
+    const auto id = reference.at("result_id").get<std::string>();
+    require(reference.at("artifact").at("dimensions") == Json::array({4}) &&
+                Json::parse(context.output.payload_by_result.at(id)) == Json::array({"first-array", "second-array"}),
+            "array append did not publish ordered references and the combined length");
 }
 
 void verify_table_row_record_conversion(const OperationRegistry &operations,
@@ -543,6 +546,7 @@ int main() {
         verify_array_conversions(operations, xy_path);
         verify_json_to_table_conversions(operations);
         verify_append_table_rows(operations, xy_path);
+        verify_append_arrays(operations);
         verify_table_row_record_conversion(operations, xy_path);
 
         std::error_code ignored;

@@ -55,6 +55,28 @@ required input must be connected explicitly. The service passes intermediate
 data between workers using bounded IPC streams or disk-backed result handles,
 so large tables do not need to be copied as one in-memory object.
 
+### Workflow variables
+
+The Variables module provides typed Get and Set operations for tables,
+scalars and arrays. A variable exists only during one workflow run and is
+shared with its loop bodies. Set initializes or replaces its value. Get
+returns the value at the time it executes and fails if the name has not been
+initialized. A name cannot be reused with a different type in the same run.
+Use execution wires to order reads and writes when data dependencies alone
+do not establish the order.
+
+For each runs its body sequentially and returns the final iteration's
+connected outputs. To accumulate data, initialize a variable before the loop,
+Get it inside the body, append the current data, then Set the variable to the
+append result. Connect the Set result to Loop outputs. The same pattern works
+with array append operations.
+
+Table and array appends publish small manifests referencing immutable result
+segments. The variable holds the result reference for the current run.
+Earlier results remain available for provenance. Reading the combined data
+traverses the segments, and repeated appends still incur manifest and result
+management overhead.
+
 Both workflow modes retain completed results. `detailed` publishes each
 operation's results as it completes. `pipeline` defers publication until the
 workflow finishes. The mode changes publication timing, not whether results

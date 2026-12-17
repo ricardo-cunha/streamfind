@@ -2,6 +2,19 @@
 @prefix sf: <https://streamfind.dev/vocabulary#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
+sfcore:variable_name_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.variable_name_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Variable name" ;
+    skos:definition "Name shared by reads and writes of the same workflow-scoped variable." ;
+    sf:parameter_name "name" ;
+    sf:type sf:string ;
+    sf:required true ;
+    sf:default "value" ;
+    sf:example "combined_table" .
+
 sfcore:regex_filter_column_parameter
     a sf:parameter ;
     sf:asset_id "streamfind.regex_filter_column_parameter" ;

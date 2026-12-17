@@ -38,7 +38,7 @@
     },
     "for_each_calls": {
       "type": "array",
-      "description": "Bounded sequential loop nodes. Each body declares typed inputs and dynamically exposed outputs connected to body operation outputs. The parent loop node starts with only its items input; other body inputs are added by capturing any typed parent output. The body runs once per item and each exposed output returns the value from the final iteration. Outputs are not automatically concatenated or collected; workflows must explicitly build any accumulator inside the body. Output labels and definitions come from the connected source operation and its per-output context parameters.",
+      "description": "Bounded sequential loop nodes. The body runs once per item and each exposed output returns the final iteration's value. Use workflow-scoped Get and Set variable operations to retain values across iterations. Captures retain their original values. Outputs are never automatically concatenated.",
       "items": { "$ref": "#/$defs/forEachCall" }
     }
   },

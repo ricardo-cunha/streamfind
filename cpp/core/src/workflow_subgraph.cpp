@@ -194,7 +194,7 @@ public:
                                              {"control_connections", workflow.control_connections},
                                              {"subgraph_calls", workflow.subgraph_calls},
                                              {"conditional_calls", workflow.conditional_calls},
-                                             {"for_each_calls", workflow.for_each_calls}}, "", 0, {});
+                                             {"for_each_calls", workflow.for_each_calls}}, "", 0, {}, "");
         Workflow output = workflow;
         output.operations = scope.operations;
         output.connections = scope.connections;
@@ -212,6 +212,55 @@ public:
 private:
     static constexpr std::size_t kMaximumExpandedNodes = 10000;
     static constexpr std::size_t kMaximumDepth = 16;
+
+    // Match the canvas's dependency order, breaking ties by local node id.
+    static std::map<std::string, std::size_t> canvas_numbers(const Json &graph) {
+        std::map<std::string, std::size_t> incoming, numbers;
+        std::map<std::string, std::vector<std::string>> outgoing;
+        for (const auto *field : {"operations", "for_each_calls", "conditional_calls", "subgraph_calls"})
+            if (graph.contains(field) && graph.at(field).is_array())
+                for (const auto &node : graph.at(field))
+                    if (node.is_object() && node.contains("id"))
+                        incoming.emplace(numeric_id(node.at("id"), "canvas node id"), 0);
+        const auto edge = [&](const Json &value) {
+            if (!value.is_object() || !value.contains("source_operation") ||
+                !value.contains("target_operation")) return;
+            const auto source = numeric_id(value.at("source_operation"), "canvas source");
+            const auto target = numeric_id(value.at("target_operation"), "canvas target");
+            if (incoming.contains(source) && incoming.contains(target)) {
+                outgoing[source].push_back(target);
+                ++incoming[target];
+            }
+        };
+        for (const auto *field : {"connections", "control_connections"})
+            if (graph.contains(field) && graph.at(field).is_array())
+                for (const auto &connection : graph.at(field)) edge(connection);
+        if (graph.contains("conditional_calls"))
+            for (const auto &call : graph.at("conditional_calls"))
+                if (call.contains("condition") && call.at("condition").is_object()) {
+                    auto condition = call.at("condition");
+                    condition["target_operation"] = call.at("id");
+                    edge(condition);
+                }
+        const auto less_id = [](const std::string &a, const std::string &b) {
+            return std::stoull(a) < std::stoull(b);
+        };
+        std::vector<std::string> ready;
+        for (const auto &[id, count] : incoming) if (count == 0) ready.push_back(id);
+        while (!ready.empty()) {
+            std::sort(ready.begin(), ready.end(), less_id);
+            const auto id = ready.front();
+            ready.erase(ready.begin());
+            numbers[id] = numbers.size() + 1;
+            for (const auto &target : outgoing[id])
+                if (--incoming[target] == 0) ready.push_back(target);
+        }
+        std::vector<std::string> rest;
+        for (const auto &[id, _] : incoming) if (!numbers.contains(id)) rest.push_back(id);
+        std::sort(rest.begin(), rest.end(), less_id);
+        for (const auto &id : rest) numbers[id] = numbers.size() + 1;
+        return numbers;
+    }
 
     static Json operations_json(const std::vector<WorkflowOperation> &operations) {
         Json result = Json::array();
@@ -331,7 +380,8 @@ private:
     }
 
     ExpandedScope expand_scope(const Json &graph, const std::string &scope_path,
-                              std::size_t depth, std::vector<std::string> stack) {
+                               std::size_t depth, std::vector<std::string> stack,
+                               const std::string &number_prefix) {
         if (depth > kMaximumDepth)
             throw Error(ErrorCode::WorkflowValidation,
                         fail_message("nested call depth exceeds " + std::to_string(kMaximumDepth)));
@@ -357,12 +407,17 @@ private:
         std::map<std::string, WorkflowOperation> local_operations;
         std::map<std::string, std::string> global_operation_ids;
         std::set<std::string> local_ids;
+        const auto numbers = canvas_numbers(graph);
+        const auto number_for = [&](const std::string &id) {
+            return number_prefix + std::to_string(numbers.at(id));
+        };
         for (const auto &item : graph.at("operations")) {
             auto operation = WorkflowOperation::from_json(item);
             if (!local_ids.insert(operation.id).second)
                 throw Error(ErrorCode::WorkflowValidation,
                             fail_message("duplicate node id " + operation.id + " in one graph scope"));
             const auto local_id = operation.id;
+            operation.node_number = number_for(local_id);
             if (scope_path.empty()) {
                 global_operation_ids.emplace(local_id, local_id);
             } else {
@@ -428,7 +483,7 @@ private:
             const auto child_path = (scope_path.empty() ? std::string{} : scope_path + "/") +
                 "call:" + id + "/subgraph:" + subgraph_id + "@" + std::to_string(version);
             auto expanded = expand_scope(*definition->second.value, child_path, depth + 1,
-                                         std::move(nested_stack));
+                                         std::move(nested_stack), number_for(id) + ".");
             local_calls.emplace(id, LocalCall{id, key, child_path, std::move(expanded)});
         }
 
@@ -606,7 +661,8 @@ private:
             nested_stack.push_back(key);
             const auto loop_path = (scope_path.empty() ? std::string{} : scope_path + "/") +
                 "for_each:" + id + "/subgraph:" + subgraph_id + "@" + std::to_string(version);
-            auto body = expand_scope(body_definition, loop_path, depth + 1, std::move(nested_stack));
+            auto body = expand_scope(body_definition, loop_path, depth + 1, std::move(nested_stack),
+                                     number_for(id) + ".");
             if (body.operations.empty() || body.operations.size() > static_cast<std::size_t>(max_work_items))
                 throw Error(ErrorCode::WorkflowValidation,
                             fail_message("for_each call " + id + " body size " +
@@ -725,34 +781,6 @@ private:
                 for (const auto *field : {"pref_label", "definition"})
                     if (output.contains(field)) runtime.outputs[output_id][field] = output.at(field);
             }
-            std::map<std::string, std::vector<std::string>> carry_candidates_by_output;
-            for (const auto &output : definition.at("outputs")) {
-                const auto output_id = output.at("id").get<std::string>();
-                const auto output_type = normalized_base_schema_type(
-                    output.at("schema"), "for_each output " + output_id);
-                const auto output_endpoint = loop.body.outputs.at("output:" + output_id).front();
-                for (const auto &input : definition.at("inputs")) {
-                    const auto input_id = input.at("id").get<std::string>();
-                    if (input_id == "item" || input_id == "index" || input_id == "key" ||
-                        normalized_base_schema_type(input.at("schema"),
-                            "for_each input " + input_id) != output_type)
-                        continue;
-                    const auto input_endpoints = loop.body.inputs.at("input:" + input_id);
-                    const auto feeds_output_operation = std::any_of(input_endpoints.begin(),
-                        input_endpoints.end(), [&](const Endpoint &input_endpoint) {
-                            return input_endpoint.operation_id == output_endpoint.operation_id &&
-                                   input_endpoint.port.rfind("parameter:", 0) != 0;
-                        });
-                    if (feeds_output_operation)
-                        carry_candidates_by_output[output_id].push_back(input_id);
-                }
-            }
-            std::map<std::string, std::size_t> carry_candidate_counts;
-            for (const auto &[_, inputs] : carry_candidates_by_output)
-                if (inputs.size() == 1) ++carry_candidate_counts[inputs.front()];
-            for (const auto &[output_id, inputs] : carry_candidates_by_output)
-                if (inputs.size() == 1 && carry_candidate_counts[inputs.front()] == 1)
-                    runtime.carried_inputs_by_output[output_id] = inputs.front();
             result.for_each_runtime.push_back(std::move(runtime));
         }
         if (result.operations.size() > kMaximumExpandedNodes)

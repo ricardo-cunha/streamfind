@@ -127,6 +127,150 @@ sfcore:column_arrays_result
     sf:port_id "columns" ;
     sf:semantic_contract "column_arrays" .
 
+sfcore:string_array_item_column
+    a sf:column ;
+    sf:asset_id "streamfind.string_array_item_column" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "One string in a typed array." ;
+    sf:column_name "value" ;
+    sf:type sf:string ;
+    sf:nullable false ;
+    sf:storage_type "VARCHAR" .
+
+sfcore:boolean_array_item_column
+    a sf:column ;
+    sf:asset_id "streamfind.boolean_array_item_column" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Value" ;
+    skos:definition "One Boolean in a typed array." ;
+    sf:column_name "value" ;
+    sf:type sf:boolean ;
+    sf:nullable false ;
+    sf:storage_type "BOOLEAN" .
+
+sfcore:string_arrays_result
+    a sf:result ;
+    sf:asset_id "streamfind.string_arrays_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "String arrays" ;
+    skos:definition "Ordered one-dimensional arrays of string values." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:string_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "values" ;
+    sf:semantic_contract "string_array" .
+
+sfcore:integer_arrays_result
+    a sf:result ;
+    sf:asset_id "streamfind.integer_arrays_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Integer arrays" ;
+    skos:definition "Ordered one-dimensional arrays of integer values." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:integer_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "values" ;
+    sf:semantic_contract "integer_array" .
+
+sfcore:real_arrays_result
+    a sf:result ;
+    sf:asset_id "streamfind.real_arrays_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Real arrays" ;
+    skos:definition "Ordered one-dimensional arrays of real values." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:real_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "values" ;
+    sf:semantic_contract "real_array" .
+
+sfcore:boolean_arrays_result
+    a sf:result ;
+    sf:asset_id "streamfind.boolean_arrays_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Boolean arrays" ;
+    skos:definition "Ordered one-dimensional arrays of boolean values." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:boolean_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "values" ;
+    sf:semantic_contract "boolean_array" .
+
+sfcore:string_arrays_input_result
+    a sf:result ;
+    sf:asset_id "streamfind.string_arrays_input_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "String arrays" ;
+    skos:definition "One array of string values to append in connection order." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:string_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "arrays" ;
+    sf:semantic_contract "string_array" .
+
+sfcore:integer_arrays_input_result
+    a sf:result ;
+    sf:asset_id "streamfind.integer_arrays_input_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Integer arrays" ;
+    skos:definition "One array of integer values to append in connection order." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:integer_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "arrays" ;
+    sf:semantic_contract "integer_array" .
+
+sfcore:real_arrays_input_result
+    a sf:result ;
+    sf:asset_id "streamfind.real_arrays_input_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Real arrays" ;
+    skos:definition "One array of real values to append in connection order." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:real_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "arrays" ;
+    sf:semantic_contract "real_array" .
+
+sfcore:boolean_arrays_input_result
+    a sf:result ;
+    sf:asset_id "streamfind.boolean_arrays_input_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Boolean arrays" ;
+    skos:definition "One array of boolean values to append in connection order." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:boolean_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "arrays" ;
+    sf:semantic_contract "boolean_array" .
+
 sfcore:coalesce_left_value_result
     a sf:result ;
     sf:asset_id "streamfind.coalesce_left_value_result" ;

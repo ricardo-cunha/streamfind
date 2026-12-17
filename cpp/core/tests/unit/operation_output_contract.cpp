@@ -112,7 +112,8 @@ int main() {
                 return streamfind::data_proxy::failure(request, "unexpected", "unexpected request").to_json();
             },
             "session-metadata", "run-metadata", "mass_spec.base.read_mass_spec_files", "1",
-            streamfind::Json::object(), [&] { return create_test_writer(output_path); });
+            streamfind::Json::object(), [&] { return create_test_writer(output_path); },
+            streamfind::Json::object(), "for_each:3/node:10", "3.2");
         const streamfind::Json provenance{{"lineage_inputs", streamfind::Json::array({
             {{"result_id", "source-1"}, {"source_port", "table"}, {"target_port", "left_table"}}})}};
         const auto metadata_handle = metadata_sink.begin({
@@ -122,9 +123,9 @@ int main() {
             {"workflow_revision", 7}, {"producer_operation", "streamfind.test"}});
         const auto generated_result_id = allocation_payload.value("result_id", std::string{});
         const std::string expected_result_prefix =
-            "result.mass_spec.base.read_mass_spec_files.1.analyses_table.";
-        require(generated_result_id.rfind(expected_result_prefix, 0) == 0,
-                "generated result ID did not preserve its plugin, module, operation, node, and contract parts");
+            "result.mass_spec.base.read_mass_spec_files.3.2.analyses_table.";
+        if (generated_result_id.rfind(expected_result_prefix, 0) != 0)
+            throw std::runtime_error("generated result ID did not preserve its scoped parts: " + generated_result_id);
         const auto generated_suffix = generated_result_id.substr(expected_result_prefix.size());
         const auto suffix_separator = generated_suffix.find('-');
         bool valid_generated_suffix = suffix_separator != std::string::npos && suffix_separator > 0 &&

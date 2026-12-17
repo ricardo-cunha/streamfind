@@ -51,6 +51,14 @@ sfcore:table_operations
     skos:prefLabel "Table operations" ;
     skos:definition "Operations that filter, append, collect, or join workflow tables." .
 
+sfcore:array_operations
+    a sf:plugin_module ;
+    sf:asset_id "streamfind.array_operations" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Array operations" ;
+    skos:definition "Operations on ordered arrays of typed values." .
+
 sfcore:controls
     a sf:plugin_module ;
     sf:asset_id "streamfind.controls" ;
@@ -58,6 +66,14 @@ sfcore:controls
     skos:inScheme sfcore:scheme ;
     skos:prefLabel "Controls" ;
     skos:definition "Workflow constructs that control graph execution, plus operations that validate conditions or stop execution with an explicit failure." .
+
+sfcore:variables
+    a sf:plugin_module ;
+    sf:asset_id "streamfind.variables" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Variables" ;
+    skos:definition "Read and update typed values scoped to a single workflow execution." .
 
 sfcore:outputs
     a sf:plugin_module ;

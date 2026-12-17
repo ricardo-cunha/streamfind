@@ -91,6 +91,8 @@ public:
 
     /** Remove published payload directories after their registry entries are cleared. */
     void remove_published_results(const std::vector<std::string> &result_ids) const;
+    /** Reject deletion when a retained segmented result still references a target. */
+    void validate_result_deletion(const std::vector<std::string> &result_ids) const;
     /** Remove unregistered outputs from a failed worker run, selected by its unique run ID. */
     std::size_t remove_published_results_for_run(const std::string &run_id) const;
 

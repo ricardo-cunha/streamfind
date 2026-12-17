@@ -149,6 +149,19 @@ void run() {
         if (found == semantic_entries->end()) throw std::runtime_error("Missing operation " + id);
         return *found;
     };
+    for (const auto *type : {"table", "string", "integer", "real", "boolean",
+                             "string_array", "integer_array", "real_array", "boolean_array"}) {
+        for (const bool write : {false, true}) {
+            const auto &entry = operation_named(std::string("streamfind.variables.") +
+                (write ? "set_" : "get_") + type);
+            if (entry.value("execution_effect", std::string{}) !=
+                    (write ? "workflow_state_write" : "workflow_state_read") ||
+                entry.value("cacheable", true) ||
+                entry.value("retry_safety", std::string{}) != "safe")
+                throw std::runtime_error("Catalogue lost workflow variable execution metadata: " +
+                                         entry.at("canonical_id").get<std::string>());
+        }
+    }
     OperationRegistry branch_registry;
     for (const auto *id : {"streamfind.inputs.boolean_value", "mass_spec.base.read_mass_spec_files"})
         branch_registry.register_operation(Operation(catalogue::operation_definition(operation_named(id))));

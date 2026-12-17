@@ -362,6 +362,20 @@ describe('workflow port model', () => {
     ).toBe(true);
   });
 
+  it('matches typed array inputs by element type', () => {
+    const source = {
+      id: 'paths', label: 'Paths', semanticContract: 'selected_paths',
+      schema: { type: 'array', items: { type: 'string' } }, typeKey: 'array',
+    };
+    const target = {
+      id: 'arrays', label: 'Arrays', semanticContract: 'string_array',
+      schema: { type: 'array', items: { type: 'string' } }, typeKey: 'array',
+    };
+    expect(portMatchesPort(source, target)).toBe(true);
+    expect(portMatchesPort(source, { ...target, semanticContract: 'real_array',
+      schema: { type: 'array', items: { type: 'real' } } })).toBe(false);
+  });
+
   it('allows any array to connect to a many-valued array input', () => {
     const ports = nodePorts({ input_ports: [{
       id: 'values', label: 'Values', direction: 'input', cardinality: 'many',

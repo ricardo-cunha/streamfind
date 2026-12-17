@@ -171,17 +171,24 @@ streamfind_plugin_status plugin_read_batch(
         if (!context->receive_result_input_handle)
             throw std::runtime_error("worker result input handle receiver is not configured");
         const auto result_id = result_ref.substr(std::string("result:").size());
-        // Receive the duplicated handle while the service is servicing this
-        // request. Waiting until after the HTTP response can deadlock when the
-        // service's pipe write waits for the worker to read the broker message.
-        auto handle_future = std::async(std::launch::async, [context] {
-            return context->receive_result_input_handle();
-        });
-        const auto grant = detail::proxy_call(*context, "lease_result_input",
-            Json{{"result_id", result_id}});
-        (void)grant;
-        const auto native_handle = handle_future.get();
-        data_proxy::ArrowFileBatchReader reader(native_handle);
+        data_proxy::ArrowFileBatchReader reader(result_id,
+            [context](const std::string &id) {
+                return detail::proxy_call(*context, "describe_result", Json{{"result_id", id}});
+            },
+            [context](const std::string &id) {
+                // The broker must receive concurrently with the service's handle transfer.
+                auto handle = std::async(std::launch::async, [context] {
+                    return context->receive_result_input_handle();
+                });
+                try {
+                    detail::proxy_call(*context, "lease_result_input", Json{{"result_id", id}});
+                } catch (...) {
+                    // A failed grant cannot deliver a handle. The broker owns
+                    // cancellation of outstanding reads when the worker exits.
+                    throw;
+                }
+                return handle.get();
+            });
         std::uint64_t emitted = 0;
         for (;;) {
             if (context->cancellation_requested && context->cancellation_requested())

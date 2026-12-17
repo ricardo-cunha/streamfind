@@ -327,7 +327,7 @@ export default function CanvasShell({
   const logSequenceRef = useRef(0);
   const activityLogFeedRef = useRef<HTMLDivElement | null>(null);
   const [currentResults, setCurrentArtifacts] = useState<ResultRecord[]>([]);
-  const [forEachOutputResultIds, setForEachOutputResultIds] = useState<Record<string, Record<string, string>>>({});
+  const [nodeOutputResultIds, setNodeOutputResultIds] = useState<Record<string, Record<string, string>>>({});
   const [artifactViewer, setArtifactViewer] = useState<ResultRecord | null>(null);
   const [artifactViewerMode, setArtifactViewerMode] = useState<'table' | 'default'>('default');
   const [artifactViewerId, setArtifactViewerId] = useState<string | null>(null);
@@ -578,7 +578,7 @@ export default function CanvasShell({
     workflowRevision, workflowStructures]);
   const currentWorkflow = useMemo(
     () => canvasWorkflow(
-      loopEditor?.rootNodes || nodes,
+      loopEditor ? loopEditor.rootNodes : nodes,
       loopEditor?.rootEdges || edges,
       capabilities,
       workflowRevision,
@@ -751,7 +751,7 @@ export default function CanvasShell({
       }
       if (event.type === 'workflow.started') {
         workflowExecutionIdRef.current = event.execution_id ?? workflowExecutionIdRef.current;
-        setForEachOutputResultIds({});
+        setNodeOutputResultIds({});
         resetActivityLog();
         setWorkflowState('queued');
       }
@@ -764,9 +764,12 @@ export default function CanvasShell({
           Object.entries(payload.output_result_ids as Record<string, JsonValue>)
             .filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
         );
-        setForEachOutputResultIds((current) => ({
+        const nodeKey = 'loop_node_id' in payload && typeof payload.loop_node_id === 'string' &&
+          'local_node_id' in payload && typeof payload.local_node_id === 'string'
+          ? `loop:${payload.loop_node_id}:${payload.local_node_id}` : event.operation_id;
+        setNodeOutputResultIds((current) => ({
           ...current,
-          [event.operation_id as string]: outputResultIds,
+          [nodeKey]: outputResultIds,
         }));
       }
       if (event.type === 'workflow.definition_changed') {
@@ -2028,9 +2031,9 @@ export default function CanvasShell({
       definition,
     ] }));
     setNodes(loopEditor.rootNodes.map((node) =>
-      node.kind === 'for_each' && node.forEachCall?.subgraph_id === definition.id &&
-        node.forEachCall.version === definition.version
-        ? { ...node, dynamicPorts: forEachNodePorts(definition, capabilities) } : node));
+      node.id === loopEditor.nodeId && node.kind === 'for_each' && node.forEachCall
+        ? { ...node,
+            dynamicPorts: forEachNodePorts(definition, capabilities) } : node));
     setEdges(loopEditor.rootEdges);
     setLoopEditor(null);
     setSelectedNodeId(null);
@@ -3148,13 +3151,15 @@ export default function CanvasShell({
           const capability = nodeCapability(node);
           const pluginId = capability?.plugin || 'core';
           const pluginClass = pluginClassName(pluginId);
-          const outputArtifact = (port: NodePort) =>
-            node.kind === 'for_each' && port.id.startsWith('output:')
-              ? currentResults.find((artifact) =>
-                  artifact.status === 'published' &&
-                  artifact.result_id === forEachOutputResultIds[node.id]?.[port.id.slice('output:'.length)],
-                )
-              : currentResults
+          const outputArtifact = (port: NodePort) => {
+            const nodeKey = loopEditor ? `loop:${loopEditor.nodeId}:${node.id}` : node.id;
+            const outputId = node.kind === 'for_each' && port.id.startsWith('output:')
+              ? port.id.slice('output:'.length) : port.id;
+            const resultId = nodeOutputResultIds[nodeKey]?.[outputId];
+            if (resultId) return currentResults.find((artifact) =>
+              artifact.status === 'published' && artifact.result_id === resultId);
+            if (node.kind === 'for_each') return undefined;
+            return currentResults
                   .filter(
                     (artifact) =>
                       artifact.status === 'published' &&
@@ -3162,6 +3167,7 @@ export default function CanvasShell({
                       artifact.producer_instance === node.id,
                   )
                   .at(-1);
+          };
           return (
             <div
               key={node.id}

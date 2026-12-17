@@ -133,7 +133,7 @@ public:
             "SELECT canonical_id, kind, plugin, label, definition, category, invocation_model, "
             "requires_connection, guidance, next_operations, interface_guidance, executable, "
             "exposed, mcp_name, input_schema, parameters, result_schema, reads_tables, "
-            "writes_tables, single_occurrence, mutates_project, module_id, conditional_reads, result_id, project_entry, input_ports, output_ports, cli_syntax, plugin_label, module_label, asset_id, operation_version, cacheable "
+            "writes_tables, single_occurrence, mutates_project, module_id, conditional_reads, result_id, project_entry, input_ports, output_ports, cli_syntax, plugin_label, module_label, asset_id, operation_version, cacheable, execution_effect, retry_safety "
             "FROM catalogue_entries ORDER BY canonical_id";
         if (duckdb_query(connection_, sql, &result) == DuckDBError) {
             std::string message = duckdb_result_error(&result) ? duckdb_result_error(&result) : "query failed";
@@ -313,6 +313,8 @@ private:
         entry["output_ports"] = value(result, 26, row);
         entry["operation_version"] = text(result, 31, row);
         entry["cacheable"] = boolean(result, 32, row);
+        entry["execution_effect"] = text(result, 33, row);
+        entry["retry_safety"] = text(result, 34, row);
         const auto cli_syntax = text(result, 27, row);
         if (!cli_syntax.empty()) entry["interface"]["cli_syntax"] = cli_syntax;
         entry["plugin_label"] = text(result, 28, row);
