@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { WorkspaceWindow } from '../../framework/windows/WorkspaceWindows';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
 import type { VisualizationSpec } from '../../framework/visualization/visualizationTypes';
@@ -567,17 +567,6 @@ export function SuspectTargetsViewer({ context }: ViewerComponentProps): ReactNo
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    if (!selected) return undefined;
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      setSelected(null);
-    };
-    document.addEventListener('keydown', handleEscape, true);
-    return () => document.removeEventListener('keydown', handleEscape, true);
-  }, [selected]);
-  useEffect(() => {
     let active = true;
     if (!client || !context.artifact) {
       void Promise.resolve().then(() => {
@@ -791,27 +780,10 @@ export function SuspectTargetsViewer({ context }: ViewerComponentProps): ReactNo
           </nav>
         ) : null}
       </div>
-      {selected && client
-        ? createPortal(
-            <div
-              className="sf-suspect-modal-backdrop"
-              onMouseDown={(event) => {
-                if (event.target === event.currentTarget) setSelected(null);
-              }}
-            >
-              <div className="sf-suspect-modal">
-                <header className="sf-suspect-modal-header">
-                  <strong>{value(selected, ['name']) ?? 'Compound'}</strong>
-                  <button
-                    type="button"
-                    className="sf-icon-button sf-suspect-modal-close"
-                    aria-label="Close suspect details"
-                    title="Close"
-                    onClick={() => setSelected(null)}
-                  >
-                    <i className="fa-solid fa-xmark" aria-hidden="true" />
-                  </button>
-                </header>
+      {selected && client ? (
+            <WorkspaceWindow title={value(selected, ['name']) ?? 'Compound'} kind="Suspect details"
+              backdropClassName="sf-suspect-modal-backdrop" className="sf-suspect-modal"
+              closeLabel="Close suspect details" onClose={() => setSelected(null)}>
                 <div className="sf-suspect-modal-body">
                   {selectedLoading ? (
                     <LoadingLogo label="Loading suspect details…" />
@@ -826,11 +798,8 @@ export function SuspectTargetsViewer({ context }: ViewerComponentProps): ReactNo
                     />
                   )}
                 </div>
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
+            </WorkspaceWindow>
+        ) : null}
     </div>
   );
 }

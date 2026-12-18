@@ -9,15 +9,16 @@ import {
   type ChangeEvent,
   type MouseEvent as ReactMouseEvent,
   type CSSProperties,
+  type ComponentProps,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { streamfindApiClient, type ResultRecord, type ProjectSession } from '../framework/backend/streamfindApiClient';
 import type { JsonValue, streamfindEvent, WorkflowMetadata } from '../framework/backend/protocol';
 import { LoadingLogo } from '../framework/ui/LoadingLogo';
 
-import { PathFileManager } from './PathFileManager';
+import { ParameterWorkspaceWindow } from './ParameterWorkspaceWindow';
+import { ResultWorkspaceWindow } from './ResultWorkspaceWindow';
+import { WorkspaceWindow, WorkspaceWindowsProvider, useWorkspaceWindows } from '../framework/windows/WorkspaceWindows';
 import { subscribeAppNotifications } from '../framework/notifications/notificationBus';
-import { ArtifactViewerHost } from '../framework/viewers/ArtifactViewerHost';
 import { pluginClassName, pluginColor } from '../framework/theme/pluginColors';
 
 import { frontendPluginApi, frontendPluginRegistry } from '../framework/plugins/FrontendPluginRegistry';
@@ -53,17 +54,11 @@ import {
   fileParameterExtensions,
   isFileListParameter,
   isJsonParameter,
-  isPathListParameter,
   isSimplePathParameter,
   isTableParameter,
-  normalizeInlineTableRows,
   parameterInputValue,
-  parseCsvRows,
   scalarInputValue,
   schemaTypeLabel,
-  schemaPropertyOrder,
-  validateInlineTableRows,
-  validateJsonValue,
   wireParameters,
 } from './workflow/parameterModel';
 import {
@@ -102,7 +97,6 @@ import {
   artifactSummary,
   displayResultId,
   isJsonArtifact,
-  prettyArtifactPayload,
 } from './results/artifactDisplay';
 import type {
   BackendCapability,
@@ -180,7 +174,11 @@ function forEachCaptureInputId(inputs: WorkflowSubgraphDefinition['inputs']): st
   return candidate;
 }
 
-export default function CanvasShell({
+export default function CanvasShell(props: ComponentProps<typeof CanvasShellContent>) {
+  return <WorkspaceWindowsProvider><CanvasShellContent {...props} /></WorkspaceWindowsProvider>;
+}
+
+function CanvasShellContent({
   project,
   capabilities,
   surface,
@@ -247,24 +245,9 @@ export default function CanvasShell({
   } | null>(null);
   const [picker, setPicker] = useState<(Point & { source?: string; sourcePort?: string }) | null>(null);
   const [pickerCapabilityId, setPickerCapabilityId] = useState<string | null>(null);
-  const [jsonEditor, setJsonEditor] = useState<{ nodeId: string; parameter: CapabilityParameter } | null>(null);
-  const [pathWizard, setPathWizard] = useState<{
-    nodeId: string;
-    parameter: CapabilityParameter;
-    mergeIntoJsonEditor?: boolean;
-  } | null>(null);
-
-  const [tableEditor, setTableEditor] = useState<{
-    nodeId: string;
-    parameter: CapabilityParameter;
-    rows: Record<string, unknown>[];
-    returnToJsonEditor?: boolean;
-    error?: string | null;
-  } | null>(null);
-  const [csvPreview, setCsvPreview] = useState<{ rows: Record<string, unknown>[]; error?: string } | null>(null);
-  const [jsonEditorText, setJsonEditorText] = useState('');
-  const [jsonEditorError, setJsonEditorError] = useState<string | null>(null);
-  const [workflowMetadata, set_workflow_metadata] = useState<Partial<WorkflowMetadata>>({});
+  const [parameterWindows, setParameterWindows] = useState<Array<{
+    id: string; nodeId: string; scopeId?: string; nodeNumber?: string; nodeTitle: string; parameter: CapabilityParameter; value: unknown;
+  }>>([]);  const [workflowMetadata, set_workflow_metadata] = useState<Partial<WorkflowMetadata>>({});
   const [workflowStructures, setWorkflowStructures] = useState<CanvasWorkflowStructures>({ subgraphs: [] });
   const [metadataEditorOpen, setMetadataEditorOpen] = useState(false);
   const [metadataEditorText, setMetadataEditorText] = useState('');
@@ -328,11 +311,10 @@ export default function CanvasShell({
   const activityLogFeedRef = useRef<HTMLDivElement | null>(null);
   const [currentResults, setCurrentArtifacts] = useState<ResultRecord[]>([]);
   const [nodeOutputResultIds, setNodeOutputResultIds] = useState<Record<string, Record<string, string>>>({});
-  const [artifactViewer, setArtifactViewer] = useState<ResultRecord | null>(null);
-  const [artifactViewerMode, setArtifactViewerMode] = useState<'table' | 'default'>('default');
-  const [artifactViewerId, setArtifactViewerId] = useState<string | null>(null);
-  const [artifactPayload, setArtifactPayload] = useState<JsonValue | undefined>(undefined);
-  const [artifactPayloadError, setArtifactPayloadError] = useState<string | null>(null);
+  const [resultWindows, setResultWindows] = useState<Array<{
+    id: string; nodeNumber?: string; title: string; artifact: ResultRecord; mode: 'table' | 'default'; viewerId: string | null; viewerName?: string;
+  }>>([]);
+  const workspaceWindows = useWorkspaceWindows();
   const [hoveredOutputAnchor, setHoveredOutputAnchor] = useState<string | null>(null);
   const outputHoverTimeoutRef = useRef<number | null>(null);
 
@@ -340,12 +322,15 @@ export default function CanvasShell({
     nodesRef.current = nodes;
   }, [nodes]);
 
-  const openArtifactViewer = (artifact: ResultRecord, mode: 'table' | 'default', viewerId: string | null = null) => {
-    setArtifactViewer(artifact);
-    setArtifactViewerMode(mode);
-    setArtifactViewerId(viewerId);
-    setArtifactPayload(artifact.payload);
-    setArtifactPayloadError(null);
+  const openArtifactViewer = (artifact: ResultRecord, mode: 'table' | 'default', viewerId: string | null = null, nodeId?: string, title?: string) => {
+    const id = 'result:' + artifact.result_id + ':' + (viewerId ?? mode);
+    if (resultWindows.some((entry) => entry.id === id)) { workspaceWindows?.activate(id); return; }
+    const number = nodeId ? nodeNumbers.get(nodeId) : undefined;
+    setResultWindows((current) => [...current, {
+      id, artifact, mode, viewerId, title: title || artifact.contract_id,
+      viewerName: viewerId ? artifactViewers(artifact).find((viewer) => viewer.id === viewerId)?.label : undefined,
+      nodeNumber: number === undefined ? undefined : String(number),
+    }]);
   };
   const artifactViewers = (artifact: ResultRecord) => {
     const pluginId =
@@ -355,33 +340,12 @@ export default function CanvasShell({
       representation: artifact.representation,
     });
   };
-  const openDefaultArtifactViewer = (artifact: ResultRecord) => {
+  const openDefaultArtifactViewer = (artifact: ResultRecord, nodeId?: string, title?: string) => {
     const compatibleViewers = artifactViewers(artifact);
     const defaultViewer = compatibleViewers.find((viewer) => viewer.accepts.length > 0) ?? compatibleViewers[0];
-    openArtifactViewer(artifact, 'default', defaultViewer?.id ?? null);
+    openArtifactViewer(artifact, 'default', defaultViewer?.id ?? null, nodeId, title);
   };
 
-  useEffect(() => {
-    if (!artifactViewer || artifactViewer.representation !== 'json' || artifactViewer.payload !== undefined) return;
-    if (!client) {
-      setArtifactPayloadError('The result payload cannot be loaded because no service client is available.');
-      return;
-    }
-    let active = true;
-    setArtifactPayloadError(null);
-    void client
-      .resultPayload(project.session_id, artifactViewer.result_id)
-      .then((payload) => {
-        if (active) setArtifactPayload(payload);
-      })
-      .catch((error: unknown) => {
-        if (active)
-          setArtifactPayloadError(error instanceof Error ? error.message : 'The result payload could not be loaded.');
-      });
-    return () => {
-      active = false;
-    };
-  }, [artifactViewer, client, project.session_id]);
   const showOutputRendererMenu = (key: string) => {
     if (outputHoverTimeoutRef.current !== null) window.clearTimeout(outputHoverTimeoutRef.current);
     setHoveredOutputAnchor(key);
@@ -510,20 +474,7 @@ export default function CanvasShell({
       // The application-level wiki can be opened above the workflow canvas.
       // Let its handler dismiss that top layer before touching canvas state.
       if (document.querySelector('.sf-ontology-wiki-layer')) return;
-      if (artifactViewer) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        setArtifactViewer(null);
-        return;
-      }
-      if (jsonEditor || pathWizard || tableEditor) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        setJsonEditor(null);
-        setPathWizard(null);
-        setTableEditor(null);
-        return;
-      }
+      if (workspaceWindows?.activeId) return;
       if (artifactCleanupNode && !artifactCleanupBusy) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -552,13 +503,10 @@ export default function CanvasShell({
   }, [
     artifactCleanupBusy,
     artifactCleanupNode,
-    artifactViewer,
-    jsonEditor,
-    pathWizard,
+    workspaceWindows?.activeId,
     picker,
     pickerCapabilityId,
     selectedNodeId,
-    tableEditor,
   ]);
   const nodeTemplates = useMemo(
     () => capabilityTemplates(capabilities).filter((template) =>
@@ -1941,6 +1889,7 @@ export default function CanvasShell({
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Delete' && event.key !== 'Backspace') return;
+      if (workspaceWindows?.activeId) return;
       const target = event.target as HTMLElement;
       if (target.matches('input, textarea, select, [contenteditable="true"]')) return;
       if (selectedEdgeId) {
@@ -1968,7 +1917,7 @@ export default function CanvasShell({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [edges, loopEditor, removeForEachCaptureForConnection, removeLoopOutputsForConnections,
+  }, [edges, loopEditor, workspaceWindows?.activeId, removeForEachCaptureForConnection, removeLoopOutputsForConnections,
     selectedEdgeId, selectedNodeId, selectedNodeIds, setStatus]);
   const openForEachBody = (node: CanvasNode) => {
     if (node.kind !== 'for_each' || !node.forEachCall || loopEditor) return;
@@ -2346,62 +2295,13 @@ export default function CanvasShell({
     }
   };
   const openJsonEditor = (node: CanvasNode, parameter: CapabilityParameter) => {
-    setJsonEditor({ nodeId: node.id, parameter });
-    setJsonEditorText(
-      JSON.stringify(
-        node.parameters?.[parameter.name] ??
-          (parameter.schema.type === 'array' || parameter.schema.type === 'table' ? [] : {}),
-        null,
-        2,
-      ),
-    );
-    setJsonEditorError(null);
-  };
-  const openPathWizard = (node: CanvasNode, parameter: CapabilityParameter, mergeIntoJsonEditor = false) => {
-    setPathWizard({ nodeId: node.id, parameter, mergeIntoJsonEditor });
-  };
-  const openPathWizardFromJsonEditor = () => {
-    if (!jsonEditor) return;
-    const node = nodes.find((candidate) => candidate.id === jsonEditor.nodeId);
-    if (node) openPathWizard(node, jsonEditor.parameter, true);
-  };
-  const saveJsonEditor = () => {
-    if (!jsonEditor) return;
-    try {
-      const parsed = JSON.parse(jsonEditorText);
-      const normalized =
-        jsonEditor.parameter.schema.type === 'table' && Array.isArray(parsed)
-          ? normalizeInlineTableRows(jsonEditor.parameter, parsed as Record<string, unknown>[])
-          : parsed;
-      const validationError = validateJsonValue(normalized, jsonEditor.parameter.schema);
-      if (validationError) {
-        setJsonEditorError(validationError);
-        return;
-      }
-      updateNodeParameter(jsonEditor.nodeId, jsonEditor.parameter.name, normalized);
-      setJsonEditor(null);
-      setJsonEditorError(null);
-    } catch (error) {
-      setJsonEditorError(error instanceof Error ? error.message : 'Invalid JSON.');
-    }
-  };
-  const importJsonCsv = async (file: File) => {
-    if (!jsonEditor) return;
-    const schema = jsonEditor.parameter.schema;
-    const itemSchema = schema.items;
-    const rowSchema = schema.properties ? schema : itemSchema;
-    const columns = rowSchema?.properties ? schemaPropertyOrder(rowSchema) : [];
-    if (!columns.length) {
-      setJsonEditorError('CSV import requires an array of structured rows with declared columns.');
-      return;
-    }
-    const parsed = parseCsvRows(await file.text(), columns);
-    if (parsed.error || !parsed.rows) {
-      setJsonEditorError(parsed.error || 'CSV could not be parsed.');
-      return;
-    }
-    setJsonEditorText(JSON.stringify(parsed.rows, null, 2));
-    setJsonEditorError(null);
+    const id = 'parameter:' + (loopEditor?.nodeId ?? 'root') + ':' + node.id + ':' + parameter.name;
+    if (parameterWindows.some((entry) => entry.id === id)) { workspaceWindows?.activate(id); return; }
+    const number = nodeNumbers.get(node.id);
+    setParameterWindows((current) => [...current, {
+      id, nodeId: node.id, scopeId: loopEditor?.subgraphId, nodeNumber: number === undefined ? undefined : String(number),
+      nodeTitle: node.title, parameter, value: node.parameters?.[parameter.name],
+    }]);
   };
   const addSelectedPaths = async (node: CanvasNode, parameter: CapabilityParameter, folders: boolean) => {
     if (!client) return;
@@ -2440,86 +2340,6 @@ export default function CanvasShell({
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Path selection failed.');
     }
-  };
-  const openTableEditorFromJsonEditor = () => {
-    if (!jsonEditor) return;
-    try {
-      const parsed = JSON.parse(jsonEditorText);
-      if (!Array.isArray(parsed)) throw new Error('Table JSON must be an array of rows.');
-      const rows = parsed.filter(
-        (row): row is Record<string, unknown> => typeof row === 'object' && row !== null && !Array.isArray(row),
-      );
-      if (rows.length !== parsed.length) throw new Error('Every table row must be a JSON object.');
-      setTableEditor({
-        nodeId: jsonEditor.nodeId,
-        parameter: jsonEditor.parameter,
-        rows,
-        returnToJsonEditor: true,
-        error: null,
-      });
-      setJsonEditor(null);
-    } catch (error) {
-      setJsonEditorError(error instanceof Error ? error.message : 'Invalid table JSON.');
-    }
-  };
-  const updateTableCell = (rowIndex: number, columnName: string, value: string) => {
-    setTableEditor((current) => {
-      if (!current) return current;
-      const rows = current.rows.map((row, index) => (index === rowIndex ? { ...row, [columnName]: value } : row));
-      return { ...current, rows, error: null };
-    });
-  };
-  const chooseTableColumnPaths = async (columnName: string, schema: JsonSchema, folders = false) => {
-    if (!client || !tableEditor) return;
-    const declared = schema.extensions;
-    const extensions = Array.isArray(declared)
-      ? declared.filter((item): item is string => typeof item === 'string')
-      : [];
-    try {
-      const paths = folders ? await client.pickFolders() : await client.pickFiles(extensions);
-      const columns = schemaPropertyOrder(tableEditor.parameter.schema);
-      const rows = [
-        ...tableEditor.rows,
-        ...paths.map(
-          (path) =>
-            Object.fromEntries(columns.map((column) => [column, column === columnName ? path : ''])) as Record<
-              string,
-              unknown
-            >,
-        ),
-      ];
-      setTableEditor({ ...tableEditor, rows });
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Path selection failed.');
-    }
-  };
-  const saveTableEditor = () => {
-    if (!tableEditor) return;
-    const error = validateInlineTableRows(tableEditor.parameter, tableEditor.rows);
-    if (error) {
-      setTableEditor((current) => (current ? { ...current, error } : current));
-      return;
-    }
-    const normalized = normalizeInlineTableRows(tableEditor.parameter, tableEditor.rows);
-    if (tableEditor.returnToJsonEditor) {
-      setJsonEditor({ nodeId: tableEditor.nodeId, parameter: tableEditor.parameter });
-      setJsonEditorText(JSON.stringify(normalized, null, 2));
-      setJsonEditorError(null);
-      setTableEditor(null);
-      return;
-    }
-    updateNodeParameter(tableEditor.nodeId, tableEditor.parameter.name, normalized);
-    setTableEditor(null);
-  };
-  const importTableCsv = async (file: File) => {
-    if (!tableEditor) return;
-    const parsed = parseCsvRows(await file.text(), schemaPropertyOrder(tableEditor.parameter.schema));
-    if (parsed.error || !parsed.rows) {
-      setCsvPreview({ rows: [], error: parsed.error || 'CSV could not be parsed.' });
-      return;
-    }
-    const validation = validateInlineTableRows(tableEditor.parameter, parsed.rows);
-    setCsvPreview({ rows: parsed.rows, error: validation || undefined });
   };
   const runEntryOperation = async (
     node: CanvasNode,
@@ -2722,38 +2542,6 @@ export default function CanvasShell({
     setDocumentationFocus(focus);
     setSelectedNodeId(nodeId);
   };
-  const pathWizardNode = pathWizard ? nodes.find((node) => node.id === pathWizard.nodeId) : undefined;
-  const pathWizardEntries =
-    pathWizardNode && pathWizard
-      ? Array.isArray(pathWizardNode.parameters?.[pathWizard.parameter.name])
-        ? (pathWizardNode.parameters[pathWizard.parameter.name] as unknown[]).filter(
-            (path): path is string => typeof path === 'string',
-          )
-        : []
-      : [];
-  const appendPathWizardSelection = (paths: string[]) => {
-    if (!pathWizard || !pathWizardNode) return;
-    const currentNodePaths = pathWizardEntries;
-    if (pathWizard.mergeIntoJsonEditor && jsonEditor) {
-      let current: unknown[] = currentNodePaths;
-      try {
-        const parsed = JSON.parse(jsonEditorText);
-        if (Array.isArray(parsed)) current = parsed;
-      } catch {
-        current = currentNodePaths;
-      }
-      const merged = [...current];
-      for (const path of paths) if (!merged.includes(path)) merged.push(path);
-      updateNodeParameter(pathWizardNode.id, pathWizard.parameter.name, merged);
-      setJsonEditorText(JSON.stringify(merged, null, 2));
-      setJsonEditorError(null);
-      return;
-    }
-    const merged = [...currentNodePaths];
-    for (const path of paths) if (!merged.includes(path)) merged.push(path);
-    updateNodeParameter(pathWizardNode.id, pathWizard.parameter.name, merged);
-  };
-
   return (
     <div
       ref={canvasRef}
@@ -3358,7 +3146,7 @@ export default function CanvasShell({
                           pendingConnectionRef.current = null;
                           setConnection(null);
                           const artifact = outputArtifact(port);
-                          if (artifact) openDefaultArtifactViewer(artifact as ResultRecord);
+                          if (artifact) openDefaultArtifactViewer(artifact as ResultRecord, node.id, port.label);
                         }}
                         onClick={(event) => {
                           if (event.detail !== 2) return;
@@ -3366,7 +3154,7 @@ export default function CanvasShell({
                           pendingConnectionRef.current = null;
                           setConnection(null);
                           const artifact = outputArtifact(port);
-                          if (artifact) openDefaultArtifactViewer(artifact as ResultRecord);
+                          if (artifact) openDefaultArtifactViewer(artifact as ResultRecord, node.id, port.label);
                         }}
                       >
                         <i className={typeIcon(visualPortTypeKey(port))} aria-hidden="true" />
@@ -3397,7 +3185,7 @@ export default function CanvasShell({
                                     key={viewer.id}
                                     onClick={(event) => {
                                       event.stopPropagation();
-                                      openArtifactViewer(artifact, 'default', viewer.id);
+                                      openArtifactViewer(artifact, 'default', viewer.id, node.id, port.label);
                                     }}
                                   >
                                     {viewer.label}
@@ -3408,7 +3196,7 @@ export default function CanvasShell({
                                     type="button"
                                     onClick={(event) => {
                                       event.stopPropagation();
-                                      openArtifactViewer(artifact, 'default');
+                                      openArtifactViewer(artifact, 'default', null, node.id, port.label);
                                     }}
                                   >
                                     View JSON
@@ -3790,23 +3578,11 @@ export default function CanvasShell({
           );
         })}
       </div>
-      {metadataEditorOpen ? createPortal((
-        <div className="sf-json-editor-overlay" onMouseDown={(event) => { event.stopPropagation(); setMetadataEditorOpen(false); }}>
-          <section className="sf-json-editor-modal" onMouseDown={(event) => event.stopPropagation()}>
-            <header>
-              <div>
-                <h2>Workflow metadata</h2>
-                <small>Edit workflow metadata or add any extra JSON entries.</small>
-              </div>
-              <button
-                type="button"
-                className="sf-icon-button"
-                onClick={() => setMetadataEditorOpen(false)}
-                aria-label="Close metadata editor"
-              >
-                <i className="fa-solid fa-xmark" />
-              </button>
-            </header>
+      {metadataEditorOpen ? (
+        <WorkspaceWindow id="workflow-metadata" title="Workflow metadata" kind="JSON editor"
+          subtitle="Edit workflow metadata or add any extra JSON entries."
+          backdropClassName="sf-json-editor-overlay" className="sf-json-editor-modal"
+          closeLabel="Close metadata editor" onClose={() => setMetadataEditorOpen(false)}>
             <textarea
               value={metadataEditorText}
               onChange={(event) => {
@@ -3825,9 +3601,8 @@ export default function CanvasShell({
                 Validate and apply
               </button>
             </footer>
-          </section>
-        </div>
-      ), document.body) : null}
+        </WorkspaceWindow>
+      ) : null}
       {artifactCleanupNode ? (
         <div
           className="sf-dialog-backdrop sf-canvas-confirmation-backdrop"
@@ -3873,291 +3648,6 @@ export default function CanvasShell({
           </section>
         </div>
       ) : null}
-      {tableEditor ? createPortal((
-        <div className="sf-json-editor-overlay" onMouseDown={(event) => { event.stopPropagation(); setTableEditor(null); }}>
-          <section
-            className="sf-json-editor-modal sf-table-editor-modal"
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <header>
-              <div>
-                <h2>{tableEditor.parameter.label || tableEditor.parameter.name}</h2>
-                <small>Type: {schemaTypeLabel(tableEditor.parameter.schema)}</small>
-              </div>
-              <button
-                type="button"
-                className="sf-icon-button"
-                aria-label="Close table editor"
-                onClick={() => setTableEditor(null)}
-              >
-                <i className="fa-solid fa-xmark" />
-              </button>
-            </header>
-            <div className="sf-table-editor-content">
-              <table>
-                <thead>
-                  <tr>
-                    {schemaPropertyOrder(tableEditor.parameter.schema).map((columnName) => {
-                      const columnSchema = tableEditor.parameter.schema.properties?.[columnName] || {};
-                      const schema = columnSchema.items || columnSchema;
-                      return (
-                        <th key={columnName}>
-                          <span>
-                            {columnName}
-                            {(tableEditor.parameter.schema.required || []).includes(columnName) ? ' *' : ''}
-                          </span>
-                          <small>{schema.type || 'value'}</small>
-                          {schema.type === 'path' ? (
-                            <div className="sf-table-editor-path-actions">
-                              <button
-                                type="button"
-                                className="sf-button secondary"
-                                onClick={() => void chooseTableColumnPaths(columnName, schema)}
-                              >
-                                <i className="fa-solid fa-file" /> Choose files
-                              </button>
-                              <button
-                                type="button"
-                                className="sf-button secondary"
-                                onClick={() => void chooseTableColumnPaths(columnName, schema, true)}
-                              >
-                                <i className="fa-solid fa-folder" /> Choose folders
-                              </button>
-                            </div>
-                          ) : null}
-                        </th>
-                      );
-                    })}
-                    <th aria-label="Row actions" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {tableEditor.rows.map((row, rowIndex) => (
-                    <tr key={rowIndex}>
-                      {schemaPropertyOrder(tableEditor.parameter.schema).map((columnName) => {
-                        const columnSchema = tableEditor.parameter.schema.properties?.[columnName] || {};
-                        const schema = columnSchema.items || columnSchema;
-                        const constrainedValues = Array.isArray(schema.enum)
-                          ? schema.enum.filter(
-                              (candidate): candidate is string | number | boolean =>
-                                ['string', 'number', 'boolean'].includes(typeof candidate),
-                            )
-                          : [];
-                        const listId = constrainedValues.length
-                          ? `sf-table-editor-${tableEditor.parameter.name}-${rowIndex}-${columnName}`
-                          : undefined;
-                        return (
-                          <td key={columnName}>
-                            <input
-                              aria-label={`${schema.title || columnName} row ${rowIndex + 1}`}
-                              list={listId}
-                              value={String(row[columnName] ?? '')}
-                              onChange={(event) => updateTableCell(rowIndex, columnName, event.target.value)}
-                            />
-                            {listId ? (
-                              <datalist id={listId}>
-                                {constrainedValues.map((value) => (
-                                  <option key={String(value)} value={String(value)} />
-                                ))}
-                              </datalist>
-                            ) : null}
-                          </td>
-                        );
-                      })}
-                      <td>
-                        <button
-                          type="button"
-                          className="sf-button secondary"
-                          onClick={() =>
-                            setTableEditor((current) =>
-                              current
-                                ? { ...current, rows: current.rows.filter((_, index) => index !== rowIndex) }
-                                : current,
-                            )
-                          }
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!tableEditor.rows.length ? <p className="sf-table-editor-empty">No rows added.</p> : null}
-            </div>
-            {tableEditor.error ? <div className="sf-json-editor-error">{tableEditor.error}</div> : null}
-            {csvPreview ? (
-              <div className="sf-table-csv-preview">
-                <strong>CSV preview</strong>
-                <span>{csvPreview.error || `${csvPreview.rows.length} rows ready to import.`}</span>
-                {!csvPreview.error ? (
-                  <button
-                    type="button"
-                    className="sf-button secondary"
-                    onClick={() => {
-                      setTableEditor((current) =>
-                        current ? { ...current, rows: [...current.rows, ...csvPreview.rows], error: null } : current,
-                      );
-                      setCsvPreview(null);
-                    }}
-                  >
-                    Accept preview
-                  </button>
-                ) : null}
-                <button type="button" className="sf-button secondary" onClick={() => setCsvPreview(null)}>
-                  Dismiss
-                </button>
-              </div>
-            ) : null}
-            <footer>
-              <label className="sf-button secondary">
-                Import CSV
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  hidden
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (file) void importTableCsv(file);
-                    event.currentTarget.value = '';
-                  }}
-                />
-              </label>
-              <button
-                type="button"
-                className="sf-button secondary"
-                onClick={() =>
-                  setTableEditor((current) => {
-                    if (!current) return current;
-                    const columns = Object.keys(current.parameter.schema.properties || {});
-                    return {
-                      ...current,
-                      rows: [
-                        ...current.rows,
-                        Object.fromEntries(columns.map((column) => [column, ''])) as Record<string, unknown>,
-                      ],
-                    };
-                  })
-                }
-              >
-                <i className="fa-solid fa-plus" /> Add row
-              </button>
-              <button type="button" className="sf-button secondary" onClick={() => setTableEditor(null)}>
-                Cancel
-              </button>
-              <button type="button" className="sf-button" onClick={saveTableEditor}>
-                Save table
-              </button>
-            </footer>
-          </section>
-        </div>
-      ), document.body) : null}
-      {jsonEditor ? createPortal((
-        <div className="sf-json-editor-overlay" onMouseDown={(event) => { event.stopPropagation(); setJsonEditor(null); }}>
-          <section className="sf-json-editor-modal" onMouseDown={(event) => event.stopPropagation()}>
-            <header>
-              <div>
-                <h2>{jsonEditor.parameter.label || jsonEditor.parameter.name}</h2>
-                <small>Type: {schemaTypeLabel(jsonEditor.parameter.schema)}</small>
-              </div>
-              <button
-                type="button"
-                className="sf-icon-button"
-                aria-label="Close JSON editor"
-                onClick={() => setJsonEditor(null)}
-              >
-                <i className="fa-solid fa-xmark" />
-              </button>
-            </header>
-            <textarea
-              value={jsonEditorText}
-              spellCheck={false}
-              aria-label="JSON value"
-              onChange={(event) => {
-                setJsonEditorText(event.target.value);
-                setJsonEditorError(null);
-              }}
-            />
-            {jsonEditorError ? <div className="sf-json-editor-error">{jsonEditorError}</div> : null}
-            <footer>
-              <button type="button" className="sf-button secondary" onClick={() => setJsonEditor(null)}>
-                Cancel
-              </button>
-              {isPathListParameter(jsonEditor.parameter) ? (
-                <button type="button" className="sf-button secondary" onClick={openPathWizardFromJsonEditor}>
-                  <i className="fa-solid fa-folder-tree" /> Add files/folders
-                </button>
-              ) : null}
-              {jsonEditor.parameter.schema.type === 'table' ? (
-                <label className="sf-button secondary">
-                  <i className="fa-solid fa-file-csv" /> Load CSV
-                  <input
-                    type="file"
-                    accept=".csv,text/csv"
-                    hidden
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) void importJsonCsv(file);
-                      event.currentTarget.value = '';
-                    }}
-                  />
-                </label>
-              ) : null}
-              {jsonEditor.parameter.schema.type === 'table' ? (
-                <button type="button" className="sf-button secondary" onClick={openTableEditorFromJsonEditor}>
-                  <i className="fa-solid fa-table" /> Edit as table
-                </button>
-              ) : null}
-              <button type="button" className="sf-button" onClick={saveJsonEditor}>
-                Save
-              </button>
-            </footer>
-          </section>
-        </div>
-      ), document.body) : null}
-      {pathWizard && pathWizardNode ? createPortal((
-        <div className="sf-json-editor-overlay" onMouseDown={(event) => { event.stopPropagation(); setPathWizard(null); }}>
-          <section
-            className="sf-json-editor-modal sf-path-wizard-modal"
-            onMouseDown={(event) => event.stopPropagation()}
-            onWheel={(event) => event.stopPropagation()}
-          >
-            <header>
-              <div>
-                <h2>{pathWizard.mergeIntoJsonEditor ? 'Add files and folders' : 'Select files and folders'}</h2>
-                <small>
-                  {pathWizard.mergeIntoJsonEditor
-                    ? 'Add files and vendor directories to the JSON string array.'
-                    : 'Select multiple files and folders, then connect the output to a compatible array input.'}
-                </small>
-              </div>
-              <button
-                type="button"
-                className="sf-icon-button"
-                aria-label="Close path selector"
-                onClick={() => setPathWizard(null)}
-              >
-                <i className="fa-solid fa-xmark" />
-              </button>
-            </header>
-            {client ? (
-              <PathFileManager
-                client={client}
-                selectedPaths={pathWizardEntries}
-                onAddPaths={appendPathWizardSelection}
-              />
-            ) : null}
-            <footer>
-              <button type="button" className="sf-button secondary" onClick={() => setPathWizard(null)}>
-                Cancel
-              </button>
-              <button type="button" className="sf-button" onClick={() => setPathWizard(null)}>
-                Done
-              </button>
-            </footer>
-          </section>
-        </div>
-      ), document.body) : null}
       {picker ? (
         <div className="sf-canvas-picker sf-operation-deck" onMouseDown={(event) => event.stopPropagation()}>
           <div className="sf-operation-deck-heading">
@@ -4422,40 +3912,19 @@ export default function CanvasShell({
           </aside>
         </div>
       ) : null}
-      {artifactViewer ? (
-        <ArtifactViewerHost
-          artifact={
-            artifactViewer.representation === 'json' && artifactPayload !== undefined
-              ? { ...artifactViewer, payload: artifactPayload }
-              : artifactViewer
-          }
-          sessionId={project.session_id}
-          viewerId={artifactViewerId ?? undefined}
-          mode={artifactViewerMode}
-          pluginApi={pluginApi}
-          variant={
-            artifactViewerId !== null
-              ? 'visualization'
-              : artifactViewer.representation === 'table' || artifactViewerMode === 'table'
-                ? 'wide'
-                : 'json'
-          }
-          onClose={() => setArtifactViewer(null)}
-          fallback={
-            artifactViewer.representation === 'json' &&
-            artifactViewer.payload === undefined &&
-            artifactPayload === undefined ? (
-              <div className="sf-artifact-viewer-json" role={artifactPayloadError ? 'alert' : 'status'}>
-                {artifactPayloadError ?? 'Loading result…'}
-              </div>
-            ) : (
-              <pre className="sf-artifact-viewer-json">
-                {prettyArtifactPayload(artifactPayload ?? artifactViewer.payload)}
-              </pre>
-            )
-          }
-        />
-      ) : null}
+      {parameterWindows.map((entry) => <ParameterWorkspaceWindow key={entry.id} id={entry.id}
+        nodeNumber={entry.nodeNumber} nodeTitle={entry.nodeTitle} parameter={entry.parameter}
+        initialValue={entry.value} client={client} scopeAvailable={entry.scopeId === loopEditor?.subgraphId}
+        onClose={() => setParameterWindows((current) => current.filter((item) => item.id !== entry.id))}
+        onSave={(value) => {
+          if (entry.scopeId !== loopEditor?.subgraphId) return;
+          updateNodeParameter(entry.nodeId, entry.parameter.name, value);
+          setParameterWindows((current) => current.filter((item) => item.id !== entry.id));
+        }} />)}
+      {resultWindows.map((entry) => <ResultWorkspaceWindow key={entry.id} id={entry.id}
+        nodeNumber={entry.nodeNumber} title={entry.title} artifact={entry.artifact} mode={entry.mode}
+        viewerId={entry.viewerId} viewerName={entry.viewerName} sessionId={project.session_id} pluginApi={pluginApi} client={client}
+        onClose={() => setResultWindows((current) => current.filter((item) => item.id !== entry.id))} />)}
     </div>
   );
 }

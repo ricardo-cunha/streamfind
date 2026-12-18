@@ -12,6 +12,9 @@ export type ArtifactViewerHostProps = {
   mode?: 'table' | 'default';
   pluginApi?: FrontendPluginApi;
   title?: string;
+  windowId?: string;
+  nodeNumber?: string;
+  viewerName?: string;
   variant?: 'json' | 'wide' | 'visualization';
   showHeader?: boolean;
   onClose: () => void;
@@ -25,6 +28,9 @@ export function ArtifactViewerHost({
   mode = 'default',
   pluginApi,
   title = artifact.contract_id,
+  windowId,
+  nodeNumber,
+  viewerName,
   variant = viewerId || artifact.representation === 'table' || mode === 'table' ? 'wide' : 'json',
   showHeader = true,
   onClose,
@@ -40,6 +46,9 @@ export function ArtifactViewerHost({
 
   return (
     <ViewerShell
+      windowId={windowId}
+      nodeNumber={nodeNumber}
+      viewerName={viewerName}
       title={title}
       subtitle={`${artifact.representation} · result ${artifact.result_id}`}
       variant={variant}

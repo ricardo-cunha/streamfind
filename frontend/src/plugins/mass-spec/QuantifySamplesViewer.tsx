@@ -3,6 +3,7 @@ import { localArtifactContract } from '../../framework/artifacts/artifactContrac
 import type { JsonValue } from '../../framework/backend/protocol';
 import type { ResultRecord } from '../../framework/backend/streamfindApiClient';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
+import { WorkspaceWindow } from '../../framework/windows/WorkspaceWindows';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
 import type { VisualizationPointClick } from '../../framework/visualization/VisualizationRegistry';
 import type { PlotlyTrace, VisualizationSpec } from '../../framework/visualization/visualizationTypes';
@@ -1239,25 +1240,10 @@ function QuantificationRowDetailModal({ row, onClose }: { row: QuantRow; onClose
     { label: 'Status', column: 'internal_standard_status' },
   ];
   return (
-    <div
-      className="sf-quantification-detail-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <section className="sf-quantification-detail-modal" role="dialog" aria-modal="true" aria-label="Quantification row details">
-        <header className="sf-quantification-detail-header">
-          <div>
-            <h2>{text(row, 'target_id') || 'Quantification row'}</h2>
-            <p className="sf-quantification-detail-subtitle">
-              {text(row, 'analysis') || '—'} · {text(row, 'sample_type') || '—'}
-            </p>
-          </div>
-          <button type="button" className="sf-quantification-detail-close" onClick={onClose} aria-label="Close row details">
-            ×
-          </button>
-        </header>
+    <WorkspaceWindow title={text(row, 'target_id') || 'Quantification row'} kind="Quantification details"
+      subtitle={`${text(row, 'analysis') || '—'} · ${text(row, 'sample_type') || '—'}`}
+      backdropClassName="sf-quantification-detail-backdrop" className="sf-quantification-detail-modal"
+      closeLabel="Close row details" onClose={onClose}>
         <div className="sf-quantification-detail-body">
           <div className="sf-quantification-detail-peak-grid">
             <PeakDetailCard row={row} prefix="eic" label="Quantifier EIC" metrics={quantifierMetrics} />
@@ -1274,8 +1260,7 @@ function QuantificationRowDetailModal({ row, onClose }: { row: QuantRow; onClose
             <DetailMetricList metrics={ROW_DETAIL_METRICS} row={row} />
           </section>
         </div>
-      </section>
-    </div>
+    </WorkspaceWindow>
   );
 }
 
@@ -1318,14 +1303,6 @@ function QuantificationView({ context, onOpenCalibration }: ViewerComponentProps
   const producerInstance = artifact?.producer_instance ?? '';
   const loading = !loadState || loadState.resultId !== resultId;
   const error = loadState?.resultId === resultId ? loadState.error : undefined;
-  useEffect(() => {
-    if (!detailRow) return undefined;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setDetailRow(null);
-    };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [detailRow]);
   useEffect(() => {
     if (!resultId || !client) return undefined;
     let cancelled = false;

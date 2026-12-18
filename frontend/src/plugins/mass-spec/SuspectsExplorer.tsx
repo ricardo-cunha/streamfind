@@ -7,7 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { WorkspaceWindow } from '../../framework/windows/WorkspaceWindows';
 import type { ResultQueryFilter, streamfindApiClient } from '../../framework/backend/streamfindApiClient';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
@@ -1030,18 +1030,6 @@ export function SuspectsExplorer({ context }: ViewerComponentProps): ReactNode {
     return filteredSuspects.filter((row) => featureKey(row) === selectedKey);
   }, [filteredSuspects, selectedFeature, selectedKey]);
 
-  useEffect(() => {
-    if (!selectedSuspect) return undefined;
-    const close = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      setSelectedSuspect(null);
-    };
-    document.addEventListener('keydown', close, true);
-    return () => document.removeEventListener('keydown', close, true);
-  }, [selectedSuspect]);
-
   if (loading) return <LoadingLogo label="Loading suspects explorer…" />;
   if (error)
     return (
@@ -1349,32 +1337,10 @@ export function SuspectsExplorer({ context }: ViewerComponentProps): ReactNode {
           )}
         </aside>
       </div>
-      {selectedSuspect
-        ? createPortal(
-            <div
-              className="sf-suspects-explorer-modal-backdrop"
-              onMouseDown={(event) => {
-                if (event.target === event.currentTarget) setSelectedSuspect(null);
-              }}
-            >
-              <div
-                className="sf-suspects-explorer-modal"
-                role="dialog"
-                aria-modal="true"
-                aria-label={`${text(selectedSuspect, 'name') || 'Suspect'} identification overview`}
-              >
-                <header>
-                  <strong>{text(selectedSuspect, 'name') || 'Suspect identification'}</strong>
-                  <button
-                    type="button"
-                    className="sf-icon-button sf-suspects-explorer-modal-close"
-                    aria-label="Close suspect identification"
-                    title="Close"
-                    onClick={() => setSelectedSuspect(null)}
-                  >
-                    <i className="fa-solid fa-xmark" aria-hidden="true" />
-                  </button>
-                </header>
+      {selectedSuspect ? (
+            <WorkspaceWindow title={text(selectedSuspect, 'name') || 'Suspect identification'} kind="Suspect identification"
+              backdropClassName="sf-suspects-explorer-modal-backdrop" className="sf-suspects-explorer-modal"
+              closeLabel="Close suspect identification" onClose={() => setSelectedSuspect(null)}>
                 <div className="sf-suspects-explorer-modal-body">
                   {selectedSuspectLoading ? (
                     <LoadingLogo label="Loading suspect evidence…" />
@@ -1397,11 +1363,8 @@ export function SuspectsExplorer({ context }: ViewerComponentProps): ReactNode {
                     </>
                   )}
                 </div>
-              </div>
-            </div>,
-            document.body,
-          )
-        : null}
+            </WorkspaceWindow>
+        ) : null}
     </div>
   );
 }

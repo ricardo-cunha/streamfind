@@ -294,7 +294,7 @@
 }
 
 /* Keep the identification content borderless while retaining the modal frame. */
-.sf-suspects-explorer-modal * {
+.sf-suspects-explorer-modal-body * {
   border: 0 !important;
 }
 

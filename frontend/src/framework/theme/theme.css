@@ -4692,6 +4692,226 @@ h2 {
   resize: both;
 }
 
+/* Workspace windows stay mounted while docked so drafts and viewer state survive. */
+:root .sf-workspace-window-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: var(--sf-modal-gutter);
+  background: color-mix(in srgb, var(--sf-overlay) 52%, transparent);
+  backdrop-filter: none;
+}
+.sf-workspace-window-backdrop[hidden] {
+  display: none !important;
+}
+:root .sf-workspace-window-backdrop > .sf-workspace-window {
+  box-sizing: border-box;
+  padding: 18px;
+  gap: 14px;
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius);
+  background: var(--sf-surface-raised);
+  color: var(--sf-text);
+}
+:root .sf-workspace-window-backdrop > .sf-workspace-window > header {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+:root .sf-workspace-window-backdrop > .sf-workspace-window > header h2 {
+  margin: 4px 0;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  color: var(--sf-text);
+}
+:root .sf-workspace-window-backdrop > .sf-workspace-window > header small {
+  color: var(--sf-text-secondary);
+}
+.sf-window-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+:root .sf-workspace-window-backdrop .sf-window-controls > .sf-icon-button,
+:root .sf-workspace-window-backdrop .sf-window-controls > .sf-icon-button:hover,
+:root .sf-workspace-window-backdrop .sf-window-controls > .sf-icon-button:active {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:root .sf-workspace-window-backdrop .sf-window-controls > .sf-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  color: var(--sf-text-secondary);
+  font-size: 1rem;
+  line-height: 1;
+}
+.sf-window-controls > .sf-icon-button:hover {
+  color: var(--sf-accent);
+}
+.sf-window-controls > .sf-icon-button:focus-visible {
+  outline: 2px solid var(--sf-accent);
+  outline-offset: 2px;
+}
+:root .sf-workspace-window-backdrop > .sf-workspace-window > .sf-quantification-detail-body {
+  padding: 0;
+}
+/* Nested viewer pages use the same sizing and controls as their parent window. */
+:root .sf-workspace-window-backdrop > .sf-workspace-window:not(.sf-window-maximized) {
+  width: min(85vw, var(--sf-modal-large-width));
+  height: min(82vh, var(--sf-modal-large-height));
+}
+.sf-workspace-window-backdrop > .sf-workspace-window {
+  box-sizing: border-box;
+}
+.sf-workspace-window > .sf-suspect-modal-body,
+.sf-workspace-window > .sf-suspects-explorer-modal-body,
+.sf-workspace-window > .sf-quantification-detail-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+.sf-window-controls-floating {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  background: var(--sf-surface-raised);
+  border-radius: var(--sf-radius);
+}
+:root .sf-workspace-window-backdrop > .sf-workspace-window {
+  min-width: min(420px, var(--sf-modal-large-width));
+  min-height: min(320px, var(--sf-modal-large-height));
+  max-width: var(--sf-modal-large-width);
+  max-height: var(--sf-modal-large-height);
+  resize: both;
+  overflow: hidden;
+}
+:root .sf-artifact-viewer-backdrop > .sf-workspace-window:not(.sf-window-maximized) {
+  width: min(85vw, var(--sf-modal-large-width));
+  height: min(82vh, var(--sf-modal-large-height));
+  resize: both;
+}
+:root .sf-workspace-window-backdrop > .sf-workspace-window.sf-window-maximized {
+  width: var(--sf-modal-large-width);
+  height: var(--sf-modal-large-height);
+  max-width: var(--sf-modal-large-width);
+  max-height: var(--sf-modal-large-height);
+  resize: both;
+  overflow: hidden;
+}
+.sf-workspace-window.sf-json-editor-modal {
+  display: flex;
+  flex-direction: column;
+}
+.sf-workspace-window.sf-json-editor-modal > textarea,
+.sf-workspace-window.sf-json-editor-modal > .sf-table-editor-content,
+.sf-workspace-window.sf-json-editor-modal > .sf-windows-file-picker,
+.sf-workspace-window.sf-json-editor-modal > .sf-file-manager-wrapper {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.sf-workspace-window.sf-json-editor-modal > header,
+.sf-workspace-window.sf-json-editor-modal > footer {
+  flex-shrink: 0;
+}
+.sf-window-dock {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 145;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  max-height: 45vh;
+  max-width: min(340px, calc(100vw - 24px));
+  overflow: auto;
+}
+.sf-window-dock-entry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius);
+  background: var(--sf-surface-raised);
+  color: var(--sf-text);
+  box-shadow: var(--sf-modal-shadow);
+}
+.sf-window-dock-restore {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.sf-window-dock-entry:hover,
+.sf-window-dock-entry:focus-within {
+  border-color: var(--sf-accent);
+}
+.sf-window-dock .sf-window-controls > .sf-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sf-text-secondary);
+  font-size: 1rem;
+  line-height: 1;
+}
+.sf-window-dock .sf-window-controls > .sf-icon-button:hover {
+  color: var(--sf-accent);
+}
+.sf-window-dock .sf-window-controls > .sf-icon-button:focus-visible {
+  outline: 2px solid var(--sf-accent);
+  outline-offset: 2px;
+}
+.sf-window-dock-node {
+  font-variant-numeric: tabular-nums;
+  color: var(--sf-accent);
+}
+.sf-window-dock-text {
+  display: grid;
+  min-width: 0;
+}
+.sf-window-dock-text strong,
+.sf-window-dock-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 :root .sf-ontology-wiki-layer > .sf-ontology-wiki,
 :root .sf-quantification-detail-backdrop > .sf-quantification-detail-modal,
 :root .sf-suspect-modal-backdrop > .sf-suspect-modal,

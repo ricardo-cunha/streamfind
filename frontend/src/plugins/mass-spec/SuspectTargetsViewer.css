@@ -394,7 +394,7 @@
 }
 
 /* Keep the inner detail surface borderless while retaining the modal frame. */
-.sf-suspect-modal * {
+.sf-suspect-modal-body * {
   border: 0 !important;
 }
 
