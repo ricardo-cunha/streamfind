@@ -108,6 +108,7 @@ OperationDefinition side_effect() {
     definition.cacheable = false;
     definition.execution_effect = "external_write";
     definition.retry_safety = "reconcile_uncertain";
+    definition.execution_inputs.push_back({"execution", "execution_flow", "one", {}, true, {{"type", "execution"}}});
     return definition;
 }
 
@@ -407,6 +408,8 @@ int main() {
             {"target_operation", 10}, {"target_port", "state"}});
         body["connections"].push_back({{"source_operation", 10}, {"source_port", "table"},
             {"target_operation", 21}, {"target_port", "table"}});
+        body["control_connections"] = Json::array({{{"source_operation", 21},
+            {"source_port", "next"}, {"target_operation", 40}, {"target_port", "execution"}}});
         auto variable_workflow = Workflow::from_json(variable_json);
         variable_workflow.validate(operations);
         const auto variable_run = run(variable_workflow, "streamfind-workflow-variable.duckdb");

@@ -7,6 +7,7 @@ import {
   viewerMatchesManifest,
   type ViewerRegistry,
   type ViewerRegistration,
+  type ViewerQuery,
 } from '../viewers/viewerTypes';
 import { visualizationRegistry, type VisualizationRegistry } from '../visualization/VisualizationRegistry';
 import {
@@ -92,12 +93,17 @@ export class FrontendPluginRegistry {
 
   compatibleArtifactViewers(
     pluginId: string,
-    query: { semanticType: string; representation?: string },
+    query: ViewerQuery,
   ): ViewerRegistration[] {
     const matches = new Map<string, ViewerRegistration>();
     for (const id of this.viewers.ids()) {
       const viewer = this.viewers.get(id);
       if (!viewer) continue;
+
+      if (viewer.matchesArtifact?.(query) && viewerMatchesArtifact(viewer, query)) {
+        matches.set(viewer.id, viewer);
+        continue;
+      }
 
       if (viewer.accepts.length === 0) {
         if (viewerMatchesArtifact(viewer, query)) matches.set(viewer.id, viewer);

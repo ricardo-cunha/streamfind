@@ -578,12 +578,13 @@ export function SuspectTargetsViewer({ context }: ViewerComponentProps): ReactNo
         active = false;
       };
     }
+    void Promise.resolve().then(() => { if (active) setPageLoading(true); });
     void client
       .resultQuery(context.sessionId, {
         result_id: context.artifact.result_id,
         mode: 'page',
         columns: overviewColumns,
-        offset: 0,
+        offset: page * pageSize,
         limit: pageSize,
         filters: massFilters,
       })
@@ -596,48 +597,17 @@ export function SuspectTargetsViewer({ context }: ViewerComponentProps): ReactNo
           : [];
         setRows(loadedRows);
         setTotalRows(result.total_rows);
-        setPage(0);
         setLoading(false);
       })
       .catch((reason: unknown) => {
         if (!active) return;
         setError(reason instanceof Error ? reason.message : 'Could not load suspect targets.');
         setLoading(false);
-      });
+      }).finally(() => { if (active) setPageLoading(false); });
     return () => {
       active = false;
     };
-  }, [client, context.artifact, context.sessionId, massFilters, overviewColumns]);
-  useEffect(() => {
-    if (loading || page === 0 || !client || !context.artifact) return undefined;
-    let active = true;
-    void Promise.resolve().then(() => {
-      if (active) setPageLoading(true);
-    });
-    void client
-      .resultQuery(context.sessionId, {
-        result_id: context.artifact.result_id,
-        mode: 'page',
-        columns: overviewColumns,
-        offset: page * pageSize,
-        limit: pageSize,
-        filters: massFilters,
-      })
-      .then((result) => {
-        if (!active) return;
-        setRows(result.rows.filter((row): row is SuspectRow => Boolean(row) && typeof row === 'object'));
-        setTotalRows(result.total_rows);
-      })
-      .catch((reason: unknown) => {
-        if (active) setError(reason instanceof Error ? reason.message : 'Could not load suspect targets.');
-      })
-      .finally(() => {
-        if (active) setPageLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [client, context.artifact, context.sessionId, loading, massFilters, overviewColumns, page]);
+  }, [client, context.artifact, context.sessionId, massFilters, overviewColumns, page]);
   const openSuspect = useCallback(
     (row: SuspectRow) => {
       setSelected(row);
@@ -661,7 +631,7 @@ export function SuspectTargetsViewer({ context }: ViewerComponentProps): ReactNo
     },
     [client, context.artifact, context.sessionId, detailColumns],
   );
-  if (loading) return <LoadingLogo label="Loading suspect targets…" />;
+  if (loading && !rows.length) return <LoadingLogo label="Loading suspect targets…" />;
   if (error)
     return (
       <div className="sf-suspect-viewer-state" role="alert">
@@ -669,7 +639,6 @@ export function SuspectTargetsViewer({ context }: ViewerComponentProps): ReactNo
       </div>
     );
   if (!client) return <div className="sf-suspect-viewer-state">Suspect target viewer is unavailable.</div>;
-  if (!rows.length) return <div className="sf-suspect-viewer-state">No suspect compounds are available.</div>;
   return (
     <div className={`sf-suspect-viewer${selected ? ' sf-suspect-viewer--modal-open' : ''}`}>
       <div className="sf-suspect-card-grid">

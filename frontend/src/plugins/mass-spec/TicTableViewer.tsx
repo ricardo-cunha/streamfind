@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ResultQueryFilter, ResultQueryResponse } from '../../framework/backend/streamfindApiClient';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
-import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
+import { RetainedVisualization } from '../../framework/visualization/RetainedVisualization';
 import type { VisualizationSpec } from '../../framework/visualization/visualizationTypes';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
 import { colorsForLegendKeys } from './featurePlotUtils';
@@ -255,7 +255,7 @@ export function TicTableViewer({ context }: ViewerComponentProps) {
   const spec = useMemo(() => makeSpec(rows, grouping, resultId, theme), [grouping, resultId, rows, theme]);
 
   if (!artifact || !client) return <div role="alert">TIC result data is unavailable.</div>;
-  if (loading && !currentData) return <LoadingLogo label="Loading TIC rows…" />;
+  if (loading && !data) return <LoadingLogo label="Loading TIC rows…" />;
   if (error)
     return (
       <div className="sf-tic-viewer-state" role="alert">
@@ -279,11 +279,8 @@ export function TicTableViewer({ context }: ViewerComponentProps) {
           </>
         }
       />
-      {spec ? (
-        <div className="sf-tic-viewer-plot">
-          <VisualizationRenderer spec={spec} />
-        </div>
-      ) : (
+      <RetainedVisualization spec={spec} className="sf-tic-viewer-plot" />
+      {!spec && !loading && (
         <div className="sf-tic-viewer-state">
           {activeFilters.length ? 'No TIC rows match the selected filters.' : 'No TIC rows are available.'}
         </div>

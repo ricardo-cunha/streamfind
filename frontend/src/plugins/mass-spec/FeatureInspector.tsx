@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import * as d3 from 'd3';
+import { refreshNumericFilterDefaults } from '../../framework/viewers/refreshSettings';
 import type { ResultQueryFilter } from '../../framework/backend/streamfindApiClient';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
@@ -105,6 +106,7 @@ export function FeatureInspector({ context }: ViewerComponentProps): ReactNode {
   const [showFiltered, setShowFiltered] = useState(false);
   const [numericFilters, setNumericFilters] = useState<Record<string, NumericFilter>>({});
   const [initialNumericFilters, setInitialNumericFilters] = useState<Record<string, NumericFilter>>({});
+  const initialNumericFiltersRef = useRef<Record<string, NumericFilter>>({});
   const [booleanFilters, setBooleanFilters] = useState<Record<string, boolean>>({});
   const [textFilters, setTextFilters] = useState<Record<string, TextFilter>>({});
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -122,6 +124,7 @@ export function FeatureInspector({ context }: ViewerComponentProps): ReactNode {
   const [darkMode, setDarkMode] = useState(() => document.documentElement.dataset.theme === 'dark');
   const inspectorRef = useRef<HTMLDivElement>(null);
   const initialLoadComplete = useRef(false);
+  const [dataRevision, setDataRevision] = useState(0);
   const [resultHasFeatureRows, setResultHasFeatureRows] = useState(false);
   const skipInitialFilterRefresh = useRef(true);
   const [filtersWidth, setFiltersWidth] = useState(240);
@@ -225,15 +228,17 @@ export function FeatureInspector({ context }: ViewerComponentProps): ReactNode {
         y_bins: 512,
         limit: 50000,
       });
+      if (!active) return { rows: [] as FeatureRow[], totalRows: 0 };
       const loadedRows = [...firstPage.rows];
       setColumns(firstPage.columns);
       const loadedFilterColumns = getFilterColumns(firstPage.columns, loadedRows);
       const nextNumericFilters = createInitialNumericFilters(loadedFilterColumns.numeric, loadedRows);
+      const previousDefaults = initialNumericFiltersRef.current;
+      initialNumericFiltersRef.current = nextNumericFilters;
       setInitialNumericFilters(nextNumericFilters);
-      setNumericFilters(nextNumericFilters);
-      setBooleanFilters(Object.fromEntries(loadedFilterColumns.boolean.map((column) => [column.name, false])));
-      setTextFilters(Object.fromEntries(loadedFilterColumns.text.map((column) => [column.name, ''])));
-      skipInitialFilterRefresh.current = false;
+      setNumericFilters((current) => refreshNumericFilterDefaults(current, previousDefaults, nextNumericFilters));
+      setBooleanFilters((current) => ({ ...Object.fromEntries(loadedFilterColumns.boolean.map((column) => [column.name, false])), ...current }));
+      setTextFilters((current) => ({ ...Object.fromEntries(loadedFilterColumns.text.map((column) => [column.name, ''])), ...current }));
       return { rows: loadedRows, totalRows: firstPage.total_rows };
     };
     void loadRows()
@@ -242,10 +247,9 @@ export function FeatureInspector({ context }: ViewerComponentProps): ReactNode {
         setResultHasFeatureRows(loadedTotalRows > 0);
         setRows(loadedRows);
         setTotalRows(loadedTotalRows);
-        setSelectedKey((current) =>
-          current && loadedRows.some((row) => selectionKey(row, selectBy) === current) ? current : null,
-        );
+        skipInitialFilterRefresh.current = !initialLoadComplete.current;
         initialLoadComplete.current = true;
+        setDataRevision((revision) => revision + 1);
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -319,9 +323,6 @@ export function FeatureInspector({ context }: ViewerComponentProps): ReactNode {
           if (viewport && response.total_rows > 0 && response.rows.length === 0) return;
           setRows(response.rows);
           setTotalRows(response.total_rows);
-          setSelectedKey((current) =>
-            current && response.rows.some((row) => selectionKey(row, selectBy) === current) ? current : null,
-          );
         })
         .catch(() => {
           // Keep the last successful overview visible while a transient query fails.
@@ -332,6 +333,7 @@ export function FeatureInspector({ context }: ViewerComponentProps): ReactNode {
       window.clearTimeout(timer);
     };
   }, [
+    dataRevision,
     booleanFilters,
     columns,
     context.artifact,
@@ -664,14 +666,14 @@ export function FeatureInspector({ context }: ViewerComponentProps): ReactNode {
     setSelectedKey(key);
   };
 
-  if (loading)
+  if (loading && !initialLoadComplete.current)
     return (
       <div className="sf-feature-loading">
         <LoadingLogo label="Loading feature data…" />
       </div>
     );
   if (loadError) return <div role="alert">{loadError}</div>;
-  if (!rows.length && !resultHasFeatureRows)
+  if (!rows.length && !resultHasFeatureRows && !initialLoadComplete.current)
     return <div role="status">No feature data is available in this result.</div>;
 
   return (
@@ -1006,7 +1008,7 @@ function featureScatterSpec(
   const markerLineWidth = selectedKey ? selectedKeys.map((key) => (isSelected(key) ? 2 : 0.5)) : 0.5;
   return {
     schema: 'streamfind.visualization/v1',
-    visualization_id: `feature-scatter-${resultId}`,
+    visualization_id: 'feature-scatter',
     semantic_type: 'sfms:featureScatter',
     title: 'NTA feature map',
     data_mode: 'inline',
@@ -1038,7 +1040,7 @@ function featureScatterSpec(
         },
       ],
       layout: {
-        uirevision: `feature-scatter-${resultId}`,
+        uirevision: 'feature-scatter',
         margin: { l: 50, r: 30, t: 30, b: 50 },
         xaxis: {
           title: { text: 'Retention time (s)' },
@@ -1739,7 +1741,7 @@ const FeatureSignalPlot = memo(function FeatureSignalPlot({
     );
   const spec: VisualizationSpec = {
     schema: 'streamfind.visualization/v1',
-    visualization_id: `${kind}-${resultId}`,
+    visualization_id: `feature-signal-${kind}`,
     semantic_type: `sfms:${kind}`,
     title: kind.toUpperCase(),
     data_mode: 'inline',

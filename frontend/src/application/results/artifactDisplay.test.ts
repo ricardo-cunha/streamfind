@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ResultRecord } from '../../framework/backend/streamfindApiClient';
-import { artifactContractMatches, artifactSummary, displayResultId, prettyArtifactPayload } from './artifactDisplay';
+import { artifactContractMatches, artifactSummary, displayArtifactPayload, displayResultId, prettyArtifactPayload } from './artifactDisplay';
 
 const artifact: ResultRecord = {
   result_id: 'artifact-1',
@@ -15,6 +15,14 @@ const artifact: ResultRecord = {
 };
 
 describe('artifact display model', () => {
+  it('displays typed matrices with their declared dimensions', () => {
+    const matrix = { ...artifact, representation: 'json', artifact: {
+      shape: 'array', element_type: 'float64', dimensions: [2, 3], layout: 'row_major',
+    } };
+    expect(artifactSummary(matrix)).toBe('Array · 2 × 3');
+    expect(JSON.parse(displayArtifactPayload(matrix, [1, 2, 3, 4, 5, 6]))).toEqual([[1, 2, 3], [4, 5, 6]]);
+    expect(JSON.parse(displayArtifactPayload(matrix, [1, 2]))).toEqual([1, 2]);
+  });
   it('summarizes table artifacts without loading payload data', () => {
     expect(artifactSummary(artifact)).toBe('1 columns · 2 rows');
     expect(artifactSummary(artifact)).not.toContain('Arrow');

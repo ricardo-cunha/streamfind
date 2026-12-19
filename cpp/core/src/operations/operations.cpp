@@ -1,4 +1,5 @@
 #include "streamfind/core_operations.hpp"
+#include "numeric_operations.hpp"
 
 #include "streamfind/catalogue_binding.hpp"
 #include "streamfind/data_proxy_protocol.hpp"
@@ -2424,6 +2425,23 @@ void register_operations(const Json &entries, OperationRegistry &operations) {
         } else if (canonical_id == "streamfind.inputs.constant_value") {
             auto definition = catalogue::operation_definition(entry);
             operations.register_operation(Operation(std::move(definition), &detail::constant_value));
+        } else if (canonical_id == "streamfind.inputs.real_array_value") {
+            auto definition = catalogue::operation_definition(entry);
+            operations.register_operation(Operation(std::move(definition), &detail::constant_value));
+        } else if (canonical_id == "streamfind.array_operations.paired_extremum" ||
+                   canonical_id == "streamfind.array_operations.highest_peak" ||
+                   canonical_id == "streamfind.operators.real_arithmetic" ||
+                   canonical_id == "streamfind.array_operations.real_array_at" ||
+                   canonical_id == "streamfind.converters.real_values_to_array" ||
+                   canonical_id == "streamfind.array_operations.lookup_real_string" ||
+                   canonical_id == "streamfind.array_operations.inverse_linear_fit") {
+            const std::map<std::string, WorkflowOperationExecutor> executors{
+                {"paired_extremum", &detail::paired_extremum}, {"highest_peak", &detail::highest_numeric_peak},
+                {"real_arithmetic", &detail::numeric_arithmetic}, {"real_array_at", &detail::numeric_array_at},
+                {"real_values_to_array", &detail::numeric_array_from_values}, {"inverse_linear_fit", &detail::inverse_linear_fit},
+                {"lookup_real_string", &detail::lookup_real_string}};
+            auto definition = catalogue::operation_definition(entry);
+            operations.register_operation(Operation(std::move(definition), executors.at(canonical_id.substr(canonical_id.rfind('.') + 1))));
         } else if (canonical_id == "streamfind.inputs.string_value" ||
                    canonical_id == "streamfind.inputs.integer_value" ||
                    canonical_id == "streamfind.inputs.real_value" ||
@@ -2459,6 +2477,35 @@ void register_operations(const Json &entries, OperationRegistry &operations) {
                 canonical_id == "streamfind.array_operations.append_integer_arrays" ? &detail::append_integer_arrays :
                 canonical_id == "streamfind.array_operations.append_real_arrays" ? &detail::append_real_arrays : &detail::append_boolean_arrays;
             operations.register_operation(Operation(std::move(definition), executor));
+        } else if (canonical_id.rfind("streamfind.array_operations.", 0) == 0 &&
+                   (canonical_id == "streamfind.array_operations.prepare_pair" ||
+                    canonical_id == "streamfind.array_operations.common_grid" ||
+                    canonical_id == "streamfind.array_operations.interpolate" ||
+                    canonical_id == "streamfind.array_operations.stack_rows" ||
+                    canonical_id == "streamfind.array_operations.matrix_shape" ||
+                    canonical_id == "streamfind.array_operations.subtract_reference" ||
+                    canonical_id == "streamfind.array_operations.summarize_rows" ||
+                    canonical_id == "streamfind.array_operations.robust_baseline" ||
+                    canonical_id == "streamfind.array_operations.detect_peaks" ||
+                    canonical_id == "streamfind.array_operations.match_peak" ||
+                    canonical_id == "streamfind.array_operations.integrate_interval" ||
+                    canonical_id == "streamfind.array_operations.summarize_measurements")) {
+            const std::map<std::string, WorkflowOperationExecutor> executors{
+                {"prepare_pair", &detail::prepare_numeric_pair},
+                {"common_grid", &detail::numeric_common_grid},
+                {"interpolate", &detail::interpolate_numeric},
+                {"stack_rows", &detail::stack_numeric_rows},
+                {"matrix_shape", &detail::numeric_matrix_shape},
+                {"subtract_reference", &detail::subtract_numeric_reference},
+                {"summarize_rows", &detail::summarize_numeric_rows},
+                {"robust_baseline", &detail::estimate_numeric_baseline},
+                {"detect_peaks", &detail::detect_numeric_peaks},
+                {"match_peak", &detail::match_numeric_peak},
+                {"integrate_interval", &detail::integrate_numeric_interval},
+                {"summarize_measurements", &detail::summarize_numeric_measurements}};
+            auto definition = catalogue::operation_definition(entry);
+            operations.register_operation(Operation(std::move(definition),
+                executors.at(canonical_id.substr(canonical_id.rfind('.') + 1))));
         } else if (canonical_id == "streamfind.table_operations.table_row_count") {
             auto definition = catalogue::operation_definition(entry);
             operations.register_operation(

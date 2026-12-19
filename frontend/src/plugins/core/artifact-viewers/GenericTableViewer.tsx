@@ -17,13 +17,14 @@ export function GenericTableViewer({ context }: ViewerComponentProps) {
   const [loading, setLoading] = useState(true);
   const requests = useRef(new Set<number>());
   const queryRef = useRef('');
+  const lastResultRef = useRef<string | undefined>(undefined);
+  const pageOffsetRef = useRef(0);
 
   const requestPage = useCallback(
     (offset: number, activate: boolean) => {
       if (!artifact || artifact.representation !== 'table' || !client) return;
       const query = `${artifact.result_id}|${pageSize}|${search}|${sort}|${descending}`;
-      if (offset !== 0 && queryRef.current !== query) return;
-      if (offset === 0 && queryRef.current !== query) {
+      if (queryRef.current !== query) {
         queryRef.current = query;
         requests.current.clear();
         setData(null);
@@ -43,21 +44,25 @@ export function GenericTableViewer({ context }: ViewerComponentProps) {
         })
         .then((result) => {
           if (queryRef.current !== query) return;
-          if (activate) setData(result);
+          if (activate) { pageOffsetRef.current = offset; setData(result); }
           setPages((current) => ({ ...current, [offset]: result }));
         })
         .catch(() => undefined)
         .finally(() => {
+          if (queryRef.current !== query) return;
           requests.current.delete(offset);
-          if (queryRef.current === query && requests.current.size === 0) setLoading(false);
+          if (requests.current.size === 0) setLoading(false);
         });
     },
-    [artifact, client, context.sessionId, descending, pageSize, search, sort],
+    [artifact?.result_id, artifact?.representation, client, context.sessionId, descending, pageSize, search, sort],
   );
 
   useEffect(() => {
+    const sameResult = lastResultRef.current === artifact?.result_id;
+    const offset = sameResult ? 0 : pageOffsetRef.current;
+    lastResultRef.current = artifact?.result_id;
     queryRef.current = '';
-    requestPage(0, true);
+    requestPage(offset, true);
   }, [requestPage]);
 
   if (!artifact || !client) return <div role="alert">Table result data is unavailable.</div>;

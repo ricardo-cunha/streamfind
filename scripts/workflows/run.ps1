@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('nta', 'impurities', 'quantification', 'opcua-ph', 'generic-nodes')]
+    [ValidateSet('nta', 'impurities', 'quantification', 'opcua-ph', 'generic-nodes', 'vandeemter')]
     [string]$WorkflowName,
     [string]$ProjectName = '',
     [string]$PhServerDirectory = '',
@@ -155,6 +155,7 @@ $defaultProject = switch ($WorkflowName) {
     impurities { 'dev-impurities-acc1-27166' }
     'opcua-ph' { 'dev-opcua-ph-meter' }
     'generic-nodes' { 'dev-generic-nodes' }
+    'vandeemter' { 'dev-vandeemter' }
     quantification {
         if ($WithoutInternalStandards) { 'dev-mrm-quantification-without-internal-standards' }
         else { 'dev-mrm-quantification-with-internal-standards' }
@@ -176,6 +177,7 @@ if (-not (Test-Path -LiteralPath $projectPath -PathType Container) -or $Force) {
         impurities { 'impurities.ps1' }
         'opcua-ph' { 'opcua-ph.ps1' }
         'generic-nodes' { 'generic-nodes.ps1' }
+        'vandeemter' { 'vandeemter.ps1' }
         quantification { 'quantification.ps1' }
     }
     $builder = Join-Path $PSScriptRoot $builderName

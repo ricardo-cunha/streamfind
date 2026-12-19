@@ -12,6 +12,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <map>
 #include <limits>
 #include <map>
 #include <stdexcept>
@@ -40,6 +41,7 @@ public:
         require(handle == "logic-output", "logic operation used an unknown output handle");
         require(sequence == 0, "scalar logic result used an unexpected output sequence");
         bytes = value;
+        if (descriptor.contains("output_port")) port_bytes[descriptor.at("output_port").get<std::string>()] = value;
     }
 
     Json finish(const std::string &handle, const Json &) override {
@@ -82,6 +84,7 @@ public:
 
     Json descriptor = Json::object();
     std::vector<unsigned char> bytes;
+    std::map<std::string, std::vector<unsigned char>> port_bytes;
     std::string abort_reason;
     Json table_rows = Json::array();
     std::uint64_t next_table_sequence{0};
@@ -112,6 +115,7 @@ Json run(const OperationRegistry &operations, Context &context,
     require(operation != nullptr, "workflow logic operation was not registered");
     context.output.descriptor = Json::object();
     context.output.bytes.clear();
+    context.output.port_bytes.clear();
     context.output.abort_reason.clear();
     const auto result = operation->run_context(context, parameters, id, inputs);
     require(!context.output.bytes.empty(), "workflow logic operation did not publish its JSON result");
@@ -410,6 +414,48 @@ void verify_boolean_artifact_descriptor(const OperationRegistry &operations, Con
                 artifact.value("element_type", std::string{}) == "boolean" &&
                 artifact.value("nullable", true) == false,
             "Boolean logic output did not publish a strict scalar artifact descriptor");
+}
+
+void verify_numeric_operations(const OperationRegistry &operations, Context &context) {
+    for (const auto *name : {"prepare_pair", "common_grid", "interpolate", "stack_rows", "matrix_shape",
+                              "subtract_reference", "summarize_rows", "robust_baseline",
+                              "detect_peaks", "match_peak", "integrate_interval", "summarize_measurements"}) {
+        const auto *operation = operations.find(std::string("streamfind.array_operations.") + name);
+        require(operation && operation->definition().execution_inputs.size() == 1 &&
+                operation->definition().execution_outputs.size() == 1, "Missing numeric execution contract");
+    }
+    const auto grid = run(operations, context, "streamfind.array_operations.common_grid", Json::object(),
+                          {{"coordinates", {{0, 1, 2, 3}, {1, 2, 4}}}});
+    require(grid == Json({1, 2, 3}), "Common grid operation");
+    const auto interpolated = run(operations, context, "streamfind.array_operations.interpolate", Json::object(),
+                                  {{"x", {0, 2, 4}}, {"y", {0, 4, 8}}, {"grid", {1, 2, 3}}});
+    require(interpolated == Json({2, 4, 6}), "Interpolation operation");
+    const auto flat_matrix = run(operations, context, "streamfind.array_operations.stack_rows", Json::object(),
+                                 {{"rows", {{2, 4}, {4, 8}}}});
+    require(flat_matrix == Json({2, 4, 4, 8}) &&
+            context.output.descriptor.at("artifact").at("dimensions") == Json({2, 2}), "Stack operation");
+    const Json matrix = {{2, 4}, {4, 8}};
+    const auto published = [&](const std::string &port) {
+        const auto &bytes = context.output.port_bytes.at(port);
+        return Json::parse(std::string(bytes.begin(), bytes.end()));
+    };
+    run(operations, context, "streamfind.array_operations.matrix_shape", Json::object(), {{"matrix", matrix}});
+    require(published("row_count") == 2 && published("column_count") == 2, "Matrix shape operation");
+    const auto difference = run(operations, context, "streamfind.array_operations.subtract_reference", Json::object(),
+                                {{"matrix", matrix}, {"reference", {1, 2}}});
+    require(difference == Json({1, 2, 3, 6}), "Reference subtraction operation");
+    run(operations, context, "streamfind.array_operations.summarize_rows", Json::object(), {{"matrix", matrix}});
+    require(published("mean") == Json({3, 6}), "Matrix column means");
+    const auto peaks = run(operations, context, "streamfind.array_operations.detect_peaks",
+                           {{"prominence_factor", 0}, {"distance", 1}, {"relative_height", 0.5}},
+                           {{"x", {0, 1, 2, 3, 4}}, {"signal", {0, 2, 0, -2, 0}}});
+    require(peaks.is_array() && peaks.size() == 2, "Signed peaks from coordinate and signal arrays");
+    const auto area = run(operations, context, "streamfind.array_operations.integrate_interval",
+                          {{"left", 0.5}, {"right", 1.5}}, {{"x", {0, 1, 2}}, {"y", {0, -2, 0}}});
+    require(area == -1.5, "Signed integration operation");
+    const auto summary = run(operations, context, "streamfind.array_operations.summarize_measurements",
+                             Json::object(), {{"measurements", {1.0, nullptr, 3.0}}});
+    require(summary.at("count") == 2 && summary.at("mean") == 2, "Measurement summary operation");
 }
 
 void verify_workflow_connection_types(const OperationRegistry &operations) {
@@ -749,6 +795,7 @@ int main() {
         streamfind::workflow_logic_contract_detail::verify_file_discovery(operations, context, scratch);
         streamfind::workflow_logic_contract_detail::verify_csv_reader(operations, context, scratch);
         streamfind::workflow_logic_contract_detail::verify_boolean_artifact_descriptor(operations, context);
+        streamfind::workflow_logic_contract_detail::verify_numeric_operations(operations, context);
         streamfind::workflow_logic_contract_detail::verify_workflow_connection_types(operations);
         std::cout << "workflow logic contract passed\n";
         return 0;

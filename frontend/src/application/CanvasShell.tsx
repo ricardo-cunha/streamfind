@@ -17,6 +17,7 @@ import { LoadingLogo } from '../framework/ui/LoadingLogo';
 
 import { ParameterWorkspaceWindow } from './ParameterWorkspaceWindow';
 import { ResultWorkspaceWindow } from './ResultWorkspaceWindow';
+import { latestPublishedResult, resultSourceKey } from '../framework/artifacts/liveResult';
 import { WorkspaceWindow, WorkspaceWindowsProvider, useWorkspaceWindows } from '../framework/windows/WorkspaceWindows';
 import { subscribeAppNotifications } from '../framework/notifications/notificationBus';
 import { pluginClassName, pluginColor } from '../framework/theme/pluginColors';
@@ -76,6 +77,7 @@ import {
   type NodePort,
 } from './workflow/portModel';
 import { edgeTypeKey, portPosition } from './workflow/portGeometry';
+import { arrangeCanvasNodes, fitCanvasNodes, MIN_CANVAS_SCALE } from './workflow/canvasLayout';
 import { canvasNodeCapability } from './workflow/canvasCapability';
 import {
   CANVAS_WORLD_HEIGHT,
@@ -194,6 +196,8 @@ function CanvasShellContent({
   onOpenOntologyWiki?: (term?: string) => void;
 }) {
   const pluginApi = useMemo(() => (client ? frontendPluginApi(client) : undefined), [client]);
+  const capabilitiesRef = useRef(capabilities);
+  capabilitiesRef.current = capabilities;
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const workflowFileInputRef = useRef<HTMLInputElement | null>(null);
   const nextId = useRef(1);
@@ -204,6 +208,7 @@ function CanvasShellContent({
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState<Point>({ x: 0, y: 0 });
   const initialViewportFittedRef = useRef(false);
+  const arrangeAfterCollapseRef = useRef(false);
   const [worldSize, setWorldSize] = useState({ width: CANVAS_WORLD_WIDTH, height: CANVAS_WORLD_HEIGHT });
   const worldSizeRef = useRef({ width: CANVAS_WORLD_WIDTH, height: CANVAS_WORLD_HEIGHT });
   const viewportRef = useRef({ offset, scale });
@@ -323,7 +328,7 @@ function CanvasShellContent({
   }, [nodes]);
 
   const openArtifactViewer = (artifact: ResultRecord, mode: 'table' | 'default', viewerId: string | null = null, nodeId?: string, title?: string) => {
-    const id = 'result:' + artifact.result_id + ':' + (viewerId ?? mode);
+    const id = 'result:' + resultSourceKey(artifact) + ':' + (viewerId ?? mode);
     if (resultWindows.some((entry) => entry.id === id)) { workspaceWindows?.activate(id); return; }
     const number = nodeId ? nodeNumbers.get(nodeId) : undefined;
     setResultWindows((current) => [...current, {
@@ -338,6 +343,7 @@ function CanvasShellContent({
     return frontendPluginRegistry.compatibleArtifactViewers(pluginId, {
       semanticType: artifact.contract_id,
       representation: artifact.representation,
+      artifact: artifact.artifact,
     });
   };
   const openDefaultArtifactViewer = (artifact: ResultRecord, nodeId?: string, title?: string) => {
@@ -447,6 +453,16 @@ function CanvasShellContent({
           setCurrentArtifacts(artifacts);
           currentResultsRef.current = artifacts;
           artifactsLoadedRef.current = true;
+          setResultWindows((windows) => {
+            let changed = false;
+            const updated = windows.map((window) => {
+              const latest = latestPublishedResult(window.artifact, artifacts);
+              if (!latest || latest.result_id === window.artifact.result_id) return window;
+              changed = true;
+              return { ...window, artifact: latest };
+            });
+            return changed ? updated : windows;
+          });
           return artifacts;
         })
         .catch(() => []);
@@ -538,6 +554,25 @@ function CanvasShellContent({
       workflowRevision, workflowStructuresForSave],
   );
   const currentWorkflowFingerprint = useMemo(() => workflowFingerprint(currentWorkflow), [currentWorkflow]);
+  const unresolvedOperations = useMemo(() => {
+    const known = new Set(capabilities.operations.map((operation) => operation.canonical_id));
+    const operations = [...currentWorkflow.operations,
+      ...(currentWorkflow.subgraphs || []).flatMap((subgraph) => subgraph.operations)];
+    return [...new Set(operations.map((operation) => operation.operation).filter((id) => !known.has(id)))];
+  }, [capabilities.operations, currentWorkflow]);
+  useEffect(() => {
+    const definitions = new Map(capabilities.operations.map((operation) => [operation.canonical_id, operation]));
+    setNodes((current) => {
+      let changed = false;
+      const updated = current.map((node) => {
+        const definition = node.capabilityId && definitions.get(node.capabilityId);
+        if (!definition || (node.title === definition.label && node.description === definition.definition)) return node;
+        changed = true;
+        return { ...node, title: definition.label, description: definition.definition };
+      });
+      return changed ? updated : current;
+    });
+  }, [capabilities.operations]);
 
   useEffect(() => {
     if (!workflowLoaded) return;
@@ -911,19 +946,21 @@ function CanvasShellContent({
         if (result.workflow.metadata) set_workflow_metadata(result.workflow.metadata);
         setSavedWorkflowFingerprint(workflowFingerprint(result.workflow));
         const validationDiagnostics = result.diagnostics.map((item) => item.message).filter(Boolean);
-        const hydratedWorkflow = workflowToCanvas(result.workflow, capabilities);
+        const currentCapabilities = capabilitiesRef.current;
+        const hydratedWorkflow = workflowToCanvas(result.workflow, currentCapabilities);
         const loadedNodes = hydratedWorkflow.nodes;
         const savedEdges = hydratedWorkflow.edges;
         setWorkflowStructures(hydratedWorkflow.structures);
         const loadedCapabilities = new Map(
           loadedNodes.map((node) => [
             node.id,
-            canvasNodeCapability(node, capabilities.operations),
+            canvasNodeCapability(node, currentCapabilities.operations),
           ]),
         );
         const loadedEdges = savedEdges.filter((edge) => {
           const sourceCapability = loadedCapabilities.get(edge.source);
           const targetCapability = loadedCapabilities.get(edge.target);
+          if (!sourceCapability || !targetCapability) return true;
           const sourcePort = nodePorts(sourceCapability).outputs.find((port) => port.id === edge.sourcePort);
           if (!sourcePort || !targetCapability) return false;
           if (edge.targetPort.startsWith('parameter:')) {
@@ -977,7 +1014,6 @@ function CanvasShellContent({
     };
   }, [
     appendLog,
-    capabilities.operations,
     client,
     project.session_id,
     refreshArtifacts,
@@ -991,27 +1027,10 @@ function CanvasShellContent({
     if (!workflowLoaded || !nodes.length || initialViewportFittedRef.current) return undefined;
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
-    const minX = Math.min(...nodes.map((node) => node.x));
-    const minY = Math.min(...nodes.map((node) => node.y));
-    const maxX = Math.max(...nodes.map((node) => node.x + NODE_WIDTH));
-    const maxY = Math.max(...nodes.map((node) => node.y + NODE_HEIGHT));
-    const padding = 80;
-    const boundsWidth = Math.max(1, maxX - minX);
-    const boundsHeight = Math.max(1, maxY - minY);
-    const fittedScale = Math.max(
-      0.35,
-      Math.min(
-        1.2,
-        (canvas.clientWidth - padding * 2) / boundsWidth,
-        (canvas.clientHeight - padding * 2) / boundsHeight,
-      ),
-    );
+    const fitted = fitCanvasNodes(nodes, nodeHeight, canvas.clientWidth, canvas.clientHeight);
     initialViewportFittedRef.current = true;
-    setScale(fittedScale);
-    setOffset({
-      x: (canvas.clientWidth - boundsWidth * fittedScale) / 2 - minX * fittedScale,
-      y: (canvas.clientHeight - boundsHeight * fittedScale) / 2 - minY * fittedScale,
-    });
+    setScale(fitted.scale);
+    setOffset(fitted.offset);
     return undefined;
   }, [nodes, workflowLoaded]);
 
@@ -1070,6 +1089,10 @@ function CanvasShellContent({
 
   const saveCurrentWorkflow = async (workflowToSave: WorkflowDefinition = currentWorkflow): Promise<boolean> => {
     if (!client || !workflowLoaded) return false;
+    if (unresolvedOperations.length) {
+      setStatus(`Workflow was not saved. Operation definitions are unavailable: ${unresolvedOperations.join(', ')}.`);
+      return false;
+    }
     setWorkflowBusy(true);
     setSavingWorkflow(true);
     try {
@@ -1246,6 +1269,24 @@ function CanvasShellContent({
     return { x: (event.clientX - rect.left - offset.x) / scale, y: (event.clientY - rect.top - offset.y) / scale };
   };
   const nodeCapability = (node: CanvasNode) => canvasNodeCapability(node, capabilities.operations);
+  const resultLabels = useMemo(() => {
+    const labels: Record<string, string> = {};
+    for (const result of currentResults) {
+      const node = nodeMap.get(result.producer_instance);
+      if (!node) continue;
+      const number = nodeNumbers.get(node.id);
+      const capability = canvasNodeCapability(node, capabilities.operations);
+      const ports = nodePorts(capability).outputs;
+      const portId = result.output_port ?? result.output_port_id;
+      const port = portId
+        ? ports.find((candidate) => candidate.id === portId)
+        : ports.find((candidate) => artifactContractMatches(result.contract_id, candidate.semanticContract));
+      if (number === undefined || !port) continue;
+      const presentation = outputPortPresentation(capability, port, node.parameters || {});
+      labels[result.result_id] = `${number} ${presentation.label}`;
+    }
+    return labels;
+  }, [currentResults, nodeMap, nodeNumbers, capabilities.operations]);
   const connectedInputPresentation = (
     targetNode: CanvasNode,
     targetCapability: ReturnType<typeof nodeCapability>,
@@ -1553,7 +1594,7 @@ function CanvasShellContent({
       const { offset: currentOffset, scale: currentScale } = viewportRef.current;
       const worldX = (cursorX - currentOffset.x) / currentScale;
       const worldY = (cursorY - currentOffset.y) / currentScale;
-      const nextScale = Math.min(2.8, Math.max(0.35, currentScale * Math.exp(-event.deltaY * 0.0015)));
+      const nextScale = Math.min(2.8, Math.max(MIN_CANVAS_SCALE, currentScale * Math.exp(-event.deltaY * 0.0015)));
       setScale(nextScale);
       setOffset({ x: cursorX - worldX * nextScale, y: cursorY - worldY * nextScale });
     };
@@ -2148,79 +2189,39 @@ function CanvasShellContent({
       return ontologyFragment.includes(paletteSearchQuery);
     });
   }, [availableTemplates, capabilities.operations, paletteModule, paletteSearchQuery]);
+  const nodeHeight = (node: CanvasNode): number => {
+    const element = Array.from(canvasRef.current?.querySelectorAll<HTMLElement>('[data-canvas-node]') || [])
+      .find((candidate) => candidate.dataset.canvasNode === node.id);
+    return element?.offsetHeight || NODE_HEIGHT;
+  };
+  const fitView = (layout: CanvasNode[]) => {
+    const canvas = canvasRef.current;
+    if (!canvas || !layout.length) return;
+    const fitted = fitCanvasNodes(layout, nodeHeight, canvas.clientWidth, canvas.clientHeight);
+    setScale(fitted.scale);
+    setOffset(fitted.offset);
+  };
   const arrangeNodes = () => {
     if (!nodes.length) return;
-    const indegree = new Map(nodes.map((node) => [node.id, 0]));
-    const outgoing = new Map<string, string[]>();
-    const incoming = new Map<string, string[]>();
-    edges.forEach((edge) => {
-      indegree.set(edge.target, (indegree.get(edge.target) || 0) + 1);
-      outgoing.set(edge.source, [...(outgoing.get(edge.source) || []), edge.target]);
-      incoming.set(edge.target, [...(incoming.get(edge.target) || []), edge.source]);
-    });
-    const queue = nodes.filter((node) => (indegree.get(node.id) || 0) === 0).map((node) => node.id);
-    const depth = new Map(queue.map((id) => [id, 0]));
-    for (let index = 0; index < queue.length; index += 1) {
-      const current = queue[index];
-      for (const next of outgoing.get(current) || []) {
-        depth.set(next, Math.max(depth.get(next) || 0, (depth.get(current) || 0) + 1));
-        const remaining = (indegree.get(next) || 0) - 1;
-        indegree.set(next, remaining);
-        if (remaining === 0) queue.push(next);
-      }
-    }
-    nodes.forEach((node) => {
-      if (!depth.has(node.id)) depth.set(node.id, 0);
-    });
-    const groups = new Map<number, CanvasNode[]>();
-    nodes.forEach((node) =>
-      groups.set(depth.get(node.id) || 0, [...(groups.get(depth.get(node.id) || 0) || []), node]),
-    );
-    const arranged = nodes.map((node) => ({ ...node }));
-    const byId = new Map(arranged.map((node) => [node.id, node]));
-    const stages = Array.from(groups.keys()).sort((a, b) => a - b);
-    const maxStage = stages[stages.length - 1] || 0;
-    const largestColumn = Math.max(...stages.map((stage) => groups.get(stage)?.length || 0), 1);
-    const stageStep = NODE_WIDTH + 236;
-    const rowStep = NODE_HEIGHT + 140;
-    const layoutWidth = Math.max(CANVAS_WORLD_WIDTH, (maxStage + 1) * stageStep + NODE_WIDTH + 900);
-    const layoutHeight = Math.max(CANVAS_WORLD_HEIGHT, largestColumn * rowStep + 1000);
-    const centerX = layoutWidth / 2;
-    const centerY = layoutHeight / 2;
-    stages.forEach((stage) => {
-      const column = groups.get(stage) || [];
-      const parentCenter = (node: CanvasNode) => {
-        const parents = (incoming.get(node.id) || [])
-          .map((parentId) => byId.get(parentId))
-          .filter((parent): parent is CanvasNode => Boolean(parent));
-        if (!parents.length) return Number.POSITIVE_INFINITY;
-        return parents.reduce((sum, parent) => sum + parent.y + NODE_HEIGHT / 2, 0) / parents.length;
-      };
-      column.sort((a, b) => parentCenter(a) - parentCenter(b) || a.y - b.y || a.id.localeCompare(b.id));
-      column.forEach((node, row) => {
-        const target = byId.get(node.id);
-        if (!target) return;
-        target.x = centerX + (stage - maxStage / 2) * stageStep - NODE_WIDTH / 2;
-        target.y = centerY + (row - (column.length - 1) / 2) * rowStep - NODE_HEIGHT / 2;
-      });
-    });
-    setWorldSize((current) => ({
-      width: Math.max(current.width, layoutWidth),
-      height: Math.max(current.height, layoutHeight),
-    }));
+    arrangeAfterCollapseRef.current = true;
+    setNodes((current) => current.map((node) =>
+      parametersExpanded(node) ? { ...node, parametersExpanded: false } : node));
+  };
+  useLayoutEffect(() => {
+    if (!arrangeAfterCollapseRef.current) return;
+    arrangeAfterCollapseRef.current = false;
+    const arranged = arrangeCanvasNodes(nodes, edges, nodeHeight);
     setNodes(arranged);
-    setScale(1);
-    const minX = Math.min(...arranged.map((node) => node.x));
-    const minY = Math.min(...arranged.map((node) => node.y));
-    const maxX = Math.max(...arranged.map((node) => node.x + NODE_WIDTH));
-    const maxY = Math.max(...arranged.map((node) => node.y + NODE_HEIGHT));
-    const canvas = canvasRef.current;
-    if (canvas)
-      setOffset({ x: canvas.clientWidth / 2 - (minX + maxX) / 2, y: canvas.clientHeight / 2 - (minY + maxY) / 2 });
-    setStatus('Arranged nodes by dependency stage with spaced dependency branches.');
+    fitView(arranged);
+    setStatus('Collapsed parameters and arranged nodes by dependency stage.');
+  });
+  const collapseAllParameters = () => {
+    setNodes((current) => current.map((node) =>
+      parametersExpanded(node) ? { ...node, parametersExpanded: false } : node));
+    setStatus('Collapsed all node parameters.');
   };
   const zoom = (amount: number) =>
-    setScale((current) => Math.min(2.8, Math.max(0.35, Number((current + amount).toFixed(2)))));
+    setScale((current) => Math.min(2.8, Math.max(MIN_CANVAS_SCALE, Number((current + amount).toFixed(2)))));
   const openStandalonePicker = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -2585,6 +2586,16 @@ function CanvasShellContent({
         </button>
         <button
           type="button"
+          className="sf-canvas-control"
+          onClick={collapseAllParameters}
+          disabled={nodeControlsLocked || !nodes.some((node) => parametersExpanded(node))}
+          title="Collapse all node parameters"
+          aria-label="Collapse all node parameters"
+        >
+          <i className="fa-solid fa-compress" />
+        </button>
+        <button
+          type="button"
           className={`sf-canvas-control ${gridVisible ? 'active' : ''}`}
           onClick={() => setGridVisible((value) => !value)}
           title="Toggle grid"
@@ -2913,8 +2924,8 @@ function CanvasShellContent({
             const marker = connectionOrderMarkerPosition(positionedPort(source, edge.sourcePort, 'output'),
               positionedPort(target, edge.targetPort, 'input'), order, incoming.length);
             return (
-              <g key={`order-${edge.id}`} className="sf-canvas-edge-order" transform={`translate(${marker.x} ${marker.y})`}>
-                <circle r="9" />
+              <g key={`order-${edge.id}`} className={`sf-canvas-edge-order ${connectionTypeClass(typedPort(source, edge.sourcePort, 'output'), edge.sourcePort)}`} transform={`translate(${marker.x} ${marker.y})`}>
+                <rect x={-(String(order).length * 6 + 4) / 2} y="-6" width={String(order).length * 6 + 4} height="12" rx="2" />
                 <text textAnchor="middle" dominantBaseline="central">{order}</text>
               </g>
             );
@@ -2951,7 +2962,9 @@ function CanvasShellContent({
                   .filter(
                     (artifact) =>
                       artifact.status === 'published' &&
-                      artifactContractMatches(artifact.contract_id, port.semanticContract) &&
+                      (artifact.output_port || artifact.output_port_id
+                        ? (artifact.output_port || artifact.output_port_id) === outputId
+                        : artifactContractMatches(artifact.contract_id, port.semanticContract)) &&
                       artifact.producer_instance === node.id,
                   )
                   .at(-1);
@@ -2959,6 +2972,7 @@ function CanvasShellContent({
           return (
             <div
               key={node.id}
+              data-canvas-node={node.id}
               className={`sf-canvas-node ${node.kind} sf-plugin-${pluginClass} ${node.executionState === 'running' ? 'running' : ''}${selectedNodeIds.includes(node.id) ? ' selected' : ''}`}
               style={{ left: node.x, top: node.y, '--sf-domain-base': pluginColor(pluginId) } as CSSProperties}
               onMouseDown={(event) => beginNodeDrag(event, node)}
@@ -3068,6 +3082,9 @@ function CanvasShellContent({
                   </button>
                 </div>
                 <strong className="sf-node-title">{capability?.label || node.title}</strong>
+                {!capability && node.kind === 'operation' ? (
+                  <span role="status">Operation definition unavailable</span>
+                ) : null}
                 {capability?.module_label || capability?.module_id ? (
                   <span>{capability.module_label || capability.module_id}</span>
                 ) : null}
@@ -3211,7 +3228,7 @@ function CanvasShellContent({
                     );
                   })
                 ) : (
-                  <div className="sf-node-empty">No declared outputs</div>
+                  <div className="sf-node-empty">{capability ? 'No declared outputs' : 'Outputs unavailable'}</div>
                 )}
               </section>
               {capability && capability.parameters.length > 0 ? (
@@ -3923,7 +3940,7 @@ function CanvasShellContent({
         }} />)}
       {resultWindows.map((entry) => <ResultWorkspaceWindow key={entry.id} id={entry.id}
         nodeNumber={entry.nodeNumber} title={entry.title} artifact={entry.artifact} mode={entry.mode}
-        viewerId={entry.viewerId} viewerName={entry.viewerName} sessionId={project.session_id} pluginApi={pluginApi} client={client}
+        viewerId={entry.viewerId} viewerName={entry.viewerName} sessionId={project.session_id} pluginApi={pluginApi} resultLabels={resultLabels} currentResults={currentResults} client={client}
         onClose={() => setResultWindows((current) => current.filter((item) => item.id !== entry.id))} />)}
     </div>
   );

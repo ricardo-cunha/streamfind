@@ -1,0 +1,665 @@
+@prefix sf: <https://streamfind.dev/vocabulary#> .
+@prefix sfcore: <https://streamfind.dev/catalogue/core#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+sfcore:numeric_summary_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_summary_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Summary label" ;
+    skos:definition "Workflow-specific label for the measurement summary." ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Measurement summary" ;
+    sf:example "Replicate statistics" .
+
+sfcore:numeric_summary_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_summary_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Summary definition" ;
+    skos:definition "Workflow-specific description of the measurement summary." ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Summary of repeated measurements." .
+
+sfcore:numeric_minimum_length_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_minimum_length_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Minimum number of distinct valid pairs" ;
+    skos:definition "Minimum number of distinct valid pairs." ;
+    sf:parameter_name "minimum_length" ;
+    sf:type sf:integer ;
+    sf:required false ;
+    sf:example 10 ;
+    sf:default 10 ;
+    sf:constraints "{\"minimum\":2}" .
+
+sfcore:numeric_duplicate_policy_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_duplicate_policy_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Duplicate coordinate policy" ;
+    skos:definition "Duplicate coordinate policy." ;
+    sf:parameter_name "duplicate_policy" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "first" ;
+    sf:example "first" ;
+    sf:constraints "first|fail" .
+
+sfcore:numeric_lambda_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_lambda_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Second-difference penalty weight" ;
+    skos:definition "Second-difference penalty weight." ;
+    sf:parameter_name "lambda" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 1000000 ;
+    sf:default 1000000 ;
+    sf:constraints "{\"exclusiveMinimum\":0}" .
+
+sfcore:numeric_iterations_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_iterations_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Maximum baseline iterations" ;
+    skos:definition "Maximum baseline iterations." ;
+    sf:parameter_name "iterations" ;
+    sf:type sf:integer ;
+    sf:required false ;
+    sf:example 30 ;
+    sf:default 30 ;
+    sf:constraints "{\"minimum\":1,\"maximum\":1000}" .
+
+sfcore:numeric_cutoff_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_cutoff_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Robust residual cutoff" ;
+    skos:definition "Robust residual cutoff." ;
+    sf:parameter_name "cutoff" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 2.5 ;
+    sf:default 2.5 ;
+    sf:constraints "{\"exclusiveMinimum\":0}" .
+
+sfcore:numeric_prominence_factor_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_prominence_factor_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Noise multiplier for minimum prominence" ;
+    skos:definition "Noise multiplier for minimum prominence." ;
+    sf:parameter_name "prominence_factor" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 5 ;
+    sf:default 5 ;
+    sf:constraints "{\"minimum\":0}" .
+
+sfcore:numeric_distance_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_distance_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Minimum peak spacing in points" ;
+    skos:definition "Minimum peak spacing in points." ;
+    sf:parameter_name "distance" ;
+    sf:type sf:integer ;
+    sf:required false ;
+    sf:example 3 ;
+    sf:default 3 ;
+    sf:constraints "{\"minimum\":1}" .
+
+sfcore:numeric_relative_height_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_relative_height_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Fraction of prominence used to measure width" ;
+    skos:definition "Fraction of prominence used to measure width." ;
+    sf:parameter_name "relative_height" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 0.5 ;
+    sf:default 0.5 ;
+    sf:constraints "{\"exclusiveMinimum\":0,\"maximum\":1}" .
+
+sfcore:numeric_target_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_target_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Target coordinate" ;
+    skos:definition "Target coordinate." ;
+    sf:parameter_name "target" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 0 ;
+    sf:default 0 ;
+    sf:example 0 .
+
+sfcore:numeric_tolerance_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_tolerance_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Maximum distance from target" ;
+    skos:definition "Maximum distance from target." ;
+    sf:parameter_name "tolerance" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 0.05 ;
+    sf:default 0.05 ;
+    sf:constraints "{\"minimum\":0}" .
+
+sfcore:numeric_left_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_left_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Left integration coordinate" ;
+    skos:definition "Left integration coordinate." ;
+    sf:parameter_name "left" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 0 ;
+    sf:default 0 ;
+    sf:example 0 .
+
+sfcore:numeric_right_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_right_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Right integration coordinate" ;
+    skos:definition "Right integration coordinate." ;
+    sf:parameter_name "right" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 1 ;
+    sf:default 1 ;
+    sf:example 1 .
+
+sfcore:numeric_prepare_pair_x_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_prepare_pair_x_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "X coordinates label" ;
+    skos:definition "Workflow-specific label for the x coordinates output." ;
+    sf:parameter_name "x_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "X coordinates" ;
+    sf:example "X coordinates" .
+
+sfcore:numeric_prepare_pair_x_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_prepare_pair_x_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "X coordinates definition" ;
+    skos:definition "Workflow-specific definition for the x coordinates output." ;
+    sf:parameter_name "x_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_prepare_pair_y_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_prepare_pair_y_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Y values label" ;
+    skos:definition "Workflow-specific label for the y values output." ;
+    sf:parameter_name "y_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Y values" ;
+    sf:example "Y values" .
+
+sfcore:numeric_prepare_pair_y_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_prepare_pair_y_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Y values definition" ;
+    skos:definition "Workflow-specific definition for the y values output." ;
+    sf:parameter_name "y_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_prepare_pair_source_indices_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_prepare_pair_source_indices_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Source indices label" ;
+    skos:definition "Workflow-specific label for the source indices output." ;
+    sf:parameter_name "source_indices_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Source indices" ;
+    sf:example "Source indices" .
+
+sfcore:numeric_prepare_pair_source_indices_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_prepare_pair_source_indices_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Source indices definition" ;
+    skos:definition "Workflow-specific definition for the source indices output." ;
+    sf:parameter_name "source_indices_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_prepare_pair_dropped_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_prepare_pair_dropped_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Dropped pairs label" ;
+    skos:definition "Workflow-specific label for the dropped pairs output." ;
+    sf:parameter_name "dropped_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Dropped pairs" ;
+    sf:example "Dropped pairs" .
+
+sfcore:numeric_prepare_pair_dropped_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_prepare_pair_dropped_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Dropped pairs definition" ;
+    skos:definition "Workflow-specific definition for the dropped pairs output." ;
+    sf:parameter_name "dropped_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_common_grid_grid_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_common_grid_grid_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Common grid label" ;
+    skos:definition "Workflow-specific label for the common grid output." ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Common grid" ;
+    sf:example "Common grid" .
+
+sfcore:numeric_common_grid_grid_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_common_grid_grid_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Common grid definition" ;
+    skos:definition "Workflow-specific definition for the common grid output." ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_interpolate_values_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_interpolate_values_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Values label" ;
+    skos:definition "Workflow-specific label for the values output." ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Values" ;
+    sf:example "Values" .
+
+sfcore:numeric_interpolate_values_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_interpolate_values_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Values definition" ;
+    skos:definition "Workflow-specific definition for the values output." ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_stack_rows_matrix_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_stack_rows_matrix_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Numeric matrix label" ;
+    skos:definition "Workflow-specific label for the numeric matrix output." ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Numeric matrix" ;
+    sf:example "Numeric matrix" .
+
+sfcore:numeric_stack_rows_matrix_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_stack_rows_matrix_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Numeric matrix definition" ;
+    skos:definition "Workflow-specific definition for the numeric matrix output." ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_subtract_reference_matrix_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_subtract_reference_matrix_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Numeric matrix label" ;
+    skos:definition "Workflow-specific label for the numeric matrix output." ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Numeric matrix" ;
+    sf:example "Numeric matrix" .
+
+sfcore:numeric_subtract_reference_matrix_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_subtract_reference_matrix_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Numeric matrix definition" ;
+    skos:definition "Workflow-specific definition for the numeric matrix output." ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_summarize_rows_mean_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_summarize_rows_mean_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Mean label" ;
+    skos:definition "Workflow-specific label for the mean output." ;
+    sf:parameter_name "mean_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Mean" ;
+    sf:example "Mean" .
+
+sfcore:numeric_summarize_rows_mean_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_summarize_rows_mean_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Mean definition" ;
+    skos:definition "Workflow-specific definition for the mean output." ;
+    sf:parameter_name "mean_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_summarize_rows_sd_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_summarize_rows_sd_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Sample standard deviation label" ;
+    skos:definition "Workflow-specific label for the sample standard deviation output." ;
+    sf:parameter_name "sd_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Sample standard deviation" ;
+    sf:example "Sample standard deviation" .
+
+sfcore:numeric_summarize_rows_sd_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_summarize_rows_sd_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Sample standard deviation definition" ;
+    skos:definition "Workflow-specific definition for the sample standard deviation output." ;
+    sf:parameter_name "sd_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_robust_baseline_baseline_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_robust_baseline_baseline_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Baseline label" ;
+    skos:definition "Workflow-specific label for the baseline output." ;
+    sf:parameter_name "baseline_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Baseline" ;
+    sf:example "Baseline" .
+
+sfcore:numeric_robust_baseline_baseline_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_robust_baseline_baseline_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Baseline definition" ;
+    skos:definition "Workflow-specific definition for the baseline output." ;
+    sf:parameter_name "baseline_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_robust_baseline_diagnostics_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_robust_baseline_diagnostics_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Baseline diagnostics label" ;
+    skos:definition "Workflow-specific label for the baseline diagnostics output." ;
+    sf:parameter_name "diagnostics_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Baseline diagnostics" ;
+    sf:example "Baseline diagnostics" .
+
+sfcore:numeric_robust_baseline_diagnostics_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_robust_baseline_diagnostics_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Baseline diagnostics definition" ;
+    skos:definition "Workflow-specific definition for the baseline diagnostics output." ;
+    sf:parameter_name "diagnostics_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_detect_peaks_peaks_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_detect_peaks_peaks_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Peak candidates label" ;
+    skos:definition "Workflow-specific label for the peak candidates output." ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Peak candidates" ;
+    sf:example "Peak candidates" .
+
+sfcore:numeric_detect_peaks_peaks_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_detect_peaks_peaks_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Peak candidates definition" ;
+    skos:definition "Workflow-specific definition for the peak candidates output." ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_match_peak_match_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_match_peak_match_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Matched peak label" ;
+    skos:definition "Workflow-specific label for the matched peak output." ;
+    sf:parameter_name "match_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Matched peak" ;
+    sf:example "Matched peak" .
+
+sfcore:numeric_match_peak_match_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_match_peak_match_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Matched peak definition" ;
+    skos:definition "Workflow-specific definition for the matched peak output." ;
+    sf:parameter_name "match_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_match_peak_found_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_match_peak_found_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Peak found label" ;
+    skos:definition "Workflow-specific label for the peak found output." ;
+    sf:parameter_name "found_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Peak found" ;
+    sf:example "Peak found" .
+
+sfcore:numeric_match_peak_found_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_match_peak_found_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Peak found definition" ;
+    skos:definition "Workflow-specific definition for the peak found output." ;
+    sf:parameter_name "found_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_integrate_interval_area_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_integrate_interval_area_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Signed area label" ;
+    skos:definition "Workflow-specific label for the signed area output." ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Signed area" ;
+    sf:example "Signed area" .
+
+sfcore:numeric_integrate_interval_area_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_integrate_interval_area_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Signed area definition" ;
+    skos:definition "Workflow-specific definition for the signed area output." ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_matrix_shape_row_count_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_matrix_shape_row_count_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Row count label" ;
+    skos:definition "Workflow-specific label for the row count output." ;
+    sf:parameter_name "row_count_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Row count" ;
+    sf:example "Row count" .
+
+sfcore:numeric_matrix_shape_row_count_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_matrix_shape_row_count_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Row count definition" ;
+    skos:definition "Workflow-specific definition for the row count output." ;
+    sf:parameter_name "row_count_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Number of replicate rows." .
+
+sfcore:numeric_matrix_shape_column_count_label_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_matrix_shape_column_count_label_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Column count label" ;
+    skos:definition "Workflow-specific label for the column count output." ;
+    sf:parameter_name "column_count_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Column count" ;
+    sf:example "Column count" .
+
+sfcore:numeric_matrix_shape_column_count_definition_parameter
+    a sf:parameter ;
+    sf:asset_id "streamfind.numeric_matrix_shape_column_count_definition_parameter" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Column count definition" ;
+    skos:definition "Workflow-specific definition for the column count output." ;
+    sf:parameter_name "column_count_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Number of values per row." .

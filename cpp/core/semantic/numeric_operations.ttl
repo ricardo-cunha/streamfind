@@ -1,0 +1,269 @@
+@prefix sf: <https://streamfind.dev/vocabulary#> .
+@prefix sfcore: <https://streamfind.dev/catalogue/core#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+sfcore:summarize_measurements
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.summarize_measurements" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Summarize measurements" ;
+    skos:definition "Compute count, mean, sample standard deviation and relative standard deviation of present real measurements." ;
+    sf:category "numerical" ;
+    sf:guidance "Null measurements are ignored. Sample SD requires at least two observations. Relative SD is null when SD is unavailable or the absolute mean is at most 1e-12." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_measurements_result ;
+    sf:has_parameter sfcore:numeric_summary_label_parameter, sfcore:numeric_summary_definition_parameter ;
+    sf:has_output_port sfcore:numeric_summary_result .
+
+sfcore:prepare_pair
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.prepare_pair" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Prepare paired arrays" ;
+    skos:definition "Remove nonfinite pairs, stably sort by x and resolve duplicate coordinates." ;
+    sf:category "numerical" ;
+    sf:guidance "Use when paired arrays need sorting, removal of nonfinite pairs or duplicate resolution. Already ordered, finite pairs can be connected directly to downstream operations." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_x_result,
+        sfcore:numeric_y_result ;
+    sf:has_parameter sfcore:numeric_minimum_length_parameter,
+        sfcore:numeric_duplicate_policy_parameter,
+        sfcore:numeric_prepare_pair_x_label_parameter,
+        sfcore:numeric_prepare_pair_x_definition_parameter,
+        sfcore:numeric_prepare_pair_y_label_parameter,
+        sfcore:numeric_prepare_pair_y_definition_parameter,
+        sfcore:numeric_prepare_pair_source_indices_label_parameter,
+        sfcore:numeric_prepare_pair_source_indices_definition_parameter,
+        sfcore:numeric_prepare_pair_dropped_label_parameter,
+        sfcore:numeric_prepare_pair_dropped_definition_parameter ;
+    sf:has_output_port sfcore:numeric_x_result,
+        sfcore:numeric_y_result,
+        sfcore:numeric_source_indices_result,
+        sfcore:numeric_dropped_result .
+
+sfcore:common_grid
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.common_grid" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Common coordinate grid" ;
+    skos:definition "Create an inclusive evenly spaced grid over the common interval using the shortest input length." ;
+    sf:category "numerical" ;
+    sf:guidance "Create an inclusive evenly spaced grid over the common interval using the shortest input length. Coordinates and values are supplied explicitly. Use execution connections when ordering is required." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:many_input_port sfcore:numeric_coordinates_result ;
+    sf:has_parameter sfcore:numeric_common_grid_grid_label_parameter,
+        sfcore:numeric_common_grid_grid_definition_parameter ;
+    sf:has_output_port sfcore:numeric_grid_result .
+
+sfcore:interpolate
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.interpolate" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Interpolate arrays" ;
+    skos:definition "Linearly interpolate paired values onto an ordered grid without extrapolation." ;
+    sf:category "numerical" ;
+    sf:guidance "Linearly interpolate paired values onto an ordered grid without extrapolation. Coordinates and values are supplied explicitly. Use execution connections when ordering is required." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_x_result,
+        sfcore:numeric_y_result,
+        sfcore:numeric_grid_result ;
+    sf:has_parameter sfcore:numeric_interpolate_values_label_parameter,
+        sfcore:numeric_interpolate_values_definition_parameter ;
+    sf:has_output_port sfcore:numeric_values_result .
+
+sfcore:stack_rows
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.stack_rows" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Stack numeric rows" ;
+    skos:definition "Stack equal-length real arrays as rows of a rectangular numeric matrix." ;
+    sf:category "numerical" ;
+    sf:guidance "Connect one real array per row. All rows must have the same number of columns. Wire order determines row order." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:many_input_port sfcore:numeric_rows_result ;
+    sf:has_parameter sfcore:numeric_stack_rows_matrix_label_parameter,
+        sfcore:numeric_stack_rows_matrix_definition_parameter ;
+    sf:has_output_port sfcore:numeric_matrix_result .
+
+sfcore:matrix_shape
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.matrix_shape" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Matrix shape" ;
+    skos:definition "Validate a rectangular real matrix and return its row and column counts." ;
+    sf:category "numerical" ;
+    sf:guidance "Use the row and column counts to inspect the matrix dimensions. Empty and ragged matrices are rejected." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_matrix_result ;
+    sf:has_parameter sfcore:numeric_matrix_shape_row_count_label_parameter,
+        sfcore:numeric_matrix_shape_row_count_definition_parameter,
+        sfcore:numeric_matrix_shape_column_count_label_parameter,
+        sfcore:numeric_matrix_shape_column_count_definition_parameter ;
+    sf:has_output_port sfcore:numeric_row_count_result,
+        sfcore:numeric_column_count_result .
+
+sfcore:subtract_reference
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.subtract_reference" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Subtract reference row" ;
+    skos:definition "Subtract a real reference vector from every matrix row, requiring matching column counts." ;
+    sf:category "numerical" ;
+    sf:guidance "The reference length must equal the matrix column count. The result retains the matrix dimensions." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_matrix_result,
+        sfcore:numeric_reference_result ;
+    sf:has_parameter sfcore:numeric_subtract_reference_matrix_label_parameter,
+        sfcore:numeric_subtract_reference_matrix_definition_parameter ;
+    sf:has_output_port sfcore:numeric_matrix_result .
+
+sfcore:summarize_rows
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.summarize_rows" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Summarize numeric rows" ;
+    skos:definition "Compute the mean and sample standard deviation across matrix rows for each column." ;
+    sf:category "numerical" ;
+    sf:guidance "Each output position summarizes one column across all rows. Sample standard deviation is null for a single row." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_matrix_result ;
+    sf:has_parameter sfcore:numeric_summarize_rows_mean_label_parameter,
+        sfcore:numeric_summarize_rows_mean_definition_parameter,
+        sfcore:numeric_summarize_rows_sd_label_parameter,
+        sfcore:numeric_summarize_rows_sd_definition_parameter ;
+    sf:has_output_port sfcore:numeric_mean_result,
+        sfcore:numeric_sd_result .
+
+sfcore:robust_baseline
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.robust_baseline" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Robust baseline" ;
+    skos:definition "Estimate a robust smooth baseline using a second-difference penalty and iterative weighted banded solves." ;
+    sf:category "numerical" ;
+    sf:guidance "Estimate a robust smooth baseline using a second-difference penalty and iterative weighted banded solves. Coordinates and values are supplied explicitly. Use execution connections when ordering is required." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_signal_result ;
+    sf:has_parameter sfcore:numeric_lambda_parameter,
+        sfcore:numeric_iterations_parameter,
+        sfcore:numeric_cutoff_parameter,
+        sfcore:numeric_robust_baseline_baseline_label_parameter,
+        sfcore:numeric_robust_baseline_baseline_definition_parameter,
+        sfcore:numeric_robust_baseline_diagnostics_label_parameter,
+        sfcore:numeric_robust_baseline_diagnostics_definition_parameter ;
+    sf:has_output_port sfcore:numeric_baseline_result,
+        sfcore:numeric_diagnostics_result .
+
+sfcore:detect_peaks
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.detect_peaks" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Detect signed peaks" ;
+    skos:definition "Detect positive and negative peaks using noise-scaled prominence and measure widths and signed areas." ;
+    sf:category "numerical" ;
+    sf:guidance "Connect equal-length real arrays for coordinates and signal intensities. Coordinates must increase strictly. Peak positions, widths and signed areas use the coordinate dimension." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_x_result,
+        sfcore:numeric_signal_result ;
+    sf:has_parameter sfcore:numeric_prominence_factor_parameter,
+        sfcore:numeric_distance_parameter,
+        sfcore:numeric_relative_height_parameter,
+        sfcore:numeric_detect_peaks_peaks_label_parameter,
+        sfcore:numeric_detect_peaks_peaks_definition_parameter ;
+    sf:has_output_port sfcore:numeric_peaks_result .
+
+sfcore:match_peak
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.match_peak" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Match peak to target" ;
+    skos:definition "Select the nearest candidate within the target tolerance, preserving positive-first ties." ;
+    sf:category "numerical" ;
+    sf:guidance "Select the nearest candidate within the target tolerance, preserving positive-first ties. Coordinates and values are supplied explicitly. Use execution connections when ordering is required." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_peaks_result ;
+    sf:has_parameter sfcore:numeric_target_parameter,
+        sfcore:numeric_tolerance_parameter,
+        sfcore:numeric_match_peak_match_label_parameter,
+        sfcore:numeric_match_peak_match_definition_parameter,
+        sfcore:numeric_match_peak_found_label_parameter,
+        sfcore:numeric_match_peak_found_definition_parameter ;
+    sf:has_output_port sfcore:numeric_match_result,
+        sfcore:numeric_found_result .
+
+sfcore:integrate_interval
+    a sf:operation ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "streamfind.array_operations.integrate_interval" ;
+    sf:from_plugin sfcore:streamfind ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Integrate numeric interval" ;
+    skos:definition "Integrate signed values over a coordinate interval using interpolated endpoints and trapezoids." ;
+    sf:category "numerical" ;
+    sf:guidance "Integrate signed values over a coordinate interval using interpolated endpoints and trapezoids. Coordinates and values are supplied explicitly. Use execution connections when ordering is required." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_x_result,
+        sfcore:numeric_y_result ;
+    sf:has_parameter sfcore:numeric_left_parameter,
+        sfcore:numeric_right_parameter,
+        sfcore:numeric_integrate_interval_area_label_parameter,
+        sfcore:numeric_integrate_interval_area_definition_parameter ;
+    sf:has_output_port sfcore:numeric_area_result .

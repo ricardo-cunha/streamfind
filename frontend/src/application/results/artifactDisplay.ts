@@ -6,6 +6,10 @@ export function artifactSummary(artifact: ResultRecord): string {
     const columns = Array.isArray(artifact.columns) ? artifact.columns : [];
     return `${columns.length} columns · ${(artifact.row_count ?? 0).toLocaleString('en-US')} rows`;
   }
+  const dimensions = artifact.artifact?.dimensions;
+  if (artifact.artifact?.shape === 'array' && dimensions && dimensions.length > 1) {
+    return `Array · ${dimensions.map((n) => n.toLocaleString('en-US')).join(' × ')}`;
+  }
   if (artifact.payload === undefined) return 'JSON result · open to view';
   return `JSON\n${summarizeJsonPayload(artifact.payload)}`;
 }
@@ -40,6 +44,18 @@ function summarizeJsonPayload(payload: ResultRecord['payload']): string {
 
 export function prettyArtifactPayload(payload: ResultRecord['payload']): string {
   return JSON.stringify(payload ?? null, null, 2);
+}
+
+export function displayArtifactPayload(artifact: ResultRecord, payload: ResultRecord['payload']): string {
+  const dimensions = artifact.artifact?.dimensions;
+  if (artifact.artifact?.shape !== 'array' || artifact.artifact.layout !== 'row_major' ||
+      !dimensions || dimensions.length < 2 || !Array.isArray(payload) ||
+      dimensions.some((n) => !Number.isSafeInteger(n) || n < 0) ||
+      dimensions.reduce((a, b) => a * b, 1) !== payload.length) return prettyArtifactPayload(payload);
+  let index = 0;
+  const reshape = (depth: number): JsonValue => depth === dimensions.length
+    ? payload[index++] : Array.from({ length: dimensions[depth] }, () => reshape(depth + 1));
+  return prettyArtifactPayload(reshape(0));
 }
 
 export function artifactContractMatches(artifactContract: string, portContract?: string): boolean {

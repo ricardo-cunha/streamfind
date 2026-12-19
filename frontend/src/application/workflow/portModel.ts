@@ -200,9 +200,10 @@ function arrayItemsCompatible(source: JsonSchema, target: JsonSchema): boolean {
   const targetTypes = schemaTypes(targetItems);
   if (targetTypes.length === 0) return true;
   if (sourceTypes.length === 0) return false;
-  return sourceTypes.every((sourceType) =>
+  if (!sourceTypes.every((sourceType) =>
     targetTypes.some((targetType) => schemaTypesCompatible(sourceType, targetType)),
-  );
+  )) return false;
+  return !targetTypes.includes('array') || arrayItemsCompatible(sourceItems, targetItems);
 }
 
 function schemaTypeSetsCompatible(sourceTypes: string[], targetTypes: string[]): boolean {

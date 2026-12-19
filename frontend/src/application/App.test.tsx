@@ -18,16 +18,22 @@ let createProjectError: Error | null = null;
 let browsedFolders: Array<{ name: string; path: string; isDirectory: boolean }> = [];
 let nativeFolderPickerPaths: string[] = [];
 let nativeFolderPickerError: Error | null = null;
+let capabilityResponse: Promise<unknown> | null = null;
+let workflowDefinitionCalls = 0;
+let numericWorkflow = false;
+let serviceStateListener: ((state: 'connecting' | 'ready' | 'reconnecting') => void) | null = null;
 
 vi.mock('../framework/backend/streamfindApiClient', () => ({
   streamfindApiClient: class {
-    async connect(onState: (state: 'connecting' | 'ready') => void) {
+    async connect(onState: (state: 'connecting' | 'ready' | 'reconnecting') => void) {
+      serviceStateListener = onState;
       onState('connecting');
       onState('ready');
       return { service: 'streamfind_service', protocol_version: '1.0', state: 'ready', backend_version: 'test' };
     }
 
     async capabilities() {
+      if (capabilityResponse) return capabilityResponse;
       return { protocol_version: '1.0', operations: [], plugins: ['core'], endpoints: [] };
     }
 
@@ -64,6 +70,19 @@ vi.mock('../framework/backend/streamfindApiClient', () => ({
         },
         valid: true,
         diagnostics: [],
+      };
+    }
+
+    async workflowDefinition() {
+      workflowDefinitionCalls++;
+      if (!numericWorkflow) throw new Error('Workflow definition unavailable');
+      return {
+        workflow: {
+          metadata: { name: 'Workflow', description: '', schema_version: 3, workflow_id: 'workflow', version: 1, definition_revision: 1 },
+          operations: [{ id: 1, operation: 'streamfind.array_operations.prepare_pair', inputs: {}, parameters: {} }],
+          connections: [],
+        },
+        valid: true, diagnostics: [],
       };
     }
 
@@ -145,6 +164,10 @@ vi.mock('../framework/backend/streamfindApiClient', () => ({
 
 describe('application shell', () => {
   beforeEach(() => {
+    capabilityResponse = null;
+    workflowDefinitionCalls = 0;
+    numericWorkflow = false;
+    serviceStateListener = null;
     localStorage.clear();
     window.location.hash = '';
     project = {
@@ -410,6 +433,48 @@ describe('application shell', () => {
 
     expect(screen.getByText('Create workflow')).toBeInTheDocument();
     expect(screen.queryByText('Project workspace')).not.toBeInTheDocument();
+  });
+
+  it('waits for operation definitions before opening a saved workflow', async () => {
+    let resolveCapabilities!: (value: unknown) => void;
+    numericWorkflow = true;
+    capabilityResponse = new Promise((resolve) => { resolveCapabilities = resolve; });
+    await showWorkspace();
+    const callsBeforeOpening = workflowDefinitionCalls;
+    await act(async () => {
+      screen.getByRole('button', { name: 'Open workflow canvas for path-test' }).click();
+    });
+    expect(screen.getByText('Loading operation definitions…')).toBeInTheDocument();
+    expect(workflowDefinitionCalls).toBe(callsBeforeOpening);
+    await act(async () => {
+      resolveCapabilities({ protocol_version: '1.0', endpoints: [], operations: [{
+        canonical_id: 'streamfind.array_operations.prepare_pair', label: 'Prepare paired arrays',
+        definition: 'Prepare paired data.', kind: 'operation', plugin: 'streamfind',
+        parameters: [], input_ports: [], output_ports: [{ id: 'x', label: 'X coordinates', schema: { type: 'array' } }],
+      }] });
+    });
+    expect(screen.getByText('Prepare paired arrays')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connect from Prepare paired arrays output X coordinates' })).toBeInTheDocument();
+  });
+
+  it('restores missing operation definitions after the service reconnects without reloading the workflow', async () => {
+    numericWorkflow = true;
+    await showWorkspace();
+    await act(async () => {
+      screen.getByRole('button', { name: 'Open workflow canvas for path-test' }).click();
+    });
+    expect(screen.getByText('Operation definition unavailable')).toBeInTheDocument();
+    const calls = workflowDefinitionCalls;
+    capabilityResponse = Promise.resolve({ protocol_version: '1.0', endpoints: [], operations: [{
+      canonical_id: 'streamfind.array_operations.prepare_pair', label: 'Prepare paired arrays',
+      definition: 'Prepare paired data.', kind: 'operation', plugin: 'streamfind',
+      parameters: [], input_ports: [], output_ports: [{ id: 'x', label: 'X coordinates', schema: { type: 'array' } }],
+    }] });
+    await act(async () => { serviceStateListener?.('reconnecting'); });
+    await act(async () => { serviceStateListener?.('ready'); });
+    expect(screen.getByText('Prepare paired arrays')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Connect from Prepare paired arrays output X coordinates' })).toBeInTheDocument();
+    expect(workflowDefinitionCalls).toBe(calls);
   });
 
   it('writes and restores a session-aware project route', async () => {

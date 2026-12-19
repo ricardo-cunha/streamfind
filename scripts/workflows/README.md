@@ -11,6 +11,7 @@ sfdev workflows quantification [--project-name NAME] [--url ENDPOINT] [--force]
 sfdev workflows quantification --without-internal-standards [--project-name NAME] [--url ENDPOINT] [--force]
 sfdev workflows opcua-ph [--project-name NAME] [--url ENDPOINT] [--force]
 sfdev workflows generic-nodes [--project-name NAME] [--url ENDPOINT] [--force]
+sfdev workflows vandeemter [--project-name NAME] [--url ENDPOINT] [--force]
 ```
 
 NTA uses the bundled wastewater demo. Quantification uses the MRM calibration
@@ -27,6 +28,18 @@ quantification` builds from this same template.
 The OPC UA pH meter workflow uses `opc.tcp://localhost:4841`, reads pH
 (`ns=7;i=6113`) and temperature (`ns=7;i=6118`), and captures a short time
 series. Creating the project does not start the OPC UA server.
+
+The Van Deemter example reads the shared `generic/vandeemter` data for seven
+flow rates in µL/min. Its For each body aligns three samples and three blanks,
+subtracts the mean blank and a robust baseline, and selects the highest positive
+corrected peak. Provisional t₀ is the mean time at minimum raw sample intensity.
+It calculates u = L/t₀, N = 5.54(tR / width)² and H = L/N, then fits
+H = A + B/u + C·u by unconstrained least squares. The width is measured at half
+prominence. Length and diameter are editable variables, initially 3 mm and
+0.35 mm. The fit table contains flow, velocity, height, fitted height and residuals.
+The diameter also gives superficial velocity Q/area in the loop. The minimum
+intensity time is a provisional marker and needs experimental confirmation before
+interpreting the fit physically. Negative fitted coefficients can occur.
 The impurity template uses user-supplied `ACC1_27166_4` fixtures. The setup
 command does not download these files. Set `STREAMFIND_IMPURITIES_FIXTURE_ROOT`
 for the current PowerShell session to the directory containing the blank,
@@ -63,6 +76,7 @@ sfdev workflows run impurities [--project-name NAME] [--fixture-path PATH] [--fo
 sfdev workflows run quantification [--without-internal-standards] [--project-name NAME] [--force]
 sfdev workflows run opcua-ph [--project-name NAME] [--ph-server-path PATH] [--force]
 sfdev workflows run generic-nodes [--project-name NAME] [--url ENDPOINT] [--force]
+sfdev workflows run vandeemter [--project-name NAME] [--url ENDPOINT] [--force]
 ```
 
 The run command uses `tmp/packaged_build/bin/streamfind(.exe)` and starts or

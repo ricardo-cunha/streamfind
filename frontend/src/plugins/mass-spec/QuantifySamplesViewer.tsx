@@ -5,6 +5,7 @@ import type { ResultRecord } from '../../framework/backend/streamfindApiClient';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import { WorkspaceWindow } from '../../framework/windows/WorkspaceWindows';
 import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
+import { latestPublishedResult } from '../../framework/artifacts/liveResult';
 import type { VisualizationPointClick } from '../../framework/visualization/VisualizationRegistry';
 import type { PlotlyTrace, VisualizationSpec } from '../../framework/visualization/visualizationTypes';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
@@ -1266,15 +1267,15 @@ function QuantificationRowDetailModal({ row, onClose }: { row: QuantRow; onClose
 
 export function QuantifySamplesViewer({ context }: ViewerComponentProps) {
   const [linked, setLinked] = useState<{ from: string; artifact: ResultRecord }>();
-  const selected = linked?.from === context.resultId ? linked.artifact : undefined;
+  const selected = linked && (latestPublishedResult(linked.artifact, context.currentResults ?? []) ?? linked.artifact);
   if (selected)
     return (
       <>
         <button type="button" onClick={() => setLinked(undefined)}>Back to results</button>
-        <QuantificationView key={selected.result_id} context={{ ...context, artifact: selected, resultId: selected.result_id }} />
+        <QuantificationView context={{ ...context, artifact: selected, resultId: selected.result_id }} />
       </>
     );
-  return <QuantificationView key={context.resultId} context={context}
+  return <QuantificationView context={context}
     onOpenCalibration={(artifact) => setLinked({ from: context.resultId, artifact })} />;
 }
 
@@ -1477,7 +1478,7 @@ function QuantificationView({ context, onOpenCalibration }: ViewerComponentProps
   };
 
   if (!artifact || !client) return <div role="alert">Quantification result data is unavailable.</div>;
-  if (loading) return <LoadingLogo label="Loading quantification results…" />;
+  if (loading && !loadState) return <LoadingLogo label="Loading quantification results…" />;
   if (error)
     return (
       <div className="sf-quantification-viewer-state" role="alert">

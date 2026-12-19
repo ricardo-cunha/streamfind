@@ -90,8 +90,7 @@ export function OpcuaExplorerViewer({ context }: ViewerComponentProps) {
   }>({ nodeId: null, loading: false, details: null, error: null });
 
   useEffect(() => {
-    setSelectedId(graph.nodes[0]?.id ?? null);
-    setFitRequest((request) => request + 1);
+    setSelectedId((current) => graph.nodes.some((node) => node.id === current) ? current : graph.nodes[0]?.id ?? null);
   }, [graph]);
 
   const selectedNode = graph.nodes.find((node) => node.id === selectedId) ?? null;

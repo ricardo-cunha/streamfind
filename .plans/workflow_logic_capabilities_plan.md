@@ -21,9 +21,13 @@ store are starting points for the work below.
   per-iteration scopes. Expose outputs from connected body results, starting
   with no outputs, and return only final-iteration values. Use explicit
   workflow variables to retain values across iterations without implicit merging.
-- [ ] **L3b — Generic numerical operations.** Process one trace, align six
+- [x] **L3b — Generic numerical operations.** Process one trace, align six
   explicitly bound traces, then compare blank subtraction, baseline
   correction, and peak measurements with the reference script.
+- [ ] **L3c — Reusable workflow functions.** Make typed, versioned subgraphs
+  first-class callable nodes in the canvas, with shared authoring and validation
+  across the app, CLI and MCP. Deliver the steps and acceptance checks below
+  before using reusable functions in L4 reference workflows.
 - [ ] **L4 — Reference workflows.** Run group `2`, then all seven groups
   and 42 files. Verify intermediate values, plots, exports, and semantic
   inspection through the UI, CLI, and MCP. Verify the OPC UA quality flow.
@@ -31,14 +35,15 @@ store are starting points for the work below.
   `while` loops, bounded parallelism, typed expressions, and retry controls
   after the reference workflows pass. Each capability has a separate gate.
 
-Current checkpoint: L0, L1, L2a, L2b, and L3a are complete. L3a delivers the
+Current checkpoint: L0, L1, L2a, L2b, L3a, and L3b are complete. L3a delivers the
 bounded loop executor and dynamically exposed typed outputs. Every iteration
 gets its own body scope; a loop output is the connected body's value from the
 final iteration. The loop has no carry-state control and does not merge results
 across iterations. Workflow-scoped variables now provide explicit state for
 accumulating tables and arrays. See the variables checkpoint below.
 Per-group grids and summaries move to L4, which wires the L3b numerical
-operations into the reference workflow.
+operations into the reference workflow. L3c provides reusable workflow
+functions for repeated processing.
 ### Current decisions and next checkpoint
 
 Execution ports are declared in the ontology for core and native operations
@@ -50,31 +55,32 @@ True or False on the main canvas. Loop boundaries are present in the backend
 graph contract and rendered as editor nodes. For each returns the final
 iteration's connected values without implicit accumulation.
 
-L3b is the next checkpoint. No numerical implementation is marked complete.
-Use typed data ports and explicit conversions, with Execute and Next on
+L3c is the next checkpoint, followed by L4. Use typed data ports and explicit conversions, with Execute and Next on
 every executable operation. Validate the same contracts in the app, CLI and
 MCP. Keep custom labels and definitions per generic output in the saved
 workflow; native plugin outputs retain their predefined semantics.
 
-Implement and validate L3b in this order
+L3b was implemented and validated in this order
 
-1. Prepare paired arrays with a shared finite-pair mask, stable sorting,
-   an explicit duplicate policy and a minimum length. Preserve pairing.
-2. Compute the common interval and inclusive grid, interpolate without
-   extrapolation, and support explicit stacking, pointwise subtraction and
-   replicate-axis mean and sample SD. Validate shapes and coordinates.
+  1. Extract coordinate and signal columns as paired real arrays. Connect
+     already ordered, finite data directly. Use Prepare paired arrays only
+     when filtering, sorting or duplicate resolution is needed.
+  2. Compute the common interval and inclusive grid, interpolate without
+     extrapolation, and stack equal-length real arrays into rectangular
+     matrices. Validate row and column counts for subtraction and compute
+     column-wise mean and sample SD. Publish matrices as typed two-dimensional
+     arrays with row-major dimensions.
 3. Implement robust Whittaker estimation with a banded or sparse solve,
    cancellation between iterations and diagnostics for the stopping rule.
 4. Separate peak candidate detection, target matching, width measurement and
    signed interval integration. Represent undetected measurements as null.
    Summarize detected replicates with counts, mean, sample SD and RSD.
 5. Compare one trace and then six explicitly bound traces for group 2
-   against the reference script. Record intermediate values, tolerances,
-   failures and validation commands before closing L3b.
+   against the reference script.
 
 For L4, use workflow variables to retain and group results explicitly. For each
-currently exposes only the final iteration's values. Start with a fixed
-graph of six explicit branches for L3b. Validate variable-based accumulation for the
+currently exposes only the final iteration's values. L3b validated a fixed
+graph of six explicit branches. Validate variable-based accumulation for the
 full 42-file workflow. Preserve group and replicate identities and compute grids and
 summaries independently per group.
 
@@ -178,8 +184,9 @@ http://127.0.0.1:8890` passed the packaged CSV flow. It produced four rows
 with only `x` and `y`, and lineage from each `table` output into the appender's
 `tables` input. Changes remain uncommitted. Per-group grids and summaries are
 part of L4 after L3b provides the numerical kernels.
-Nested control structures inside a loop body remain unsupported and are a
-review point before extending orchestration. The persistent CLI review project is
+Nested control structures inside a loop body were unsupported at this checkpoint.
+L3c includes shared editing and validation for nested functions and loop bodies.
+The persistent CLI review project is
 `tmp/projects/l3a-review/bounded-iteration-append-review.sf`. The package CLI
 saved and validated its workflow, ran it, and read the appended rows. It
 contains two explicit UTF-16 traces and a four-row table with only `x` and
@@ -1095,8 +1102,92 @@ fixed input graph without requiring conditional or loop execution.
 Use explicit typed connections and the existing execution pins. The fixed
 six-trace graph is the first acceptance target. Check the actual coordinate
 alignment as well as array lengths before accepting subtraction or reduction.
-Record numerical tolerances and reference intermediates in the validation
-evidence. L3b remains open until the reference comparisons pass.
+The generic `streamfind.array_operations` module provides pair preparation,
+common grids, interpolation, row stacking, reference subtraction, row
+statistics, robust baseline estimation, peak detection and matching, interval
+integration, and measurement summaries. Algorithms live in separate files
+under `cpp/core/src/numeric/`. Operations use typed ports and per-output
+semantics. Baseline estimation uses a banded Cholesky solve and reports its
+stopping reason. Missing peak matches and unavailable statistics are nullable.
+
+Validation passed 65/65 native tests and the packaged six-trace graph
+`tmp/projects/l3b-numeric-review-final.sf` (38 nodes, 78 published results).
+The single-trace kernel comparison and six-trace kernel and published-workflow
+comparisons passed against the SciPy reference at relative tolerance `1e-5`
+and absolute tolerance `1e-7`. The six-trace checks cover the grid, aligned
+arrays, sample and blank statistics, corrected matrices and statistics,
+baseline, final matrices and statistics, and peak match. The group 2 reference
+has no match within the configured target window, and the workflow agrees.
+The native contract also exercises positive and negative synthetic peaks,
+widths, signed integration and missing matches.
+
+Reproduce with `scripts/dev/cpp/compare_numeric_series.py`,
+`scripts/dev/cpp/test-numeric-workflow.ps1` and
+`scripts/dev/cpp/compare_numeric_workflow.py` through `sfdev script run`.
+Package and test logs are under `tmp/logs/l3b-package-retry.log` and
+`tmp/logs/l3b-workflow-verified.log`. The next checkpoint is L4.
+
+### L3c — Reusable workflow functions
+
+Status: planned. Represent a workflow function as a typed, versioned subgraph
+with explicit input and output boundaries. A call appears as one node on the
+parent canvas and opens its body for editing. A definition can be called more
+than once, including from another function or a For each body. For each remains
+a specialized caller of the same subgraph model, with its own iteration rules.
+
+L2a already persists `subgraphs` and version-pinned `subgraph_calls`, resolves
+typed boundary bindings, checks recursion and expansion limits, and assigns
+scoped result identities. The editor currently handles For each bodies and
+does not round-trip generic calls. Generic calls also need explicit execution
+boundaries and control connections before they can reliably gate side effects.
+
+#### Implementation order and exit criteria
+
+1. **Render generic calls.** Read and write `subgraph_calls` alongside ordinary
+   operations. Derive typed anchors, labels and descriptions from the pinned
+   definition. Preserve data connections and independent call identities.
+   Verify graph round trips with repeated calls and nested definitions.
+2. **Share the subgraph editor.** Generalize the For each body editor to
+   navigate function bodies and loop bodies with breadcrumbs. Render Workflow
+   inputs and Workflow outputs using the same semantic headers and typed ports.
+   Support editing interface labels, descriptions and schemas, and updating
+   callers when an interface changes. Preserve local numbering and result
+   paths such as `12.3.2` across nested calls.
+3. **Integrate execution boundaries.** Expose Execute and Next on function
+   calls and define explicit entry and completion semantics for their bodies.
+   A call reached through Execute runs its body; Next becomes eligible after
+   successful completion. Propagate failure, cancellation and skipped branches.
+   Specify and test completion for multiple branches and functions with no
+   data outputs. Keep existing unconnected Execute behavior consistent with
+   ordinary operations. Validate control edges at every scope.
+4. **Convert selection to a function.** Identify incoming and outgoing data
+   and execution edges across the selection. Create typed interface ports,
+   keep internal connections and positions, replace the selection with one
+   call, and reconnect external edges. Allow users to name and describe the
+   interface. Reject selections with unsupported boundary patterns or cycles
+   with an actionable diagnostic. Make the edit undoable as one action.
+5. **Create and import definitions.** Offer an empty function editor and
+   import a workflow JSON file as a versioned definition. Map explicit
+   interface ports, validate types and dependencies, and resolve identifier
+   conflicts before insertion. Export portable definitions with all referenced
+   nested definitions. Start with project-local reuse and support explicit
+   export/import across projects.
+6. **Expose shared authoring and verify.** Publish semantic commands and
+   schemas for definition creation, inspection, versioning and invocation.
+   Use the same handlers and validation in CLI and MCP. Test nested calls,
+   repeated calls, strict type mismatches, recursion, execution gating, failed
+   bodies, cancellation, and result provenance. Verify selection conversion
+   and JSON import/export in the packaged app, CLI and MCP.
+
+Version definitions explicitly and pin each call to a version. Editing a
+shared definition must make the impact on its callers visible. Provide an
+explicit version update path and validate affected connections. Retain the
+existing bounded expansion and scoped result storage so large artifacts can
+be referenced without copying their payloads at each boundary.
+
+L3c is complete when a user can build, encapsulate, import, edit and reuse a
+function from the main canvas or a loop body, and the same saved graph runs
+through the app, CLI and MCP with matching results and scoped provenance.
 
 ### L4 — Reference workflows and domain integrations
 
@@ -1179,6 +1270,19 @@ peak tables with the script before comparing exports, and record tolerances
 per field. Run each stage's narrow checks through `sfdev`.
 
 ## Implementation session: Van Deemter x/y analysis
+
+### Van Deemter workflow checkpoint
+
+`sfdev workflows vandeemter` creates an editable seven-condition example from
+the shared data checkout. The loop reads three samples and three blanks per
+condition and accumulates velocity and plate height in typed variables. The
+final table includes flow, velocity, measured and fitted height, and residuals.
+Column length is 3 mm and diameter is 0.35 mm. The user selected the time of
+minimum raw sample intensity as provisional t₀, averaged across samples, and
+the highest positive corrected peak for retention time and half-prominence width.
+The unconstrained fit uses H = A + B/u + C·u and u = L/t₀. Confirm the marker
+and peak identity experimentally before interpreting coefficients. The example
+does not yet validate the provisional marker as an unretained compound.
 
 This reference graph applies the processing in `E:/micro_lc_dad/analysis.py`
 to paired numeric traces. Its nodes operate on paths, tables, arrays, and
@@ -1493,4 +1597,4 @@ analysis to each selected group using generic nodes. Users can inspect the
 input manifest, intermediate arrays, final tables and plots, and supply
 experiment semantics that are visible through the frontend, CLI, and MCP.
 
-L0 through L4 deliver this scope. L5 is a separately tracked follow-up.
+L0 through L4, including L3c, deliver this scope. L5 is a separately tracked follow-up.

@@ -37,6 +37,10 @@ export type ResultRecord = {
   contract_id: string;
   representation: 'json' | 'table' | string;
   payload?: JsonValue | null;
+  artifact?: { shape?: string; element_type?: string; dimensions?: number[]; layout?: string };
+  output_port?: string;
+  output_port_id?: string;
+  node_number?: string;
   row_count?: number;
   columns?: Array<{ name: string; type: string }>;
   producer_operation: string;

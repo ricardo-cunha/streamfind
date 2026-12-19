@@ -245,6 +245,20 @@ set(STREAMFIND_CORE_SOURCES
     core/src/service_configuration.cpp
     core/src/service_port.cpp
     core/src/operations/operations.cpp
+    core/src/operations/numeric_operations.cpp
+    core/src/numeric/prepare.cpp
+    core/src/numeric/grid.cpp
+    core/src/numeric/interpolation.cpp
+    core/src/numeric/replicates.cpp
+    core/src/numeric/summary.cpp
+    core/src/numeric/baseline.cpp
+    core/src/numeric/peaks.cpp
+    core/src/numeric/noise.cpp
+    core/src/numeric/peak_width.cpp
+    core/src/numeric/matching.cpp
+    core/src/numeric/integration.cpp
+    core/src/numeric/inverse_linear_fit.cpp
+    core/src/numeric/extrema.cpp
     core/src/plugin_loader.cpp
     core/src/plugin_configuration.cpp
     core/src/plugin_registry.cpp

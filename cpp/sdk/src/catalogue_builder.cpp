@@ -713,6 +713,37 @@ Json project(const Graph &graph, const std::string &plugin) {
     return output;
 }
 
+void validate_operation_contracts(const Json &catalogue) {
+    std::set<std::string> operation_ids;
+    for (const auto &entry : catalogue.at("entries")) {
+        if (entry.at("kind") != "operation") continue;
+        const auto id = entry.value("canonical_id", std::string{});
+        const auto fail = [&](const std::string &message) {
+            throw std::runtime_error("operation " + (id.empty() ? std::string("<unnamed>") : id) + ": " + message);
+        };
+        if (id.empty() || !operation_ids.insert(id).second) fail("missing or duplicate identifier");
+        for (const auto *field : {"asset_id", "label", "definition", "module_id", "plugin"})
+            if (entry.value(field, std::string{}).empty()) fail(std::string("missing ") + field);
+        for (const auto *side : {"input_ports", "output_ports"}) {
+            std::set<std::string> port_ids;
+            std::size_t execution_ports = 0;
+            for (const auto &port : entry.at(side)) {
+                const auto port_id = port.value("id", std::string{});
+                if (port_id.empty() || !port_ids.insert(port_id).second) fail(std::string(side) + " has a missing or duplicate port id");
+                const auto &schema = port.at("schema");
+                if (port.value("label", std::string{}).empty() ||
+                    port.value("semantic_contract", std::string{}).empty() ||
+                    !schema.is_object() || schema.value("type", std::string{}).empty() ||
+                    schema.value("description", std::string{}).empty())
+                    fail(std::string(side) + " has an incomplete port " + port_id);
+                if (schema.value("type", std::string{}) == "execution") ++execution_ports;
+            }
+            if (entry.value("executable", true) && execution_ports != 1)
+                fail(std::string(side) + " must declare exactly one execution port");
+        }
+    }
+}
+
 void write_catalogue(const Json &catalogue, const CatalogueBuildRequest &request) {
     std::filesystem::create_directories(request.output_database.parent_path());
     std::error_code remove_error;
@@ -777,6 +808,7 @@ CatalogueBuildResult build_plugin_catalogue(const CatalogueBuildRequest &request
     try {
         const auto graph = detail::parse(request.resources);
         auto catalogue = detail::project(graph, request.resources.plugin_id);
+        detail::validate_operation_contracts(catalogue);
         if (request.catalogue_kind == "plugin") {
             catalogue["metadata"] = {{"plugin_id", request.resources.plugin_id},
                                       {"ontology_namespace", request.ontology_namespace},

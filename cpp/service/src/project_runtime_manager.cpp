@@ -1163,7 +1163,10 @@ Json ProjectRuntimeManager::current_result_inventory(const std::string &session_
     }
     const auto query_started = timing_enabled ? std::chrono::steady_clock::now() :
         std::chrono::steady_clock::time_point{};
-    inventory = project->get_current_result_inventory();
+    // The registry stores the semantic contract, which can be shared by several
+    // ports of one operation. Resolve port identity from the published manifest
+    // before selecting the latest result for each port.
+    inventory = project->get_result_inventory();
     if (timing_enabled)
         registry_query_ms = std::chrono::duration<double, std::milli>(
             std::chrono::steady_clock::now() - query_started).count();
@@ -1171,6 +1174,7 @@ Json ProjectRuntimeManager::current_result_inventory(const std::string &session_
 
     const ResultStore store(database_path);
     Json results = Json::array();
+    std::map<std::pair<std::string, std::string>, std::size_t> result_indices;
     Json item_timings = Json::array();
     double manifest_describe_ms = 0.0;
     for (auto metadata : inventory) {
@@ -1225,7 +1229,21 @@ Json ProjectRuntimeManager::current_result_inventory(const std::string &session_
             result.contains("schema") && result.at("schema").is_array())
             result["columns"] = result["schema"];
         if (manifest.contains("contract_id")) result["contract_id"] = manifest.at("contract_id");
-        results.push_back(std::move(result));
+        const auto port = result.value("output_port", result.value("output_port_id",
+            result.value("contract_id", std::string{})));
+        const auto key = std::make_pair(result.value("producer_instance", std::string{}), port);
+        const auto existing = result_indices.find(key);
+        if (existing == result_indices.end()) {
+            result_indices.emplace(key, results.size());
+            results.push_back(std::move(result));
+        } else {
+            auto &previous = results.at(existing->second);
+            const auto rank = [](const Json &entry) {
+                return std::make_tuple(entry.value("workflow_revision", 0),
+                    entry.value("created_at", std::string{}), entry.value("result_id", std::string{}));
+            };
+            if (rank(result) > rank(previous)) previous = std::move(result);
+        }
         if (timing_enabled)
             item_timings.push_back(Json{{"result_id", result_id}, {"manifest_ms", describe_elapsed},
                                         {"status", "published"}});
@@ -1651,6 +1669,23 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
                 // downstream validation will report the missing payload.
             }
         }
+        // Typed multidimensional arrays are stored in row-major order. Restore
+        // their declared dimensions for operations consuming nested arrays.
+        const auto descriptor = store.describe_result(result_id).value("artifact", Json::object());
+        if (descriptor.value("shape", std::string{}) == "array" && descriptor.contains("dimensions") &&
+            descriptor.at("dimensions").size() > 1 && artifact.contains("payload") && artifact.at("payload").is_array()) {
+            const auto &flat = artifact.at("payload");
+            std::size_t offset = 0;
+            const auto reshape = [&](const auto &self, std::size_t depth) -> Json {
+                if (depth == descriptor.at("dimensions").size()) return flat.at(offset++);
+                Json result = Json::array();
+                const auto count = descriptor.at("dimensions").at(depth).get<std::size_t>();
+                for (std::size_t i = 0; i < count; ++i) result.push_back(self(self, depth + 1));
+                return result;
+            };
+            auto nested = reshape(reshape, 0);
+            artifact["payload"] = std::move(nested);
+        }
         return artifact;
     };
     const auto table_reference = [](const Json &descriptor, const WorkflowConnection &connection) {
@@ -1734,11 +1769,11 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
         for (const auto &result : *inventory) {
             if (result.value("producer_instance", std::string{}) != connection.source_operation ||
                 result.value("status", std::string{}) != "published") continue;
-            const auto contract = result.value("contract_id", std::string{});
-            const bool port_matches = contract == connection.source_port ||
-                contract == "table" ||
-                (contract.size() > connection.source_port.size() + 1 &&
-                 contract.ends_with("#" + connection.source_port));
+            const auto port = result.value("output_port", result.value("output_port_id",
+                result.value("contract_id", std::string{})));
+            const bool port_matches = port == connection.source_port ||
+                (port.size() > connection.source_port.size() + 1 &&
+                 port.ends_with("#" + connection.source_port));
             if (!port_matches) continue;
             int revision = -1;
             try {

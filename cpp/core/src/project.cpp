@@ -1334,6 +1334,25 @@ namespace streamfind
                 }
                 if (type == "array") {
                     const auto item = schema.value("items", Json::object());
+                    if (item.value("type", std::string{}) == "array" && payload.is_array()) {
+                        Json current_schema = schema;
+                        const Json *current = &payload;
+                        Json dimensions = Json::array(), axes = Json::array();
+                        while (current_schema.value("type", std::string{}) == "array") {
+                            const auto declared_axes = current_schema.value("x-streamfind-axes", Json::array());
+                            if (!current->is_array() || declared_axes.size() != 1 || !declared_axes.at(0).contains("id")) return Json();
+                            dimensions.push_back(current->size());
+                            axes.push_back({{"id", declared_axes.at(0).at("id")}});
+                            current_schema = current_schema.value("items", Json::object());
+                            if (current->empty()) return Json();
+                            current = &current->at(0);
+                        }
+                        const auto primitive = element_type(current_schema);
+                        if (primitive.empty()) return Json();
+                        return Json{{"schema_version", 1}, {"shape", "array"}, {"element_type", primitive},
+                                    {"dimensions", dimensions}, {"axes", axes}, {"element_nullable", false},
+                                    {"layout", "row_major"}};
+                    }
                     const auto primitive = element_type(item);
                     const auto axes = schema.value("x-streamfind-axes", Json::array());
                     const auto nullable = item.find("x-streamfind-nullable");
@@ -1409,6 +1428,18 @@ namespace streamfind
                     {"workflow_revision", context.workflow_revision()}};
                 const auto artifact = typed_artifact_descriptor(port.schema, payload);
                 if (!artifact.is_null()) output_descriptor["artifact"] = artifact;
+                if (artifact.is_object() && artifact.value("shape", std::string{}) == "array" &&
+                    artifact.at("dimensions").size() > 1) {
+                    Json flat = Json::array();
+                    const auto flatten = [&](const auto &self, const Json &value, std::size_t depth) -> void {
+                        if (depth == artifact.at("dimensions").size()) { flat.push_back(value); return; }
+                        if (!value.is_array() || value.size() != artifact.at("dimensions").at(depth).get<std::size_t>())
+                            throw std::invalid_argument("Nonrectangular array output " + port.id);
+                        for (const auto &child : value) self(self, child, depth + 1);
+                    };
+                    flatten(flatten, payload, 0);
+                    payload = std::move(flat);
+                }
                 const Json allocation = context.outputs().begin(output_descriptor);
                 const auto handle = allocation.value("output_handle", std::string{});
                 if (handle.empty()) throw Error(ErrorCode::MethodExecution,
@@ -1629,11 +1660,16 @@ namespace streamfind
                 return true;
             if (source_items == source.schema.end()) return false;
             if (!source_items->is_object() || !target_items->is_object()) return false;
-            const auto source_item_type = source_items->value("type", std::string{});
-            const auto target_item_type = target_items->value("type", std::string{});
-            if (target_item_type.empty()) return true;
-            if (source_item_type.empty()) return false;
-            return normalized_base_type(source_item_type) == normalized_base_type(target_item_type);
+            const auto compatible_items = [&](const auto &self, const Json &a, const Json &b) -> bool {
+                if (!b.is_object() || !b.contains("type")) return true;
+                if (!a.is_object() || !a.contains("type")) return false;
+                const auto at = normalized_base_type(a.at("type").get<std::string>());
+                const auto bt = normalized_base_type(b.at("type").get<std::string>());
+                if (at != bt) return false;
+                if (bt != "array" || !b.contains("items")) return true;
+                return a.contains("items") && self(self, a.at("items"), b.at("items"));
+            };
+            return compatible_items(compatible_items, *source_items, *target_items);
         }
         return false;
     }
@@ -1698,6 +1734,9 @@ namespace streamfind
                 probe.subgraph_calls = Json::array({
                     Json{{"id", 1}, {"subgraph_id", id}, {"version", version}}});
                 auto body = probe.expand_subgraphs(&registry, true);
+                // Expansion already validated execution edges. Their runtime IDs are
+                // strings, so do not feed them back into the authoring-graph expander.
+                body.control_connections = Json::array();
                 body.validate(registry, false);
             }
             return;

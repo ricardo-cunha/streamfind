@@ -2191,55 +2191,57 @@ h2 {
 }
 .sf-canvas-edges path {
   fill: none;
-  stroke: var(--sf-accent);
+  stroke: var(--sf-connection-color, var(--sf-accent));
   stroke-width: 2.5;
   pointer-events: stroke;
   cursor: pointer;
 }
-.sf-canvas-edges path.sf-port-type-table {
-  stroke: #2563eb;
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-port-type-table {
+  --sf-connection-color: #2563eb;
 }
-.sf-canvas-edges path.sf-port-type-array-string {
-  stroke: #9333ea;
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-port-type-array-string {
+  --sf-connection-color: #9333ea;
 }
-.sf-canvas-edges path.sf-port-type-array-number {
-  stroke: #c2410c;
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-port-type-array-number {
+  --sf-connection-color: #c2410c;
 }
-.sf-canvas-edges path.sf-port-type-array-boolean {
-  stroke: #15803d;
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-port-type-array-boolean {
+  --sf-connection-color: #15803d;
 }
-.sf-canvas-edges path.sf-port-type-array-structured,
-.sf-canvas-edges path.sf-port-type-object {
-  stroke: #be185d;
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-port-type-array-structured,
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-port-type-object {
+  --sf-connection-color: #be185d;
 }
-.sf-canvas-edges path.sf-port-type-json {
-  stroke: #7c3aed;
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-port-type-json {
+  --sf-connection-color: #7c3aed;
 }
-.sf-canvas-edges path.sf-port-type-path {
-  stroke: #0891b2;
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-port-type-path {
+  --sf-connection-color: #0891b2;
 }
-.sf-canvas-edges path.sf-port-type-boolean {
-  stroke: #16a34a;
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-port-type-boolean {
+  --sf-connection-color: #16a34a;
+}
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-port-type-execution {
+  --sf-connection-color: #22c55e;
 }
 .sf-canvas-edges path.sf-port-type-execution {
-  stroke: #22c55e;
   stroke-dasharray: 8 5;
   stroke-width: 3;
 }
-.sf-canvas-edges path.sf-execution-true {
-  stroke: #22c55e;
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-execution-true {
+  --sf-connection-color: #22c55e;
 }
-.sf-canvas-edges path.sf-execution-false {
-  stroke: #ef4444;
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-execution-false {
+  --sf-connection-color: #ef4444;
 }
-.sf-canvas-edges path.sf-port-type-number {
-  stroke: #ea580c;
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-port-type-number {
+  --sf-connection-color: #ea580c;
 }
-.sf-canvas-edges path.sf-port-type-string {
-  stroke: #ca8a04;
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-port-type-string {
+  --sf-connection-color: #ca8a04;
 }
-.sf-canvas-edges path.sf-port-type-unknown {
-  stroke: #64748b;
+.sf-canvas-edges :is(path, .sf-canvas-edge-order).sf-port-type-unknown {
+  --sf-connection-color: #64748b;
 }
 .sf-canvas-edges path.selected {
   opacity: 1;
@@ -2253,13 +2255,11 @@ h2 {
   font-size: 10px;
   font-weight: 700;
 }
-.sf-canvas-edge-order circle {
-  fill: var(--sf-surface-raised);
-  stroke: var(--sf-accent);
-  stroke-width: 1.5;
-}
 .sf-canvas-edge-order text {
-  fill: var(--sf-text);
+  fill: var(--sf-connection-color, var(--sf-accent));
+}
+.sf-canvas-edge-order rect {
+  fill: var(--sf-bg);
 }
 .sf-canvas-node {
   --sf-domain-base: var(--sf-domain-core);
@@ -4834,13 +4834,14 @@ h2 {
 }
 .sf-window-dock {
   position: fixed;
-  right: 12px;
-  bottom: 12px;
+  right: 0;
+  bottom: 0;
   z-index: 145;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 5px;
+  padding: 18px 12px 12px 18px;
   max-height: 45vh;
   max-width: min(340px, calc(100vw - 24px));
   overflow: auto;
@@ -4855,7 +4856,8 @@ h2 {
   border-radius: var(--sf-radius);
   background: var(--sf-surface-raised);
   color: var(--sf-text);
-  box-shadow: var(--sf-modal-shadow);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--sf-overlay) 25%, transparent),
+    0 1px 3px color-mix(in srgb, var(--sf-overlay) 18%, transparent);
 }
 .sf-window-dock-restore {
   display: flex;

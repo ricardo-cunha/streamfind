@@ -57,8 +57,8 @@ function Show-Help([string]$Topic) {
         'script list' = @('script list [--json]', 'List development scripts under scripts/dev/ and show interpreter availability.', 'Build, setup, workflow, release, and packaged-test helpers have dedicated command folders and are not listed here.')
         'script info' = @('script info PATH', 'Show the interpreter, working directory, and invocation for a script.', 'Use a path from script list. Example: sfdev script info cpp/test-data.ps1')
         'script run' = @('script run PATH [--dry-run] [-- ARGUMENTS]', 'Run a development script from the checkout root and log to tmp/logs/.', 'Pass the script arguments after --. Python scripts use the repository .venv.', 'Example: sfdev script run cpp/test-data.ps1')
-        'workflows' = @('workflows nta|impurities|quantification|opcua-ph|generic-nodes [--without-internal-standards] [--project-name NAME] [--url ENDPOINT] [--fixture-path PATH] [--force] [--dry-run]', 'Create a validated, editable workflow project through MCP in a running service.', 'Creates a .sf folder under tmp/projects/ without executing operations. Generic nodes demonstrates typed variables and explicit table accumulation. --url selects the service endpoint. For impurities, --fixture-path selects the ACC1_27166_4 fixture directory. --force replaces the named project; close it in the app first.')
-        'workflows run' = @('workflows run nta|impurities|quantification|opcua-ph|generic-nodes [--without-internal-standards] [--project-name NAME] [--url ENDPOINT] [--ph-server-path PATH] [--fixture-path PATH] [--force] [--dry-run]', 'Run a saved demo project through the packaged service.', 'Uses the checkout package CLI and starts or reuses its service. Select a loopback endpoint with --url. Existing projects are reused unless --force replaces them. OPC UA requires the LADS pH server. Impurities requires the configured fixture directory.')
+        'workflows' = @('workflows nta|impurities|quantification|opcua-ph|generic-nodes|vandeemter [--without-internal-standards] [--project-name NAME] [--url ENDPOINT] [--fixture-path PATH] [--force] [--dry-run]', 'Create a validated, editable workflow project through MCP in a running service.', 'Creates a .sf folder under tmp/projects/ without executing operations. Generic nodes demonstrates typed variables and explicit table accumulation. --url selects the service endpoint. For impurities, --fixture-path selects the ACC1_27166_4 fixture directory. --force replaces the named project; close it in the app first.')
+        'workflows run' = @('workflows run nta|impurities|quantification|opcua-ph|generic-nodes|vandeemter [--without-internal-standards] [--project-name NAME] [--url ENDPOINT] [--ph-server-path PATH] [--fixture-path PATH] [--force] [--dry-run]', 'Run a saved demo project through the packaged service.', 'Uses the checkout package CLI and starts or reuses its service. Select a loopback endpoint with --url. Existing projects are reused unless --force replaces them. OPC UA requires the LADS pH server. Impurities requires the configured fixture directory.')
         'version show' = @('version show', 'Print the canonical streamfind version from VERSION.')
         'version bump' = @('version bump patch|minor|major [--dry-run]', 'Advance the canonical VERSION.', 'Resets lower components and prints the previous and next version.')
         'plugin list' = @('plugin list', 'List the bundled native plugin directories.')
@@ -135,6 +135,7 @@ try {
         'script/info' { }
         'script/run' { 'dry-run' }
         'workflows/generic-nodes' { 'project-name', 'url', 'force', 'dry-run' }
+        'workflows/vandeemter' { 'project-name', 'url', 'force', 'dry-run' }
         'workflows/nta' { 'project-name', 'url', 'force', 'dry-run' }
         'workflows/impurities' { 'project-name', 'url', 'fixture-path', 'force', 'dry-run' }
         'workflows/quantification' { 'project-name', 'url', 'force', 'dry-run', 'without-internal-standards' }
@@ -478,8 +479,8 @@ try {
     }
     if ($command -eq 'workflows') {
         if ($subject -eq 'run') {
-            if ($workflowRunName -notin 'nta', 'impurities', 'quantification', 'opcua-ph', 'generic-nodes') {
-                throw 'Choose a workflow to run: nta, impurities, quantification, opcua-ph, or generic-nodes.'
+            if ($workflowRunName -notin 'nta', 'impurities', 'quantification', 'opcua-ph', 'generic-nodes', 'vandeemter') {
+                throw 'Choose a workflow to run: nta, impurities, quantification, opcua-ph, generic-nodes, or vandeemter.'
             }
             if ($options['without-internal-standards'] -and $workflowRunName -ne 'quantification') {
                 throw '--without-internal-standards is only valid when running quantification.'
@@ -505,9 +506,10 @@ try {
                 quantification = 'quantification.ps1'
                 'opcua-ph' = 'opcua-ph.ps1'
                 'generic-nodes' = 'generic-nodes.ps1'
+                'vandeemter' = 'vandeemter.ps1'
             }
             if (-not $workflowScripts.ContainsKey($subject)) {
-                throw 'Choose a workflow template: nta, impurities, quantification, opcua-ph, or generic-nodes.'
+                throw 'Choose a workflow template: nta, impurities, quantification, opcua-ph, generic-nodes, or vandeemter.'
             }
             if ($options['without-internal-standards'] -and $subject -ne 'quantification') {
                 throw '--without-internal-standards is only valid for workflows quantification.'

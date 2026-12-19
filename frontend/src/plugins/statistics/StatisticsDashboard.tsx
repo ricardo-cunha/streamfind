@@ -187,7 +187,7 @@ export function StatisticsDashboard({ context }: ViewerComponentProps) {
         Statistics result data is unavailable.
       </div>
     );
-  if (loading) return <LoadingLogo label="Loading statistics plot…" />;
+  if (loading && !loadState) return <LoadingLogo label="Loading statistics plot…" />;
   if (error)
     return (
       <div className="sf-statistics-state sf-statistics-error" role="alert">

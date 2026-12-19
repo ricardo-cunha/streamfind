@@ -4,6 +4,8 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
+#include <tuple>
+#include <vector>
 
 #include "streamfind/project_layout.hpp"
 #include "streamfind/plugin_lockfile.hpp"
@@ -15,6 +17,62 @@ namespace streamfind::service::runtime_store_recovery_test {
 
 void require(bool condition, const std::string &message) {
     if (!condition) throw std::runtime_error(message);
+}
+
+void verify_published_port_resolution(const std::filesystem::path &root) {
+    using namespace streamfind;
+    using namespace streamfind::service;
+    const auto layout = ProjectLayout::from_container(root / "port-resolution.sf");
+    OperationDefinition source;
+    source.id = "test.source";
+    source.name = "Source";
+    source.plugin = "test";
+    source.output_ports = {{"mean", "real_array", "one", {"json"}, false, {{"type", "array"}}},
+                           {"baseline", "real_array", "one", {"json"}, false, {{"type", "array"}}}};
+    OperationDefinition target;
+    target.id = "test.target";
+    target.name = "Target";
+    target.plugin = "test";
+    target.input_ports = {{"signal", "real_array", "one", {"json"}, false, {{"type", "array"}}}};
+    OperationRegistry operations;
+    operations.register_operation(Operation(source));
+    operations.register_operation(Operation(target));
+    {
+        std::filesystem::create_directories(layout.container());
+        ResultStore store(layout.database());
+        const auto store_info = store.initialize();
+        ProjectOptions options{layout.database(), {}};
+        options.result_store_id = store_info.store_id;
+        auto project = Project::create(options);
+        auto workflow = project.get_workflow().to_json();
+        workflow["operations"] = Json::array({
+            Json{{"id", 1}, {"operation", source.id}, {"parameters", Json::object()}, {"inputs", Json::object()}},
+            Json{{"id", 2}, {"operation", target.id}, {"parameters", Json::object()}, {"inputs", Json::object()}}});
+        workflow["connections"] = Json::array({Json{{"source_operation", 1}, {"source_port", "mean"},
+            {"target_operation", 2}, {"target_port", "signal"}}});
+        project.set_workflow(Workflow::from_json(workflow), operations);
+        for (const auto &[id, port, value] : std::vector<std::tuple<std::string, std::string, int>>{
+                 {"mean-result", "mean", 3}, {"baseline-result", "baseline", 9}}) {
+            const auto lease = store.allocate("test-run", id, "json", "json");
+            if (lease.writer) lease.writer->close();
+            { std::ofstream output(lease.staging_payload, std::ios::binary | std::ios::trunc);
+              output << Json::array({value}).dump(); }
+            const auto manifest = store.publish(lease, Json{{"contract_id", "real_array"},
+                {"output_port", port}, {"kind", "json"}, {"producer_operation", source.id},
+                {"producer_instance", "1"}, {"workflow_revision", project.get_workflow().version}});
+            project.register_result_manifest(manifest);
+        }
+    }
+    ProjectRuntimeManager manager(operations);
+    manager.open("ports", {layout.database(), {}});
+    const auto inventory = manager.current_result_inventory("ports");
+    require(inventory.size() == 2, "outputs sharing a contract were collapsed");
+    const auto inputs = manager.resolve_workflow_inputs("ports", "2");
+    require(inputs.at("signal").at("payload") == Json::array({3}), "wrong published port selected");
+    manager.clear_node_results("ports", "2");
+    require(manager.resolve_workflow_inputs("ports", "2").at("signal").at("payload") == Json::array({3}),
+            "clearing the target prevented resolving its upstream port");
+    manager.close("ports");
 }
 
 }
@@ -29,6 +87,7 @@ int main() {
     std::filesystem::remove_all(root, error);
     try {
         std::filesystem::create_directories(root);
+        streamfind::service::runtime_store_recovery_test::verify_published_port_resolution(root);
         streamfind::OperationRegistry operations;
         streamfind::service::ProjectRuntimeManager first(operations);
         streamfind::service::ProjectRuntimeManager second(operations);

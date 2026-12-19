@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ResultQueryFilter, ResultQueryResponse } from '../../framework/backend/streamfindApiClient';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
-import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
+import { RetainedVisualization } from '../../framework/visualization/RetainedVisualization';
 import type { PlotlyTrace, VisualizationSpec } from '../../framework/visualization/visualizationTypes';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
 import { colorsForLegendKeys } from './featurePlotUtils';
@@ -751,7 +751,7 @@ export function ChromatogramPeaksViewer({ context }: ViewerComponentProps) {
   const hasPlotData = Boolean(spec?.payload.data.length);
 
   if (!artifact || !client) return <div role="alert">Chromatogram peak result data is unavailable.</div>;
-  if (loading && !currentData) return <LoadingLogo label="Loading chromatogram peaks…" />;
+  if (loading && !data) return <LoadingLogo label="Loading chromatogram peaks…" />;
   return (
     <div className="sf-chromatogram-peaks-viewer">
       <MassSpecFilterToolbar
@@ -797,15 +797,12 @@ export function ChromatogramPeaksViewer({ context }: ViewerComponentProps) {
         }
       />
       <div className="sf-chromatogram-peaks-viewer-content">
+        <RetainedVisualization spec={!error && hasPlotData ? spec : null} className="sf-chromatogram-peaks-viewer-plot" />
         {error ? (
           <div className="sf-chromatogram-peaks-viewer-state" role="alert">
             {error}
           </div>
-        ) : spec && hasPlotData ? (
-          <div className="sf-chromatogram-peaks-viewer-plot">
-            <VisualizationRenderer spec={spec} />
-          </div>
-        ) : loading ? null : (
+        ) : hasPlotData || loading ? null : (
           <div className="sf-chromatogram-peaks-viewer-state">
             {!rows.length
               ? activeFilters.length

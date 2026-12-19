@@ -11,6 +11,10 @@ export type ArtifactViewerHostProps = {
   viewerId?: string;
   mode?: 'table' | 'default';
   pluginApi?: FrontendPluginApi;
+  resultLabels?: Record<string, string>;
+  currentResults?: ResultRecord[];
+  awaitingResult?: boolean;
+  loadingResult?: boolean;
   title?: string;
   windowId?: string;
   nodeNumber?: string;
@@ -27,6 +31,10 @@ export function ArtifactViewerHost({
   viewerId,
   mode = 'default',
   pluginApi,
+  resultLabels,
+  currentResults,
+  awaitingResult = false,
+  loadingResult = false,
   title = artifact.contract_id,
   windowId,
   nodeNumber,
@@ -42,6 +50,8 @@ export function ArtifactViewerHost({
     semanticType: artifact.contract_id,
     artifact,
     pluginApi,
+    resultLabels,
+    currentResults,
   };
 
   return (
@@ -55,8 +65,9 @@ export function ArtifactViewerHost({
       showHeader={showHeader}
       onClose={onClose}
     >
-      <ViewerErrorBoundary resultId={artifact.result_id}>
-        {artifact.representation === 'json' && artifact.payload === undefined ? (
+      {(awaitingResult || loadingResult) && <div role="status">{loadingResult ? 'Loading result…' : 'Result cleared. Waiting for the node to publish a new result.'}</div>}
+      <ViewerErrorBoundary resultId={artifact.result_id} hidden={awaitingResult || loadingResult}>
+        {artifact.representation === 'json' && artifact.payload === undefined && !viewerId ? (
           fallback
         ) : viewerId || mode === 'table' || artifact.representation === 'table' ? (
           <ViewerResolver viewerId={viewerId} context={context} fallback={fallback} />

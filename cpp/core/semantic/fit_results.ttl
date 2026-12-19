@@ -1,0 +1,120 @@
+@prefix sf: <https://streamfind.dev/vocabulary#> .
+@prefix sfcore: <https://streamfind.dev/catalogue/core#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+sfcore:coordinate_scalar_result
+    a sf:result ;
+    sf:asset_id "streamfind.coordinate_scalar_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Coordinate" ;
+    skos:definition "Coordinate of a selected observation." ;
+    sf:type sf:real ;
+    sf:nullable false ;
+    sf:port_id "coordinate" ;
+    sf:semantic_contract "numeric_value" .
+
+sfcore:peak_height_result
+    a sf:result ;
+    sf:asset_id "streamfind.peak_height_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Peak height" ;
+    skos:definition "Signed height at the peak apex." ;
+    sf:type sf:real ;
+    sf:nullable false ;
+    sf:port_id "height" ;
+    sf:semantic_contract "numeric_value" .
+
+sfcore:peak_prominence_result
+    a sf:result ;
+    sf:asset_id "streamfind.peak_prominence_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Prominence" ;
+    skos:definition "Prominence of the selected peak." ;
+    sf:type sf:real ;
+    sf:nullable false ;
+    sf:port_id "prominence" ;
+    sf:semantic_contract "numeric_value" .
+
+sfcore:peak_left_result
+    a sf:result ;
+    sf:asset_id "streamfind.peak_left_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Left coordinate" ;
+    skos:definition "Left width boundary at the configured fraction of prominence." ;
+    sf:type sf:real ;
+    sf:nullable false ;
+    sf:port_id "left" ;
+    sf:semantic_contract "numeric_value" .
+
+sfcore:peak_right_result
+    a sf:result ;
+    sf:asset_id "streamfind.peak_right_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Right coordinate" ;
+    skos:definition "Right width boundary at the configured fraction of prominence." ;
+    sf:type sf:real ;
+    sf:nullable false ;
+    sf:port_id "right" ;
+    sf:semantic_contract "numeric_value" .
+
+sfcore:fit_coefficients_result
+    a sf:result ;
+    sf:asset_id "streamfind.fit_coefficients_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Coefficients A, B, C" ;
+    skos:definition "Coefficients of A + B/x + C*x in that order." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:real_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "coefficients" ;
+    sf:semantic_contract "real_array" .
+
+sfcore:fit_values_result
+    a sf:result ;
+    sf:asset_id "streamfind.fit_values_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Fitted values" ;
+    skos:definition "Fitted response at each input coordinate." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:real_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "fitted" ;
+    sf:semantic_contract "real_array" .
+
+sfcore:fit_residuals_result
+    a sf:result ;
+    sf:asset_id "streamfind.fit_residuals_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Residuals" ;
+    skos:definition "Observed minus fitted response at each input coordinate." ;
+    sf:type sf:array ;
+    sf:nullable false ;
+    sf:array_layout "row_major" ;
+    sf:items sfcore:real_array_item_column ;
+    sf:has_axis sfcore:row_axis ;
+    sf:port_id "residuals" ;
+    sf:semantic_contract "real_array" .
+
+sfcore:scalar_values_result
+    a sf:result ;
+    sf:asset_id "streamfind.scalar_values_result" ;
+    sf:from_plugin sfcore:streamfind ;
+    skos:inScheme sfcore:scheme ;
+    skos:prefLabel "Scalar values" ;
+    skos:definition "One real value per connected input, in wire order." ;
+    sf:type sf:real ;
+    sf:nullable false ;
+    sf:port_id "scalars" ;
+    sf:semantic_contract "numeric_value" .

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ResultQueryFilter, ResultQueryResponse } from '../../framework/backend/streamfindApiClient';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
-import { VisualizationRenderer } from '../../framework/visualization/VisualizationRenderer';
+import { RetainedVisualization } from '../../framework/visualization/RetainedVisualization';
 import type { PlotlyTrace, VisualizationSpec } from '../../framework/visualization/visualizationTypes';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
 import { colorsForLegendKeys } from './featurePlotUtils';
@@ -348,21 +348,18 @@ export function ChromatogramsTableViewer({ context }: ViewerComponentProps) {
           </>
         }
       />
+      <RetainedVisualization spec={error ? null : spec} className="sf-chromatograms-table-viewer-plot" />
       {loading ? (
         <LoadingLogo label="Loading chromatograms…" />
       ) : error ? (
         <div className="sf-chromatograms-table-viewer-state" role="alert">
           {error}
         </div>
-      ) : spec ? (
-        <div className="sf-chromatograms-table-viewer-plot">
-          <VisualizationRenderer spec={spec} />
-        </div>
-      ) : (
+      ) : !spec ? (
         <div className="sf-chromatograms-table-viewer-state">
           {activeFilters.length ? 'No chromatogram rows match the selected filters.' : 'No chromatogram rows are available.'}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

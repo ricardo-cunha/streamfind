@@ -7,6 +7,7 @@ import {
   type ReactNode,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -2194,6 +2195,9 @@ function AppShell({
     operations: [],
     endpoints: [],
   });
+  const [capabilityState, setCapabilityState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const capabilitiesLoaded = useRef(false);
+  const [capabilityAttempt, setCapabilityAttempt] = useState(0);
   const [activeProject, setActiveProject] = useState<ProjectSession | null>(null);
   const [previewProject, setPreviewProject] = useState<ProjectSession | null>(null);
   const projectOpen = activeProject !== null;
@@ -2266,18 +2270,26 @@ function AppShell({
       }
       void refreshProjects();
     });
-    client
-      .capabilities()
-      .then((value) => {
-        if (active) setCapabilities(value);
-      })
-      .catch(() => undefined);
     refreshProjects();
     return () => {
       active = false;
       unsubscribe();
     };
   }, [client]);
+
+  useEffect(() => {
+    if (serviceState !== 'ready') return undefined;
+    let active = true;
+    client.capabilities().then((value) => {
+      if (!active) return;
+      setCapabilities(value);
+      capabilitiesLoaded.current = true;
+      setCapabilityState('ready');
+    }).catch(() => {
+      if (active && !capabilitiesLoaded.current) setCapabilityState('error');
+    });
+    return () => { active = false; };
+  }, [client, capabilityAttempt, serviceState]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -2401,7 +2413,20 @@ function AppShell({
         </header>
         <div className="sf-content">
           <ErrorBoundary>
-            {activeProject ? (
+            {activeProject && capabilityState !== 'ready' ? (
+              <div className="sf-page" role="status">
+                {capabilityState === 'error' ? (
+                  <>
+                    <p>Operation definitions could not be loaded. The workflow has not been opened.</p>
+                    <button type="button" className="sf-button" onClick={() => {
+                      setCapabilityState('loading');
+                      setCapabilityAttempt((attempt) => attempt + 1);
+                    }}>Retry loading operations</button>
+                    <button type="button" className="sf-button" onClick={closeProject}>Project Hub</button>
+                  </>
+                ) : <p>Loading operation definitions…</p>}
+              </div>
+            ) : activeProject ? (
               <ProjectWorkspace
                 project={activeProject}
                 capabilities={capabilities}

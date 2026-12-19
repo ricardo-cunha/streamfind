@@ -146,7 +146,7 @@ export function PlotlyRenderer({
     const layout = {
       ...applyPlotlyTheme(spec.payload.layout ?? {}),
       autosize: true,
-      uirevision: spec.visualization_id,
+      uirevision: spec.payload.layout?.uirevision ?? spec.visualization_id,
     };
     // Plotly.react is efficient for updates, but it is unreliable as the
     // first operation on a newly mounted/hidden modal. Create the graph once

@@ -2,6 +2,11 @@ add_compile_definitions(
     STREAMFIND_TEST_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/../../.."
 )
 
+add_executable(streamfind_numeric_series_contract unit/numeric_series_contract.cpp)
+target_link_libraries(streamfind_numeric_series_contract PRIVATE streamfind::cpp_core)
+add_test(NAME streamfind_numeric_series_contract COMMAND streamfind_numeric_series_contract)
+set_tests_properties(streamfind_numeric_series_contract PROPERTIES LABELS "framework")
+
 add_executable(streamfind_project_lifecycle_contract unit/project_lifecycle_contract.cpp)
 target_link_libraries(streamfind_project_lifecycle_contract PRIVATE streamfind::cpp_core)
 file(TO_CMAKE_PATH "${CMAKE_BINARY_DIR}/semantic_catalogue/catalogue.json" STREAMFIND_TEST_CATALOGUE_PATH)

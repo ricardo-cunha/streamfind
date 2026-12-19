@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { WorkspaceWindow } from '../../framework/windows/WorkspaceWindows';
+import { refreshNumericFilterDefaults } from '../../framework/viewers/refreshSettings';
 import type { ResultQueryFilter, streamfindApiClient } from '../../framework/backend/streamfindApiClient';
 import { LoadingLogo } from '../../framework/ui/LoadingLogo';
 import type { ViewerComponentProps } from '../../framework/viewers/viewerTypes';
@@ -299,7 +300,7 @@ function SuspectScatter({
   const markerLineWidth = selectedKey ? keys.map((key) => (key === selectedKey ? 2 : 0.5)) : 0.5;
   const spec: VisualizationSpec = {
     schema: 'streamfind.visualization/v1',
-    visualization_id: `suspects-scatter-${resultId}`,
+    visualization_id: 'suspects-scatter',
     semantic_type: 'sfms:suspectFeatureScatter',
     title: 'Suspect feature map',
     data_mode: 'inline',
@@ -330,7 +331,7 @@ function SuspectScatter({
         },
       ],
       layout: {
-        uirevision: `suspects-scatter-${resultId}`,
+        uirevision: 'suspects-scatter',
         autosize: true,
         margin: { l: 55, r: 20, t: 20, b: 50 },
         xaxis: {
@@ -545,7 +546,7 @@ function evidenceSpec(
   }, 0);
   return {
     schema: 'streamfind.visualization/v1',
-    visualization_id: `suspect-evidence-${tab}-${resultId}-${text(row, 'feature')}`,
+    visualization_id: `suspect-evidence-${tab}-${text(row, 'feature')}`,
     semantic_type: `sfms:suspect-${tab}`,
     title: tab.toUpperCase(),
     data_mode: 'inline',
@@ -637,6 +638,7 @@ export function SuspectsExplorer({ context }: ViewerComponentProps): ReactNode {
     networkParent: false,
   });
   const initialLoadComplete = useRef(false);
+  const [dataRevision, setDataRevision] = useState(0);
   const skipInitialOverviewQuery = useRef(true);
   const [isotopeOnly, setIsotopeOnly] = useState(false);
   const [showFiltered, setShowFiltered] = useState(false);
@@ -713,7 +715,7 @@ export function SuspectsExplorer({ context }: ViewerComponentProps): ReactNode {
     }
     const suspectsArtifactId = context.artifact.result_id;
     const load = async () => {
-      skipInitialOverviewQuery.current = true;
+      skipInitialOverviewQuery.current = !initialLoadComplete.current;
       const baseRequest = {
         result_id: suspectsArtifactId,
         columns: overviewColumns,
@@ -741,12 +743,13 @@ export function SuspectsExplorer({ context }: ViewerComponentProps): ReactNode {
       const defaults = Object.fromEntries(
         loadedFilterColumns.numeric.map((column) => [column.name, { min: '', max: '' }]),
       );
+      const previousDefaults = initialNumericFilters.current;
       initialNumericFilters.current = defaults;
-      setNumericFilters(defaults);
-      setBooleanFilters(Object.fromEntries(loadedFilterColumns.boolean.map((column) => [column.name, false])));
-      setTextFilters(Object.fromEntries(loadedFilterColumns.text.map((column) => [column.name, ''])));
-      setSelectedKey(null);
+      setNumericFilters((current) => refreshNumericFilterDefaults(current, previousDefaults, defaults));
+      setBooleanFilters((current) => ({ ...Object.fromEntries(loadedFilterColumns.boolean.map((column) => [column.name, false])), ...current }));
+      setTextFilters((current) => ({ ...Object.fromEntries(loadedFilterColumns.text.map((column) => [column.name, ''])), ...current }));
       initialLoadComplete.current = true;
+      setDataRevision((revision) => revision + 1);
     };
     void load()
       .catch((reason: unknown) => {
@@ -799,9 +802,6 @@ export function SuspectsExplorer({ context }: ViewerComponentProps): ReactNode {
           if (viewport && response.total_rows > 0 && nextRows.length === 0) return;
           setSuspects(nextRows);
           setTotalSuspects(response.total_rows);
-          setSelectedKey((current) =>
-            current && nextRows.some((row) => featureKey(row) === current) ? current : null,
-          );
         })
         .catch(() => {
           // Keep the last successful overview visible while a transient query fails.
@@ -812,6 +812,7 @@ export function SuspectsExplorer({ context }: ViewerComponentProps): ReactNode {
       window.clearTimeout(timer);
     };
   }, [
+    dataRevision,
     client,
     context.artifact,
     context.sessionId,
@@ -1030,7 +1031,7 @@ export function SuspectsExplorer({ context }: ViewerComponentProps): ReactNode {
     return filteredSuspects.filter((row) => featureKey(row) === selectedKey);
   }, [filteredSuspects, selectedFeature, selectedKey]);
 
-  if (loading) return <LoadingLogo label="Loading suspects explorer…" />;
+  if (loading && !initialLoadComplete.current) return <LoadingLogo label="Loading suspects explorer…" />;
   if (error)
     return (
       <div className="sf-suspects-explorer-state" role="alert">

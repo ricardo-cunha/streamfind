@@ -10,6 +10,8 @@ export type ViewerContext = {
   resultId: string;
   semanticType: string;
   artifact?: ResultRecord;
+  currentResults?: ResultRecord[];
+  resultLabels?: Record<string, string>;
   pluginApi?: FrontendPluginApi;
 };
 
@@ -24,12 +26,14 @@ export type ViewerRegistration = {
   label: string;
   accepts: string[];
   representations?: string[];
+  matchesArtifact?: (query: ViewerQuery) => boolean;
   component: ViewerComponent;
 };
 
 export type ViewerQuery = {
   semanticType: string;
   representation?: string;
+  artifact?: ResultRecord['artifact'];
 };
 
 function acceptsContract(accepted: string, actual: string): boolean {
@@ -37,10 +41,11 @@ function acceptsContract(accepted: string, actual: string): boolean {
 }
 
 export function viewerMatchesArtifact(
-  viewer: Pick<ViewerRegistration, 'accepts' | 'representations'>,
+  viewer: Pick<ViewerRegistration, 'accepts' | 'representations' | 'matchesArtifact'>,
   query: ViewerQuery,
 ): boolean {
-  const contractMatch = viewer.accepts.length === 0 || viewer.accepts.some((accepted) => acceptsContract(accepted, query.semanticType));
+  const contractMatch = viewer.accepts.length === 0 || viewer.accepts.some((accepted) => acceptsContract(accepted, query.semanticType)) ||
+    viewer.matchesArtifact?.(query) === true;
   const representationMatch =
     viewer.representations === undefined ||
     (query.representation !== undefined && viewer.representations.includes(query.representation));
