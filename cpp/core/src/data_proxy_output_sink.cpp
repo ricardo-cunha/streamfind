@@ -1,4 +1,5 @@
 #include "streamfind/data_proxy_output_sink.hpp"
+#include "streamfind/catalogue.hpp"
 #include "streamfind/project.hpp"
 #include "streamfind/result_table_schema.hpp"
 
@@ -162,12 +163,18 @@ std::string DataProxyOutputSink::create_result_id(const Json &descriptor) const 
     std::string plugin;
     std::string module;
     std::string operation;
-    if (first_separator != std::string::npos && second_separator != std::string::npos) {
+    if (const auto owner = catalogue::operation_owner(operation_id_)) {
+        plugin = owner->first;
+        module = owner->second;
+        const auto prefix = plugin + ".";
+        if (module.starts_with(prefix)) module.erase(0, prefix.size());
+        operation = second_separator == std::string::npos ? operation_id_ : operation_id_.substr(second_separator + 1);
+    } else if (first_separator != std::string::npos && second_separator != std::string::npos) {
         plugin = operation_id_.substr(0, first_separator);
         module = operation_id_.substr(first_separator + 1, second_separator - first_separator - 1);
         operation = operation_id_.substr(second_separator + 1);
     } else {
-        plugin = "streamfind";
+        plugin = "core";
         module = "base";
         operation = operation_id_;
     }

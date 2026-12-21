@@ -133,7 +133,7 @@ public:
             "SELECT canonical_id, kind, plugin, label, definition, category, invocation_model, "
             "requires_connection, guidance, next_operations, interface_guidance, executable, "
             "exposed, mcp_name, input_schema, parameters, result_schema, reads_tables, "
-            "writes_tables, single_occurrence, mutates_project, module_id, conditional_reads, result_id, project_entry, input_ports, output_ports, cli_syntax, plugin_label, module_label, asset_id, operation_version, cacheable, execution_effect, retry_safety "
+            "writes_tables, single_occurrence, mutates_project, module_id, conditional_reads, result_id, project_entry, input_ports, output_ports, cli_syntax, plugin_label, module_label, asset_id, operation_version, cacheable, execution_effect, retry_safety, operation_role, operation_class, inherit_input_context, variable_action "
             "FROM catalogue_entries ORDER BY canonical_id";
         if (duckdb_query(connection_, sql, &result) == DuckDBError) {
             std::string message = duckdb_result_error(&result) ? duckdb_result_error(&result) : "query failed";
@@ -315,6 +315,10 @@ private:
         entry["cacheable"] = boolean(result, 32, row);
         entry["execution_effect"] = text(result, 33, row);
         entry["retry_safety"] = text(result, 34, row);
+        entry["operation_role"] = text(result, 35, row);
+        entry["operation_class"] = text(result, 36, row);
+        entry["inherit_input_context"] = boolean(result, 37, row);
+        entry["variable_action"] = text(result, 38, row);
         const auto cli_syntax = text(result, 27, row);
         if (!cli_syntax.empty()) entry["interface"]["cli_syntax"] = cli_syntax;
         entry["plugin_label"] = text(result, 28, row);
@@ -503,6 +507,16 @@ std::optional<Json> load(const std::optional<std::string> &path) {
     return catalogue().entries;
 }
 
+std::optional<std::pair<std::string, std::string>> operation_owner(std::string_view id) {
+    const auto &entries = catalogue().entries;
+    if (!entries) return std::nullopt;
+    for (const auto &entry : *entries) {
+        if (entry.value("kind", "") == "operation" && entry.value("canonical_id", "") == id)
+            return std::pair{entry.value("plugin", ""), entry.value("module_id", "")};
+    }
+    return std::nullopt;
+}
+
 std::optional<Json> table_manifest_json(const std::string &plugin, const std::string &module_id) {
     if (detail::runtime_document) {
         Json output = Json::array();
@@ -549,7 +563,7 @@ std::optional<Json> tools_json() {
     for (const auto &entry : *entries) {
         // Keep MCP discovery stable as plugins change. Operations are inspected
         // through get_operations/get_operation and invoked via run_operation.
-        if (entry.value("kind", "") != "command" || entry.value("plugin", "") != "streamfind" ||
+        if (entry.value("kind", "") != "command" || entry.value("plugin", "") != "core" ||
             !entry.value("exposed", false)) {
             continue;
         }
@@ -667,6 +681,8 @@ Json query_operations(std::string_view command, const Json &arguments) {
                                   {"plugin_label", entry.value("plugin_label", "")},
                                   {"module_id", entry.value("module_id", "")},
                                   {"module_label", entry.value("module_label", "")},
+                                  {"operation_class", entry.value("operation_class", "")},
+                                  {"operation_role", entry.value("operation_role", "")},
                                   {"definition", entry.value("definition", "")}});
         else if (command == "get_operation" &&
                  entry.value("canonical_id", "") == arguments.value("operation", ""))

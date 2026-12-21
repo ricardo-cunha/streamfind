@@ -1,210 +1,211 @@
-"""Format compact Turtle declarations without expanding prefixes or ``a``."""
+"""Format maintained Turtle declarations without changing their RDF meaning.
 
+Use --check to report pending changes and --validate to compare RDF graphs
+with rdflib installed in the repository virtual environment.
+"""
+
+import argparse
 from pathlib import Path
 import re
+import sys
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CPP_ROOT = REPO_ROOT / "cpp"
 LIST_PREDICATES = {
-    "sf:has_column",
-    "sf:has_input_port",
-    "sf:has_output_port",
-    "sf:has_parameter",
-    "sf:has_property",
+    "sf:has_column", "sf:has_input_port", "sf:has_output_port",
+    "sf:has_parameter", "sf:has_property",
 }
-PREFIX_DECLARATION = re.compile(r"^\s*@prefix\s+([A-Za-z][A-Za-z0-9_-]*):")
-PREFIXED_NAME = r"(?:{prefixes}):[^\s]+"
-SUBJECT_LITERAL = re.compile(
-    r'"""(?:\\.|[^\\])*?"""|\'\'\'(?:\\.|[^\\])*?\'\'\'|'
-    r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
-    re.DOTALL,
-)
-STREAMFIND_WORD = re.compile(r"\bstreamfind\b", re.IGNORECASE)
-LEGACY_R_PACKAGE = re.compile(r"\bR\s+package\b", re.IGNORECASE)
+PREDICATE_PRIORITY = {"a": 0, "skos:prefLabel": 1, "skos:definition": 2}
+SUBJECT = re.compile(r"^(?:[A-Za-z][\w-]*:[\w.-]+|<[^>]+>)\s+")
 
 
-def split_predicates(text):
-    parts = []
-    start = 0
-    quoted = False
-    escaped = False
+def scan(text):
+    """Mask literals and IRIs, and record top-level separators and comments."""
+    masked = list(text)
+    separators = []
+    comments = []
     depth = 0
-    for index, char in enumerate(text):
-        if char == '"' and not escaped:
-            quoted = not quoted
-        elif not quoted and char in "([":
-            depth += 1
-        elif not quoted and char in ")]":
-            depth -= 1
-        if char == ";" and not quoted and depth == 0:
-            parts.append(text[start:index].strip())
-            start = index + 1
-        escaped = char == "\\" and not escaped
-    parts.append(text[start:].strip())
-    return [part for part in parts if part]
-
-
-def split_objects(text):
-    parts = []
-    start = 0
-    quoted = False
-    escaped = False
-    depth = 0
-    for index, char in enumerate(text):
-        if char == '"' and not escaped:
-            quoted = not quoted
-        elif not quoted and char in "([":
-            depth += 1
-        elif not quoted and char in ")]":
-            depth -= 1
-        elif char == "," and not quoted and depth == 0:
-            parts.append(text[start:index].strip())
-            start = index + 1
-        escaped = char == "\\" and not escaped
-    parts.append(text[start:].strip())
-    return [part for part in parts if part]
-
-
-def format_predicate(predicate):
-    name, objects = predicate.strip().split(None, 1)
-    terminator = "." if objects.endswith(".") else ";"
-    if objects.endswith((";", ".")):
-        objects = objects[:-1].rstrip()
-    values = split_objects(objects)
-    if name not in LIST_PREDICATES or len(values) < 2:
-        return [f"    {name} {objects} {terminator}"]
-    return [f"    {name}"] + [
-        f"        {value}{',' if index < len(values) - 1 else f' {terminator}'}"
-        for index, value in enumerate(values)
-    ]
-
-
-def get_declared_prefixes(lines):
-    """Return the prefixes declared by this Turtle document."""
-    return {
-        match.group(1)
-        for line in lines
-        if (match := PREFIX_DECLARATION.match(line)) is not None
-    }
-
-
-def is_subject_start(stripped, prefixes):
-    """Return whether a line starts a subject declaration.
-
-    Subject lines can be indented in hand-authored Turtle.  Predicate and
-    object continuation lines must remain indented, so identify subjects by
-    their prefixed name followed by a declaration predicate.
-    """
-    if not prefixes:
-        return False
-    prefix_pattern = "|".join(re.escape(prefix) for prefix in sorted(prefixes))
-    return bool(
-        re.match(
-            rf"^{PREFIXED_NAME.format(prefixes=prefix_pattern)}\s+(?:a|[A-Za-z][A-Za-z0-9_-]*:)",
-            stripped,
-        )
-    )
-
-
-def is_subject_name(stripped, prefixes):
-    if not prefixes:
-        return False
-    prefix_pattern = "|".join(re.escape(prefix) for prefix in sorted(prefixes))
-    return bool(
-        re.match(rf"^{PREFIXED_NAME.format(prefixes=prefix_pattern)}$", stripped)
-    )
-
-
-def normalize_branding(text):
-    """Use lowercase streamfind in Turtle literals, except for the legacy R package."""
-    def normalize_literal(match):
-        literal = match.group(0)
-        if LEGACY_R_PACKAGE.search(literal):
-            return literal
-        return STREAMFIND_WORD.sub("streamfind", literal)
-
-    return SUBJECT_LITERAL.sub(normalize_literal, text)
-
-
-def format_file(path):
-    output = []
-    lines = normalize_branding(path.read_text()).splitlines()
-    prefixes = get_declared_prefixes(lines)
     index = 0
-    while index < len(lines):
-        line = lines[index]
-        stripped = line.strip()
-        predicate_name = stripped.split(None, 1)[0] if stripped else ""
-        if not line[:1].isspace() and is_subject_name(stripped, prefixes):
-            subject_start = index
-            declaration = stripped
-            index += 1
-            while index < len(lines):
-                declaration += " " + lines[index].strip()
-                if declaration.endswith("."):
-                    break
-                index += 1
-            if '"""' in declaration or "'''" in declaration:
-                # Keep multiline SPARQL/query literals readable and intact.
-                output.extend(lines[subject_start:index + 1])
-                index += 1
-                continue
-            subject, predicates = declaration.split(None, 1)
-            parts = split_predicates(predicates)
-            output.append(subject)
-            for part_index, predicate in enumerate(parts):
-                if part_index < len(parts) - 1 and predicate.endswith("."):
-                    predicate = predicate[:-1].rstrip() + " ;"
-                output.extend(format_predicate(predicate))
-            index += 1
+    while index < len(text):
+        char = text[index]
+        if char in "\"'" or char == "<":
+            start = index
+            if char == "<":
+                end = text.find(">", index + 1)
+                if end < 0:
+                    raise ValueError("Unterminated IRI")
+                index = end + 1
+            else:
+                delimiter = char * 3 if text.startswith(char * 3, index) else char
+                index += len(delimiter)
+                while index < len(text):
+                    if text[index] == "\\":
+                        index += 2
+                    elif text.startswith(delimiter, index):
+                        index += len(delimiter)
+                        break
+                    else:
+                        index += 1
+                else:
+                    raise ValueError("Unterminated literal")
+            for position in range(start, min(index, len(text))):
+                masked[position] = "~"
             continue
-        if predicate_name in LIST_PREDICATES:
-            predicate = stripped
-            index += 1
-            while not predicate.endswith((";", ".")) and index < len(lines):
-                predicate += " " + lines[index].strip()
-                index += 1
-            output.extend(format_predicate(predicate))
+        if char == "#":
+            comments.append(index)
+            end = text.find("\n", index)
+            end = len(text) if end < 0 else end
+            for position in range(index, end):
+                masked[position] = "~"
+            index = end
             continue
-        if (
-            not stripped
-            or stripped.startswith("@prefix")
-            or (line[:1].isspace() and not is_subject_start(stripped, prefixes))
-            or ";" not in stripped
-        ):
-            output.append(line)
-            index += 1
-            continue
-        subject, predicates = stripped.split(None, 1)
-        parts = split_predicates(predicates)
-        output.append(subject)
-        for part_index, predicate in enumerate(parts):
-            if part_index < len(parts) - 1 and predicate.endswith("."):
-                predicate = predicate[:-1].rstrip() + " ;"
-            output.extend(format_predicate(predicate))
+        if char in "([":
+            depth += 1
+        elif char in ")]":
+            depth -= 1
+            if depth < 0:
+                raise ValueError("Unbalanced Turtle brackets")
+        elif depth == 0 and char in ";,.":
+            separators.append((index, char))
         index += 1
-    spaced = []
-    for line in output:
-        if line.startswith("  ") and not line.startswith("    "):
-            line = "  " + line
-        is_definition = bool(line) and not line[0].isspace() and not line.startswith("@prefix")
-        if is_definition and spaced and spaced[-1] != "":
-            spaced.append("")
-        spaced.append(line)
-    path.write_text("\n".join(spaced) + "\n")
+    if depth:
+        raise ValueError("Unbalanced Turtle brackets")
+    return "".join(masked), separators, comments
+
+
+def compact(text):
+    """Normalize whitespace outside literals and IRIs only."""
+    masked, _, _ = scan(text)
+    result = []
+    pending = False
+    for index, char in enumerate(text):
+        if char.isspace() and masked[index].isspace():
+            pending = True
+        else:
+            if pending and result:
+                result.append(" ")
+            result.append(char)
+            pending = False
+    return "".join(result)
+
+
+def format_block(block):
+    """Format one named declaration, leaving complex blocks intact."""
+    stripped = block.strip()
+    if not SUBJECT.match(stripped) or '"""' in stripped or "'''" in stripped:
+        return block
+    try:
+        masked, separators, comments = scan(stripped)
+    except ValueError:
+        return block
+    if comments or "[" in masked or not masked.endswith("."):
+        return block
+    # A terminating dot followed by whitespace indicates another statement.
+    if any(char == "." and pos < len(masked) - 1 and masked[pos + 1].isspace()
+           for pos, char in separators):
+        return block
+    match = SUBJECT.match(stripped)
+    subject = match.group().strip()
+    body = stripped[match.end():-1].strip()
+    _, separators, _ = scan(body)
+    boundaries = [pos for pos, char in separators if char == ";"]
+    predicates = []
+    start = 0
+    for end in [*boundaries, len(body)]:
+        part = body[start:end].strip()
+        start = end + 1
+        if not part:
+            continue
+        words = part.split(None, 1)
+        if len(words) != 2:
+            return block
+        name, objects = words
+        _, object_separators, _ = scan(objects)
+        commas = [pos for pos, char in object_separators if char == ","]
+        values = []
+        cursor = 0
+        for pos in [*commas, len(objects)]:
+            values.append(compact(objects[cursor:pos]))
+            cursor = pos + 1
+        predicates.append((name, values))
+    if not predicates:
+        return block
+    predicates.sort(key=lambda item: PREDICATE_PRIORITY.get(item[0], 3))
+    lines = [subject]
+    for index, (name, values) in enumerate(predicates):
+        terminator = "." if index == len(predicates) - 1 else ";"
+        if name in LIST_PREDICATES and len(values) > 1:
+            lines.append(f"    {name}")
+            lines.extend(f"        {value}{',' if i < len(values) - 1 else ' ' + terminator}"
+                         for i, value in enumerate(values))
+        else:
+            lines.append(f"    {name} {', '.join(values)} {terminator}")
+    return "\n".join(lines)
+
+
+def format_text(text):
+    """Keep multiline literals together when separating declaration blocks."""
+    try:
+        masked, _, _ = scan(text)
+    except ValueError:
+        return text
+    # Only split at blank lines outside protected literals.
+    boundaries = [match for match in re.finditer(r"\n[ \t]*\n", text)
+                  if masked[match.start():match.end()] == match.group()]
+    parts = []
+    start = 0
+    for match in boundaries:
+        parts.append(format_block(text[start:match.start()]))
+        parts.append("\n\n")
+        start = match.end()
+    parts.append(format_block(text[start:]))
+    return "".join(parts).rstrip() + "\n"
 
 
 def discover_ttl_files():
-    """Find maintained Turtle files without hardcoding plugin directories."""
-    semantic_dirs = sorted(path for path in CPP_ROOT.rglob("semantic") if path.is_dir())
-    return sorted(path for directory in semantic_dirs for path in directory.rglob("*.ttl"))
+    """Find only project-owned core and plugin semantic resources."""
+    core = REPO_ROOT / "cpp" / "core" / "semantic"
+    plugins = REPO_ROOT / "cpp" / "plugins"
+    directories = [core, *sorted(plugins.glob("*/semantic"))]
+    return sorted(path for directory in directories for path in directory.rglob("*.ttl"))
+
+
+def validate_graph(path, original, formatted):
+    try:
+        from rdflib import Graph
+        from rdflib.compare import isomorphic
+    except ImportError as error:
+        raise RuntimeError("--validate requires rdflib in the repository .venv") from error
+    before = Graph().parse(data=original, format="turtle", publicID=path.as_uri())
+    after = Graph().parse(data=formatted, format="turtle", publicID=path.as_uri())
+    if not isomorphic(before, after):
+        raise ValueError(f"RDF graph changed: {path}")
 
 
 def main():
-    for path in discover_ttl_files():
-        format_file(path)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Report unformatted files without writing")
+    parser.add_argument("--validate", action="store_true", help="Verify RDF graph equivalence before writing")
+    args = parser.parse_args()
+    changes = []
+    try:
+        for path in discover_ttl_files():
+            original = path.read_text(encoding="utf-8")
+            formatted = format_text(original)
+            if args.validate:
+                validate_graph(path, original, formatted)
+            if original != formatted:
+                changes.append((path, formatted))
+    except (ValueError, RuntimeError, SyntaxError) as error:
+        print(error, file=sys.stderr)
+        return 2
+    for path, formatted in changes:
+        print(path.relative_to(REPO_ROOT))
+        if not args.check:
+            path.write_text(formatted, encoding="utf-8", newline="\n")
+    print(f"{len(changes)} file(s) {'need formatting' if args.check else 'formatted'}.")
+    return int(args.check and bool(changes))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

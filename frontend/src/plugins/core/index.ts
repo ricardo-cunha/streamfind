@@ -14,7 +14,7 @@ export const coreFrontendPlugin: FrontendPlugin = {
     apiVersion: FRONTEND_PLUGIN_API_VERSION,
     artifactContracts: ['https://streamfind.dev/catalogue/core#table', ...NUMERIC_ARRAY_CONTRACTS],
     artifactRepresentations: ['table', 'json'],
-    plugins: ['streamfind'],
+    plugins: ['core'],
     capabilities: ['artifact-viewers'],
   },
   setup(api) {

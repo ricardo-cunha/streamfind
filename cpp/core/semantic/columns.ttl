@@ -2,25 +2,24 @@
 @prefix sf: <https://streamfind.dev/vocabulary#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-
 sfcore:metadata_object_column
     a sf:column ;
-    sf:asset_id "streamfind.metadata_object_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Metadata object" ;
     skos:definition "Serialized workflow descriptive metadata returned by workflow metadata commands." ;
+    sf:asset_id "core.metadata_object_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "metadata" ;
     sf:type sf:json ;
     sf:storage_type "JSON" .
 
 sfcore:file_path_column
     a sf:column ;
-    sf:asset_id "streamfind.file_path_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "File path" ;
     skos:definition "A filesystem file or directory path selected as workflow input." ;
+    sf:asset_id "core.file_path_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "path" ;
     sf:type sf:string ;
     sf:nullable false ;
@@ -29,11 +28,11 @@ sfcore:file_path_column
 
 sfcore:real_array_item_column
     a sf:column ;
-    sf:asset_id "streamfind.real_array_item_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Value" ;
     skos:definition "One finite real value in a typed real array." ;
+    sf:asset_id "core.real_array_item_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "value" ;
     sf:type sf:real ;
     sf:nullable false ;
@@ -41,11 +40,11 @@ sfcore:real_array_item_column
 
 sfcore:integer_array_item_column
     a sf:column ;
-    sf:asset_id "streamfind.integer_array_item_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Value" ;
     skos:definition "One non-null integer value in a typed row-index array." ;
+    sf:asset_id "core.integer_array_item_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "value" ;
     sf:type sf:integer ;
     sf:nullable false ;
@@ -53,11 +52,11 @@ sfcore:integer_array_item_column
 
 sfcore:any_array_item_column
     a sf:column ;
-    sf:asset_id "streamfind.any_array_item_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Value" ;
     skos:definition "One item in an array input whose scalar value is checked against the declared table column type at runtime." ;
+    sf:asset_id "core.any_array_item_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "value" ;
     sf:type sf:json ;
     sf:nullable true ;
@@ -65,715 +64,715 @@ sfcore:any_array_item_column
 
 sfcore:project_workflow_column
     a sf:column ;
-    sf:asset_id "streamfind.project_workflow_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow" ;
     skos:definition "Persisted workflow JSON." ;
+    sf:asset_id "core.project_workflow_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "workflow" ;
     sf:type sf:json ;
     sf:storage_type "JSON" .
 
 sfcore:created_at_column
     a sf:column ;
-    sf:asset_id "streamfind.created_at_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Created at" ;
     skos:definition "Creation timestamp." ;
+    sf:asset_id "core.created_at_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "created_at" ;
     sf:type sf:timestamp ;
     sf:storage_type "TIMESTAMP" .
 
 sfcore:updated_at_column
     a sf:column ;
-    sf:asset_id "streamfind.updated_at_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Updated at" ;
     skos:definition "Last update timestamp." ;
+    sf:asset_id "core.updated_at_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "updated_at" ;
     sf:type sf:timestamp ;
     sf:storage_type "TIMESTAMP" .
 
 sfcore:schema_version_column
     a sf:column ;
-    sf:asset_id "streamfind.schema_version_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Schema version" ;
     skos:definition "Project schema version." ;
+    sf:asset_id "core.schema_version_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "schema_version" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfcore:framework_version_column
     a sf:column ;
-    sf:asset_id "streamfind.framework_version_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Framework version" ;
     skos:definition "streamfind framework version." ;
+    sf:asset_id "core.framework_version_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "framework_version" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:operation_type_column
     a sf:column ;
-    sf:asset_id "streamfind.operation_type_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation type" ;
     skos:definition "Audit operation category." ;
+    sf:asset_id "core.operation_type_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "operation_type" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:object_type_column
     a sf:column ;
-    sf:asset_id "streamfind.object_type_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Object type" ;
     skos:definition "Audited object category." ;
+    sf:asset_id "core.object_type_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "object_type" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:operation_details_column
     a sf:column ;
-    sf:asset_id "streamfind.operation_details_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation details" ;
     skos:definition "Audit details JSON." ;
+    sf:asset_id "core.operation_details_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "operation_details" ;
     sf:type sf:json ;
     sf:storage_type "JSON" .
 
 sfcore:workflow_revision_column
     a sf:column ;
-    sf:asset_id "streamfind.workflow_revision_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow revision" ;
     skos:definition "Version of the persisted workflow." ;
+    sf:asset_id "core.workflow_revision_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "workflow_revision" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfcore:step_index_column
     a sf:column ;
-    sf:asset_id "streamfind.step_index_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Step index" ;
     skos:definition "Zero-based workflow step index." ;
+    sf:asset_id "core.step_index_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "step_index" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfcore:launch_snapshot_column
     a sf:column ;
-    sf:asset_id "streamfind.launch_snapshot_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Launch snapshot" ;
     skos:definition "Resolved workflow definition captured when the execution starts." ;
+    sf:asset_id "core.launch_snapshot_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "launch_snapshot" ;
     sf:type sf:json ;
     sf:storage_type "JSON" .
 
 sfcore:execution_parameters_column
     a sf:column ;
-    sf:asset_id "streamfind.execution_parameters_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Resolved parameters" ;
     skos:definition "Resolved parameters captured in the workflow execution launch snapshot." ;
+    sf:asset_id "core.execution_parameters_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "parameters" ;
     sf:type sf:json ;
     sf:storage_type "JSON" .
 
 sfcore:execution_progress_column
     a sf:column ;
-    sf:asset_id "streamfind.execution_progress_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Progress" ;
     skos:definition "Structured execution progress snapshot." ;
+    sf:asset_id "core.execution_progress_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "progress" ;
     sf:type sf:json ;
     sf:storage_type "JSON" .
 
 sfcore:result_reference_column
     a sf:column ;
-    sf:asset_id "streamfind.result_reference_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result reference" ;
     skos:definition "Reference to the durable terminal execution result." ;
+    sf:asset_id "core.result_reference_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "result_reference" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:process_id_column
     a sf:column ;
-    sf:asset_id "streamfind.process_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Process ID" ;
     skos:definition "Owning server process identifier." ;
+    sf:asset_id "core.process_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "process_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:server_id_column
     a sf:column ;
-    sf:asset_id "streamfind.server_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Server ID" ;
     skos:definition "Owning server instance identifier." ;
+    sf:asset_id "core.server_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "server_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:execution_operation_column
     a sf:column ;
-    sf:asset_id "streamfind.execution_operation_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation" ;
     skos:definition "Operation executed at this graph position." ;
+    sf:asset_id "core.execution_operation_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "operation" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:parameter_hash_column
     a sf:column ;
-    sf:asset_id "streamfind.parameter_hash_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Parameter hash" ;
     skos:definition "Hash of resolved operation parameters." ;
+    sf:asset_id "core.parameter_hash_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "parameter_hash" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:execution_status_column
     a sf:column ;
-    sf:asset_id "streamfind.execution_status_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Status" ;
     skos:definition "pending, running, succeeded, or failed." ;
+    sf:asset_id "core.execution_status_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:started_at_column
     a sf:column ;
-    sf:asset_id "streamfind.started_at_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Started at" ;
     skos:definition "Step start timestamp." ;
+    sf:asset_id "core.started_at_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "started_at" ;
     sf:type sf:timestamp ;
     sf:storage_type "TIMESTAMP" .
 
 sfcore:completed_at_column
     a sf:column ;
-    sf:asset_id "streamfind.completed_at_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Completed at" ;
     skos:definition "Step completion timestamp." ;
+    sf:asset_id "core.completed_at_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "completed_at" ;
     sf:type sf:timestamp ;
     sf:storage_type "TIMESTAMP" .
 
 sfcore:execution_error_column
     a sf:column ;
-    sf:asset_id "streamfind.execution_error_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Execution error" ;
     skos:definition "Failure message, when present." ;
+    sf:asset_id "core.execution_error_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "error" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:step_error_code_column
     a sf:column ;
-    sf:asset_id "streamfind.step_error_code_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Step error code" ;
     skos:definition "Canonical error code recorded for a failed workflow step." ;
+    sf:asset_id "core.step_error_code_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "error_code" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:step_error_message_column
     a sf:column ;
-    sf:asset_id "streamfind.step_error_message_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Step error message" ;
     skos:definition "Failure message recorded for a workflow step." ;
+    sf:asset_id "core.step_error_message_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "error_message" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:cache_key_column
     a sf:column ;
-    sf:asset_id "streamfind.cache_key_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Cache key" ;
     skos:definition "Chained deterministic cache key." ;
+    sf:asset_id "core.cache_key_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "cache_key" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:result_store_id_column
     a sf:column ;
-    sf:asset_id "streamfind.result_store_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result store ID" ;
     skos:definition "Identifier of the project result store." ;
+    sf:asset_id "core.result_store_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "result_store_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:singleton_column
     a sf:column ;
-    sf:asset_id "streamfind.singleton_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Singleton" ;
     skos:definition "Singleton row marker." ;
+    sf:asset_id "core.singleton_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "singleton" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" .
 
 sfcore:configuration_schema_version_column
     a sf:column ;
-    sf:asset_id "streamfind.configuration_schema_version_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Configuration schema version" ;
     skos:definition "Schema version of project configuration." ;
+    sf:asset_id "core.configuration_schema_version_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "configuration_schema_version" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfcore:configuration_revision_column
     a sf:column ;
-    sf:asset_id "streamfind.configuration_revision_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Configuration revision" ;
     skos:definition "Monotonic configuration revision." ;
+    sf:asset_id "core.configuration_revision_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "configuration_revision" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfcore:settings_column
     a sf:column ;
-    sf:asset_id "streamfind.settings_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Settings" ;
     skos:definition "Project configuration JSON." ;
+    sf:asset_id "core.settings_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "settings" ;
     sf:type sf:json ;
     sf:storage_type "JSON" .
 
 sfcore:schedule_id_column
     a sf:column ;
-    sf:asset_id "streamfind.schedule_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Schedule ID" ;
     skos:definition "Identifier of a workflow schedule." ;
+    sf:asset_id "core.schedule_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "schedule_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:generation_column
     a sf:column ;
-    sf:asset_id "streamfind.generation_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Generation" ;
     skos:definition "Schedule generation number." ;
+    sf:asset_id "core.generation_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "generation" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfcore:definition_column
     a sf:column ;
-    sf:asset_id "streamfind.definition_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Definition" ;
     skos:definition "Serialized schedule definition." ;
+    sf:asset_id "core.definition_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "definition" ;
     sf:type sf:json ;
     sf:storage_type "JSON" .
 
 sfcore:lifecycle_column
     a sf:column ;
-    sf:asset_id "streamfind.lifecycle_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Lifecycle" ;
     skos:definition "Current schedule lifecycle state." ;
+    sf:asset_id "core.lifecycle_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "lifecycle" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:interval_anchor_column
     a sf:column ;
-    sf:asset_id "streamfind.interval_anchor_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Interval anchor" ;
     skos:definition "Timestamp anchoring the schedule interval." ;
+    sf:asset_id "core.interval_anchor_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "interval_anchor" ;
     sf:type sf:timestamp ;
     sf:storage_type "TIMESTAMP" .
 
 sfcore:next_due_column
     a sf:column ;
-    sf:asset_id "streamfind.next_due_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Next due" ;
     skos:definition "Next scheduled execution time." ;
+    sf:asset_id "core.next_due_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "next_due" ;
     sf:type sf:timestamp ;
     sf:storage_type "TIMESTAMP" .
 
 sfcore:retry_count_column
     a sf:column ;
-    sf:asset_id "streamfind.retry_count_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Retry count" ;
     skos:definition "Number of retries for the active schedule." ;
+    sf:asset_id "core.retry_count_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "retry_count" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfcore:active_occurrence_id_column
     a sf:column ;
-    sf:asset_id "streamfind.active_occurrence_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Active occurrence ID" ;
     skos:definition "Occurrence currently being launched." ;
+    sf:asset_id "core.active_occurrence_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "active_occurrence_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:last_diagnostic_column
     a sf:column ;
-    sf:asset_id "streamfind.last_diagnostic_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Last diagnostic" ;
     skos:definition "Most recent scheduling diagnostic." ;
+    sf:asset_id "core.last_diagnostic_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "last_diagnostic" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:occurrence_key_column
     a sf:column ;
-    sf:asset_id "streamfind.occurrence_key_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Occurrence key" ;
     skos:definition "Stable key for one scheduled occurrence." ;
+    sf:asset_id "core.occurrence_key_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "occurrence_key" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:due_at_column
     a sf:column ;
-    sf:asset_id "streamfind.due_at_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Due at" ;
     skos:definition "Scheduled due timestamp." ;
+    sf:asset_id "core.due_at_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "due_at" ;
     sf:type sf:timestamp ;
     sf:storage_type "TIMESTAMP" .
 
 sfcore:attempt_column
     a sf:column ;
-    sf:asset_id "streamfind.attempt_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Attempt" ;
     skos:definition "Attempt number for an occurrence or run." ;
+    sf:asset_id "core.attempt_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "attempt" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfcore:active_launch_id_column
     a sf:column ;
-    sf:asset_id "streamfind.active_launch_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Active launch ID" ;
     skos:definition "Launch associated with an active occurrence." ;
+    sf:asset_id "core.active_launch_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "active_launch_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:launch_id_column
     a sf:column ;
-    sf:asset_id "streamfind.launch_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Launch ID" ;
     skos:definition "Unique identifier of a workflow launch." ;
+    sf:asset_id "core.launch_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "launch_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:trigger_kind_column
     a sf:column ;
-    sf:asset_id "streamfind.trigger_kind_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Trigger kind" ;
     skos:definition "Source that triggered the workflow launch." ;
+    sf:asset_id "core.trigger_kind_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "trigger_kind" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:execution_mode_column
     a sf:column ;
-    sf:asset_id "streamfind.execution_mode_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Execution mode" ;
     skos:definition "Execution mode used for the launch." ;
+    sf:asset_id "core.execution_mode_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "execution_mode" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:outcome_column
     a sf:column ;
-    sf:asset_id "streamfind.outcome_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Outcome" ;
     skos:definition "Terminal outcome of the workflow launch." ;
+    sf:asset_id "core.outcome_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "outcome" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:redacted_error_column
     a sf:column ;
-    sf:asset_id "streamfind.redacted_error_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Redacted error" ;
     skos:definition "Sanitized error summary for a failed launch." ;
+    sf:asset_id "core.redacted_error_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "redacted_error" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:revision_column
     a sf:column ;
-    sf:asset_id "streamfind.revision_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Revision" ;
     skos:definition "Workflow revision number." ;
+    sf:asset_id "core.revision_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "revision" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfcore:result_id_column
     a sf:column ;
-    sf:asset_id "streamfind.result_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result ID" ;
     skos:definition "Identifier of a published result." ;
+    sf:asset_id "core.result_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "result_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:contract_id_column
     a sf:column ;
-    sf:asset_id "streamfind.contract_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Contract ID" ;
     skos:definition "Semantic contract identifier for a result." ;
+    sf:asset_id "core.contract_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "contract_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:representation_column
     a sf:column ;
-    sf:asset_id "streamfind.representation_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Representation" ;
     skos:definition "Serialized representation kind of a result." ;
+    sf:asset_id "core.representation_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "representation" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:payload_column
     a sf:column ;
-    sf:asset_id "streamfind.payload_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Payload" ;
     skos:definition "JSON payload for a result representation." ;
+    sf:asset_id "core.payload_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "payload" ;
     sf:type sf:json ;
     sf:storage_type "JSON" .
 
 sfcore:producer_operation_column
     a sf:column ;
-    sf:asset_id "streamfind.producer_operation_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Producer operation" ;
     skos:definition "Operation identifier that produced the result." ;
+    sf:asset_id "core.producer_operation_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "producer_operation" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:producer_instance_column
     a sf:column ;
-    sf:asset_id "streamfind.producer_instance_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Producer instance" ;
     skos:definition "Workflow node instance that produced the result." ;
+    sf:asset_id "core.producer_instance_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "producer_instance" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:source_result_id_column
     a sf:column ;
-    sf:asset_id "streamfind.source_result_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Source result ID" ;
     skos:definition "Upstream result linked to a downstream result." ;
+    sf:asset_id "core.source_result_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "source_result_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:source_port_id_column
     a sf:column ;
-    sf:asset_id "streamfind.source_port_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Source port ID" ;
     skos:definition "Output port that supplied a linked result." ;
+    sf:asset_id "core.source_port_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "source_port_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:target_port_id_column
     a sf:column ;
-    sf:asset_id "streamfind.target_port_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Target port ID" ;
     skos:definition "Input port that consumed a linked result." ;
+    sf:asset_id "core.target_port_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "target_port_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:fingerprint_column
     a sf:column ;
-    sf:asset_id "streamfind.fingerprint_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Fingerprint" ;
     skos:definition "Deterministic cache key for an operation result." ;
+    sf:asset_id "core.fingerprint_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "fingerprint" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:operation_id_column
     a sf:column ;
-    sf:asset_id "streamfind.operation_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation ID" ;
     skos:definition "Identifier of the operation associated with this cache entry." ;
+    sf:asset_id "core.operation_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "operation_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:last_used_at_column
     a sf:column ;
-    sf:asset_id "streamfind.last_used_at_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Last used at" ;
     skos:definition "Most recent cache access timestamp." ;
+    sf:asset_id "core.last_used_at_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "last_used_at" ;
     sf:type sf:timestamp ;
     sf:storage_type "TIMESTAMP" .
 
 sfcore:output_port_id_column
     a sf:column ;
-    sf:asset_id "streamfind.output_port_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Output port ID" ;
     skos:definition "Output port represented by a cache result." ;
+    sf:asset_id "core.output_port_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "output_port_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:ordinal_column
     a sf:column ;
-    sf:asset_id "streamfind.ordinal_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Ordinal" ;
     skos:definition "Zero-based output order within a cached port." ;
+    sf:asset_id "core.ordinal_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "ordinal" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfcore:workflow_id_column
     a sf:column ;
-    sf:asset_id "streamfind.workflow_id_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow ID" ;
     skos:definition "Workflow identifier associated with a launch." ;
+    sf:asset_id "core.workflow_id_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "workflow_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfcore:finished_at_column
     a sf:column ;
-    sf:asset_id "streamfind.finished_at_column" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Finished at" ;
     skos:definition "Workflow launch completion timestamp." ;
+    sf:asset_id "core.finished_at_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:column_name "finished_at" ;
     sf:type sf:timestamp ;
     sf:storage_type "TIMESTAMP" .

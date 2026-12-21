@@ -5,12 +5,12 @@
 
 sfsensors:source_id_column_parameter
     a sf:parameter ;
+    skos:prefLabel "Source ID column" ;
+    skos:definition "Input column containing the stable acquisition source identity." ;
     sf:asset_id "sensors.source_id_column_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Source ID column" ;
     sf:parameter_name "source_id_column" ;
-    skos:definition "Input column containing the stable acquisition source identity." ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "source_id" ;
@@ -18,12 +18,12 @@ sfsensors:source_id_column_parameter
 
 sfsensors:layout_parameter
     a sf:parameter ;
+    skos:prefLabel "Input layout" ;
+    skos:definition "CSV/table layout: long uses one signal and value per row; wide uses each selected variable column as a signal." ;
     sf:asset_id "sensors.layout_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Input layout" ;
     sf:parameter_name "layout" ;
-    skos:definition "CSV/table layout: long uses one signal and value per row; wide uses each selected variable column as a signal." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "long" ;
@@ -32,12 +32,12 @@ sfsensors:layout_parameter
 
 sfsensors:variable_columns_parameter
     a sf:parameter ;
+    skos:prefLabel "Variable columns" ;
+    skos:definition "Explicit wide-layout table columns to emit as sensor signals, in the desired signal order." ;
     sf:asset_id "sensors.variable_columns_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Variable columns" ;
     sf:parameter_name "variable_columns" ;
-    skos:definition "Explicit wide-layout table columns to emit as sensor signals, in the desired signal order." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[]" ;
@@ -46,12 +46,12 @@ sfsensors:variable_columns_parameter
 
 sfsensors:signal_id_column_parameter
     a sf:parameter ;
+    skos:prefLabel "Signal ID column" ;
+    skos:definition "Long-layout input column containing the stable sensor or channel identity." ;
     sf:asset_id "sensors.signal_id_column_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Signal ID column" ;
     sf:parameter_name "signal_id_column" ;
-    skos:definition "Long-layout input column containing the stable sensor or channel identity." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "signal_id" ;
@@ -59,12 +59,12 @@ sfsensors:signal_id_column_parameter
 
 sfsensors:event_time_column_parameter
     a sf:parameter ;
+    skos:prefLabel "Event time column" ;
+    skos:definition "Input column containing the measurement timestamp in ISO-8601 form." ;
     sf:asset_id "sensors.event_time_column_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Event time column" ;
     sf:parameter_name "event_time_column" ;
-    skos:definition "Input column containing the measurement timestamp in ISO-8601 form." ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "event_time" ;
@@ -72,12 +72,12 @@ sfsensors:event_time_column_parameter
 
 sfsensors:value_column_parameter
     a sf:parameter ;
+    skos:prefLabel "Value column" ;
+    skos:definition "Long-layout input scalar column containing the observation value." ;
     sf:asset_id "sensors.value_column_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Value column" ;
     sf:parameter_name "value_column" ;
-    skos:definition "Long-layout input scalar column containing the observation value." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "value" ;
@@ -85,12 +85,12 @@ sfsensors:value_column_parameter
 
 sfsensors:received_at_column_parameter
     a sf:parameter ;
+    skos:prefLabel "Received-at column" ;
+    skos:definition "Optional input column containing the time streamfind received the observation; absent values use invocation time." ;
     sf:asset_id "sensors.received_at_column_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Received-at column" ;
     sf:parameter_name "received_at_column" ;
-    skos:definition "Optional input column containing the time streamfind received the observation; absent values use invocation time." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -98,12 +98,12 @@ sfsensors:received_at_column_parameter
 
 sfsensors:unit_column_parameter
     a sf:parameter ;
+    skos:prefLabel "Unit column" ;
+    skos:definition "Optional input column containing the measurement unit." ;
     sf:asset_id "sensors.unit_column_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Unit column" ;
     sf:parameter_name "unit_column" ;
-    skos:definition "Optional input column containing the measurement unit." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -111,12 +111,12 @@ sfsensors:unit_column_parameter
 
 sfsensors:quality_column_parameter
     a sf:parameter ;
+    skos:prefLabel "Quality column" ;
+    skos:definition "Optional input column containing good, uncertain, bad, or missing quality." ;
     sf:asset_id "sensors.quality_column_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quality column" ;
     sf:parameter_name "quality_column" ;
-    skos:definition "Optional input column containing good, uncertain, bad, or missing quality." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -124,12 +124,12 @@ sfsensors:quality_column_parameter
 
 sfsensors:status_code_column_parameter
     a sf:parameter ;
+    skos:prefLabel "Status-code column" ;
+    skos:definition "Optional input column containing the protocol-native status code." ;
     sf:asset_id "sensors.status_code_column_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Status-code column" ;
     sf:parameter_name "status_code_column" ;
-    skos:definition "Optional input column containing the protocol-native status code." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -137,12 +137,12 @@ sfsensors:status_code_column_parameter
 
 sfsensors:time_origin_parameter
     a sf:parameter ;
+    skos:prefLabel "Time origin" ;
+    skos:definition "Origin of the event timestamp: source, server, broker, or receiver." ;
     sf:asset_id "sensors.time_origin_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Time origin" ;
     sf:parameter_name "time_origin" ;
-    skos:definition "Origin of the event timestamp: source, server, broker, or receiver." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "source" ;
@@ -151,12 +151,12 @@ sfsensors:time_origin_parameter
 
 sfsensors:capture_id_parameter
     a sf:parameter ;
+    skos:prefLabel "Capture ID" ;
+    skos:definition "Optional acquisition execution identity propagated to the normalized observations." ;
     sf:asset_id "sensors.capture_id_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Capture ID" ;
     sf:parameter_name "capture_id" ;
-    skos:definition "Optional acquisition execution identity propagated to the normalized observations." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -164,12 +164,12 @@ sfsensors:capture_id_parameter
 
 sfsensors:start_time_parameter
     a sf:parameter ;
+    skos:prefLabel "Start time" ;
+    skos:definition "Inclusive lower bound for event_time, in normalized ISO-8601 UTC form." ;
     sf:asset_id "sensors.start_time_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Start time" ;
     sf:parameter_name "start_time" ;
-    skos:definition "Inclusive lower bound for event_time, in normalized ISO-8601 UTC form." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -177,12 +177,12 @@ sfsensors:start_time_parameter
 
 sfsensors:end_time_parameter
     a sf:parameter ;
+    skos:prefLabel "End time" ;
+    skos:definition "Exclusive upper bound for event_time, in normalized ISO-8601 UTC form." ;
     sf:asset_id "sensors.end_time_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "End time" ;
     sf:parameter_name "end_time" ;
-    skos:definition "Exclusive upper bound for event_time, in normalized ISO-8601 UTC form." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -190,12 +190,12 @@ sfsensors:end_time_parameter
 
 sfsensors:window_seconds_parameter
     a sf:parameter ;
+    skos:prefLabel "Window size" ;
+    skos:definition "Fixed UTC resampling window size in seconds; windows are left-closed and right-open and anchored at the Unix epoch." ;
     sf:asset_id "sensors.window_seconds_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Window size" ;
     sf:parameter_name "window_seconds" ;
-    skos:definition "Fixed UTC resampling window size in seconds; windows are left-closed and right-open and anchored at the Unix epoch." ;
     sf:type sf:real ;
     sf:required true ;
     sf:default "60" ;
@@ -204,12 +204,12 @@ sfsensors:window_seconds_parameter
 
 sfsensors:aggregation_parameter
     a sf:parameter ;
+    skos:prefLabel "Aggregation" ;
+    skos:definition "Resampling aggregation: mean averages numeric observations and last selects the latest observation in each window." ;
     sf:asset_id "sensors.aggregation_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Aggregation" ;
     sf:parameter_name "aggregation" ;
-    skos:definition "Resampling aggregation: mean averages numeric observations and last selects the latest observation in each window." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "mean" ;
@@ -218,12 +218,12 @@ sfsensors:aggregation_parameter
 
 sfsensors:rolling_window_seconds_parameter
     a sf:parameter ;
+    skos:prefLabel "Rolling window size" ;
+    skos:definition "Trailing event-time window in seconds used for each rolling statistic; the current observation is included." ;
     sf:asset_id "sensors.rolling_window_seconds_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Rolling window size" ;
     sf:parameter_name "rolling_window_seconds" ;
-    skos:definition "Trailing event-time window in seconds used for each rolling statistic; the current observation is included." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "60" ;
@@ -232,12 +232,12 @@ sfsensors:rolling_window_seconds_parameter
 
 sfsensors:rolling_statistic_parameter
     a sf:parameter ;
+    skos:prefLabel "Rolling statistic" ;
+    skos:definition "Statistic emitted for each trailing window: mean, minimum, maximum, or population standard deviation." ;
     sf:asset_id "sensors.rolling_statistic_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Rolling statistic" ;
     sf:parameter_name "rolling_statistic" ;
-    skos:definition "Statistic emitted for each trailing window: mean, minimum, maximum, or population standard deviation." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "mean" ;
@@ -246,12 +246,12 @@ sfsensors:rolling_statistic_parameter
 
 sfsensors:reference_signal_parameter
     a sf:parameter ;
+    skos:prefLabel "Reference signal" ;
+    skos:definition "Signal identifier whose observations define the timestamps used for nearest-time alignment." ;
     sf:asset_id "sensors.reference_signal_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Reference signal" ;
     sf:parameter_name "reference_signal" ;
-    skos:definition "Signal identifier whose observations define the timestamps used for nearest-time alignment." ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
@@ -259,12 +259,12 @@ sfsensors:reference_signal_parameter
 
 sfsensors:tolerance_seconds_parameter
     a sf:parameter ;
+    skos:prefLabel "Alignment tolerance" ;
+    skos:definition "Maximum absolute event-time distance in seconds for a nearest observation to be considered matched." ;
     sf:asset_id "sensors.tolerance_seconds_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Alignment tolerance" ;
     sf:parameter_name "tolerance_seconds" ;
-    skos:definition "Maximum absolute event-time distance in seconds for a nearest observation to be considered matched." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "1" ;
@@ -273,12 +273,12 @@ sfsensors:tolerance_seconds_parameter
 
 sfsensors:time_axis_parameter
     a sf:parameter ;
+    skos:prefLabel "Alignment time axis" ;
+    skos:definition "Timestamp axis used when projecting aligned observations back to SENSOR_TIMESERIES: reference uses the reference timeline, while observed uses matched event times and anchors missing matches to the reference timestamp." ;
     sf:asset_id "sensors.time_axis_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Alignment time axis" ;
     sf:parameter_name "time_axis" ;
-    skos:definition "Timestamp axis used when projecting aligned observations back to SENSOR_TIMESERIES: reference uses the reference timeline, while observed uses matched event times and anchors missing matches to the reference timestamp." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "reference" ;
@@ -287,12 +287,12 @@ sfsensors:time_axis_parameter
 
 sfsensors:endpoint_parameter
     a sf:parameter ;
+    skos:prefLabel "OPC UA endpoint" ;
+    skos:definition "OPC UA endpoint URL, for example opc.tcp://localhost:4840." ;
     sf:asset_id "sensors.endpoint_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "OPC UA endpoint" ;
     sf:parameter_name "endpoint" ;
-    skos:definition "OPC UA endpoint URL, for example opc.tcp://localhost:4840." ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "opc.tcp://localhost:4840" ;
@@ -300,12 +300,12 @@ sfsensors:endpoint_parameter
 
 sfsensors:broker_endpoint_parameter
     a sf:parameter ;
+    skos:prefLabel "MQTT broker endpoint" ;
+    skos:definition "MQTT broker URL using tcp://, ssl://, ws://, or wss://." ;
     sf:asset_id "sensors.broker_endpoint_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MQTT broker endpoint" ;
     sf:parameter_name "broker_endpoint" ;
-    skos:definition "MQTT broker URL using tcp://, ssl://, ws://, or wss://." ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "tcp://localhost:1883" ;
@@ -313,12 +313,12 @@ sfsensors:broker_endpoint_parameter
 
 sfsensors:topics_parameter
     a sf:parameter ;
+    skos:prefLabel "MQTT topics" ;
+    skos:definition "JSON object mapping stable signal identifiers to MQTT topic filters." ;
     sf:asset_id "sensors.topics_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MQTT topics" ;
     sf:parameter_name "topics" ;
-    skos:definition "JSON object mapping stable signal identifiers to MQTT topic filters." ;
     sf:type sf:json ;
     sf:required true ;
     sf:default "{}" ;
@@ -326,12 +326,12 @@ sfsensors:topics_parameter
 
 sfsensors:payload_format_parameter
     a sf:parameter ;
+    skos:prefLabel "MQTT payload format" ;
+    skos:definition "MQTT payload decoding mode: json envelopes or plain text values." ;
     sf:asset_id "sensors.payload_format_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MQTT payload format" ;
     sf:parameter_name "payload_format" ;
-    skos:definition "MQTT payload decoding mode: json envelopes or plain text values." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "json" ;
@@ -340,12 +340,12 @@ sfsensors:payload_format_parameter
 
 sfsensors:qos_parameter
     a sf:parameter ;
+    skos:prefLabel "MQTT qos" ;
+    skos:definition "MQTT subscription quality of service level 0, 1, or 2." ;
     sf:asset_id "sensors.qos_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MQTT qos" ;
     sf:parameter_name "qos" ;
-    skos:definition "MQTT subscription quality of service level 0, 1, or 2." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "1" ;
@@ -354,12 +354,12 @@ sfsensors:qos_parameter
 
 sfsensors:client_id_parameter
     a sf:parameter ;
+    skos:prefLabel "MQTT client ID" ;
+    skos:definition "Optional MQTT client identifier; a unique operation identifier is used when absent." ;
     sf:asset_id "sensors.client_id_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MQTT client ID" ;
     sf:parameter_name "client_id" ;
-    skos:definition "Optional MQTT client identifier; a unique operation identifier is used when absent." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -367,12 +367,12 @@ sfsensors:client_id_parameter
 
 sfsensors:max_reconnect_attempts_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum MQTT reconnect attempts" ;
+    skos:definition "Maximum number of bounded reconnect attempts after an established MQTT connection is lost. Zero disables reconnect." ;
     sf:asset_id "sensors.max_reconnect_attempts_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum MQTT reconnect attempts" ;
     sf:parameter_name "max_reconnect_attempts" ;
-    skos:definition "Maximum number of bounded reconnect attempts after an established MQTT connection is lost. Zero disables reconnect." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "3" ;
@@ -381,12 +381,12 @@ sfsensors:max_reconnect_attempts_parameter
 
 sfsensors:reconnect_backoff_seconds_parameter
     a sf:parameter ;
+    skos:prefLabel "MQTT reconnect backoff" ;
+    skos:definition "Delay in seconds between bounded MQTT reconnect attempts." ;
     sf:asset_id "sensors.reconnect_backoff_seconds_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MQTT reconnect backoff" ;
     sf:parameter_name "reconnect_backoff_seconds" ;
-    skos:definition "Delay in seconds between bounded MQTT reconnect attempts." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "1" ;
@@ -395,12 +395,12 @@ sfsensors:reconnect_backoff_seconds_parameter
 
 sfsensors:mqtt_username_parameter
     a sf:parameter ;
+    skos:prefLabel "MQTT username" ;
+    skos:definition "Optional MQTT broker username." ;
     sf:asset_id "sensors.mqtt_username_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MQTT username" ;
     sf:parameter_name "mqtt_username" ;
-    skos:definition "Optional MQTT broker username." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -408,12 +408,12 @@ sfsensors:mqtt_username_parameter
 
 sfsensors:mqtt_password_parameter
     a sf:parameter ;
+    skos:prefLabel "MQTT password" ;
+    skos:definition "Optional MQTT broker password paired with the username." ;
     sf:asset_id "sensors.mqtt_password_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MQTT password" ;
     sf:parameter_name "mqtt_password" ;
-    skos:definition "Optional MQTT broker password paired with the username." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -421,12 +421,12 @@ sfsensors:mqtt_password_parameter
 
 sfsensors:tls_enabled_parameter
     a sf:parameter ;
+    skos:prefLabel "Enable MQTT TLS" ;
+    skos:definition "Enable TLS for ssl:// or wss:// broker endpoints." ;
     sf:asset_id "sensors.tls_enabled_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Enable MQTT TLS" ;
     sf:parameter_name "tls_enabled" ;
-    skos:definition "Enable TLS for ssl:// or wss:// broker endpoints." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default "false" ;
@@ -434,12 +434,12 @@ sfsensors:tls_enabled_parameter
 
 sfsensors:tls_ca_file_parameter
     a sf:parameter ;
+    skos:prefLabel "MQTT CA certificate" ;
+    skos:definition "Optional PEM trust-store path for MQTT broker certificate validation." ;
     sf:asset_id "sensors.tls_ca_file_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MQTT CA certificate" ;
     sf:parameter_name "tls_ca_file" ;
-    skos:definition "Optional PEM trust-store path for MQTT broker certificate validation." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -447,12 +447,12 @@ sfsensors:tls_ca_file_parameter
 
 sfsensors:tls_client_certificate_parameter
     a sf:parameter ;
+    skos:prefLabel "MQTT client certificate" ;
+    skos:definition "Optional PEM client certificate path for mutual TLS." ;
     sf:asset_id "sensors.tls_client_certificate_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MQTT client certificate" ;
     sf:parameter_name "tls_client_certificate" ;
-    skos:definition "Optional PEM client certificate path for mutual TLS." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -460,12 +460,12 @@ sfsensors:tls_client_certificate_parameter
 
 sfsensors:tls_client_key_parameter
     a sf:parameter ;
+    skos:prefLabel "MQTT client key" ;
+    skos:definition "Optional PEM private-key path for mutual TLS." ;
     sf:asset_id "sensors.tls_client_key_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MQTT client key" ;
     sf:parameter_name "tls_client_key" ;
-    skos:definition "Optional PEM private-key path for mutual TLS." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -473,12 +473,12 @@ sfsensors:tls_client_key_parameter
 
 sfsensors:tls_client_key_password_parameter
     a sf:parameter ;
+    skos:prefLabel "MQTT client key password" ;
+    skos:definition "Optional password for an encrypted MQTT client private key." ;
     sf:asset_id "sensors.tls_client_key_password_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MQTT client key password" ;
     sf:parameter_name "tls_client_key_password" ;
-    skos:definition "Optional password for an encrypted MQTT client private key." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -486,12 +486,12 @@ sfsensors:tls_client_key_password_parameter
 
 sfsensors:tls_verify_server_parameter
     a sf:parameter ;
+    skos:prefLabel "Verify MQTT broker certificate" ;
+    skos:definition "Require successful broker certificate and hostname validation for TLS connections." ;
     sf:asset_id "sensors.tls_verify_server_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Verify MQTT broker certificate" ;
     sf:parameter_name "tls_verify_server" ;
-    skos:definition "Require successful broker certificate and hostname validation for TLS connections." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default "true" ;
@@ -499,12 +499,12 @@ sfsensors:tls_verify_server_parameter
 
 sfsensors:username_parameter
     a sf:parameter ;
+    skos:prefLabel "OPC UA username" ;
+    skos:definition "Optional username for OPC UA username/password authentication." ;
     sf:asset_id "sensors.username_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "OPC UA username" ;
     sf:parameter_name "username" ;
-    skos:definition "Optional username for OPC UA username/password authentication." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -512,12 +512,12 @@ sfsensors:username_parameter
 
 sfsensors:password_parameter
     a sf:parameter ;
+    skos:prefLabel "OPC UA password" ;
+    skos:definition "Optional password paired with the OPC UA username." ;
     sf:asset_id "sensors.password_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "OPC UA password" ;
     sf:parameter_name "password" ;
-    skos:definition "Optional password paired with the OPC UA username." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -525,12 +525,12 @@ sfsensors:password_parameter
 
 sfsensors:timeout_seconds_parameter
     a sf:parameter ;
+    skos:prefLabel "OPC UA timeout" ;
+    skos:definition "Connection and request timeout in seconds." ;
     sf:asset_id "sensors.timeout_seconds_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "OPC UA timeout" ;
     sf:parameter_name "timeout_seconds" ;
-    skos:definition "Connection and request timeout in seconds." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "10" ;
@@ -538,12 +538,12 @@ sfsensors:timeout_seconds_parameter
 
 sfsensors:node_id_parameter
     a sf:parameter ;
+    skos:prefLabel "OPC UA node ID" ;
+    skos:definition "Identifier of the OPC UA node whose definition and metadata should be inspected." ;
     sf:asset_id "sensors.node_id_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "OPC UA node ID" ;
     sf:parameter_name "node_id" ;
-    skos:definition "Identifier of the OPC UA node whose definition and metadata should be inspected." ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
@@ -551,12 +551,12 @@ sfsensors:node_id_parameter
 
 sfsensors:max_depth_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum browse depth" ;
+    skos:definition "Maximum number of hierarchical levels explored from the Objects folder." ;
     sf:asset_id "sensors.max_depth_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum browse depth" ;
     sf:parameter_name "max_depth" ;
-    skos:definition "Maximum number of hierarchical levels explored from the Objects folder." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "2" ;
@@ -564,12 +564,12 @@ sfsensors:max_depth_parameter
 
 sfsensors:max_children_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum children per node" ;
+    skos:definition "Maximum number of child references retained for each browsed node." ;
     sf:asset_id "sensors.max_children_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum children per node" ;
     sf:parameter_name "max_children" ;
-    skos:definition "Maximum number of child references retained for each browsed node." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "64" ;
@@ -577,12 +577,12 @@ sfsensors:max_children_parameter
 
 sfsensors:nodes_parameter
     a sf:parameter ;
+    skos:prefLabel "OPC UA nodes" ;
+    skos:definition "JSON object mapping output names to OPC UA node identifiers." ;
     sf:asset_id "sensors.nodes_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "OPC UA nodes" ;
     sf:parameter_name "nodes" ;
-    skos:definition "JSON object mapping output names to OPC UA node identifiers." ;
     sf:type sf:json ;
     sf:required true ;
     sf:default "{}" ;
@@ -590,12 +590,12 @@ sfsensors:nodes_parameter
 
 sfsensors:capture_duration_parameter
     a sf:parameter ;
+    skos:prefLabel "Capture duration" ;
+    skos:definition "Maximum duration of one finite sensor time-series capture in seconds." ;
     sf:asset_id "sensors.capture_duration_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Capture duration" ;
     sf:parameter_name "capture_duration" ;
-    skos:definition "Maximum duration of one finite sensor time-series capture in seconds." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "10" ;
@@ -604,12 +604,12 @@ sfsensors:capture_duration_parameter
 
 sfsensors:capture_interval_parameter
     a sf:parameter ;
+    skos:prefLabel "Sample interval" ;
+    skos:definition "Polling interval for each requested OPC UA node in milliseconds." ;
     sf:asset_id "sensors.capture_interval_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Sample interval" ;
     sf:parameter_name "capture_interval" ;
-    skos:definition "Polling interval for each requested OPC UA node in milliseconds." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "1000" ;
@@ -618,12 +618,12 @@ sfsensors:capture_interval_parameter
 
 sfsensors:max_samples_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum samples" ;
+    skos:definition "Maximum total observations emitted by one finite capture across all requested nodes." ;
     sf:asset_id "sensors.max_samples_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum samples" ;
     sf:parameter_name "max_samples" ;
-    skos:definition "Maximum total observations emitted by one finite capture across all requested nodes." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "1000" ;
@@ -632,12 +632,12 @@ sfsensors:max_samples_parameter
 
 sfsensors:max_buffer_bytes_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum buffer bytes" ;
+    skos:definition "Maximum approximate in-memory table batch size before a capture publishes another immutable result batch." ;
     sf:asset_id "sensors.max_buffer_bytes_parameter" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum buffer bytes" ;
     sf:parameter_name "max_buffer_bytes" ;
-    skos:definition "Maximum approximate in-memory table batch size before a capture publishes another immutable result batch." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "67108864" ;

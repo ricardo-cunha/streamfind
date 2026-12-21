@@ -127,7 +127,7 @@ export function uiParameters(
   return Object.fromEntries(
     Object.entries(parameters).map(([name, value]) => {
       const parameter = capability.parameters.find((candidate) => candidate.name === name);
-      return [name, parameter?.schema.type === 'table' ? wireTableToRows(value) : value];
+      return [name, parameter?.schema.type === 'table' && parameter.schema.properties ? wireTableToRows(value) : value];
     }),
   );
 }
@@ -257,6 +257,25 @@ export function validateJsonValue(value: unknown, schema: JsonSchema, path = 'va
   if (!declared.length || declared.includes(undefined)) return null;
   const matches = (type: string): string | null => {
     if (type === 'table') {
+      if (!schema.properties && value && typeof value === 'object' && !Array.isArray(value)) {
+        const columns = (value as { columns?: unknown }).columns;
+        if (!Array.isArray(columns) || !columns.length) return `${path} requires at least one typed column.`;
+        const names = new Set<string>();
+        let length: number | undefined;
+        for (const column of columns) {
+          if (!column || typeof column.name !== 'string' || !column.name.trim() || names.has(column.name) ||
+              !['string', 'integer', 'real', 'boolean'].includes(column.type) || !Array.isArray(column.values))
+            return `${path} requires unique column names, scalar types and value arrays.`;
+          names.add(column.name);
+          if (length !== undefined && length !== column.values.length) return `${path} columns must have equal lengths.`;
+          length = column.values.length;
+          for (const item of column.values) {
+            const issue = validateJsonValue(item, { type: column.type }, `${path}.${column.name}`);
+            if (issue) return issue;
+          }
+        }
+        return null;
+      }
       if (!Array.isArray(value)) return `${path} must be an array of table rows.`;
       for (let index = 0; index < value.length; index += 1) {
         const row = value[index];

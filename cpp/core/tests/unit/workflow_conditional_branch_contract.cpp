@@ -177,6 +177,31 @@ int main() {
                     active_failure.actions == std::vector<std::string>{"test.branch_write:true"},
                 "Failure from an active branch action did not stop the workflow chain");
 
+        auto function_graph = workflow(true).to_json();
+        auto &nodes = function_graph["operations"];
+        Json action = nodes.at(1);
+        action["id"] = 10;
+        nodes.erase(nodes.begin() + 1);
+        function_graph["subgraphs"] = Json::array({{{"id", "write_function"}, {"version", 1},
+            {"inputs", Json::array()}, {"outputs", Json::array()},
+            {"operations", Json::array({action})}, {"connections", Json::array()}}});
+        function_graph["subgraph_calls"] = Json::array({{{"id", 3}, {"subgraph_id", "write_function"}, {"version", 1}}});
+        const auto function_true = run(Workflow::from_json(function_graph), "streamfind-function-true.duckdb");
+        require(function_true.failure.empty() && function_true.actions ==
+                    std::vector<std::string>{"test.branch_write:true", "test.branch_finish:true"},
+                "Selected function failed to execute and continue: " + function_true.failure);
+        function_graph["conditional_calls"][0]["condition"]["source_operation"] = 1;
+        function_graph["operations"][0]["parameters"]["take_true"] = false;
+        const auto function_false = run(Workflow::from_json(function_graph), "streamfind-function-false.duckdb");
+        require(function_false.failure.empty() && function_false.actions ==
+                    std::vector<std::string>{"test.branch_write:false", "test.branch_finish:false"},
+                "Unselected function body or continuation executed: " + function_false.failure);
+        const auto function_failure = run(Workflow::from_json(function_graph),
+            "streamfind-function-failure.duckdb", "test.branch_write:false");
+        require(function_failure.failure.find("injected selected branch action failure") != std::string::npos &&
+                    function_failure.actions == std::vector<std::string>{"test.branch_write:false"},
+                "Function failure did not stop continuation");
+
         auto invalid = reopened;
         invalid.conditional_calls[0]["condition"]["source_port"] = "missing";
         bool invalid_condition_rejected = false;

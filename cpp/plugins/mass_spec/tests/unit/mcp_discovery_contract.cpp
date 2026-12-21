@@ -297,7 +297,8 @@ int main() {
         require(operations.is_array() && !operations.empty(), "mass_spec.nta operations were not discoverable");
         const auto first = operations.at(0);
         const std::set<std::string> summary_fields = {
-            "canonical_id", "asset_id", "label", "plugin", "plugin_label", "module_id", "module_label", "definition"};
+            "canonical_id", "asset_id", "label", "plugin", "plugin_label", "module_id", "module_label",
+            "operation_class", "operation_role", "definition"};
         require(first.size() == summary_fields.size(), "operation summary has unexpected fields");
         for (const auto &field : summary_fields)
             require(first.contains(field) && first.at(field).is_string(), "operation summary field is missing or not a string");

@@ -13,7 +13,7 @@ describe('core frontend plugin', () => {
     expect(registry.ids()).toEqual(['native.viewer.core']);
     expect(viewers.get('core.table')?.label).toBe('Table renderer');
     expect(viewers.get('core.numeric-array-plot')?.label).toBe('Numeric arrays plot');
-    expect(registry.compatibleArtifactViewers('streamfind', { semanticType: 'real_array', representation: 'json' })
+    expect(registry.compatibleArtifactViewers('core', { semanticType: 'real_array', representation: 'json' })
       .map((viewer) => viewer.id)).toContain('core.numeric-array-plot');
     expect(viewers.resolve({ semanticType: 'sf:features_result', representation: 'table' })?.id).toBe('core.table');
   });
@@ -23,10 +23,10 @@ describe('core frontend plugin', () => {
     registerCoreFrontendPlugin(registry);
     for (const semanticType of ['x_values', 'y_values', 'source_rows']) {
       const artifact = { shape: 'array', dimensions: [3749], element_type: semanticType === 'source_rows' ? 'int64' : 'float64' };
-      expect(registry.compatibleArtifactViewers('streamfind', { semanticType, representation: 'json', artifact })
+      expect(registry.compatibleArtifactViewers('core', { semanticType, representation: 'json', artifact })
         .map((viewer) => viewer.id)).toContain('core.numeric-array-plot');
     }
-    expect(registry.compatibleArtifactViewers('streamfind', {
+    expect(registry.compatibleArtifactViewers('core', {
       semanticType: 'real_matrix', representation: 'json',
       artifact: { shape: 'array', dimensions: [2, 3749], element_type: 'float64' },
     })).toHaveLength(0);

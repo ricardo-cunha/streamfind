@@ -99,12 +99,12 @@ int main() {
         reopened.validate(registry);
 
         const auto expanded = reopened.expand_subgraphs(&registry);
-        require(expanded.operations.size() == 5 && expanded.connections.size() == 4,
+        require(expanded.operations.size() == 9 && expanded.connections.size() == 4,
                 "two reusable calls did not normalize to the expected typed DAG");
         std::vector<std::string> scope_paths;
         std::vector<std::string> scoped_ids;
         for (const auto &operation : expanded.operations)
-            if (!operation.scope_path.empty()) {
+            if (!operation.scope_path.empty() && !operation.control.contains("function_boundary")) {
                 scope_paths.push_back(operation.scope_path);
                 scoped_ids.push_back(operation.id);
                 require(operation.node_number == (operation.scope_path.starts_with("call:2/") ? "2.1" : "4.1"),
@@ -119,7 +119,9 @@ int main() {
                 "reusable calls do not have isolated scoped paths and instance ids");
         const auto expanded_again = reopened.expand_subgraphs(&registry);
         const auto scoped_again = std::find_if(expanded_again.operations.begin(), expanded_again.operations.end(),
-            [](const WorkflowOperation &operation) { return !operation.scope_path.empty(); });
+            [](const WorkflowOperation &operation) {
+                return operation.scope_path == "call:2/subgraph:boolean_invert@1/node:10";
+            });
         require(scoped_again != expanded_again.operations.end() && scoped_again->id ==
                     std::find_if(expanded.operations.begin(), expanded.operations.end(),
                         [](const WorkflowOperation &operation) {

@@ -433,6 +433,8 @@ private:
             std::string id;
             std::string definition;
             std::string path;
+            std::string entry;
+            std::string exit;
             ExpandedScope expanded;
         };
         struct LocalBranch {
@@ -484,7 +486,9 @@ private:
                 "call:" + id + "/subgraph:" + subgraph_id + "@" + std::to_string(version);
             auto expanded = expand_scope(*definition->second.value, child_path, depth + 1,
                                          std::move(nested_stack), number_for(id) + ".");
-            local_calls.emplace(id, LocalCall{id, key, child_path, std::move(expanded)});
+            const auto entry = allocate_id(child_path + "/entry");
+            const auto exit = allocate_id(child_path + "/exit");
+            local_calls.emplace(id, LocalCall{id, key, child_path, entry, exit, std::move(expanded)});
         }
 
         std::map<std::string, LocalBranch> local_branches;
@@ -604,7 +608,7 @@ private:
                             fail_message("for_each call " + id + " position requires numeric x and y"));
 
             const auto &body_definition = *definition->second.value;
-            for (const auto *field : {"subgraph_calls", "conditional_calls", "for_each_calls"})
+            for (const auto *field : {"conditional_calls", "for_each_calls"})
                 if (!body_definition.value(field, Json::array()).empty())
                     throw Error(ErrorCode::WorkflowValidation,
                                 fail_message("control structures nested in a for_each body are not supported"));
@@ -663,6 +667,9 @@ private:
                 "for_each:" + id + "/subgraph:" + subgraph_id + "@" + std::to_string(version);
             auto body = expand_scope(body_definition, loop_path, depth + 1, std::move(nested_stack),
                                      number_for(id) + ".");
+            if (!body.conditional_runtime.empty() || !body.for_each_runtime.empty())
+                throw Error(ErrorCode::WorkflowValidation,
+                            fail_message("conditional and for_each calls nested in a for_each body are not supported"));
             if (body.operations.empty() || body.operations.size() > static_cast<std::size_t>(max_work_items))
                 throw Error(ErrorCode::WorkflowValidation,
                             fail_message("for_each call " + id + " body size " +
@@ -722,6 +729,33 @@ private:
             result.operations.push_back(std::move(placeholder));
         }
         for (auto &[_, call] : local_calls) {
+            const auto boundary = [&](const std::string &id, const std::string &phase) {
+                WorkflowOperation operation;
+                operation.id = id;
+                operation.operation = "streamfind.internal.function_boundary";
+                operation.scope_path = call.path + "/node:" + phase;
+                operation.control = {{"function_boundary", phase}};
+                result.operations.push_back(std::move(operation));
+            };
+            boundary(call.entry, "entry");
+            boundary(call.exit, "exit");
+            // Every root of the body follows entry. Completion waits for all
+            // body nodes, including side effects and unselected branches.
+            result.control_connections.push_back({{"source_operation", call.entry},
+                {"source_port", "next"}, {"target_operation", call.exit}, {"target_port", "execution"}});
+            result.execution_dependencies.push_back({call.entry, call.exit});
+            for (const auto &operation : call.expanded.operations) {
+                const bool has_control = std::any_of(call.expanded.control_connections.begin(),
+                    call.expanded.control_connections.end(), [&](const Json &edge) {
+                        return edge.value("target_operation", std::string{}) == operation.id;
+                    });
+                if (!has_control) {
+                    result.control_connections.push_back({{"source_operation", call.entry},
+                        {"source_port", "next"}, {"target_operation", operation.id}, {"target_port", "execution"}});
+                    result.execution_dependencies.push_back({call.entry, operation.id});
+                }
+                result.execution_dependencies.push_back({operation.id, call.exit});
+            }
             result.operations.insert(result.operations.end(), call.expanded.operations.begin(),
                                      call.expanded.operations.end());
             result.connections.insert(result.connections.end(), call.expanded.connections.begin(),
@@ -754,6 +788,7 @@ private:
             runtime.operations = std::move(loop.body.operations);
             runtime.connections = std::move(loop.body.connections);
             runtime.control_connections = std::move(loop.body.control_connections);
+            runtime.execution_dependencies = std::move(loop.body.execution_dependencies);
             const auto &definition = *definitions_.at(loop.definition).value;
             const auto item_input = std::find_if(definition.at("inputs").begin(),
                 definition.at("inputs").end(), [](const Json &input) {
@@ -947,6 +982,7 @@ private:
         }
 
         for (auto &[_, branch] : local_branches) {
+            const auto condition_call = local_calls.find(branch.condition_operation);
             const auto condition_endpoints = resolve_source(branch.condition_operation,
                                                              branch.condition_port,
                                                              "conditional call condition");
@@ -970,6 +1006,8 @@ private:
                 {"condition_port", branch.condition_port}});
             result.execution_dependencies.push_back(
                 {branch.condition_operation, branch.runtime_id});
+            if (condition_call != local_calls.end())
+                result.execution_dependencies.push_back({condition_call->second.exit, branch.runtime_id});
         }
 
         std::set<std::string> execution_targets;
@@ -1026,6 +1064,11 @@ private:
                                 fail_message("For each control outputs use source_port next"));
                 source_id = loop->second.runtime_id;
                 source_dependency = loop->second.runtime_id;
+            } else if (const auto call = local_calls.find(source_local_id); call != local_calls.end()) {
+                if (source_port != "next")
+                    throw Error(ErrorCode::WorkflowValidation, fail_message("function control output must be next"));
+                source_id = call->second.exit;
+                source_dependency = source_id;
             } else {
                 throw Error(ErrorCode::WorkflowValidation,
                             fail_message("control connection references unknown source node " + source_local_id));
@@ -1054,6 +1097,9 @@ private:
                        loop != local_loops.end()) {
                 target_id = loop->second.runtime_id;
                 target_dependency = loop->second.runtime_id;
+            } else if (const auto call = local_calls.find(target_local_id); call != local_calls.end()) {
+                target_id = call->second.entry;
+                target_dependency = target_id;
             } else {
                 throw Error(ErrorCode::WorkflowValidation,
                             fail_message("control connection references unknown target node " + target_local_id));
@@ -1078,6 +1124,8 @@ private:
                 for (const auto &target : targets) {
                     result.connections.push_back({source.operation_id, source.port,
                                                   target.operation_id, target.port});
+                    if (const auto call = local_calls.find(connection.source_operation); call != local_calls.end())
+                        result.execution_dependencies.push_back({call->second.exit, target.operation_id});
                 }
         }
 

@@ -41,6 +41,7 @@ export type ResultRecord = {
   output_port?: string;
   output_port_id?: string;
   node_number?: string;
+  scope_path?: string;
   row_count?: number;
   columns?: Array<{ name: string; type: string }>;
   producer_operation: string;

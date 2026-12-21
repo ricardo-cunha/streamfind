@@ -4,15 +4,15 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 sfms:read_mass_spec_files
-    a sf:operation ;
+    a sf:input ;
+    skos:prefLabel "Read mass spectrometry files" ;
+    skos:definition "Read one or more mass-spectrometry files or vendor directories, discover their logical analyses, and persist analysis, spectra-header, and chromatogram-header metadata." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.read_mass_spec_files" ;
+    sf:operation_id "mass_spec.base.read_mass_spec_files" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Read mass spectrometry files" ;
-    skos:definition "Read one or more mass-spectrometry files or vendor directories, discover their logical analyses, and persist analysis, spectra-header, and chromatogram-header metadata." ;
-    sf:category "mass-spec-ingestion" ;
     sf:project_entry true ;
     sf:guidance "Provide an array of supported mass-spectrometry file or vendor-directory paths. Replicate and blank labels are initially empty and can be assigned by subsequent operations." ;
     sf:has_parameter sfms:source_paths_parameter ;
@@ -22,57 +22,57 @@ sfms:read_mass_spec_files
         sfms:chromatograms_headers_result .
 
 sfms:read_csv_targets
-    a sf:operation ;
+    a sf:input ;
+    skos:prefLabel "Read CSV with targets" ;
+    skos:definition "Read a mass/mz target CSV, validate numeric matching fields, ignore any chemical-identity columns, and publish a reusable targets_table artifact." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.read_csv_targets" ;
+    sf:operation_id "mass_spec.base.read_csv_targets" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Read CSV with targets" ;
-    skos:definition "Read a mass/mz target CSV, validate numeric matching fields, ignore any chemical-identity columns, and publish a reusable targets_table artifact." ;
-    sf:category "mass-spec-ingestion" ;
     sf:has_parameter sfms:targets_csv_path_parameter ;
     sf:has_output_port sfms:targets_result .
 
 sfms:read_csv_suspect_targets
-    a sf:operation ;
+    a sf:input ;
+    skos:prefLabel "Read CSV with suspect targets" ;
+    skos:definition "Read a suspect-target CSV with mass/mz-driven matching fields, normalize optional chemical structures with Open Babel, validate optional MS2 reference peaks, and publish a reusable suspect_targets_table artifact." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.read_csv_suspect_targets" ;
+    sf:operation_id "mass_spec.nta.read_csv_suspect_targets" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Read CSV with suspect targets" ;
-    skos:definition "Read a suspect-target CSV with mass/mz-driven matching fields, normalize optional chemical structures with Open Babel, validate optional MS2 reference peaks, and publish a reusable suspect_targets_table artifact." ;
-    sf:category "nta-identification" ;
     sf:has_parameter sfms:suspect_targets_csv_path_parameter ;
     sf:has_output_port sfms:suspect_targets_result .
 
 sfms:internal_standards_to_suspects
-    a sf:operation ;
+    a sf:conversion ;
+    skos:prefLabel "Convert internal standards to suspects" ;
+    skos:definition "Project an internal_standards_table onto the shared suspects_table contract without changing its physical rows or identification values." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.internal_standards_to_suspects" ;
+    sf:operation_id "mass_spec.nta.internal_standards_to_suspects" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Convert internal standards to suspects" ;
-    skos:definition "Project an internal_standards_table onto the shared suspects_table contract without changing its physical rows or identification values." ;
-    sf:category "nta-identification" ;
     skos:guidance "Connect an internal_standards_table created by Find internal standards or Find internal standards with MetFrag. The operation is a semantic projection only: it preserves the shared suspect columns, including validated database MS2 and experimental MS2 fields, and emits them under the suspects_table contract for downstream suspect-target aggregation." ;
     sf:has_input_port sfms:internal_standards_result ;
     sf:has_output_port sfms:suspects_result .
 
 sfms:suspects_to_suspect_targets
-    a sf:operation ;
+    a sf:conversion ;
+    skos:prefLabel "Convert suspects to suspect targets" ;
+    skos:definition "Aggregate validated suspect assignments into one suspect-target row per chemical identity and polarity, including averaged database mass, chemical descriptors, experimental retention time, and harmonized in-silico MS2 reference fragments." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.suspects_to_suspect_targets" ;
+    sf:operation_id "mass_spec.nta.suspects_to_suspect_targets" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Convert suspects to suspect targets" ;
-    skos:definition "Aggregate validated suspect assignments into one suspect-target row per chemical identity and polarity, including averaged database mass, chemical descriptors, experimental retention time, and harmonized in-silico MS2 reference fragments." ;
-    sf:category "nta-identification" ;
     skos:guidance "Connect a suspects_table. An internal_standards_table is accepted because it is a specialized suspects_table contract with the same identification columns. Only rows meeting min_shared_fragments and min_cosine_similarity and containing validated db_ms2_mz, db_ms2_intensity, db_ms2_formula, and db_ms2_size are used for the reference spectrum. Before aggregation, duplicate identities within the same analysis and polarity are reduced to one representative: more shared fragments, lower absolute mass error, higher intensity and area, higher cosine similarity, then higher identification level and lower candidate rank. Only database MS2 fragments with a non-empty matching db_ms2_formula are written; experimental ms2_mz and ms2_intensity are not used. Rows are grouped by InChIKey, then SMILES, then formula/mass/name, with polarity kept separate. Fragment m/z values are clustered using mz_clust, cluster m/z values are rounded to four decimal places, and cluster intensities are averaged across contributing rows and normalized so the maximum is 100. The resulting positive- or negative-mode JSON arrays conform directly to suspect_targets_table and can be connected to later suspect screening or MetFrag operations." ;
     sf:has_parameter
         sfms:mz_clust_parameter,
@@ -83,15 +83,15 @@ sfms:suspects_to_suspect_targets
 
 sfms:update_suspect_targets
     a sf:operation ;
+    skos:prefLabel "Update suspect targets" ;
+    skos:definition "Update an existing suspect_targets_table with retention-time and polarity-specific MS2 evidence from a connected suspects_table, preserving unmatched target rows and appending new chemically described suspects." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.update_suspect_targets" ;
+    sf:operation_id "mass_spec.nta.update_suspect_targets" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Update suspect targets" ;
-    skos:definition "Update an existing suspect_targets_table with retention-time and polarity-specific MS2 evidence from a connected suspects_table, preserving unmatched target rows and appending new chemically described suspects." ;
-    sf:category "nta-identification" ;
     skos:guidance "Connect a suspect_targets_table, typically produced by Read CSV with suspect targets, and a suspects_table, typically produced by suspect screening or by converting internal standards. Only suspect rows meeting min_shared_fragments, min_cosine_similarity, and db_ms2_size criteria are used. Duplicate identities within the same analysis and polarity are reduced to one representative. When an existing target has an RT, the representative with the smallest absolute RT difference is selected first; ties use more shared fragments, lower absolute mass error, higher intensity and area, higher cosine similarity, then higher identification level and lower candidate rank. Only database MS2 fragments with a non-empty matching db_ms2_formula are copied into the updated target spectra; experimental ms2_mz and ms2_intensity are not copied. Matching uses InChIKey, InChI, SMILES, or formula plus mass, independently of polarity, so positive and negative MS2 arrays can coexist in one target row. Existing target rows without matching suspect evidence are preserved; valid unmatched suspects are appended. m/z values are clustered using mz_clust and normalized into the target spectrum arrays." ;
     sf:has_parameter
         sfms:mz_clust_parameter,
@@ -103,15 +103,15 @@ sfms:update_suspect_targets
     sf:has_output_port sfms:suspect_targets_result .
 
 sfms:read_mol_suspect_target
-    a sf:operation ;
+    a sf:input ;
+    skos:prefLabel "Read MOL suspect target" ;
+    skos:definition "Read one MDL MOL file, normalize its chemical structure with Open Babel, and publish all derived chemical descriptors as a reusable suspect_targets_table artifact." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.read_mol_suspect_target" ;
+    sf:operation_id "mass_spec.base.read_mol_suspect_target" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Read MOL suspect target" ;
-    skos:definition "Read one MDL MOL file, normalize its chemical structure with Open Babel, and publish all derived chemical descriptors as a reusable suspect_targets_table artifact." ;
-    sf:category "mass-spec-ingestion" ;
     sf:guidance "The optional compound_name overrides the MOL title; when omitted or empty, the MOL title is used and then Compound is used as a fallback. The operation does not invent MS2 reference peaks, retention time, polarity, or database identifiers." ;
     sf:has_parameter
         sfms:mol_file_path_parameter,
@@ -120,13 +120,14 @@ sfms:read_mol_suspect_target
 
 sfms:remove_analyses
     a sf:operation ;
+    skos:prefLabel "Remove analyses" ;
+    skos:definition "Read the analyses table and remove every analysis whose name matches at least one ECMAScript regular-expression pattern." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.remove_analyses" ;
+    sf:operation_id "mass_spec.base.remove_analyses" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Remove analyses" ;
-    skos:definition "Read the analyses table and remove every analysis whose name matches at least one ECMAScript regular-expression pattern." ;
     sf:guidance "Provide analysis_names as exact names or regex patterns. Plain strings match one exact analysis name. Use ^prefix for a prefix batch, suffix$ for a suffix batch, or .*middle.* for text occurring anywhere in the name. Regex matching uses ECMAScript syntax, is case-sensitive, and uses regex search.\n\nExamples:\n[\"sample_exact\"]\nRemoves one exact analysis.\n\n[\"^QC_\"]\nRemoves all analyses beginning with QC_.\n\n[\"_blank$\"]\nRemoves all analyses ending with _blank.\n\n[\".*blank.*\"]\nRemoves all analyses containing blank anywhere in the name; because matching uses regex search, [\"blank\"] is equivalent." ;
     sf:has_parameter sfcore:analysis_names_parameter ;
     sf:has_input_port
@@ -136,14 +137,14 @@ sfms:remove_analyses
 
 sfms:get_analyses
     a sf:operation ;
+    skos:prefLabel "Get analyses" ;
+    skos:definition "Return a filtered subset of the persisted mass-spectrometry analyses table." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_analyses" ;
+    sf:operation_id "mass_spec.base.get_analyses" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Get analyses" ;
-    skos:definition "Return a filtered subset of the persisted mass-spectrometry analyses table." ;
-    sf:category "mass-spec-inspection" ;
     sf:guidance "Use after read_mass_spec_files to select analysis rows and confirm the exact analysis names accepted by later analysis_names parameters." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
@@ -153,14 +154,14 @@ sfms:get_analyses
 
 sfms:get_analysis_names
     a sf:operation ;
+    skos:prefLabel "Get analysis names" ;
+    skos:definition "Return the canonical analysis names registered in the project. Names are normally the source file stem and are passed to analysis_names in later operations and methods." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_analysis_names" ;
+    sf:operation_id "mass_spec.base.get_analysis_names" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Get analysis names" ;
-    skos:definition "Return the canonical analysis names registered in the project. Names are normally the source file stem and are passed to analysis_names in later operations and methods." ;
-    sf:category "mass-spec-inspection" ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
@@ -169,13 +170,14 @@ sfms:get_analysis_names
 
 sfms:get_replicate_names
     a sf:operation ;
+    skos:prefLabel "Get replicate names" ;
+    skos:definition "Return replicate labels in the same analysis order as get_analysis_names." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_replicate_names" ;
+    sf:operation_id "mass_spec.base.get_replicate_names" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Get replicate names" ;
-    skos:definition "Return replicate labels in the same analysis order as get_analysis_names." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
@@ -184,13 +186,14 @@ sfms:get_replicate_names
 
 sfms:get_blank_names
     a sf:operation ;
+    skos:prefLabel "Get blank names" ;
+    skos:definition "Return blank-analysis labels in the same analysis order as get_analysis_names." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_blank_names" ;
+    sf:operation_id "mass_spec.base.get_blank_names" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Get blank names" ;
-    skos:definition "Return blank-analysis labels in the same analysis order as get_analysis_names." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
@@ -199,13 +202,14 @@ sfms:get_blank_names
 
 sfms:get_concentrations
     a sf:operation ;
+    skos:prefLabel "Get concentrations" ;
+    skos:definition "Return analysis concentrations in the same analysis order as get_analysis_names." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_concentrations" ;
+    sf:operation_id "mass_spec.base.get_concentrations" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Get concentrations" ;
-    skos:definition "Return analysis concentrations in the same analysis order as get_analysis_names." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
@@ -214,53 +218,56 @@ sfms:get_concentrations
 
 sfms:set_replicate_names
     a sf:operation ;
+    skos:prefLabel "Set replicate names" ;
+    skos:definition "Replace replicate labels for all persisted analyses; the array must have one value per analysis." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.set_replicate_names" ;
+    sf:operation_id "mass_spec.base.set_replicate_names" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Set replicate names" ;
-    skos:definition "Replace replicate labels for all persisted analyses; the array must have one value per analysis." ;
     sf:has_parameter sfcore:replicate_names_parameter ;
     sf:has_input_port sfms:analyses_result ;
     sf:has_output_port sfms:analyses_result .
 
 sfms:set_blank_names
     a sf:operation ;
+    skos:prefLabel "Set blank names" ;
+    skos:definition "Replace blank labels for all persisted analyses; the array must have one value per analysis." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.set_blank_names" ;
+    sf:operation_id "mass_spec.base.set_blank_names" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Set blank names" ;
-    skos:definition "Replace blank labels for all persisted analyses; the array must have one value per analysis." ;
     sf:has_parameter sfcore:blank_names_parameter ;
     sf:has_input_port sfms:analyses_result ;
     sf:has_output_port sfms:analyses_result .
 
 sfms:set_concentrations
     a sf:operation ;
+    skos:prefLabel "Set concentrations" ;
+    skos:definition "Replace analysis concentrations for all persisted analyses; the array must have one value per analysis." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.set_concentrations" ;
+    sf:operation_id "mass_spec.base.set_concentrations" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Set concentrations" ;
-    skos:definition "Replace analysis concentrations for all persisted analyses; the array must have one value per analysis." ;
     sf:has_parameter sfcore:concentrations_parameter ;
     sf:has_input_port sfms:analyses_result ;
     sf:has_output_port sfms:analyses_result .
 
 sfms:get_spectra_headers
     a sf:operation ;
+    skos:prefLabel "Get spectra headers" ;
+    skos:definition "Read spectrum-header rows for selected analyses, including scan number, retention time, polarity, MS level, precursor information, and point counts. Use this lightweight inspection operation before requesting large point arrays." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_spectra_headers" ;
+    sf:operation_id "mass_spec.base.get_spectra_headers" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Get spectra headers" ;
-    skos:definition "Read spectrum-header rows for selected analyses, including scan number, retention time, polarity, MS level, precursor information, and point counts. Use this lightweight inspection operation before requesting large point arrays." ;
-    sf:category "mass-spec-query" ;
     sf:guidance "Use analysis_names from get_analysis_names. An empty analysis_names array means all registered analyses; provide names to reduce work and response size." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
@@ -272,13 +279,14 @@ sfms:get_spectra_headers
 
 sfms:get_chromatograms_headers
     a sf:operation ;
+    skos:prefLabel "Get chromatogram headers" ;
+    skos:definition "Read chromatogram-header rows for selected analyses, including identifiers, retention-time ranges, polarity, and point counts." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.get_chromatograms_headers" ;
+    sf:operation_id "mass_spec.chromatograms.get_chromatograms_headers" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
-    skos:prefLabel "Get chromatogram headers" ;
-    skos:definition "Read chromatogram-header rows for selected analyses, including identifiers, retention-time ranges, polarity, and point counts." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
@@ -289,13 +297,14 @@ sfms:get_chromatograms_headers
 
 sfms:get_spectra_tic
     a sf:operation ;
+    skos:prefLabel "Get spectra TIC" ;
+    skos:definition "Read total-ion-current values from spectrum headers using analysis, MS-level, and retention-time filters." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_spectra_tic" ;
+    sf:operation_id "mass_spec.base.get_spectra_tic" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Get spectra TIC" ;
-    skos:definition "Read total-ion-current values from spectrum headers using analysis, MS-level, and retention-time filters." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter,
@@ -309,13 +318,14 @@ sfms:get_spectra_tic
 
 sfms:get_raw_spectra
     a sf:operation ;
+    skos:prefLabel "Get raw spectra" ;
+    skos:definition "Read flattened raw spectrum points. analysis_names selects analyses first; non-empty indices selects spectra and takes priority over targets; targets are used when indices are omitted or empty." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_raw_spectra" ;
+    sf:operation_id "mass_spec.base.get_raw_spectra" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Get raw spectra" ;
-    skos:definition "Read flattened raw spectrum points. analysis_names selects analyses first; non-empty indices selects spectra and takes priority over targets; targets are used when indices are omitted or empty." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter,
@@ -334,14 +344,14 @@ sfms:get_raw_spectra
 
 sfms:get_raw_spectra_eic
     a sf:operation ;
+    skos:prefLabel "Get extracted ion chromatograms" ;
+    skos:definition "Read MS1 raw points grouped as extracted-ion chromatograms for independent mass/mz target ranges; optional analysis, polarity, level, and retention-time fields narrow the result." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_raw_spectra_eic" ;
+    sf:operation_id "mass_spec.base.get_raw_spectra_eic" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Get extracted ion chromatograms" ;
-    skos:definition "Read MS1 raw points grouped as extracted-ion chromatograms for independent mass/mz target ranges; optional analysis, polarity, level, and retention-time fields narrow the result." ;
-    sf:category "mass-spec-query" ;
     sf:guidance "Use mz for a measured ion such as 275.23457 or mass for a neutral mass. Set polarity to 1 or -1 when known, ppm for mass tolerance, and rt_min/rt_max for an explicit seconds window. Discover this operation with get_operations and inspect its schema with get_operation; invoke it through run_operation or add it to a workflow. Do not use method discovery." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
@@ -357,13 +367,14 @@ sfms:get_raw_spectra_eic
 
 sfms:get_raw_spectra_ms1
     a sf:operation ;
+    skos:prefLabel "Get MS1 spectra" ;
+    skos:definition "Read MS1 raw spectrum points using independent target ranges and shared filters." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_raw_spectra_ms1" ;
+    sf:operation_id "mass_spec.base.get_raw_spectra_ms1" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Get MS1 spectra" ;
-    skos:definition "Read MS1 raw spectrum points using independent target ranges and shared filters." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:targets_parameter,
@@ -381,13 +392,14 @@ sfms:get_raw_spectra_ms1
 
 sfms:get_raw_spectra_ms2
     a sf:operation ;
+    skos:prefLabel "Get MS2 spectra" ;
+    skos:definition "Read MS2 raw spectrum points using independent target ranges and shared filters." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_raw_spectra_ms2" ;
+    sf:operation_id "mass_spec.base.get_raw_spectra_ms2" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Get MS2 spectra" ;
-    skos:definition "Read MS2 raw spectrum points using independent target ranges and shared filters." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:targets_parameter,
@@ -406,13 +418,14 @@ sfms:get_raw_spectra_ms2
 
 sfms:get_chromatograms
     a sf:operation ;
+    skos:prefLabel "Get chromatograms" ;
+    skos:definition "Read persisted chromatogram point rows for selected analyses and return the matching subset of the chromatograms table." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.get_chromatograms" ;
+    sf:operation_id "mass_spec.chromatograms.get_chromatograms" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
-    skos:prefLabel "Get chromatograms" ;
-    skos:definition "Read persisted chromatogram point rows for selected analyses and return the matching subset of the chromatograms table." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
@@ -421,13 +434,14 @@ sfms:get_chromatograms
 
 sfms:get_raw_chromatograms
     a sf:operation ;
+    skos:prefLabel "Get raw chromatograms" ;
+    skos:definition "Read chromatogram point records directly from the selected mass spectrometry files. Returns the same column structure as get_chromatograms (analysis, replicate, index, chromatogram_id, polarity, precursor_mz, activation_ce, product_mz, signal_type, chromatogram_type, detector, channel, wavelength_nm, units, rt, raw_intensity, baseline, intensity)." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.get_raw_chromatograms" ;
+    sf:operation_id "mass_spec.base.get_raw_chromatograms" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Get raw chromatograms" ;
-    skos:definition "Read chromatogram point records directly from the selected mass spectrometry files. Returns the same column structure as get_chromatograms (analysis, replicate, index, chromatogram_id, polarity, precursor_mz, activation_ce, product_mz, signal_type, chromatogram_type, detector, channel, wavelength_nm, units, rt, raw_intensity, baseline, intensity)." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
@@ -438,13 +452,14 @@ sfms:get_raw_chromatograms
 
 sfms:get_chromatogram_peaks
     a sf:operation ;
+    skos:prefLabel "Get chromatogram peaks" ;
+    skos:definition "Read persisted self-describing chromatographic peak records and add the selected analysis replicate. Filter by analysis names and chromatogram indices." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.get_chromatogram_peaks" ;
+    sf:operation_id "mass_spec.chromatograms.get_chromatogram_peaks" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
-    skos:prefLabel "Get chromatogram peaks" ;
-    skos:definition "Read persisted self-describing chromatographic peak records and add the selected analysis replicate. Filter by analysis names and chromatogram indices." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:indices_parameter ;
@@ -455,15 +470,16 @@ sfms:get_chromatogram_peaks
 
 sfms:mrm_calibration
     a sf:operation ;
+    skos:prefLabel "MRM calibration" ;
+    skos:definition "Fit analyte calibration models from assigned calibrator analyses and configured tandem mass-spectrometry MRM precursor-to-product transitions. Eligible peaks are ranked using signal, signal-to-noise, expected retention time, and coeluting qualifier evidence. This operation publishes calibrator observations, back-calculation diagnostics, the effective MRM method, and one model per analyte target. QC and other sample types belong to MRM quantification. Assigned analyses or transitions without matching chromatogram peaks receive not-found statuses. Connect the method and calibration outputs to MRM quantification or save the calibration bundle." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.mrm_calibration" ;
+    sf:operation_id "mass_spec.chromatograms.mrm_calibration" ;
     sf:operation_version "10" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM calibration" ;
-    skos:definition "Fit analyte calibration models from assigned calibrator analyses and configured tandem mass-spectrometry MRM precursor-to-product transitions. Eligible peaks are ranked using signal, signal-to-noise, expected retention time, and coeluting qualifier evidence. This operation publishes calibrator observations, back-calculation diagnostics, the effective MRM method, and one model per analyte target. QC and other sample types belong to MRM quantification. Assigned analyses or transitions without matching chromatogram peaks receive not-found statuses. Connect the method and calibration outputs to MRM quantification or save the calibration bundle." ;
     sf:has_parameter
         sfms:mrm_quantification_method_parameter,
         sfms:mrm_calibration_analyses_assignments_parameter,
@@ -483,15 +499,16 @@ sfms:mrm_calibration
 
 sfms:mrm_quantification
     a sf:operation ;
+    skos:prefLabel "MRM quantification" ;
+    skos:definition "Apply fitted MRM calibration models to assigned blank, zero, QC, and unknown analyses. The method signature must match the method used for calibration. Eligible transition peaks are ranked using signal, signal-to-noise, expected retention time, and coeluting qualifier evidence. Results include calculated and dilution-corrected concentration in the calibration unit; QC rows also report accuracy and pass/fail status. This operation quantifies MRM data only; other detector signals use separate operations." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.mrm_quantification" ;
+    sf:operation_id "mass_spec.chromatograms.mrm_quantification" ;
     sf:operation_version "9" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM quantification" ;
-    skos:definition "Apply fitted MRM calibration models to assigned blank, zero, QC, and unknown analyses. The method signature must match the method used for calibration. Eligible transition peaks are ranked using signal, signal-to-noise, expected retention time, and coeluting qualifier evidence. Results include calculated and dilution-corrected concentration in the calibration unit; QC rows also report accuracy and pass/fail status. This operation quantifies MRM data only; other detector signals use separate operations." ;
     sf:has_parameter
         sfms:mrm_quantification_analyses_assignments_parameter,
         sfms:require_qualifier_parameter,
@@ -509,17 +526,18 @@ sfms:mrm_quantification
     sf:has_output_port sfms:mrm_quantification_result .
 
 sfms:save_mrm_calibration
-    a sf:operation ;
+    a sf:output ;
+    skos:prefLabel "Save MRM calibration" ;
+    skos:definition "Write calibration observations, fitted models, and the method as separate table files with a versioned integrity manifest." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.save_mrm_calibration" ;
+    sf:operation_id "mass_spec.chromatograms.save_mrm_calibration" ;
     sf:operation_version "4" ;
     sf:cacheable false ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Save MRM calibration" ;
-    skos:definition "Write calibration observations, fitted models, and the method as separate table files with a versioned integrity manifest." ;
     sf:has_parameter sfms:mrm_calibration_directory_parameter ;
     sf:has_input_port
         sfms:mrm_quantification_method_result,
@@ -527,17 +545,18 @@ sfms:save_mrm_calibration
         sfms:mrm_calibration_models_result .
 
 sfms:load_mrm_calibration
-    a sf:operation ;
+    a sf:input ;
+    skos:prefLabel "Load MRM calibration" ;
+    skos:definition "Verify the calibration manifest and publish its observation, model, and method tables as typed results." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.load_mrm_calibration" ;
+    sf:operation_id "mass_spec.chromatograms.load_mrm_calibration" ;
     sf:operation_version "4" ;
     sf:cacheable false ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Load MRM calibration" ;
-    skos:definition "Verify the calibration manifest and publish its observation, model, and method tables as typed results." ;
     sf:has_parameter sfms:mrm_calibration_directory_parameter ;
     sf:has_output_port
         sfms:mrm_quantification_method_result,
@@ -546,13 +565,14 @@ sfms:load_mrm_calibration
 
 sfms:get_features
     a sf:operation ;
+    skos:prefLabel "Get features" ;
+    skos:definition "Return a reduced, persisted features_table artifact containing features that match optional target rows. Omit analysis_names to search every analysis. Each target may provide mass, mz, rt, explicit bounds, analysis, and optional polarity; omitted polarity never filters. A mass or mz target is expanded by ppm, and an exact rt target is expanded by rt_tolerance seconds. The result includes the matched target name when supplied and is available for artifact inspection and downstream connections." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.get_features" ;
+    sf:operation_id "mass_spec.nta.get_features" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Get features" ;
-    skos:definition "Return a reduced, persisted features_table artifact containing features that match optional target rows. Omit analysis_names to search every analysis. Each target may provide mass, mz, rt, explicit bounds, analysis, and optional polarity; omitted polarity never filters. A mass or mz target is expanded by ppm, and an exact rt target is expanded by rt_tolerance seconds. The result includes the matched target name when supplied and is available for artifact inspection and downstream connections." ;
     sf:has_parameter
         sfms:analysis_names_parameter,
         sfms:targets_parameter,
@@ -564,25 +584,27 @@ sfms:get_features
 
 sfms:drop_filtered_features
     a sf:operation ;
+    skos:prefLabel "Drop filtered features" ;
+    skos:definition "Return a new features_table containing only feature rows not marked as filtered." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.drop_filtered_features" ;
+    sf:operation_id "mass_spec.nta.drop_filtered_features" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Drop filtered features" ;
-    skos:definition "Return a new features_table containing only feature rows not marked as filtered." ;
     sf:has_input_port sfms:features_result ;
     sf:has_output_port sfms:features_result .
 
 sfms:get_suspects
     a sf:operation ;
+    skos:prefLabel "Get NTA suspects" ;
+    skos:definition "Read persisted non-target-analysis suspect-screening assignments matching analysis, mass or m/z, retention time, and polarity targets." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.get_suspects" ;
+    sf:operation_id "mass_spec.nta.get_suspects" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Get NTA suspects" ;
-    skos:definition "Read persisted non-target-analysis suspect-screening assignments matching analysis, mass or m/z, retention time, and polarity targets." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:targets_parameter,
@@ -594,13 +616,14 @@ sfms:get_suspects
 
 sfms:get_internal_standards
     a sf:operation ;
+    skos:prefLabel "Get internal standards" ;
+    skos:definition "Read persisted non-target-analysis internal-standard assignments matching analysis, mass or m/z, retention time, and polarity targets." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.get_internal_standards" ;
+    sf:operation_id "mass_spec.nta.get_internal_standards" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Get internal standards" ;
-    skos:definition "Read persisted non-target-analysis internal-standard assignments matching analysis, mass or m/z, retention time, and polarity targets." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:targets_parameter,
@@ -612,13 +635,14 @@ sfms:get_internal_standards
 
 sfms:get_transformation_products
     a sf:operation ;
+    skos:prefLabel "Get transformation products" ;
+    skos:definition "Read persisted non-target-analysis transformation-product assignments matching analysis and mass targets. Transformation-product artifacts do not contain independent m/z or retention-time columns." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.get_transformation_products" ;
+    sf:operation_id "mass_spec.nta.get_transformation_products" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Get transformation products" ;
-    skos:definition "Read persisted non-target-analysis transformation-product assignments matching analysis and mass targets. Transformation-product artifacts do not contain independent m/z or retention-time columns." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:targets_parameter,
@@ -628,14 +652,15 @@ sfms:get_transformation_products
 
 sfms:load_chromatograms
     a sf:operation ;
+    skos:prefLabel "Load chromatograms" ;
+    skos:definition "Read chromatogram signal arrays from the native reader and persist the selected points as a self-describing chromatograms_table artifact. Each point stores retention time, raw and processed intensity, and channel metadata. When chromatograms_headers_table is connected, its headers are used for matching and output metadata; otherwise headers are read from each source file. Select analyses and chromatograms with the regular-expression parameters." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.load_chromatograms" ;
+    sf:operation_id "mass_spec.chromatograms.load_chromatograms" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     sf:operation_version "5" ;
-    skos:prefLabel "Load chromatograms" ;
-    skos:definition "Read chromatogram signal arrays from the native reader and persist the selected points as a self-describing chromatograms_table artifact. Each point stores retention time, raw and processed intensity, and channel metadata. When chromatograms_headers_table is connected, its headers are used for matching and output metadata; otherwise headers are read from each source file. Select analyses and chromatograms with the regular-expression parameters." ;
     sf:guidance "Provide analysis_name_regex as exact names or ECMAScript regular-expression patterns. Plain names match exactly; regex patterns use regex search. Connect the optional chromatograms headers table when its metadata should be reused instead of rereading headers from files. The operation still reads chromatogram signal arrays from each analysis source file. chromatogram_id_regex selects channels such as MRM transitions or DAD wavelengths. ignore_case applies to both selector types. Use regex constructs such as negative lookahead to exclude matching chromatogram IDs." ;
     sf:has_parameter
         sfms:analysis_name_regex_parameter,
@@ -645,16 +670,16 @@ sfms:load_chromatograms
     sf:optional_input_port sfms:chromatograms_headers_result ;
     sf:has_output_port sfms:chromatograms_result .
 
-
 sfms:filter_chromatograms_retention_time
     a sf:operation ;
+    skos:prefLabel "Filter chromatograms by retention time" ;
+    skos:definition "Remove chromatogram point rows whose retention time falls outside the inclusive [rt_min, rt_max] window. Operates on the point table only; header metadata is not affected. Use this to focus downstream processing on a specific retention-time range (e.g. to exclude solvent front or late-eluting compounds)." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.filter_chromatograms_retention_time" ;
+    sf:operation_id "mass_spec.chromatograms.filter_chromatograms_retention_time" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
-    skos:prefLabel "Filter chromatograms by retention time" ;
-    skos:definition "Remove chromatogram point rows whose retention time falls outside the inclusive [rt_min, rt_max] window. Operates on the point table only; header metadata is not affected. Use this to focus downstream processing on a specific retention-time range (e.g. to exclude solvent front or late-eluting compounds)." ;
     sf:has_parameter
         sfms:analysis_names_parameter,
         sfms:rt_min_parameter,
@@ -662,17 +687,17 @@ sfms:filter_chromatograms_retention_time
     sf:has_input_port sfms:chromatograms_result ;
     sf:has_output_port sfms:chromatograms_result .
 
-
 sfms:find_chromatogram_peaks
     a sf:operation ;
+    skos:prefLabel "Find chromatogram peaks" ;
+    skos:definition "Detect and integrate chromatographic peaks from the processed self-describing chromatogram signal (intensity column). Expects intensity to reflect any prior baseline correction and smoothing. Savitzky-Golay smoothing and first-derivative zero crossings locate candidates; measured intensity and source-baseline-corrected raw intensity refine apices, boundaries, and valley resolution. Each boundary estimates local background from its own flank, excludes neighboring material-peak support, and walks down the signal until it remains near background; the falling edge allows a longer walk to capture asymmetric tails. When neighboring candidate windows overlap or nearly touch, material peaks with an inter-apex valley at or below 50% of the smaller apex share the deepest trough as their boundary. A low tail ripple below 5% of the neighboring apex that remains within the stronger peak's assigned support and has no resolving valley stays with that peak. For other material peaks, merge combines candidates only when their apex separation is within merge_distance and their source-baseline-corrected valley remains above 40% of the smaller apex; a deeper valley preserves both peaks. A merged peak's trailing boundary is trimmed at a deep trough before a material, distant rebound when the rebound is separated from the apex by more than 1.5 times merge_distance. The default merge_distance is 6 seconds, which covers unresolved Gemcitabine calibrant shoulders while keeping the maximum separation explicit. A nonzero min_peak_distance explicitly filters closer candidates to the stronger apex before merging; its default of zero leaves nearby-peak handling to the merge and valley rules. Peak RT and height use the strongest intensity-column sample within the assigned interval. Area is the trapezoidal processed-signal area above a straight line between boundary intensities; raw_area is the area under the nonnegative raw trace and baseline_area is the area under the nonnegative source baseline over the same interval. raw_height is the maximum raw trace value in the interval. Nonfinite, zero-width, and zero-net-area candidates are not published as integrated peaks. Zero-intensity points are retained so chromatogram time grids and boundary geometry remain intact. Publishes self-describing peak rows with channel metadata and optional EIC arrays covering rt_start minus and rt_end plus peak_trace_padding_seconds. Detector-independent: works for MRM, DAD, UV, EIC, and TIC chromatograms." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.find_chromatogram_peaks" ;
+    sf:operation_id "mass_spec.chromatograms.find_chromatogram_peaks" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     sf:operation_version "13" ;
-    skos:prefLabel "Find chromatogram peaks" ;
-    skos:definition "Detect and integrate chromatographic peaks from the processed self-describing chromatogram signal (intensity column). Expects intensity to reflect any prior baseline correction and smoothing. Savitzky-Golay smoothing and first-derivative zero crossings locate candidates; measured intensity and source-baseline-corrected raw intensity refine apices, boundaries, and valley resolution. Each boundary estimates local background from its own flank, excludes neighboring material-peak support, and walks down the signal until it remains near background; the falling edge allows a longer walk to capture asymmetric tails. When neighboring candidate windows overlap or nearly touch, material peaks with an inter-apex valley at or below 50% of the smaller apex share the deepest trough as their boundary. A low tail ripple below 5% of the neighboring apex that remains within the stronger peak's assigned support and has no resolving valley stays with that peak. For other material peaks, merge combines candidates only when their apex separation is within merge_distance and their source-baseline-corrected valley remains above 40% of the smaller apex; a deeper valley preserves both peaks. A merged peak's trailing boundary is trimmed at a deep trough before a material, distant rebound when the rebound is separated from the apex by more than 1.5 times merge_distance. The default merge_distance is 6 seconds, which covers unresolved Gemcitabine calibrant shoulders while keeping the maximum separation explicit. A nonzero min_peak_distance explicitly filters closer candidates to the stronger apex before merging; its default of zero leaves nearby-peak handling to the merge and valley rules. Peak RT and height use the strongest intensity-column sample within the assigned interval. Area is the trapezoidal processed-signal area above a straight line between boundary intensities; raw_area is the area under the nonnegative raw trace and baseline_area is the area under the nonnegative source baseline over the same interval. raw_height is the maximum raw trace value in the interval. Nonfinite, zero-width, and zero-net-area candidates are not published as integrated peaks. Zero-intensity points are retained so chromatogram time grids and boundary geometry remain intact. Publishes self-describing peak rows with channel metadata and optional EIC arrays covering rt_start minus and rt_end plus peak_trace_padding_seconds. Detector-independent: works for MRM, DAD, UV, EIC, and TIC chromatograms." ;
     sf:has_parameter
         sfms:analysis_name_regex_parameter,
         sfms:chromatogram_id_regex_parameter,
@@ -688,16 +713,16 @@ sfms:find_chromatogram_peaks
     sf:has_input_port sfms:chromatograms_result ;
     sf:has_output_port sfms:chromatogram_peaks_result .
 
-
 sfms:correct_chromatogram_baseline
     a sf:operation ;
+    skos:prefLabel "Correct chromatogram baseline" ;
+    skos:definition "Estimate the chromatographic baseline and subtract it from the signal. For each chromatogram the algorithm computes a baseline vector, stores it in the baseline column, and sets intensity = max(0, signal - baseline). The raw_intensity column is never modified, so the original data is always preserved. Rolling-minimum (rolling_min) is fast and works well for well-separated peaks; asymmetric least-squares (als) fits a smooth baseline that follows signal minima while rejecting peaks, which is better for drifting baselines or co-eluting compounds. This method reads and writes the MASS_SPEC_CHROMATOGRAMS table and can be chained with smooth_chromatograms before peak detection." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.correct_chromatogram_baseline" ;
+    sf:operation_id "mass_spec.chromatograms.correct_chromatogram_baseline" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
-    skos:prefLabel "Correct chromatogram baseline" ;
-    skos:definition "Estimate the chromatographic baseline and subtract it from the signal. For each chromatogram the algorithm computes a baseline vector, stores it in the baseline column, and sets intensity = max(0, signal - baseline). The raw_intensity column is never modified, so the original data is always preserved. Rolling-minimum (rolling_min) is fast and works well for well-separated peaks; asymmetric least-squares (als) fits a smooth baseline that follows signal minima while rejecting peaks, which is better for drifting baselines or co-eluting compounds. This method reads and writes the MASS_SPEC_CHROMATOGRAMS table and can be chained with smooth_chromatograms before peak detection." ;
     sf:has_parameter
         sfms:analysis_names_parameter,
         sfms:baseline_algorithm_parameter,
@@ -708,16 +733,16 @@ sfms:correct_chromatogram_baseline
     sf:has_input_port sfms:chromatograms_result ;
     sf:has_output_port sfms:chromatograms_result .
 
-
 sfms:smooth_chromatograms
     a sf:operation ;
+    skos:prefLabel "Smooth chromatograms" ;
+    skos:definition "Apply noise reduction to the chromatogram signal. The algorithm reads the current intensity column (which may already have baseline correction applied) and writes a smoothed version back. raw_intensity is never modified. Moving-average (moving_average) is the simplest filter but broadens peaks and reduces apparent peak height. Savitzky-Golay (savitzky_golay) fits a local polynomial and better preserves peak shape, height, and position; window_size and poly_order control the smoothing strength. This method is typically applied after baseline correction and before peak detection." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.chromatograms.smooth_chromatograms" ;
+    sf:operation_id "mass_spec.chromatograms.smooth_chromatograms" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
-    skos:prefLabel "Smooth chromatograms" ;
-    skos:definition "Apply noise reduction to the chromatogram signal. The algorithm reads the current intensity column (which may already have baseline correction applied) and writes a smoothed version back. raw_intensity is never modified. Moving-average (moving_average) is the simplest filter but broadens peaks and reduces apparent peak height. Savitzky-Golay (savitzky_golay) fits a local polynomial and better preserves peak shape, height, and position; window_size and poly_order control the smoothing strength. This method is typically applied after baseline correction and before peak detection." ;
     sf:has_parameter
         sfms:analysis_names_parameter,
         sfms:smoothing_algorithm_parameter,
@@ -726,17 +751,16 @@ sfms:smooth_chromatograms
     sf:has_input_port sfms:chromatograms_result ;
     sf:has_output_port sfms:chromatograms_result .
 
-
 sfms:find_features
     a sf:operation ;
+    skos:prefLabel "Find features" ;
+    skos:definition "Detect chromatographic MS1 features from every analysis in the analyses table. The operation reads source files through the native reader, optionally reuses persisted spectra headers, clusters centroid traces within retention-time windows, applies configurable adaptive smoothing, and emits the feature table. Smoothing defaults to enabled with a seven-point main window, a three-point sharp-peak window, and full strength." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.find_features" ;
+    sf:operation_id "mass_spec.nta.find_features" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Find features" ;
-    skos:definition "Detect chromatographic MS1 features from every analysis in the analyses table. The operation reads source files through the native reader, optionally reuses persisted spectra headers, clusters centroid traces within retention-time windows, applies configurable adaptive smoothing, and emits the feature table. Smoothing defaults to enabled with a seven-point main window, a three-point sharp-peak window, and full strength." ;
-    sf:category "nta-feature-detection" ;
     sf:guidance "Connect analyses_table. Optionally connect spectra_headers_table to reuse persisted spectra headers; use it only when its rows match the same analysis names and indices. If it is omitted or stale, headers are read directly from the source files. The operation processes every analysis in analyses_table. Optionally add rows to rtWindows with columns rtmin and rtmax to restrict detection to multiple retention-time windows; omit it or leave it empty to use the full retention-time range. baseQuantile must be strictly between 0 and 1; it selects the base percentile for each RT bin's positive intensities, then adapts to spectrum variability and signal-to-noise ratio. Lower values lower the estimated noise threshold and can preserve weak peaks; noiseThreshold remains a minimum. Smoothing is enabled by default: smoothingWindow=7 and smoothingSharpWindow=3 are window lengths in sampled data points, not seconds, and smoothingStrength=1 uses the configured smoother fully. Disable smoothing or set strength to 0 when weak peaks must be preserved; this copies raw EIC intensities into eic_smoothed but may retain more noise. Larger windows suppress more noise but can merge or flatten nearby peaks." ;
     sf:has_parameter
         sfms:rt_windows_parameter,
@@ -759,17 +783,16 @@ sfms:find_features
     sf:has_output_port sfms:features_result ;
     sf:optional_output_port sfms:find_features_debug_result .
 
-
 sfms:load_features_ms1
     a sf:operation ;
+    skos:prefLabel "Load features MS1 spectra" ;
+    skos:definition "Read MS1 points from the native source files for each persisted feature, cluster them into a consensus spectrum, and store its m/z and intensity values as typed numeric arrays on the feature table." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.load_features_ms1" ;
+    sf:operation_id "mass_spec.nta.load_features_ms1" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Load features MS1 spectra" ;
-    skos:definition "Read MS1 points from the native source files for each persisted feature, cluster them into a consensus spectrum, and store its m/z and intensity values as typed numeric arrays on the feature table." ;
-    sf:category "nta-spectrum-loading" ;
     sf:guidance "Run after find_features. The operation reads every analysis from the analyses table and the latest connected feature table; filtered controls whether already-filtered features are skipped. Optionally connect spectra_headers_table from read_mass_spec_files to reuse persisted scan headers and avoid reparsing native headers. The output updates ms1_size, ms1_mz, and ms1_intensity." ;
     sf:has_parameter
         sfms:filtered_parameter,
@@ -784,17 +807,16 @@ sfms:load_features_ms1
     sf:optional_input_port sfms:spectra_headers_result ;
     sf:has_output_port sfms:features_result .
 
-
 sfms:load_features_ms2
     a sf:operation ;
+    skos:prefLabel "Load features MS2 spectra" ;
+    skos:definition "Read MS2 points from the native source files for each persisted feature using the precursor isolation window, cluster them into a consensus spectrum, and store its m/z and intensity values as typed numeric arrays on the feature table." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.load_features_ms2" ;
+    sf:operation_id "mass_spec.nta.load_features_ms2" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Load features MS2 spectra" ;
-    skos:definition "Read MS2 points from the native source files for each persisted feature using the precursor isolation window, cluster them into a consensus spectrum, and store its m/z and intensity values as typed numeric arrays on the feature table." ;
-    sf:category "nta-spectrum-loading" ;
     sf:guidance "Run after load_features_ms1 when MS1 and MS2 evidence are both required. The operation reads every analysis from the analyses table and the latest connected feature table. Optionally connect spectra_headers_table from read_mass_spec_files to reuse persisted scan headers and avoid reparsing native headers. It updates ms2_size, ms2_mz, and ms2_intensity." ;
     sf:has_parameter
         sfms:filtered_parameter,
@@ -808,16 +830,16 @@ sfms:load_features_ms2
     sf:optional_input_port sfms:spectra_headers_result ;
     sf:has_output_port sfms:features_result .
 
-
 sfms:subtract_blank
     a sf:operation ;
+    skos:prefLabel "Subtract blank background" ;
+    skos:definition "Flag features whose intensity is largely explained by blank analyses, using RT and m/z expansion windows. The operation processes every analysis and resolves its associated blank replicate from analyses_table." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.subtract_blank" ;
+    sf:operation_id "mass_spec.nta.subtract_blank" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Subtract blank background" ;
-    skos:definition "Flag features whose intensity is largely explained by blank analyses, using RT and m/z expansion windows. The operation processes every analysis and resolves its associated blank replicate from analyses_table." ;
     sf:guidance "Connect analyses_table and features_table. The replicate and blank columns in features_table describe feature rows but do not replace analyses_table: analyses_table remains required because it supplies authoritative native source paths and analysis indices needed to load each associated blank spectrum. Every feature row is evaluated using its analysis's blank assignment, including rows already marked filtered. When blank subtraction filters a row, it preserves existing filter reasons and appends blank_subtraction once. Run before quality filters when you want blank subtraction applied before later filtering decisions. Optionally connect spectra_headers_table to reuse persisted spectra headers for RT/m/z targeting. Matching persisted headers avoid reparsing source headers; missing or stale rows fall back to native header loading." ;
     sf:has_parameter
         sfms:blank_threshold_parameter,
@@ -829,16 +851,16 @@ sfms:subtract_blank
     sf:optional_input_port sfms:spectra_headers_result ;
     sf:has_output_port sfms:features_result .
 
-
 sfms:filter_features
     a sf:operation ;
+    skos:prefLabel "Filter features" ;
+    skos:definition "Remove or flag features failing signal, shape, and quality criteria." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.filter_features" ;
+    sf:operation_id "mass_spec.nta.filter_features" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Filter features" ;
-    skos:definition "Remove or flag features failing signal, shape, and quality criteria." ;
     sf:has_parameter
         sfms:min_sn_parameter,
         sfms:min_intensity_parameter,
@@ -873,16 +895,16 @@ sfms:filter_features
     sf:has_input_port sfms:features_result ;
     sf:has_output_port sfms:features_result .
 
-
 sfms:filter_features_ms2
     a sf:operation ;
+    skos:prefLabel "Filter feature MS2 spectra" ;
+    skos:definition "Clean MS2 spectra for every analysis in the connected features table by removing blank contaminants, optionally removing peaks above each feature's precursor m/z, and applying intensity and top-N limits." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.filter_features_ms2" ;
+    sf:operation_id "mass_spec.nta.filter_features_ms2" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Filter feature MS2 spectra" ;
-    skos:definition "Clean MS2 spectra for every analysis in the connected features table by removing blank contaminants, optionally removing peaks above each feature's precursor m/z, and applying intensity and top-N limits." ;
     sf:guidance "The operation always processes all analyses in the connected features_table; there is no analysis-name selector. By default, peaks with m/z greater than the precursor feature m/z are removed because they are not expected to be product-ion fragments." ;
     sf:has_parameter
         sfms:top_parameter,
@@ -896,16 +918,16 @@ sfms:filter_features_ms2
     sf:has_input_port sfms:features_result ;
     sf:has_output_port sfms:features_result .
 
-
 sfms:group_features
     a sf:operation ;
+    skos:prefLabel "Group features" ;
+    skos:definition "Group features across analyses into shared feature groups using RT/mass tolerance and the selected alignment method. The internal_standards method consumes the optional internal_standards_table through the internal_standards table parameter; obi_warp does not require that table." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.group_features" ;
+    sf:operation_id "mass_spec.nta.group_features" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Group features" ;
-    skos:definition "Group features across analyses into shared feature groups using RT/mass tolerance and the selected alignment method. The internal_standards method consumes the optional internal_standards_table through the internal_standards table parameter; obi_warp does not require that table." ;
     sf:guidance "Connect features_table. The operation processes all analyses present in the connected table. Select grouping_method from the constrained internal_standards or obi_warp options. When grouping_method is internal_standards, connect an internal_standards_table result to the internal_standards table parameter; the operation rejects an empty or missing table in that mode." ;
     sf:has_parameter
         sfms:grouping_method_parameter,
@@ -920,16 +942,16 @@ sfms:group_features
     sf:has_output_port sfms:features_result ;
     sf:optional_output_port sfms:group_features_debug_result .
 
-
 sfms:fill_features
     a sf:operation ;
+    skos:prefLabel "Fill feature gaps" ;
+    skos:definition "Fill missing feature values across analyses by extracting and integrating EIC peaks in the expected windows." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.fill_features" ;
+    sf:operation_id "mass_spec.nta.fill_features" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Fill feature gaps" ;
-    skos:definition "Fill missing feature values across analyses by extracting and integrating EIC peaks in the expected windows." ;
     sf:guidance "Connect features_table and use min_traces_intensity as the single MS1 intensity threshold. It is applied when extracting trace points and again when accepting the resulting filled feature; an analysis selector is not required and all analyses in the features_table are processed." ;
     sf:has_parameter
         sfms:within_replicate_parameter,
@@ -950,16 +972,16 @@ sfms:fill_features
     sf:has_output_port sfms:features_result ;
     sf:optional_output_port sfms:fill_features_debug_result .
 
-
 sfms:create_components
     a sf:operation ;
+    skos:prefLabel "Create components" ;
+    skos:definition "Join correlated features from every analysis into RT-bounded components based on EIC correlation and isotope spacing." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.create_components" ;
+    sf:operation_id "mass_spec.nta.create_components" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Create components" ;
-    skos:definition "Join correlated features from every analysis into RT-bounded components based on EIC correlation and isotope spacing." ;
     sf:guidance "The operation processes every analysis in the connected features_table, matching find_features. Pairwise RT compatibility uses rt_window, while max_component_rt_span limits the total RT width of each resulting component and prevents transitive chains from extending across broad RT ranges. Candidate links are processed strongest EIC correlation first, then by smaller RT gap; isotope-spacing links are retained but processed after correlation-supported links. It does not accept an analysis_names parameter." ;
     sf:has_parameter
         sfms:rt_window_parameter,
@@ -971,16 +993,16 @@ sfms:create_components
     sf:has_output_port sfms:features_result ;
     sf:optional_output_port sfms:create_components_debug_result .
 
-
 sfms:annotate_components
     a sf:operation ;
+    skos:prefLabel "Annotate components" ;
+    skos:definition "Annotate feature components from every analysis with isotope, adduct, and neutral-loss relationships, and calculate isotope-derived carbon plus formula-derived fluorination and halogenation descriptors." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.annotate_components" ;
+    sf:operation_id "mass_spec.nta.annotate_components" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Annotate components" ;
-    skos:definition "Annotate feature components from every analysis with isotope, adduct, and neutral-loss relationships, and calculate isotope-derived carbon plus formula-derived fluorination and halogenation descriptors." ;
     sf:guidance "The operation processes every analysis in the connected features_table. isotope_elements controls isotope-envelope annotation only; D is an opt-in stable-label transition and can be enabled with an entry such as D:1-22. D-containing envelopes are evaluated by their exact mass spacing and coherent RT-contiguous chain rather than natural-abundance intensity ratios, so an observed pattern may grow and then decrease and a detector-saturated plateau may be retained. When D is detected in a validated isotope envelope, the highest-intensity member is used as the unfiltered polarity-specific base ion ([M+H]+ or [M-H]-); lower- and higher-mass members are annotated relative to that base as [M-1], [M-2], [M+1], and so on. A near-equal intensity plateau is centered when selecting the base. formula_elements independently controls the formula allow-list and defaults to C,H,N,O,P,S,F,Cl,Br,I; C and H are required, while B, Si, Se, As, and D are opt-in. formula_constraints accepts elemental counts such as D:22 or ranges such as D:0-22 and automatically enables constrained elements for formula generation. Deuterium uses the exact D-H mass shift and unit stable-label abundance rather than natural-isotope abundance statistics. When no 13C-derived carbon count is available, formulas can still be estimated for features with isotope evidence or explicit formula constraints using a bounded mass-only carbon range. Observed isotope elements are enabled and prioritized in formula ranking. Candidate formulas are filtered for valid composition and plausible DBE, then ranked using mass error, agreement with the isotope-derived carbon estimate when available, penalties for uncommon optional elements, and diagnostic isotope support when observed. From a valid estimated formula it records X/C and H/X ratios and formula-mass percentages for F, Cl, Br, and I, plus fluorination and halogenation scores. These are prioritisation descriptors, not confirmed identities." ;
     sf:has_parameter
         sfms:max_isotopes_parameter,
@@ -997,17 +1019,16 @@ sfms:annotate_components
     sf:has_output_port sfms:features_result ;
     sf:optional_output_port sfms:annotate_components_debug_result .
 
-
 sfms:suspect_screening
     a sf:operation ;
+    skos:prefLabel "Suspect screening" ;
+    skos:definition "Match detected features against suspect targets by structure-derived or supplied accurate mass, with optional retention-time, isotope, and MS2 evidence, and persist candidate assignments in a suspects_table." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.suspect_screening" ;
+    sf:operation_id "mass_spec.nta.suspect_screening" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Suspect screening" ;
-    skos:definition "Match detected features against suspect targets by structure-derived or supplied accurate mass, with optional retention-time, isotope, and MS2 evidence, and persist candidate assignments in a suspects_table." ;
-    sf:category "nta-identification" ;
     sf:guidance "Provide suspect targets through the suspect_targets parameter; do not connect suspect_targets_table. Each target may provide a name and chemical identity such as SMILES, InChI, formula, mass, or m/z. Retention time and reference MS2 peaks are optional. Cat. 1 requires accurate mass, matching reference MS2 from suspect_targets_table, and matching RT; Cat. 2 requires accurate mass and matching reference MS2 without matching RT; Cat. 3 requires accurate mass with matching RT when reference MS2 is unavailable or does not match; Cat. 4 is an accurate-mass-only assignment. Isotope matching is informational only and does not control candidate retention or identification level. For formulas containing D or [2H], MS1 matching includes bounded partial D-to-H isotopologues below the dominant labelled ion, consistent with annotate_components selecting the most intense member as [M+H]+ or [M-H]-. Run after load_features_ms2 only when MS2 evidence is desired. Set min_shared_fragments and min_cosine_similarity to require MS2 evidence; isotope_ppm controls MS1 isotope-pattern matching. An empty analysis_names array processes every analysis." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
@@ -1023,16 +1044,16 @@ sfms:suspect_screening
     sf:has_input_port sfms:features_result ;
     sf:has_output_port sfms:suspects_result .
 
-
 sfms:find_internal_standards
     a sf:operation ;
+    skos:prefLabel "Find internal standards" ;
+    skos:definition "Match detected features against internal-standard targets by mass, RT, isotope, and MS2 evidence, and publish the matches in the independent internal_standards_table contract used by alignment, correction, and QC operations." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.find_internal_standards" ;
+    sf:operation_id "mass_spec.nta.find_internal_standards" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Find internal standards" ;
-    skos:definition "Match detected features against internal-standard targets by mass, RT, isotope, and MS2 evidence, and publish the matches in the independent internal_standards_table contract used by alignment, correction, and QC operations." ;
     sf:guidance "Provide internal-standard targets through suspect_targets. The operation processes every analysis in the connected features_table; analysis_names is not required. It emits an internal_standards_table. Feature groups and components may be empty when the operation runs directly after feature detection; use enrich_internal_standards after grouping or component creation to update that context." ;
     sf:has_parameter
         sfms:suspect_targets_parameter,
@@ -1047,32 +1068,32 @@ sfms:find_internal_standards
     sf:has_input_port sfms:features_result ;
     sf:has_output_port sfms:internal_standards_result .
 
-
 sfms:enrich_internal_standards
     a sf:operation ;
+    skos:prefLabel "Enrich internal standards" ;
+    skos:definition "Update internal-standard rows with feature group, component, and adduct context from the current features_table." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.enrich_internal_standards" ;
+    sf:operation_id "mass_spec.nta.enrich_internal_standards" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Enrich internal standards" ;
-    skos:definition "Update internal-standard rows with feature group, component, and adduct context from the current features_table." ;
     sf:guidance "Use after group_features, create_components, or annotate_components when internal standards were created earlier. Rows are matched within each analysis by feature identity; unmatched rows remain unchanged. The operation mutates only the internal_standards_table projection and does not require suspect targets." ;
     sf:has_input_port
         sfms:features_result,
         sfms:internal_standards_result ;
     sf:has_output_port sfms:internal_standards_result .
 
-
 sfms:correct_matrix_suppression
     a sf:operation ;
+    skos:prefLabel "Correct matrix suppression" ;
+    skos:definition "Apply matrix/suppression correction factors derived from all analysis intensity profiles." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.correct_matrix_suppression" ;
+    sf:operation_id "mass_spec.nta.correct_matrix_suppression" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Correct matrix suppression" ;
-    skos:definition "Apply matrix/suppression correction factors derived from all analysis intensity profiles." ;
     sf:guidance "Connect features_table and, when available, internal_standards_table. The operation processes every analysis represented by the connected features_table; no analysis selector is required. The reference blank replicate may be left empty to use the available blank metadata." ;
     sf:has_parameter
         sfms:mp_rt_window_parameter,
@@ -1082,16 +1103,16 @@ sfms:correct_matrix_suppression
         sfms:internal_standards_result ;
     sf:has_output_port sfms:features_result .
 
-
 sfms:filter_suspects
     a sf:operation ;
+    skos:prefLabel "Filter suspects" ;
+    skos:definition "Refine suspect-screening results by applying name, score, RT/mass error, identification-level, fragment, and cosine-similarity thresholds." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.filter_suspects" ;
+    sf:operation_id "mass_spec.nta.filter_suspects" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Filter suspects" ;
-    skos:definition "Refine suspect-screening results by applying name, score, RT/mass error, identification-level, fragment, and cosine-similarity thresholds." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:names_parameter,
@@ -1106,16 +1127,16 @@ sfms:filter_suspects
         sfms:suspects_result ;
     sf:has_output_port sfms:suspects_result .
 
-
 sfms:filter_internal_standards
     a sf:operation ;
+    skos:prefLabel "Filter internal standards" ;
+    skos:definition "Refine internal-standard matches using only the rows and evidence stored in internal_standards_table." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.filter_internal_standards" ;
+    sf:operation_id "mass_spec.nta.filter_internal_standards" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Filter internal standards" ;
-    skos:definition "Refine internal-standard matches using only the rows and evidence stored in internal_standards_table." ;
     sf:guidance "Connect internal_standards_table. The operation does not require features_table or an analysis selector; all filters are applied to every persisted internal-standard row and the result is emitted as a new internal_standards_table. Enable Deduplicate internal-standard matches to keep one chemically identical candidate per analysis and polarity. Deduplication prioritizes the smallest absolute RT error, then mass error, shared fragments, score, intensity, area, cosine similarity, identification level, and candidate rank." ;
     sf:has_parameter
         sfms:names_parameter,
@@ -1129,16 +1150,16 @@ sfms:filter_internal_standards
     sf:has_input_port sfms:internal_standards_result ;
     sf:has_output_port sfms:internal_standards_result .
 
-
 sfms:assign_transformation_products
     a sf:operation ;
+    skos:prefLabel "Assign transformation products" ;
+    skos:definition "Assign plausible biotransformation products to suspected features using transformation-product candidates, scoring combinations by mass/MS2 cosine similarity and logP-based retention-time plausibility, and emit the scored assignments as an independent transformation_products_table." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.assign_transformation_products" ;
+    sf:operation_id "mass_spec.nta.assign_transformation_products" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Assign transformation products" ;
-    skos:definition "Assign plausible biotransformation products to suspected features using transformation-product candidates, scoring combinations by mass/MS2 cosine similarity and logP-based retention-time plausibility, and emit the scored assignments as an independent transformation_products_table." ;
     sf:has_parameter
         sfcore:analysis_names_parameter,
         sfms:transformation_products_parameter,
@@ -1149,16 +1170,16 @@ sfms:assign_transformation_products
         sfms:suspects_result ;
     sf:has_output_port sfms:transformation_products_result .
 
-
 sfms:metfrag_screening
     a sf:operation ;
+    skos:prefLabel "Suspect screening with MetFrag" ;
+    skos:definition "Run in-silico MetFrag fragmenter screening for all persisted detected features using a selectable candidate database, then rank resulting candidates into the suspect results." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.metfrag_screening" ;
+    sf:operation_id "mass_spec.nta.metfrag_screening" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Suspect screening with MetFrag" ;
-    skos:definition "Run in-silico MetFrag fragmenter screening for all persisted detected features using a selectable candidate database, then rank resulting candidates into the suspect results." ;
     sf:guidance "Requires Java 21 and MetFragCL. The operation considers every row in features_table except rows marked filtered=true when filtered is false; set filtered=true to include those rows. When suspect_targets contains targets, streamfind first shortlists features using both precursor-mass tolerance (ppm) and, for targets with an RT value, retention-time tolerance (sec). Targets without RT are matched by mass only. Features outside this shortlist do not launch MetFrag. For shortlisted features with experimental MS2, MetFrag compares the experimental spectrum with candidate in-silico fragment spectra; it does not use database/reference MS2 spectra for this comparison. Shortlisted features without experimental MS2 use direct target mass/RT matching and do not launch MetFrag. When suspect_targets is empty, candidates come from the selected database: PubChem or ExtendedPubChem for online retrieval, PubChemLite for a local PubChemLite CSV, or CompToxCSV for a local CompTox CSV. All local database modes use database_path; LocalCSV reads database_path when no suspect_targets are supplied. CompTox rows lacking an identifier, name, neutral mass, formula, or individual-component SMILES are excluded and duplicate component identifiers are collapsed. top_n limits score-ranked candidates that streamfind normalizes, isotope-scores, and emits per feature; it does not stop MetFrag's database search early. Set feature_timeout_seconds above zero to bound each MetFrag child process. A timeout terminates that process tree and fails the entire operation with no partial result publication; zero leaves the timeout disabled. Isotope matching is evaluated from each candidate formula or structure for every database mode and reported as MS1 isotope fields; it is evidence, not a replacement for mass/RT/MS2 criteria. Candidates without experimental MS2 are returned at Cat. 4 unless RT or fragment evidence supports a higher level. feature_parallelism controls bounded feature-level concurrency, number_threads controls threads within each MetFrag job, and cache_candidates reuses identical queries. MetFrag in-silico MS2 evidence is Cat. 3; Cat. 1 and Cat. 2 are reserved for reference-MS2 screening." ;
     sf:has_parameter
         sfms:suspect_targets_parameter,
@@ -1188,13 +1209,14 @@ sfms:metfrag_screening
 
 sfms:find_internal_standards_metfrag
     a sf:operation ;
+    skos:prefLabel "Find internal standards with MetFrag" ;
+    skos:definition "Run the MetFrag in-silico fragmentation screening path against detected features and user-supplied internal-standard suspect targets, then publish the resulting assignments in the independent internal_standards_table contract." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.nta.find_internal_standards_metfrag" ;
+    sf:operation_id "mass_spec.nta.find_internal_standards_metfrag" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
-    skos:prefLabel "Find internal standards with MetFrag" ;
-    skos:definition "Run the MetFrag in-silico fragmentation screening path against detected features and user-supplied internal-standard suspect targets, then publish the resulting assignments in the independent internal_standards_table contract." ;
     skos:guidance "The operation considers every row in the connected features_table except rows marked filtered=true when filtered is false; set filtered=true to include those rows. Provide internal-standard candidates through the suspect_targets parameter, normally including labelled compounds. streamfind first shortlists features using both precursor-mass tolerance (ppm) and, for targets with an RT value, retention-time tolerance (sec); targets without RT are matched by mass only. Features outside this shortlist do not launch MetFrag. For shortlisted features with experimental MS2, MetFrag compares the experimental spectrum with candidate in-silico fragment spectra, not database/reference MS2 spectra. Shortlisted features without experimental MS2 use direct target mass/RT matching without launching MetFrag. The operation always uses the supplied rows as its LocalCSV candidate database; public database selection and database-path parameters are intentionally unavailable. top_n limits score-ranked candidates that streamfind normalizes and isotope-scores after MetFrag has completed its search. Set feature_timeout_seconds above zero to bound each MetFrag child process. A timeout terminates that process tree and fails the entire operation with no partial result publication; zero disables the timeout. Use after load_features_ms2 when experimental MS2 is available. MS1 isotope-pattern matching is evaluated from each target formula or structure and reported in the internal-standard table. Requires Java 21 and MetFragCL 2.6.11." ;
     sf:has_parameter
         sfms:suspect_targets_parameter,
@@ -1222,14 +1244,14 @@ sfms:find_internal_standards_metfrag
 
 sfms:fragment_suspect_targets
     a sf:operation ;
+    skos:prefLabel "Generate suspect fragmentation trees" ;
+    skos:definition "Generate a structural top-down fragmentation tree for every SMILES in the connected suspect_targets_table using the standalone MetFrag Fragmenter CLI, preserving MetFrag-generated parent links and exposed structure metadata. Per-component runtime and output size, fragmentation depth, and total emitted fragment rows are bounded by operation parameters; exceeding an output or row limit fails the operation without publishing a partial table." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.fragment_suspect_targets" ;
+    sf:operation_id "mass_spec.base.fragment_suspect_targets" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Generate suspect fragmentation trees" ;
-    skos:definition "Generate a structural top-down fragmentation tree for every SMILES in the connected suspect_targets_table using the standalone MetFrag Fragmenter CLI, preserving MetFrag-generated parent links and exposed structure metadata. Per-component runtime and output size, fragmentation depth, and total emitted fragment rows are bounded by operation parameters; exceeding an output or row limit fails the operation without publishing a partial table." ;
-    sf:category "structure-fragmentation" ;
     sf:guidance "Connect suspect_targets_table. Rows without SMILES are skipped. Requires Java 21 and the streamfind MetFrag Fragmenter JAR. Install dependency mass_spec.metfrag_fragmenter to download the pinned public release into <streamfind-home>/tools/metfrag; its release and embedded JAR versions are kept in sync by the dependency definition. Alternatively, set STREAMFIND_METFRAG_FRAGMENTER_JAR to a local JAR path with that same version. Parent links describe the generator's top-down traversal, not experimentally observed MS/MS transitions. fragmentation_depth is limited to 1–8. fragmenter_timeout_seconds applies per disconnected SMILES component (default 120 seconds) and uses bounded process termination. fragmenter_output_limit_mb caps combined stdout/stderr per component (default 64 MiB). maximum_fragment_rows caps the full operation output (default 250,000); exceeding a limit fails before publishing a partial table. A successful empty fragment array is a valid zero-fragment result; timeouts, nonzero exits, and malformed JSON are failures. Neutral-loss structures are limited to matches exposed by MetFrag." ;
     sf:has_parameter
         sfms:fragmentation_depth_parameter,
@@ -1240,15 +1262,15 @@ sfms:fragment_suspect_targets
     sf:has_output_port sfms:fragmentation_tree_result .
 
 sfms:fragmentation_to_suspect_targets
-    a sf:operation ;
+    a sf:conversion ;
+    skos:prefLabel "Convert fragments to suspect targets" ;
+    skos:definition "Convert each generated fragmentation_tree_table row into a chemical candidate row in suspect_targets_table for downstream suspect screening, normalizing SMILES-derived descriptors with Open Babel when available." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.fragmentation_to_suspect_targets" ;
+    sf:operation_id "mass_spec.base.fragmentation_to_suspect_targets" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Convert fragments to suspect targets" ;
-    skos:definition "Convert each generated fragmentation_tree_table row into a chemical candidate row in suspect_targets_table for downstream suspect screening, normalizing SMILES-derived descriptors with Open Babel when available." ;
-    sf:category "structure-conversion" ;
     sf:guidance "Connect a MetFrag fragmentation_tree_table. Each fragment with a non-empty SMILES becomes one suspect target, with its fragment identifier appended to the source name. Open Babel canonicalizes the SMILES and derives formula, exact mass, InChI, InChIKey, and xLogP when available. Fragment parent/provenance fields remain in the source fragmentation artifact. The default retains at most two representative SMILES per formula to keep screening practical; set number_duplicate_formulas to another positive value for a controlled isomer set, or explicitly use zero to keep all rows." ;
     sf:has_parameter sfms:number_duplicate_formulas_parameter ;
     sf:has_input_port sfms:fragmentation_tree_result ;
@@ -1256,14 +1278,14 @@ sfms:fragmentation_to_suspect_targets
 
 sfms:expand_fragmentation_tree
     a sf:operation ;
+    skos:prefLabel "Expand fragmentation tree inversely" ;
+    skos:definition "Extend a one-compound fragmentation_tree_table with bounded, structure-bearing inverse-fragmentation candidates and return the same table contract. The MOL-derived row without parent_id is the main compound at depth 0; every generated graph-edit candidate is assigned depth -1." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.expand_fragmentation_tree" ;
+    sf:operation_id "mass_spec.base.expand_fragmentation_tree" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Expand fragmentation tree inversely" ;
-    skos:definition "Extend a one-compound fragmentation_tree_table with bounded, structure-bearing inverse-fragmentation candidates and return the same table contract. The MOL-derived row without parent_id is the main compound at depth 0; every generated graph-edit candidate is assigned depth -1." ;
-    sf:category "structure-fragmentation" ;
     sf:guidance "Connect one fragmentation_tree_table generated from one MOL-derived suspect. The operation requires exactly one row without parent_id and rejects multi-root input to prevent mixing compounds. It preserves all original rows and appends depth -1 candidates. Unique observed fragment SMILES are attached at a bounded number of valid root/fragment positions; a second observed fragment may then be attached to model multi-unit impurities. A separate local-edit layer adds positional H/D exchange and simple oxygenation, fluorination, chlorination, and bromination hypotheses. Remaining capacity is filled with validated non-aromatic bond-order isomers. Open Babel canonicalizes every candidate and derives its formula and exact mass; provenance records the source fragment(s) and transformation. max_inverse_candidates caps the complete result, while the other parameters bound attachment positions, multi-unit expansion, and local edits. Formula-only composition hypotheses are intentionally handled by a separate formula-processing operation." ;
     sf:has_parameter
         sfms:max_inverse_candidates_parameter,
@@ -1275,14 +1297,14 @@ sfms:expand_fragmentation_tree
 
 sfms:filter_fragmentation_tree
     a sf:operation ;
+    skos:prefLabel "Filter fragmentation tree" ;
+    skos:definition "Filter fragmentation_tree_table rows by inclusive exact-mass bounds and limit repeated structures sharing the same formula while preserving the fragmentation-tree schema." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "mass_spec.base.filter_fragmentation_tree" ;
+    sf:operation_id "mass_spec.base.filter_fragmentation_tree" ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
-    skos:prefLabel "Filter fragmentation tree" ;
-    skos:definition "Filter fragmentation_tree_table rows by inclusive exact-mass bounds and limit repeated structures sharing the same formula while preserving the fragmentation-tree schema." ;
-    sf:category "structure-fragmentation" ;
     sf:guidance "Connect one fragmentation_tree_table. Minimum and maximum fragment mass are inclusive and nullable. number_duplicate_formulas limits the number of rows retained per non-empty formula; zero keeps all rows. Filtering is applied in depth order and does not invent candidates or change parent links." ;
     sf:has_parameter
         sfms:fragmentation_tree_minimum_mass_parameter,

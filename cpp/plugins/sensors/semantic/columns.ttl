@@ -5,77 +5,77 @@
 
 sfsensors:source_id_column
     a sf:column ;
+    skos:prefLabel "Source ID" ;
+    skos:definition "Stable identity of the acquisition source." ;
     sf:asset_id "sensors.source_id_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Source ID" ;
-    skos:definition "Stable identity of the acquisition source." ;
     sf:column_name "source_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:signal_id_column
     a sf:column ;
+    skos:prefLabel "Signal ID" ;
+    skos:definition "Stable identity of the sensor or channel." ;
     sf:asset_id "sensors.signal_id_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Signal ID" ;
-    skos:definition "Stable identity of the sensor or channel." ;
     sf:column_name "signal_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:reference_signal_column
     a sf:column ;
+    skos:prefLabel "Reference signal" ;
+    skos:definition "Signal whose observations define the reference timestamps for alignment." ;
     sf:asset_id "sensors.reference_signal_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Reference signal" ;
-    skos:definition "Signal whose observations define the reference timestamps for alignment." ;
     sf:column_name "reference_signal" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:reference_event_time_column
     a sf:column ;
+    skos:prefLabel "Reference event time" ;
+    skos:definition "Reference signal timestamp to which the aligned observation is compared." ;
     sf:asset_id "sensors.reference_event_time_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Reference event time" ;
-    skos:definition "Reference signal timestamp to which the aligned observation is compared." ;
     sf:column_name "reference_event_time" ;
     sf:type sf:timestamp ;
     sf:storage_type "TIMESTAMP" .
 
 sfsensors:event_time_column
     a sf:column ;
+    skos:prefLabel "Event time" ;
+    skos:definition "Measurement time normalized to UTC with microsecond precision when available." ;
     sf:asset_id "sensors.event_time_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Event time" ;
-    skos:definition "Measurement time normalized to UTC with microsecond precision when available." ;
     sf:column_name "event_time" ;
     sf:type sf:timestamp ;
     sf:storage_type "TIMESTAMP" .
 
 sfsensors:received_at_column
     a sf:column ;
+    skos:prefLabel "Received at" ;
+    skos:definition "Time at which streamfind received the observation." ;
     sf:asset_id "sensors.received_at_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Received at" ;
-    skos:definition "Time at which streamfind received the observation." ;
     sf:column_name "received_at" ;
     sf:type sf:timestamp ;
     sf:storage_type "TIMESTAMP" .
 
 sfsensors:time_origin_column
     a sf:column ;
+    skos:prefLabel "Time origin" ;
+    skos:definition "Origin of event_time: source, server, broker, or receiver." ;
     sf:asset_id "sensors.time_origin_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Time origin" ;
-    skos:definition "Origin of event_time: source, server, broker, or receiver." ;
     sf:column_name "time_origin" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -83,11 +83,11 @@ sfsensors:time_origin_column
 
 sfsensors:value_type_column
     a sf:column ;
+    skos:prefLabel "Value type" ;
+    skos:definition "Typed value representation: real, integer, boolean, string, json, or missing." ;
     sf:asset_id "sensors.value_type_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Value type" ;
-    skos:definition "Typed value representation: real, integer, boolean, string, json, or missing." ;
     sf:column_name "value_type" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -95,77 +95,77 @@ sfsensors:value_type_column
 
 sfsensors:value_double_column
     a sf:column ;
+    skos:prefLabel "Real value" ;
+    skos:definition "Numeric real observation when value_type is real." ;
     sf:asset_id "sensors.value_double_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Real value" ;
-    skos:definition "Numeric real observation when value_type is real." ;
     sf:column_name "value_double" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfsensors:value_int_column
     a sf:column ;
+    skos:prefLabel "Integer value" ;
+    skos:definition "Integer observation when value_type is integer." ;
     sf:asset_id "sensors.value_int_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Integer value" ;
-    skos:definition "Integer observation when value_type is integer." ;
     sf:column_name "value_int" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfsensors:value_bool_column
     a sf:column ;
+    skos:prefLabel "Boolean value" ;
+    skos:definition "Boolean observation when value_type is boolean." ;
     sf:asset_id "sensors.value_bool_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Boolean value" ;
-    skos:definition "Boolean observation when value_type is boolean." ;
     sf:column_name "value_bool" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" .
 
 sfsensors:value_text_column
     a sf:column ;
+    skos:prefLabel "Text value" ;
+    skos:definition "Text observation when value_type is string." ;
     sf:asset_id "sensors.value_text_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Text value" ;
-    skos:definition "Text observation when value_type is string." ;
     sf:column_name "value_text" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:sensor_value_json_column
     a sf:column ;
+    skos:prefLabel "JSON value" ;
+    skos:definition "Serialized structured observation when value_type is json." ;
     sf:asset_id "sensors.sensor_value_json_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "JSON value" ;
-    skos:definition "Serialized structured observation when value_type is json." ;
     sf:column_name "value_json" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:unit_column
     a sf:column ;
+    skos:prefLabel "Unit" ;
+    skos:definition "Unit of measurement when known." ;
     sf:asset_id "sensors.unit_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Unit" ;
-    skos:definition "Unit of measurement when known." ;
     sf:column_name "unit" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:quality_column
     a sf:column ;
+    skos:prefLabel "Quality" ;
+    skos:definition "Normalized observation quality: good, uncertain, bad, or missing." ;
     sf:asset_id "sensors.quality_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quality" ;
-    skos:definition "Normalized observation quality: good, uncertain, bad, or missing." ;
     sf:column_name "quality" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -173,44 +173,44 @@ sfsensors:quality_column
 
 sfsensors:sensor_status_code_column
     a sf:column ;
+    skos:prefLabel "Status code" ;
+    skos:definition "Protocol-native status code associated with the observation." ;
     sf:asset_id "sensors.sensor_status_code_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Status code" ;
-    skos:definition "Protocol-native status code associated with the observation." ;
     sf:column_name "status_code" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:capture_id_column
     a sf:column ;
+    skos:prefLabel "Capture ID" ;
+    skos:definition "Acquisition execution identity propagated with the observation." ;
     sf:asset_id "sensors.capture_id_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Capture ID" ;
-    skos:definition "Acquisition execution identity propagated with the observation." ;
     sf:column_name "capture_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:event_id_column
     a sf:column ;
+    skos:prefLabel "Event ID" ;
+    skos:definition "Observation identity used for deduplication and provenance." ;
     sf:asset_id "sensors.event_id_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Event ID" ;
-    skos:definition "Observation identity used for deduplication and provenance." ;
     sf:column_name "event_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:alignment_status_column
     a sf:column ;
+    skos:prefLabel "Alignment status" ;
+    skos:definition "Whether the row is the reference observation, a nearest observation within tolerance, or an unavailable observation." ;
     sf:asset_id "sensors.alignment_status_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Alignment status" ;
-    skos:definition "Whether the row is the reference observation, a nearest observation within tolerance, or an unavailable observation." ;
     sf:column_name "alignment_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -218,121 +218,121 @@ sfsensors:alignment_status_column
 
 sfsensors:time_delta_microseconds_column
     a sf:column ;
+    skos:prefLabel "Alignment time delta" ;
+    skos:definition "Signed matched event_time minus reference_event_time in microseconds; absent when no observation is within tolerance." ;
     sf:asset_id "sensors.time_delta_microseconds_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Alignment time delta" ;
-    skos:definition "Signed matched event_time minus reference_event_time in microseconds; absent when no observation is within tolerance." ;
     sf:column_name "time_delta_microseconds" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfsensors:endpoint_column
     a sf:column ;
+    skos:prefLabel "Endpoint" ;
+    skos:definition "OPC UA endpoint used for the read." ;
     sf:asset_id "sensors.endpoint_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Endpoint" ;
-    skos:definition "OPC UA endpoint used for the read." ;
     sf:column_name "endpoint" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:node_name_column
     a sf:column ;
+    skos:prefLabel "Node name" ;
+    skos:definition "User-provided output name for the requested node." ;
     sf:asset_id "sensors.node_name_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Node name" ;
-    skos:definition "User-provided output name for the requested node." ;
     sf:column_name "node_name" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:node_id_column
     a sf:column ;
+    skos:prefLabel "Node identifier" ;
+    skos:definition "OPC UA node identifier read by the operation." ;
     sf:asset_id "sensors.node_id_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Node identifier" ;
-    skos:definition "OPC UA node identifier read by the operation." ;
     sf:column_name "node_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:node_class_column
     a sf:column ;
+    skos:prefLabel "Node class" ;
+    skos:definition "Numeric OPC UA NodeClass category reported by the server." ;
     sf:asset_id "sensors.node_class_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Node class" ;
-    skos:definition "Numeric OPC UA NodeClass category reported by the server." ;
     sf:column_name "node_class" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfsensors:node_class_name_column
     a sf:column ;
+    skos:prefLabel "Node class name" ;
+    skos:definition "Human-readable OPC UA NodeClass category reported by the server." ;
     sf:asset_id "sensors.node_class_name_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Node class name" ;
-    skos:definition "Human-readable OPC UA NodeClass category reported by the server." ;
     sf:column_name "node_class_name" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:value_available_column
     a sf:column ;
+    skos:prefLabel "Value available" ;
+    skos:definition "Whether a value was read successfully from a Variable node; non-Variable nodes are not queried for a value." ;
     sf:asset_id "sensors.value_available_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Value available" ;
-    skos:definition "Whether a value was read successfully from a Variable node; non-Variable nodes are not queried for a value." ;
     sf:column_name "value_available" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" .
 
 sfsensors:value_column
     a sf:column ;
+    skos:prefLabel "Value" ;
+    skos:definition "Decoded OPC UA scalar or array value when the read succeeds." ;
     sf:asset_id "sensors.value_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Value" ;
-    skos:definition "Decoded OPC UA scalar or array value when the read succeeds." ;
     sf:column_name "value" ;
     sf:type sf:json ;
     sf:storage_type "JSON" .
 
 sfsensors:value_json_column
     a sf:column ;
+    skos:prefLabel "Value JSON" ;
+    skos:definition "Serialized JSON representation of the decoded OPC UA value." ;
     sf:asset_id "sensors.value_json_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Value JSON" ;
-    skos:definition "Serialized JSON representation of the decoded OPC UA value." ;
     sf:column_name "value_json" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:status_code_column
     a sf:column ;
+    skos:prefLabel "Status code" ;
+    skos:definition "OPC UA status code returned by the node read." ;
     sf:asset_id "sensors.status_code_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Status code" ;
-    skos:definition "OPC UA status code returned by the node read." ;
     sf:column_name "status_code" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfsensors:status_name_column
     a sf:column ;
+    skos:prefLabel "Status name" ;
+    skos:definition "Human-readable OPC UA status name returned by the node read." ;
     sf:asset_id "sensors.status_name_column" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Status name" ;
-    skos:definition "Human-readable OPC UA status name returned by the node read." ;
     sf:column_name "status_name" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .

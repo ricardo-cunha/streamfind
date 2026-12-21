@@ -853,7 +853,7 @@ function workflowPlugins(workflow: WorkflowDefinition): string[] {
   return [...plugins].sort();
 }
 function pluginLabel(plugins?: string[]): string {
-  const visiblePlugins = (plugins ?? []).filter((plugin) => plugin.toLowerCase() !== 'streamfind');
+  const visiblePlugins = (plugins ?? []).filter((plugin) => plugin.toLowerCase() !== 'core');
   if (!visiblePlugins.length) return '';
   if (visiblePlugins.length > 1) return 'Multiple plugins';
   return visiblePlugins[0].replaceAll('-', '_');

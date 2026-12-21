@@ -100,11 +100,18 @@ export type RuntimeWorker = {
 };
 
 export type WorkflowStateResponse = {
+  variable_outputs?: VariableOutputBinding[];
   session_id: string;
   state: WorkflowState;
   execution_id?: string;
   progress?: WorkflowProgress;
   worker?: RuntimeWorker | null;
+};
+
+export type VariableOutputBinding = {
+  node_id: string;
+  scope_path: string;
+  output_result_ids: Record<string, string>;
 };
 
 export type WorkflowValidationResponse = WorkflowStateResponse & { valid: boolean };
@@ -154,6 +161,16 @@ export type WorkflowSubgraphDefinition = {
   operations: WorkflowOperationDefinition[];
   connections: WorkflowConnectionDefinition[];
   control_connections?: WorkflowControlConnectionDefinition[];
+  subgraph_calls?: WorkflowSubgraphCallDefinition[];
+  for_each_calls?: WorkflowForEachCallDefinition[];
+  conditional_calls?: WorkflowConditionalCallDefinition[];
+};
+
+export type WorkflowSubgraphCallDefinition = {
+  id: number;
+  subgraph_id: string;
+  version: number;
+  position?: WorkflowPosition;
 };
 
 export type WorkflowForEachCallDefinition = {
@@ -187,6 +204,7 @@ export type WorkflowDefinition = {
   operations: WorkflowOperationDefinition[];
   connections: WorkflowConnectionDefinition[];
   subgraphs?: WorkflowSubgraphDefinition[];
+  subgraph_calls?: WorkflowSubgraphCallDefinition[];
   conditional_calls?: WorkflowConditionalCallDefinition[];
   control_connections?: WorkflowControlConnectionDefinition[];
   for_each_calls?: WorkflowForEachCallDefinition[];
@@ -304,6 +322,8 @@ export type CapabilityParameter = {
   default?: JsonValue;
   semantic_type?: string;
   semantic_contract?: string;
+  output_context_kind?: 'label' | 'definition';
+  output_context_port?: string;
 };
 
 export type CapabilityInterface = {
@@ -367,6 +387,7 @@ export type BackendCapabilityBase = {
   label: string;
   definition: string;
   interface: CapabilityInterface;
+  execution_effect?: string;
   interface_guidance?: string;
   executable?: boolean;
   exposed?: boolean;
@@ -382,6 +403,10 @@ export type BackendCapabilityBase = {
   input_ports?: CapabilityPort[];
   output_ports?: CapabilityPort[];
   project_entry?: boolean;
+  operation_role?: string;
+  variable_action?: string;
+  operation_class?: string;
+  inherit_input_context?: boolean;
 };
 
 export type OperationCapability = BackendCapabilityBase & {

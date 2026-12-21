@@ -164,7 +164,7 @@ Graph parse(const SemanticResourceSet &resources) {
         parse_statement(statement);
     };
     for (const auto &path : semantic_files(resources.core_directory)) {
-        if (path.filename() == "vocabulary.ttl" || path.filename() == "shapes.ttl") continue;
+        if (path.filename() == "shapes.ttl") continue;
         parse_file(path);
     }
     for (const auto &directory : resources.plugin_directories)
@@ -204,6 +204,33 @@ bool has_type(const Graph &graph, const std::string &resource, std::string_view 
     const auto expected = std::string(sf) + std::string(type);
     const auto declared = values(graph, resource, std::string(rdf_type));
     return std::find(declared.begin(), declared.end(), expected) != declared.end();
+}
+
+bool is_subclass_of(const Graph &graph, const std::string &resource, const std::string &base) {
+    std::set<std::string> visited;
+    std::vector<std::string> pending{resource};
+    while (!pending.empty()) {
+        const auto current = pending.back();
+        pending.pop_back();
+        if (current == base) return true;
+        if (!visited.insert(current).second) continue;
+        for (const auto &parent : values(graph, current, "http://www.w3.org/2000/01/rdf-schema#subClassOf"))
+            pending.push_back(parent);
+    }
+    return false;
+}
+
+std::string operation_class(const Graph &graph, const std::string &resource) {
+    const auto base = std::string(sf) + "operation";
+    for (const auto &type : values(graph, resource, std::string(rdf_type)))
+        if (type != base && is_subclass_of(graph, type, base)) return type;
+    return has_type(graph, resource, "operation") ? base : std::string{};
+}
+
+std::string operation_role(const Graph &graph, const std::string &type) {
+    for (const auto *role : {"input", "output", "variable", "control", "conversion", "validation"})
+        if (is_subclass_of(graph, type, std::string(sf) + role)) return role;
+    return "operation";
 }
 std::string value_type(const Graph &graph, const std::string &resource) {
     static const std::map<std::string, std::string> wire_types{
@@ -485,11 +512,12 @@ Json project(const Graph &graph, const std::string &plugin) {
     Json output = {{"version", 2}, {"entries", Json::array()}, {"tables", Json::array()},
                    {"project_database_tables", Json::array()}};
     for (const auto &[subject, predicates] : graph) {
-        const bool is_operation = has_type(graph, subject, "operation");
+        const auto operation_type = operation_class(graph, subject);
+        const bool is_operation = !operation_type.empty();
         const bool is_command = has_type(graph, subject, "api_command");
         const bool is_method = has_type(graph, subject, "method");
         if (!is_operation && !is_command && !is_method) continue;
-        const auto operation = is_operation ? value(graph, subject, std::string(sf) + "asset_id") : std::string{};
+        const auto operation = is_operation ? value(graph, subject, std::string(sf) + "operation_id") : std::string{};
         const auto command = is_command ? value(graph, subject, std::string(sf) + "command_id") : std::string{};
         const auto method = is_method ? value(graph, subject, std::string(sf) + "method_id") : std::string{};
         const auto canonical = method.empty() ? (command.empty() ? operation : command) : method;
@@ -497,7 +525,7 @@ Json project(const Graph &graph, const std::string &plugin) {
         const auto plugin_resource = value(graph, subject, std::string(sf) + "from_plugin");
         const auto resource_plugin = local(plugin_resource);
         if (!plugin.empty() && resource_plugin != plugin) continue;
-        const auto effective_plugin = resource_plugin.empty() ? "streamfind" : resource_plugin;
+        const auto effective_plugin = resource_plugin.empty() ? "core" : resource_plugin;
         const auto module_resource = value(graph, subject, std::string(sf) + "from_module");
         const auto invocation_model = value(graph, subject, std::string(sf) + "invocation_model");
         const bool workflow_construct = invocation_model == "workflow_construct";
@@ -514,12 +542,20 @@ Json project(const Graph &graph, const std::string &plugin) {
         const auto category = value(graph, subject, std::string(sf) + "category");
         const auto guidance = value(graph, subject, std::string(sf) + "guidance");
         Json next = Json::array(); for (const auto &item : values(graph, subject, std::string(sf) + "next_operation")) next.push_back(value(graph, item, std::string(sf) + "asset_id").empty() ? item : value(graph, item, std::string(sf) + "asset_id"));
-        entry["interface"] = {{"category", category.empty() ? (kind == std::string("method") ? "workflow-method" : "plugin-operation") : category}, {"guidance", guidance}, {"next_operations", next}};
+        entry["interface"] = {{"category", category}, {"guidance", guidance}, {"next_operations", next}};
         if (!invocation_model.empty()) entry["interface"]["invocation_model"] = invocation_model;
         const auto cli_syntax = value(graph, subject, std::string(sf) + "cli_syntax");
         if (!cli_syntax.empty()) entry["interface"]["cli_syntax"] = cli_syntax;
         entry["interface_guidance"] = value(graph, plugin_resource, std::string(sf) + "guidance");
         Json parameters = Json::array(); for (const auto &parameter : values(graph, subject, std::string(sf) + "has_parameter")) { const auto parameter_extensions = extensions(graph, parameter); const auto directory_extensions = extension_values(graph, parameter, std::string(sf) + "directory_extensions"); const auto declared_name = value(graph, parameter, std::string(sf) + "parameter_name"); Json item = {{"asset_id", value(graph, parameter, std::string(sf) + "asset_id")}, {"name", declared_name.empty() ? wire_name(resource_name(parameter)) : declared_name}, {"label", value(graph, parameter, std::string(skos) + "prefLabel")}, {"type", value_type(graph, parameter)}, {"required", boolean(graph, parameter, std::string(sf) + "required")}, {"constraints", Json::object()}, {"items", nullptr}, {"extensions", parameter_extensions}, {"schema", parameter_schema(graph, parameter)}, {"example", nullptr}, {"description", value(graph, parameter, std::string(skos) + "definition")}, {"default", nullptr}}; const auto declared_default = value(graph, parameter, std::string(sf) + "default"); if (!declared_default.empty()) { item["default"] = literal_json(declared_default); item["schema"]["default"] = literal_json(declared_default); } const auto path_kind = value(graph, parameter, std::string(sf) + "path_kind"); if (!path_kind.empty()) item["path_kind"] = path_kind; if (!parameter_extensions.empty()) item["schema"]["x-streamfind-file-extensions"] = parameter_extensions; if (!path_kind.empty()) item["schema"]["x-streamfind-path-kind"] = path_kind; if (!directory_extensions.empty()) item["directory_extensions"] = directory_extensions; const auto constraint = value(graph, parameter, std::string(sf) + "constraints"); if (!constraint.empty()) item["constraints"] = constraint; const auto item_ref = value(graph, parameter, std::string(sf) + "items"); if (!item_ref.empty()) item["items"] = resource_name(item_ref); const auto example = value(graph, parameter, std::string(sf) + "example"); if (!example.empty()) item["example"] = literal_json(example); parameters.push_back(item); }
+        const auto parameter_resources = values(graph, subject, std::string(sf) + "has_parameter");
+        for (std::size_t index = 0; index < parameter_resources.size(); ++index) {
+            const auto &resource = parameter_resources[index];
+            const auto context_kind = value(graph, resource, std::string(sf) + "output_context_kind");
+            const auto context_port = value(graph, resource, std::string(sf) + "output_context_port");
+            if (!context_kind.empty()) parameters[index]["output_context_kind"] = context_kind;
+            if (!context_port.empty()) parameters[index]["output_context_port"] = context_port;
+        }
         entry["parameters"] = parameters;
         Json input = {{"type", "object"}, {"title", entry["label"]},
                       {"description", entry["definition"]},
@@ -550,7 +586,11 @@ Json project(const Graph &graph, const std::string &plugin) {
             entry["effects"] = {{"reads", reads}, {"writes", writes}};
         }
         const auto result = value(graph, subject, std::string(sf) + "returns"); entry["result"] = {{"id", result}, {"asset_id", value(graph, result, std::string(sf) + "asset_id")}, {"schema", result_schema(graph, result)}};
+        entry["operation_class"] = operation_type;
+        if (is_operation) entry["inherit_input_context"] = boolean(graph, subject, std::string(sf) + "inherit_input_context");
+        entry["operation_role"] = is_operation ? operation_role(graph, operation_type) : std::string{};
         entry["project_entry"] = boolean(graph, subject, std::string(sf) + "project_entry", false);
+        entry["variable_action"] = value(graph, subject, std::string(sf) + "variable_action");
         entry["cacheable"] = boolean(graph, subject, std::string(sf) + "cacheable", true);
         entry["execution_effect"] = value(graph, subject, std::string(sf) + "execution_effect");
         if (entry["execution_effect"].get<std::string>().empty())
@@ -647,7 +687,7 @@ Json project(const Graph &graph, const std::string &plugin) {
     for (const auto &[subject, predicates] : graph) {
         if (!has_type(graph, subject, "result") ||
             value_type(graph, subject) != "table") continue;
-        const auto plugin_resource = value(graph, subject, std::string(sf) + "from_plugin"); const auto table_plugin = plugin_resource.empty() ? "streamfind" : local(plugin_resource);
+        const auto plugin_resource = value(graph, subject, std::string(sf) + "from_plugin"); const auto table_plugin = plugin_resource.empty() ? "core" : local(plugin_resource);
         if (!plugin.empty() && table_plugin != plugin) continue;
         const auto contract_name = table_contract_name(table_plugin, local(subject));
         Json columns = Json::array();
@@ -685,7 +725,7 @@ Json project(const Graph &graph, const std::string &plugin) {
         if (!has_type(graph, subject, "project_database_table") ||
             value_type(graph, subject) != "database_table") continue;
         const auto plugin_resource = value(graph, subject, std::string(sf) + "from_plugin");
-        const auto table_plugin = plugin_resource.empty() ? "streamfind" : local(plugin_resource);
+        const auto table_plugin = plugin_resource.empty() ? "core" : local(plugin_resource);
         if (!plugin.empty() && table_plugin != plugin) continue;
         Json columns = Json::array();
         for (const auto &column : values(graph, subject, std::string(sf) + "has_column")) {
@@ -724,6 +764,37 @@ void validate_operation_contracts(const Json &catalogue) {
         if (id.empty() || !operation_ids.insert(id).second) fail("missing or duplicate identifier");
         for (const auto *field : {"asset_id", "label", "definition", "module_id", "plugin"})
             if (entry.value(field, std::string{}).empty()) fail(std::string("missing ") + field);
+        const auto role = entry.value("operation_role", std::string{});
+        const std::set<std::string> roles{"operation", "input", "output", "variable", "control", "conversion", "validation"};
+        if (!roles.contains(role) || entry.value("operation_class", std::string{}).empty())
+            fail("invalid semantic operation class " + role);
+        const auto effect = entry.value("execution_effect", std::string{});
+        const bool state_effect = effect == "workflow_state_read" || effect == "workflow_state_write";
+        if ((role == "variable") != state_effect)
+            fail("variable operations must declare a workflow state effect");
+        const auto action = entry.value("variable_action", std::string{});
+        if (role == "variable" ? (action != "create" && action != "get" && action != "set") : !action.empty())
+            fail("invalid variable action");
+        if (role == "variable" && effect != (action == "get" ? "workflow_state_read" : "workflow_state_write"))
+            fail("variable action and effect disagree");
+        std::set<std::string> data_outputs;
+        for (const auto &port : entry.at("output_ports"))
+            if (port.at("schema").value("type", "") != "execution")
+                data_outputs.insert(port.at("id").get<std::string>());
+        std::set<std::pair<std::string, std::string>> contexts;
+        for (const auto &parameter : entry.at("parameters")) {
+            const auto kind = parameter.value("output_context_kind", "");
+            auto port = parameter.value("output_context_port", "");
+            if (kind.empty()) {
+                if (!port.empty()) fail("output context port requires a kind");
+                continue;
+            }
+            if (kind != "label" && kind != "definition") fail("invalid output context kind");
+            if (parameter.at("schema").value("type", "") != "string") fail("output context must be a string");
+            if (port.empty() && data_outputs.size() == 1) port = *data_outputs.begin();
+            if (!data_outputs.contains(port) || !contexts.emplace(port, kind).second)
+                fail("invalid or duplicate output context port " + port);
+        }
         for (const auto *side : {"input_ports", "output_ports"}) {
             std::set<std::string> port_ids;
             std::size_t execution_ports = 0;
@@ -752,7 +823,7 @@ void write_catalogue(const Json &catalogue, const CatalogueBuildRequest &request
     duckdb_database database; duckdb_connection connection; duckdb_result result;
     if (duckdb_open(request.output_database.string().c_str(), &database) != DuckDBSuccess || duckdb_connect(database, &connection) != DuckDBSuccess) throw std::runtime_error("cannot open catalogue database");
     const auto exec = [&](const std::string &sql) { if (duckdb_query(connection, sql.c_str(), &result) != DuckDBSuccess) { const std::string error = duckdb_result_error(&result); duckdb_destroy_result(&result); throw std::runtime_error(error); } duckdb_destroy_result(&result); };
-    exec("CREATE TABLE catalogue_entries (canonical_id VARCHAR PRIMARY KEY, kind VARCHAR, plugin VARCHAR, label VARCHAR, definition VARCHAR, category VARCHAR, invocation_model VARCHAR, requires_connection BOOLEAN, guidance VARCHAR, next_operations JSON, interface_guidance VARCHAR, executable BOOLEAN, exposed BOOLEAN, mcp_name VARCHAR, input_schema JSON, parameters JSON, result_schema JSON, reads_tables JSON, writes_tables JSON, single_occurrence BOOLEAN, mutates_project BOOLEAN, module_id VARCHAR, conditional_reads JSON, result_id VARCHAR, project_entry BOOLEAN, input_ports JSON, output_ports JSON, cli_syntax VARCHAR, plugin_label VARCHAR, module_label VARCHAR, asset_id VARCHAR, operation_version VARCHAR, cacheable BOOLEAN, execution_effect VARCHAR, retry_safety VARCHAR)");
+    exec("CREATE TABLE catalogue_entries (canonical_id VARCHAR PRIMARY KEY, kind VARCHAR, plugin VARCHAR, label VARCHAR, definition VARCHAR, category VARCHAR, invocation_model VARCHAR, requires_connection BOOLEAN, guidance VARCHAR, next_operations JSON, interface_guidance VARCHAR, executable BOOLEAN, exposed BOOLEAN, mcp_name VARCHAR, input_schema JSON, parameters JSON, result_schema JSON, reads_tables JSON, writes_tables JSON, single_occurrence BOOLEAN, mutates_project BOOLEAN, module_id VARCHAR, conditional_reads JSON, result_id VARCHAR, project_entry BOOLEAN, input_ports JSON, output_ports JSON, cli_syntax VARCHAR, plugin_label VARCHAR, module_label VARCHAR, asset_id VARCHAR, operation_version VARCHAR, cacheable BOOLEAN, execution_effect VARCHAR, retry_safety VARCHAR, operation_role VARCHAR, operation_class VARCHAR, inherit_input_context BOOLEAN, variable_action VARCHAR)");
     exec("CREATE TABLE catalogue_tables (table_contract_name VARCHAR PRIMARY KEY, plugin VARCHAR, module_id VARCHAR, resource_id VARCHAR, columns JSON, navigation_columns JSON, asset_id VARCHAR, label VARCHAR, description VARCHAR)");
     exec("CREATE TABLE catalogue_project_database_tables (resource_id VARCHAR PRIMARY KEY, plugin VARCHAR, module_id VARCHAR, engine VARCHAR, table_name VARCHAR, columns JSON, asset_id VARCHAR)");
     exec("CREATE TABLE catalogue_metadata (key VARCHAR PRIMARY KEY, value VARCHAR NOT NULL)");
@@ -772,7 +843,7 @@ void write_catalogue(const Json &catalogue, const CatalogueBuildRequest &request
             ? sql_quote(entry["result"]["id"].get<std::string>())
             : "NULL";
         const auto invocation_model = iface.value("invocation_model", std::string{});
-        const auto sql = "INSERT INTO catalogue_entries VALUES (" + sql_quote(entry["canonical_id"]) + "," + sql_quote(entry["kind"]) + "," + sql_quote(entry["plugin"]) + "," + sql_quote(entry["label"]) + "," + sql_quote(entry["definition"]) + "," + sql_quote(iface["category"]) + "," + (invocation_model.empty() ? "NULL" : sql_quote(invocation_model)) + ",NULL," + sql_quote(iface["guidance"]) + "," + sql_quote(iface["next_operations"].dump()) + "," + sql_quote(entry["interface_guidance"]) + "," + (entry.value("executable", true) ? "true" : "false") + "," + (entry.value("exposed", true) ? "true" : "false") + "," + (mcp_name.empty() ? "NULL" : sql_quote(mcp_name)) + "," + input_schema + "," + sql_quote(entry["parameters"].dump()) + "," + sql_quote(json_text(entry["result"]["schema"])) + "," + sql_quote(effects["reads"].dump()) + "," + sql_quote(effects["writes"].dump()) + "," + ((entry.contains("single_occurrence") && entry["single_occurrence"].is_boolean()) ? (entry["single_occurrence"] ? "true" : "false") : "NULL") + "," + (mutates_project ? "true" : "false") + "," + sql_quote(entry["module_id"]) + "," + sql_quote(entry.value("conditional_reads", Json::array()).dump()) + "," + result_id + "," + (project_entry ? "true" : "false") + "," + sql_quote(entry.value("input_ports", Json::array()).dump()) + "," + sql_quote(entry.value("output_ports", Json::array()).dump()) + "," + sql_quote(iface.value("cli_syntax", std::string{})) + "," + sql_quote(entry.value("plugin_label", std::string{})) + "," + sql_quote(entry.value("module_label", std::string{})) + "," + sql_quote(entry.value("asset_id", std::string{})) + "," + sql_quote(entry.value("operation_version", std::string{"1"})) + "," + (entry.value("cacheable", true) ? "true" : "false") + "," + sql_quote(entry.value("execution_effect", std::string{"unspecified"})) + "," + sql_quote(entry.value("retry_safety", std::string{"unspecified"})) + ")";
+        const auto sql = "INSERT INTO catalogue_entries VALUES (" + sql_quote(entry["canonical_id"]) + "," + sql_quote(entry["kind"]) + "," + sql_quote(entry["plugin"]) + "," + sql_quote(entry["label"]) + "," + sql_quote(entry["definition"]) + "," + sql_quote(iface["category"]) + "," + (invocation_model.empty() ? "NULL" : sql_quote(invocation_model)) + ",NULL," + sql_quote(iface["guidance"]) + "," + sql_quote(iface["next_operations"].dump()) + "," + sql_quote(entry["interface_guidance"]) + "," + (entry.value("executable", true) ? "true" : "false") + "," + (entry.value("exposed", true) ? "true" : "false") + "," + (mcp_name.empty() ? "NULL" : sql_quote(mcp_name)) + "," + input_schema + "," + sql_quote(entry["parameters"].dump()) + "," + sql_quote(json_text(entry["result"]["schema"])) + "," + sql_quote(effects["reads"].dump()) + "," + sql_quote(effects["writes"].dump()) + "," + ((entry.contains("single_occurrence") && entry["single_occurrence"].is_boolean()) ? (entry["single_occurrence"] ? "true" : "false") : "NULL") + "," + (mutates_project ? "true" : "false") + "," + sql_quote(entry["module_id"]) + "," + sql_quote(entry.value("conditional_reads", Json::array()).dump()) + "," + result_id + "," + (project_entry ? "true" : "false") + "," + sql_quote(entry.value("input_ports", Json::array()).dump()) + "," + sql_quote(entry.value("output_ports", Json::array()).dump()) + "," + sql_quote(iface.value("cli_syntax", std::string{})) + "," + sql_quote(entry.value("plugin_label", std::string{})) + "," + sql_quote(entry.value("module_label", std::string{})) + "," + sql_quote(entry.value("asset_id", std::string{})) + "," + sql_quote(entry.value("operation_version", std::string{"1"})) + "," + (entry.value("cacheable", true) ? "true" : "false") + "," + sql_quote(entry.value("execution_effect", std::string{"unspecified"})) + "," + sql_quote(entry.value("retry_safety", std::string{"unspecified"})) + "," + sql_quote(entry.value("operation_role", std::string{})) + "," + sql_quote(entry.value("operation_class", std::string{})) + "," + (entry.value("inherit_input_context", false) ? "true" : "false") + "," + sql_quote(entry.value("variable_action", std::string{})) + ")";
         exec(sql);
     }
     for (const auto &table : catalogue["tables"]) {

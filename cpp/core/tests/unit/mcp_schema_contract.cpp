@@ -140,7 +140,7 @@ void run() {
             throw std::runtime_error("MCP schema contract: invalid execution ports for " + id);
         execution_plugins.insert(entry.value("plugin", std::string{}));
     }
-    for (const auto *plugin : {"streamfind", "mass_spec", "raman", "sensors", "statistics"})
+    for (const auto *plugin : {"core", "mass_spec", "raman", "sensors", "statistics"})
         if (!execution_plugins.contains(plugin))
             throw std::runtime_error(std::string("MCP schema contract: missing execution coverage for ") + plugin);
     auto operation_named = [&](const std::string &id) -> const Json & {
@@ -149,13 +149,34 @@ void run() {
         if (found == semantic_entries->end()) throw std::runtime_error("Missing operation " + id);
         return *found;
     };
+    const auto &array_input = operation_named("streamfind.inputs.real_array_value");
+    if (array_input.value("plugin", std::string{}) != "core" ||
+        array_input.value("module_id", std::string{}) != "core.inputs" ||
+        array_input.value("operation_class", std::string{}) != "https://streamfind.dev/vocabulary#input" ||
+        array_input.value("operation_role", std::string{}) != "input")
+        throw std::runtime_error("Catalogue lost core input ownership or semantic class");
+    const auto &array_parameters = array_input.at("parameters");
+    for (const auto &[name, kind] : {std::pair{"pref_label", "label"}, std::pair{"definition", "definition"}}) {
+        const auto parameter = std::find_if(array_parameters.begin(), array_parameters.end(),
+            [&](const Json &item) { return item.value("name", "") == name; });
+        if (parameter == array_parameters.end() || parameter->value("output_context_kind", "") != kind)
+            throw std::runtime_error("Catalogue lost output context metadata");
+    }
     for (const auto *type : {"table", "string", "integer", "real", "boolean",
                              "string_array", "integer_array", "real_array", "boolean_array"}) {
+        const auto &create = operation_named(std::string("streamfind.variables.create_") + type);
+        if (create.value("variable_action", std::string{}) != "create" ||
+            create.value("execution_effect", std::string{}) != "workflow_state_write" ||
+            create.value("cacheable", true))
+            throw std::runtime_error("Catalogue lost variable creation metadata");
         for (const bool write : {false, true}) {
             const auto &entry = operation_named(std::string("streamfind.variables.") +
                 (write ? "set_" : "get_") + type);
-            if (entry.value("execution_effect", std::string{}) !=
+            if (entry.value("variable_action", std::string{}) != (write ? "set" : "get") ||
+                entry.value("operation_class", std::string{}) != "https://streamfind.dev/vocabulary#variable" ||
+                entry.value("execution_effect", std::string{}) !=
                     (write ? "workflow_state_write" : "workflow_state_read") ||
+                entry.value("inherit_input_context", false) != write ||
                 entry.value("cacheable", true) ||
                 entry.value("retry_safety", std::string{}) != "safe")
                 throw std::runtime_error("Catalogue lost workflow variable execution metadata: " +
@@ -195,7 +216,7 @@ void run() {
             [](const Json &port) { return port.value("id", std::string{}) == "input:items"; }))
         throw std::runtime_error("MCP schema contract: For each must be an ontology-described non-executable workflow construct");
     const auto controls_operations = catalogue::query_operations(
-        "get_operations", Json{{"plugin", "streamfind"}, {"module", "streamfind.controls"}});
+        "get_operations", Json{{"plugin", "core"}, {"module", "core.controls"}});
     const auto for_each_summary = std::find_if(controls_operations.begin(), controls_operations.end(),
         [](const Json &entry) {
             return entry.value("canonical_id", std::string{}) == "streamfind.controls.for_each";
@@ -400,12 +421,12 @@ void run() {
         throw std::runtime_error("MCP schema contract: get_operation must return one matching catalogue entry");
     const auto &operation_document = operation_documents.at(0);
     if (operation_document.value("canonical_id", std::string{}) != "streamfind.inputs.select_paths" ||
-        operation_document.value("asset_id", std::string{}) != "streamfind.inputs.select_paths" ||
+        operation_document.value("asset_id", std::string{}) != "core.inputs.select_paths" ||
         operation_document.contains("mcp") ||
         std::none_of(operation_document.at("parameters").begin(),
                      operation_document.at("parameters").end(), [](const Json &parameter) {
                          return parameter.value("name", std::string{}) == "paths" &&
-                                parameter.value("asset_id", std::string{}).rfind("streamfind.", 0) == 0 &&
+                                parameter.value("asset_id", std::string{}).rfind("core.", 0) == 0 &&
                                 parameter.value("schema", Json::object()).value("type", std::string{}) == "array";
                      }))
         throw std::runtime_error("MCP schema contract: get_operation must return operation parameters without a standalone tool schema");

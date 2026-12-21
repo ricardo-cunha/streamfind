@@ -5,16 +5,16 @@
 
 sfram:raman
     a sf:plugin ;
-    sf:from_plugin sfram:raman ;
-    sf:asset_id "raman.raman" ;
     skos:prefLabel "Raman and infrared spectroscopy" ;
     skos:definition "Project plugin for importing and processing Raman and infrared spectra, including acquisitions that contain one spectrum or a time-ordered series of spectra." ;
+    sf:from_plugin sfram:raman ;
+    sf:asset_id "raman.raman" ;
     sf:guidance "Start with raman.base.read_raman_files. Each spectra_table point carries its spectrum identifiers, source frame, axis and signal descriptors, and acquisition time when available. Use raman.base.summarize_spectra to derive one row per spectrum with a current point count. Pointwise operations process each spectrum independently and do not combine time points." .
 
 sfram:base
     a sf:plugin_module ;
+    skos:prefLabel "Spectral ingestion and processing" ;
+    skos:definition "Native file ingestion and per-spectrum processing operations for Raman and infrared data." ;
     sf:asset_id "raman.base" ;
     sf:from_plugin sfram:raman ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Spectral ingestion and processing" ;
-    skos:definition "Native file ingestion and per-spectrum processing operations for Raman and infrared data." .
+    skos:inScheme sfcore:scheme .

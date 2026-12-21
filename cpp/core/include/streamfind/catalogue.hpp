@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 /**
@@ -45,6 +46,9 @@ STREAMFIND_CORE_API std::optional<Json> load_document(const std::string &path);
  *         or read (see load_error() for the reason).
  */
 STREAMFIND_CORE_API std::optional<Json> load(const std::optional<std::string> &path = std::nullopt);
+
+/** Return the declared plugin and module IDs for an operation. */
+STREAMFIND_CORE_API std::optional<std::pair<std::string, std::string>> operation_owner(std::string_view id);
 
 /** @brief Validate and merge one plugin catalogue into a base snapshot. */
 STREAMFIND_CORE_API Json import_plugin_catalogue(

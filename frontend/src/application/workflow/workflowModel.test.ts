@@ -4,6 +4,9 @@ import {
   canvasWorkflow,
   collectForEachBodyDefinition,
   connectionOrderMarkerPosition,
+  extractWorkflowFunction,
+  exportWorkflowFunction,
+  importWorkflowFunction,
   forEachNodePorts,
   ifNodePorts,
   LOOP_INPUT_NODE_ID,
@@ -19,6 +22,89 @@ import {
 import { portMatchesPort } from './portModel';
 
 describe('workflow model', () => {
+  it('transfers nested function definitions and rejects conflicting versions', () => {
+    const leaf = { id: 'leaf', version: 1, inputs: [], outputs: [], operations: [], connections: [] };
+    const root = { ...leaf, id: 'root', subgraph_calls: [{ id: 1, subgraph_id: 'leaf', version: 1 }] };
+    const bundle = exportWorkflowFunction({ subgraph_id: 'root', version: 1 }, [root, leaf]);
+    expect(bundle.subgraphs.map((item) => item.id)).toEqual(['root', 'leaf']);
+    expect(importWorkflowFunction(bundle, [leaf]).definitions).toHaveLength(2);
+    expect(() => importWorkflowFunction(bundle, [{ ...leaf, inputs: [{ id: 'x', schema: { type: 'string' }, targets: [] }] }])).toThrow('different definition');
+    expect(() => importWorkflowFunction({ ...bundle, subgraphs: [root] }, [])).toThrow('Missing function dependency');
+  });
+  it('encapsulates selected operations and reconnects only external data edges', () => {
+    const capabilities = { operations: ['source', 'middle', 'sink'].map((id) => ({
+      canonical_id: id, parameters: [],
+      input_ports: [{ id: 'value', label: 'Value', direction: 'input', schema: { type: 'string' } }],
+      output_ports: [{ id: 'value', label: 'Value', direction: 'output', schema: { type: 'string' } }],
+    })) } as never;
+    const nodes = ['source', 'middle', 'sink'].map((id, index) => ({
+      id: String(index + 1), kind: 'operation' as const, capabilityId: id, title: id,
+      description: '', x: index * 400, y: 0, outputsToCanvas: true,
+    }));
+    const edges = [
+      { id: 'a', source: '1', sourcePort: 'value', target: '2', targetPort: 'value' },
+      { id: 'b', source: '2', sourcePort: 'value', target: '3', targetPort: 'value' },
+    ];
+    const result = extractWorkflowFunction(nodes, edges, ['2'], 'function_one', '4', capabilities);
+    expect(result.definition.operations.map((node) => node.id)).toEqual([2]);
+    expect(result.definition.inputs[0].targets[0].operation_id).toBe(2);
+    expect(result.definition.outputs[0].source_operation).toBe(2);
+    expect(result.edges.map((edge) => [edge.source, edge.target])).toEqual([['1', '4'], ['4', '3']]);
+  });
+  it('retains existing function calls when extracting a larger function', () => {
+    const capabilities = { operations: ['source', 'sink'].map((id) => ({
+      canonical_id: id, parameters: [],
+      input_ports: [{ id: 'value', label: 'Value', direction: 'input', schema: { type: 'string' } }],
+      output_ports: [{ id: 'value', label: 'Value', direction: 'output', schema: { type: 'string' } }],
+    })) } as never;
+    const nodes = [
+      { id: '1', kind: 'operation' as const, capabilityId: 'source', title: 'Source', description: '', x: 0, y: 0, outputsToCanvas: true },
+      { id: '2', kind: 'subgraph_call' as const, title: 'Trace', description: '', x: 400, y: 0, outputsToCanvas: true,
+        subgraphCall: { id: 2, subgraph_id: 'trace', version: 1 },
+        dynamicPorts: {
+          inputs: [{ id: 'input:path', label: 'Path', direction: 'input' as const, schema: { type: 'string' } }],
+          outputs: [{ id: 'output:values', label: 'Values', direction: 'output' as const, schema: { type: 'string' } }],
+        } },
+      { id: '3', kind: 'operation' as const, capabilityId: 'sink', title: 'Sink', description: '', x: 800, y: 0, outputsToCanvas: true },
+    ];
+    const edges = [
+      { id: 'a', source: '1', sourcePort: 'value', target: '2', targetPort: 'input:path' },
+      { id: 'b', source: '2', sourcePort: 'output:values', target: '3', targetPort: 'value' },
+    ];
+    const result = extractWorkflowFunction(nodes, edges, ['2'], 'outer', '4', capabilities);
+    expect(result.definition.subgraph_calls).toEqual([{ id: 2, subgraph_id: 'trace', version: 1, position: { x: 400, y: 0 } }]);
+    expect(result.definition.inputs[0].targets[0].target_port).toBe('input:path');
+    expect(result.definition.outputs[0].source_port).toBe('output:values');
+    const leaf = { id: 'trace', version: 1, inputs: [], outputs: [], operations: [], connections: [] };
+    const saved = canvasWorkflow(result.nodes, result.edges, capabilities, 1, {}, 1, { subgraphs: [result.definition, leaf] });
+    expect(saved.subgraphs?.map((definition) => definition.id)).toEqual(['outer', 'trace']);
+  });
+  it('round-trips repeated function calls and definitions referenced inside a loop', () => {
+    const definition = {
+      id: 'trace', version: 1,
+      inputs: [{ id: 'path', schema: { type: 'string' }, targets: [{ operation_id: 1, target_port: 'parameter:path' }] }],
+      outputs: [{ id: 'values', schema: { type: 'array', items: { type: 'real' } }, source_operation: 1, source_port: 'values' }],
+      operations: [{ id: 1, operation: 'read', parameters: {} }], connections: [],
+    };
+    const loop = {
+      id: 'loop', version: 1, inputs: [], outputs: [], operations: [], connections: [],
+      subgraph_calls: [{ id: 2, subgraph_id: 'trace', version: 1 }],
+    };
+    const workflow = {
+      metadata: { name: 'Test', description: 'Test', schema_version: 3, workflow_id: 'test', version: 1, definition_revision: 1 },
+      operations: [], subgraphs: [definition, loop],
+      subgraph_calls: [{ id: 2, subgraph_id: 'trace', version: 1 }, { id: 3, subgraph_id: 'trace', version: 1 }],
+      for_each_calls: [{ id: 4, subgraph_id: 'loop', version: 1, max_iterations: 10, max_work_items: 100, empty_input_policy: 'fail' as const }],
+      connections: [{ source_operation: 2, source_port: 'output:values', target_operation: 3, target_port: 'input:path' }],
+    } satisfies WorkflowDefinition;
+    const capabilities = { operations: [] } as never;
+    const canvas = workflowToCanvas(workflow, capabilities);
+    expect(canvas.nodes.find((node) => node.id === '2')?.dynamicPorts?.outputs[0].id).toBe('output:values');
+    const saved = canvasWorkflow(canvas.nodes, canvas.edges, capabilities, 1, workflow.metadata, 1, canvas.structures);
+    expect(saved.subgraph_calls?.map((call) => call.id)).toEqual([2, 3]);
+    expect(saved.subgraphs).toHaveLength(2);
+    expect(saved.connections).toEqual(workflow.connections);
+  });
   it('places connection numbers on the drawn curve', () => {
     expect(connectionOrderMarkerPosition({ x: 0, y: 0 }, { x: 200, y: 100 }, 1, 1))
       .toEqual({ x: 100, y: 50 });
@@ -361,13 +447,13 @@ describe('workflow model', () => {
     };
     const capabilities = {
       operations: [{
-        plugin: 'streamfind',
+        plugin: 'core',
         canonical_id: 'streamfind.converters.table_row_to_record',
         output_ports: [{ id: 'record', label: 'Row data', schema: { type: 'json' } }],
         parameters: [
           { name: 'row_index', schema: { type: 'integer' } },
-          { name: 'pref_label', schema: { type: 'string' }, default: 'value' },
-          { name: 'definition', schema: { type: 'string' }, default: '' },
+          { name: 'pref_label', output_context_kind: 'label', schema: { type: 'string' }, default: 'value' },
+          { name: 'definition', output_context_kind: 'definition', schema: { type: 'string' }, default: '' },
         ],
       }],
     } as never;

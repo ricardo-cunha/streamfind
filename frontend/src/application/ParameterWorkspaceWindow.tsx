@@ -143,7 +143,7 @@ export function ParameterWorkspaceWindow({ id, nodeNumber, nodeTitle, parameter,
         {mode === 'json' && <>
           <button type="button" className="sf-button secondary" onClick={onClose}>Cancel</button>
           {isPathListParameter(parameter) && <button type="button" className="sf-button secondary" onClick={openPaths}>Add files/folders</button>}
-          {parameter.schema.type === 'table' && <>{csvButton}<button type="button" className="sf-button secondary" onClick={openTable}>Edit as table</button></>}
+          {parameter.schema.type === 'table' && parameter.schema.properties && <>{csvButton}<button type="button" className="sf-button secondary" onClick={openTable}>Edit as table</button></>}
           <button type="button" className="sf-button" disabled={!scopeAvailable} onClick={save}>Save</button>
         </>}
         {mode === 'table' && <>{csvButton}

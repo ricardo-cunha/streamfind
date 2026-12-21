@@ -5,12 +5,12 @@
 
 sfram:source_paths_parameter
     a sf:parameter ;
+    skos:prefLabel "Source paths" ;
+    skos:definition "Paths to supported Raman or infrared spectrum files to import." ;
     sf:asset_id "raman.source_paths_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Source paths" ;
     sf:parameter_name "source_paths" ;
-    skos:definition "Paths to supported Raman or infrared spectrum files to import." ;
     sf:type sf:array ;
     sf:required true ;
     sf:default "[]" ;
@@ -20,12 +20,12 @@ sfram:source_paths_parameter
 
 sfram:normalization_algorithm_parameter
     a sf:parameter ;
+    skos:prefLabel "Normalization algorithm" ;
+    skos:definition "Normalization method applied independently to each spectrum. Constant or otherwise degenerate inputs are rejected where the selected method is undefined." ;
     sf:asset_id "raman.normalization_algorithm_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Normalization algorithm" ;
     sf:parameter_name "normalization_algorithm" ;
-    skos:definition "Normalization method applied independently to each spectrum. Constant or otherwise degenerate inputs are rejected where the selected method is undefined." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "minmax" ;
@@ -34,12 +34,12 @@ sfram:normalization_algorithm_parameter
 
 sfram:lift_to_zero_parameter
     a sf:parameter ;
+    skos:prefLabel "Lift SNV spectrum to zero" ;
+    skos:definition "Shift an SNV-normalized spectrum so its minimum valid value is zero; applies only to the snv algorithm." ;
     sf:asset_id "raman.lift_to_zero_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Lift SNV spectrum to zero" ;
     sf:parameter_name "lift_to_zero" ;
-    skos:definition "Shift an SNV-normalized spectrum so its minimum valid value is zero; applies only to the snv algorithm." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default "false" ;
@@ -47,12 +47,12 @@ sfram:lift_to_zero_parameter
 
 sfram:baseline_algorithm_parameter
     a sf:parameter ;
+    skos:prefLabel "Baseline algorithm" ;
+    skos:definition "Baseline estimation method. The native Raman operation currently implements adaptive iteratively reweighted penalized least squares (airPLS)." ;
     sf:asset_id "raman.baseline_algorithm_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Baseline algorithm" ;
     sf:parameter_name "baseline_algorithm" ;
-    skos:definition "Baseline estimation method. The native Raman operation currently implements adaptive iteratively reweighted penalized least squares (airPLS)." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "airpls" ;
@@ -61,12 +61,12 @@ sfram:baseline_algorithm_parameter
 
 sfram:baseline_lambda_parameter
     a sf:parameter ;
+    skos:prefLabel "airPLS smoothing penalty (lambda)" ;
+    skos:definition "Positive finite Whittaker smoothing penalty (lambda) controlling baseline smoothness; the default is 10." ;
     sf:asset_id "raman.baseline_lambda_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "airPLS smoothing penalty (lambda)" ;
     sf:parameter_name "baseline_lambda" ;
-    skos:definition "Positive finite Whittaker smoothing penalty (lambda) controlling baseline smoothness; the default is 10." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "10" ;
@@ -75,12 +75,12 @@ sfram:baseline_lambda_parameter
 
 sfram:baseline_differences_parameter
     a sf:parameter ;
+    skos:prefLabel "Baseline difference order" ;
+    skos:definition "Finite-difference order used by the airPLS Whittaker penalty; supported values are 1, 2, or 3." ;
     sf:asset_id "raman.baseline_differences_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Baseline difference order" ;
     sf:parameter_name "baseline_differences" ;
-    skos:definition "Finite-difference order used by the airPLS Whittaker penalty; supported values are 1, 2, or 3." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "1" ;
@@ -89,12 +89,12 @@ sfram:baseline_differences_parameter
 
 sfram:baseline_itermax_parameter
     a sf:parameter ;
+    skos:prefLabel "Baseline maximum iterations" ;
+    skos:definition "Maximum number of adaptive airPLS reweighting iterations; supported values are 1 through 1000." ;
     sf:asset_id "raman.baseline_itermax_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Baseline maximum iterations" ;
     sf:parameter_name "baseline_itermax" ;
-    skos:definition "Maximum number of adaptive airPLS reweighting iterations; supported values are 1 through 1000." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "20" ;
@@ -103,12 +103,12 @@ sfram:baseline_itermax_parameter
 
 sfram:minimum_spectral_coordinate_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum spectral coordinate" ;
+    skos:definition "Optional inclusive lower bound for spectral_coordinate, expressed in the spectrum header's axis_unit. At least one of the lower or upper bounds is required." ;
     sf:asset_id "raman.minimum_spectral_coordinate_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum spectral coordinate" ;
     sf:parameter_name "minimum_spectral_coordinate" ;
-    skos:definition "Optional inclusive lower bound for spectral_coordinate, expressed in the spectrum header's axis_unit. At least one of the lower or upper bounds is required." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "" ;
@@ -116,12 +116,12 @@ sfram:minimum_spectral_coordinate_parameter
 
 sfram:maximum_spectral_coordinate_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum spectral coordinate" ;
+    skos:definition "Optional inclusive upper bound for spectral_coordinate, expressed in the spectrum header's axis_unit. At least one of the lower or upper bounds is required." ;
     sf:asset_id "raman.maximum_spectral_coordinate_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum spectral coordinate" ;
     sf:parameter_name "maximum_spectral_coordinate" ;
-    skos:definition "Optional inclusive upper bound for spectral_coordinate, expressed in the spectrum header's axis_unit. At least one of the lower or upper bounds is required." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "" ;
@@ -129,12 +129,12 @@ sfram:maximum_spectral_coordinate_parameter
 
 sfram:spectral_range_mode_parameter
     a sf:parameter ;
+    skos:prefLabel "Spectral range mode" ;
+    skos:definition "Whether to retain points inside the inclusive coordinate interval (include) or remove points inside it (exclude)." ;
     sf:asset_id "raman.spectral_range_mode_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Spectral range mode" ;
     sf:parameter_name "spectral_range_mode" ;
-    skos:definition "Whether to retain points inside the inclusive coordinate interval (include) or remove points inside it (exclude)." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "include" ;
@@ -143,12 +143,12 @@ sfram:spectral_range_mode_parameter
 
 sfram:smoothing_algorithm_parameter
     a sf:parameter ;
+    skos:prefLabel "Smoothing algorithm" ;
+    skos:definition "Moving-average method applied along the stored point order within each spectrum." ;
     sf:asset_id "raman.smoothing_algorithm_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Smoothing algorithm" ;
     sf:parameter_name "smoothing_algorithm" ;
-    skos:definition "Moving-average method applied along the stored point order within each spectrum." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "moving_average" ;
@@ -157,12 +157,12 @@ sfram:smoothing_algorithm_parameter
 
 sfram:smoothing_window_size_parameter
     a sf:parameter ;
+    skos:prefLabel "Smoothing window size" ;
+    skos:definition "Odd window length in points for the centered moving average; supported values are 1 through 1001. At spectrum edges, only available neighboring points are averaged." ;
     sf:asset_id "raman.smoothing_window_size_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Smoothing window size" ;
     sf:parameter_name "smoothing_window_size" ;
-    skos:definition "Odd window length in points for the centered moving average; supported values are 1 through 1001. At spectrum edges, only available neighboring points are averaged." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "5" ;
@@ -170,12 +170,12 @@ sfram:smoothing_window_size_parameter
 
 sfram:savitzky_golay_window_length_parameter
     a sf:parameter ;
+    skos:prefLabel "Savitzky-Golay window length" ;
+    skos:definition "Odd Savitzky-Golay local-fit window length in points; supported values are 3 through 1001 and it cannot exceed the point count of any spectrum." ;
     sf:asset_id "raman.savitzky_golay_window_length_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Savitzky-Golay window length" ;
     sf:parameter_name "savitzky_golay_window_length" ;
-    skos:definition "Odd Savitzky-Golay local-fit window length in points; supported values are 3 through 1001 and it cannot exceed the point count of any spectrum." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "11" ;
@@ -183,12 +183,12 @@ sfram:savitzky_golay_window_length_parameter
 
 sfram:savitzky_golay_polynomial_order_parameter
     a sf:parameter ;
+    skos:prefLabel "Savitzky-Golay polynomial order" ;
+    skos:definition "Polynomial degree for the local least-squares fits; the native implementation supports integers from 0 through 6, strictly less than window_length." ;
     sf:asset_id "raman.savitzky_golay_polynomial_order_parameter" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Savitzky-Golay polynomial order" ;
     sf:parameter_name "savitzky_golay_polynomial_order" ;
-    skos:definition "Polynomial degree for the local least-squares fits; the native implementation supports integers from 0 through 6, strictly less than window_length." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "4" ;

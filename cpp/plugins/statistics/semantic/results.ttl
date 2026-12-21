@@ -5,13 +5,13 @@
 
 sfstat:pca_scores_result
     a sf:result ;
+    skos:prefLabel "PCA scores table" ;
+    skos:definition "One row per sample and principal component, retaining sample ID and optional group label." ;
     sf:asset_id "statistics.analysis.pca_scores_result" ;
     sf:type sf:table ;
     sf:from_plugin sfstat:statistics ;
     sf:from_module sfstat:analysis ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "PCA scores table" ;
-    skos:definition "One row per sample and principal component, retaining sample ID and optional group label." ;
     sf:has_column
         sfstat:sample_id_column,
         sfstat:component_column,
@@ -20,13 +20,13 @@ sfstat:pca_scores_result
 
 sfstat:pca_loadings_result
     a sf:result ;
+    skos:prefLabel "PCA loadings table" ;
+    skos:definition "One row per input variable and principal component." ;
     sf:asset_id "statistics.analysis.pca_loadings_result" ;
     sf:type sf:table ;
     sf:from_plugin sfstat:statistics ;
     sf:from_module sfstat:analysis ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "PCA loadings table" ;
-    skos:definition "One row per input variable and principal component." ;
     sf:has_column
         sfstat:variable_id_column,
         sfstat:component_column,
@@ -34,13 +34,13 @@ sfstat:pca_loadings_result
 
 sfstat:pca_variance_result
     a sf:result ;
+    skos:prefLabel "PCA variance table" ;
+    skos:definition "Eigenvalue and explained-variance summary by principal component." ;
     sf:asset_id "statistics.analysis.pca_variance_result" ;
     sf:type sf:table ;
     sf:from_plugin sfstat:statistics ;
     sf:from_module sfstat:analysis ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "PCA variance table" ;
-    skos:definition "Eigenvalue and explained-variance summary by principal component." ;
     sf:has_column
         sfstat:component_column,
         sfstat:eigenvalue_column,
@@ -49,13 +49,13 @@ sfstat:pca_variance_result
 
 sfstat:pls_scores_result
     a sf:result ;
+    skos:prefLabel "PLS scores table" ;
+    skos:definition "One row per sample and latent component with X score, Y score, sample ID, and optional group label." ;
     sf:asset_id "statistics.analysis.pls_scores_result" ;
     sf:type sf:table ;
     sf:from_plugin sfstat:statistics ;
     sf:from_module sfstat:analysis ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "PLS scores table" ;
-    skos:definition "One row per sample and latent component with X score, Y score, sample ID, and optional group label." ;
     sf:has_column
         sfstat:sample_id_column,
         sfstat:component_column,
@@ -65,13 +65,13 @@ sfstat:pls_scores_result
 
 sfstat:pls_loadings_result
     a sf:result ;
+    skos:prefLabel "PLS loadings table" ;
+    skos:definition "One row per X or Y block item and latent component." ;
     sf:asset_id "statistics.analysis.pls_loadings_result" ;
     sf:type sf:table ;
     sf:from_plugin sfstat:statistics ;
     sf:from_module sfstat:analysis ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "PLS loadings table" ;
-    skos:definition "One row per X or Y block item and latent component." ;
     sf:has_column
         sfstat:block_column,
         sfstat:item_id_column,
@@ -80,13 +80,13 @@ sfstat:pls_loadings_result
 
 sfstat:pls_coefficients_result
     a sf:result ;
+    skos:prefLabel "PLS coefficients table" ;
+    skos:definition "Regression coefficient and intercept for each predictor-response pair." ;
     sf:asset_id "statistics.analysis.pls_coefficients_result" ;
     sf:type sf:table ;
     sf:from_plugin sfstat:statistics ;
     sf:from_module sfstat:analysis ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "PLS coefficients table" ;
-    skos:definition "Regression coefficient and intercept for each predictor-response pair." ;
     sf:has_column
         sfstat:predictor_id_column,
         sfstat:response_id_column,
@@ -95,13 +95,13 @@ sfstat:pls_coefficients_result
 
 sfstat:pls_predictions_result
     a sf:result ;
+    skos:prefLabel "PLS predictions table" ;
+    skos:definition "In-sample fitted value per sample-response for regression or one predicted label and confidence per sample for PLS-DA." ;
     sf:asset_id "statistics.analysis.pls_predictions_result" ;
     sf:type sf:table ;
     sf:from_plugin sfstat:statistics ;
     sf:from_module sfstat:analysis ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "PLS predictions table" ;
-    skos:definition "In-sample fitted value per sample-response for regression or one predicted label and confidence per sample for PLS-DA." ;
     sf:has_column
         sfstat:sample_id_column,
         sfstat:response_id_column,
@@ -113,13 +113,13 @@ sfstat:pls_predictions_result
 
 sfstat:fold_change_result
     a sf:result ;
+    skos:prefLabel "Fold-change results table" ;
+    skos:definition "One row per variable with group means, directional log2 fold change, Hedges' g, Welch p-value, Benjamini-Hochberg adjusted p-value, and significance flag." ;
     sf:asset_id "statistics.analysis.fold_change_result" ;
     sf:type sf:table ;
     sf:from_plugin sfstat:statistics ;
     sf:from_module sfstat:analysis ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Fold-change results table" ;
-    skos:definition "One row per variable with group means, directional log2 fold change, Hedges' g, Welch p-value, Benjamini-Hochberg adjusted p-value, and significance flag." ;
     sf:has_column
         sfstat:variable_id_column,
         sfstat:mean_group_a_column,
@@ -132,27 +132,27 @@ sfstat:fold_change_result
 
 sfstat:pca_diagnostics_result
     a sf:result ;
+    skos:prefLabel "PCA diagnostics" ;
+    skos:definition "Structured PCA method, matrix dimensions, component count, preprocessing, and total variance." ;
     sf:asset_id "statistics.pca_diagnostics_result" ;
     sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "PCA diagnostics" ;
-    skos:definition "Structured PCA method, matrix dimensions, component count, preprocessing, and total variance." ;
     sf:type sf:json .
 
 sfstat:pls_diagnostics_result
     a sf:result ;
+    skos:prefLabel "PLS diagnostics" ;
+    skos:definition "Structured PLS model, matrix dimensions, response mode, component count, convergence, and in-sample prediction scope." ;
     sf:asset_id "statistics.pls_diagnostics_result" ;
     sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "PLS diagnostics" ;
-    skos:definition "Structured PLS model, matrix dimensions, response mode, component count, convergence, and in-sample prediction scope." ;
     sf:type sf:json .
 
 sfstat:fold_change_diagnostics_result
     a sf:result ;
+    skos:prefLabel "Fold-change diagnostics" ;
+    skos:definition "Group counts, tested variable count, significant variable count, method, cutoff, and pseudocount." ;
     sf:asset_id "statistics.fold_change_diagnostics_result" ;
     sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Fold-change diagnostics" ;
-    skos:definition "Group counts, tested variable count, significant variable count, method, cutoff, and pseudocount." ;
     sf:type sf:json .

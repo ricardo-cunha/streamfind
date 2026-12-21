@@ -14,6 +14,7 @@ export type NodeTemplate = {
   pluginLabel?: string;
   module?: string;
   moduleLabel?: string;
+  subgraph?: { id: string; version: number };
 };
 
 export type DocumentationFocus = { section: 'inputs' | 'outputs' | 'parameters'; key: string };
@@ -75,6 +76,7 @@ export function capabilityTemplates(capabilities: ServiceCapabilities): NodeTemp
             module: capability.module_id,
             moduleLabel: capability.module_label,
           }];
+      // Function definitions are added separately to the picker.
       return [];
     }),
   ];

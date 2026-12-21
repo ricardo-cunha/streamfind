@@ -4,33 +4,33 @@
 
 sfcore:status_field
     a sf:field ;
-    sf:asset_id "streamfind.status_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation status" ;
     skos:definition "Deterministic operation status." ;
+    sf:asset_id "core.status_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "status" ;
     sf:type sf:string ;
     sf:constraints "finished|failed" .
 
 sfcore:result_filter_column_field
     a sf:field ;
-    sf:asset_id "streamfind.result_filter_column_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter column" ;
     skos:definition "Exact table column name to evaluate in this result filter." ;
+    sf:asset_id "core.result_filter_column_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "column" ;
     sf:type sf:string ;
     sf:required true .
 
 sfcore:result_filter_operator_field
     a sf:field ;
-    sf:asset_id "streamfind.result_filter_operator_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter operator" ;
     skos:definition "Comparison to apply: eq, neq, gt, gte, lt, lte, between, in, is_null, or is_not_null." ;
+    sf:asset_id "core.result_filter_operator_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "operator" ;
     sf:type sf:string ;
     sf:required false ;
@@ -38,83 +38,82 @@ sfcore:result_filter_operator_field
 
 sfcore:result_filter_value_field
     a sf:field ;
-    sf:asset_id "streamfind.result_filter_value_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter comparison value" ;
     skos:definition "Scalar comparison value for eq, neq, gt, gte, lt, and lte operators." ;
+    sf:asset_id "core.result_filter_value_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "value" ;
     sf:type sf:json .
 
 sfcore:result_filter_min_field
     a sf:field ;
-    sf:asset_id "streamfind.result_filter_min_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter lower bound" ;
     skos:definition "Inclusive lower bound used by the between operator." ;
+    sf:asset_id "core.result_filter_min_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "min" ;
     sf:type sf:json .
 
 sfcore:result_filter_max_field
     a sf:field ;
-    sf:asset_id "streamfind.result_filter_max_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter upper bound" ;
     skos:definition "Inclusive upper bound used by the between operator." ;
+    sf:asset_id "core.result_filter_max_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "max" ;
     sf:type sf:json .
 
 sfcore:result_filter_values_field
     a sf:field ;
-    sf:asset_id "streamfind.result_filter_values_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter values" ;
     skos:definition "List of comparison values used by the in operator." ;
+    sf:asset_id "core.result_filter_values_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "values" ;
     sf:type sf:array ;
     sf:items sfcore:result_filter_value_item_parameter .
 
 sfcore:info_field
     a sf:field ;
-    sf:asset_id "streamfind.info_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation information" ;
     skos:definition "Human-readable information about the operation outcome." ;
+    sf:asset_id "core.info_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "info" ;
     sf:type sf:string .
 
 sfcore:updated_field
     a sf:field ;
-    sf:asset_id "streamfind.updated_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Updated state" ;
     skos:definition "Whether the API command updated the persisted workflow state." ;
+    sf:asset_id "core.updated_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "updated" ;
     sf:type sf:boolean .
 
-
 sfcore:valid_field
     a sf:field ;
-    sf:asset_id "streamfind.valid_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Validation status" ;
     skos:definition "Whether validation succeeded." ;
+    sf:asset_id "core.valid_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "valid" ;
     sf:type sf:boolean .
 
 sfcore:scheduler_enabled_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_enabled_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler enabled" ;
     skos:definition "Whether the service automatically admits scheduled runs for this project's saved workflow. False disables future automatic runs while leaving manual runs available." ;
+    sf:asset_id "core.scheduler_enabled_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "enabled" ;
     sf:type sf:boolean ;
     sf:required true ;
@@ -123,11 +122,11 @@ sfcore:scheduler_enabled_field
 
 sfcore:scheduler_execution_mode_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_execution_mode_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler execution mode" ;
     skos:definition "Result publication mode used for automatic scheduled workflow runs." ;
+    sf:asset_id "core.scheduler_execution_mode_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "execution_mode" ;
     sf:type sf:string ;
     sf:required true ;
@@ -137,11 +136,11 @@ sfcore:scheduler_execution_mode_field
 
 sfcore:scheduler_trigger_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_trigger_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler trigger" ;
     skos:definition "Exactly one automatic trigger object: interval requires a positive integer seconds; after_completion requires a nonnegative integer delay_seconds. Interval's first run is due after its period. after_completion starts immediately when activated and repeats after a successful run plus its delay." ;
+    sf:asset_id "core.scheduler_trigger_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "trigger" ;
     sf:type sf:json ;
     sf:required true ;
@@ -152,11 +151,11 @@ sfcore:scheduler_trigger_field
 
 sfcore:scheduler_trigger_type_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_trigger_type_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler trigger type" ;
     skos:definition "Selects one trigger variant and determines which timing field is required." ;
+    sf:asset_id "core.scheduler_trigger_type_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "type" ;
     sf:type sf:string ;
     sf:required true ;
@@ -165,11 +164,11 @@ sfcore:scheduler_trigger_type_field
 
 sfcore:scheduler_interval_seconds_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_interval_seconds_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler interval period" ;
     skos:definition "Positive integer interval in seconds; required only when trigger.type is interval." ;
+    sf:asset_id "core.scheduler_interval_seconds_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "seconds" ;
     sf:type sf:integer ;
     sf:required false ;
@@ -178,11 +177,11 @@ sfcore:scheduler_interval_seconds_field
 
 sfcore:scheduler_completion_delay_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_completion_delay_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler completion delay" ;
     skos:definition "Nonnegative integer delay in seconds after successful completion; required only when trigger.type is after_completion. Zero starts the next run as soon as the prior run completes." ;
+    sf:asset_id "core.scheduler_completion_delay_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "delay_seconds" ;
     sf:type sf:integer ;
     sf:required false ;
@@ -191,11 +190,11 @@ sfcore:scheduler_completion_delay_field
 
 sfcore:scheduler_retry_policy_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_retry_policy_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler retry policy" ;
     skos:definition "Optional policy for retrying failed scheduled runs with either trigger. Cancelled and interrupted runs are not retried and suspend scheduling. After retry exhaustion, after_completion is suspended; interval scheduling remains active for later intervals with a fresh retry budget for each future interval occurrence. Saving settings again reactivates a suspended schedule." ;
+    sf:asset_id "core.scheduler_retry_policy_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "retry_policy" ;
     sf:type sf:json ;
     sf:required false ;
@@ -205,11 +204,11 @@ sfcore:scheduler_retry_policy_field
 
 sfcore:scheduler_max_retries_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_max_retries_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Maximum retries" ;
     skos:definition "Number of additional attempts after the initial scheduled run fails. Zero disables retries." ;
+    sf:asset_id "core.scheduler_max_retries_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "max_retries" ;
     sf:type sf:integer ;
     sf:required true ;
@@ -218,11 +217,11 @@ sfcore:scheduler_max_retries_field
 
 sfcore:scheduler_retry_delay_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_retry_delay_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler retry delay" ;
     skos:definition "Positive integer delay in seconds before each additional scheduled attempt." ;
+    sf:asset_id "core.scheduler_retry_delay_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "retry_delay_seconds" ;
     sf:type sf:integer ;
     sf:required true ;
@@ -231,11 +230,11 @@ sfcore:scheduler_retry_delay_field
 
 sfcore:scheduler_settings_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_settings_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler settings result field" ;
     skos:definition "Canonical scheduler settings object returned by scheduler tools and stored under scheduler in the project configuration endpoint." ;
+    sf:asset_id "core.scheduler_settings_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "scheduler_settings" ;
     sf:type sf:json ;
     sf:has_property
@@ -246,11 +245,11 @@ sfcore:scheduler_settings_field
 
 sfcore:configuration_revision_field
     a sf:field ;
-    sf:asset_id "streamfind.configuration_revision_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Configuration revision" ;
     skos:definition "Concurrency token returned when scheduler settings are read. Pass it unchanged when saving; stale revisions are rejected." ;
+    sf:asset_id "core.configuration_revision_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "configuration_revision" ;
     sf:type sf:integer ;
     sf:required true ;
@@ -259,52 +258,302 @@ sfcore:configuration_revision_field
 
 sfcore:scheduler_runtime_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_runtime_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler runtime state" ;
     skos:definition "The project's single scheduler runtime record, or null if scheduling has not created one. Includes lifecycle, next due time, active work, retry count and diagnostic." ;
+    sf:asset_id "core.scheduler_runtime_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "scheduler" ;
     sf:type sf:json .
 
 sfcore:scheduler_occurrences_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_occurrences_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler occurrences" ;
     skos:definition "Recent trigger occurrences and their due times, attempts, launch association and status." ;
+    sf:asset_id "core.scheduler_occurrences_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "occurrences" ;
     sf:type sf:array ;
     sf:items sfcore:scheduler_occurrence_item_parameter .
 
 sfcore:scheduler_run_history_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_run_history_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler run history" ;
     skos:definition "A page of workflow launches for this project, including manual and scheduler-triggered runs, ordered newest first. Each entry reports its trigger, attempt, execution mode, timestamps, outcome, and redacted error when available." ;
+    sf:asset_id "core.scheduler_run_history_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "run_history" ;
     sf:type sf:array ;
     sf:items sfcore:scheduler_run_history_item_parameter .
 
 sfcore:scheduler_history_limit_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_history_limit_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler history page size result" ;
     skos:definition "Requested maximum number of run-history entries in this response." ;
+    sf:asset_id "core.scheduler_history_limit_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "history_limit" ;
     sf:type sf:integer .
 
 sfcore:scheduler_history_offset_field
     a sf:field ;
-    sf:asset_id "streamfind.scheduler_history_offset_field" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler history page offset result" ;
     skos:definition "Zero-based offset used for this run-history page." ;
+    sf:asset_id "core.scheduler_history_offset_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:property_name "history_offset" ;
     sf:type sf:integer .
+
+sfcore:numeric_nullable_real_column
+    a sf:column ;
+    skos:prefLabel "Nullable measurement" ;
+    skos:definition "A real measurement or null when the measurement is absent." ;
+    sf:asset_id "core.numeric_nullable_real_column" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:column_name "value" ;
+    sf:type sf:real ;
+    sf:storage_type "DOUBLE" ;
+    sf:nullable true .
+
+sfcore:numeric_count_field
+    a sf:field ;
+    skos:prefLabel "Count" ;
+    skos:definition "Number of present measurements." ;
+    sf:asset_id "core.numeric_count_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "count" ;
+    sf:type sf:integer ;
+    sf:required true ;
+    sf:nullable false .
+
+sfcore:numeric_mean_field
+    a sf:field ;
+    skos:prefLabel "Mean" ;
+    skos:definition "Mean of present measurements, or null when none are present." ;
+    sf:asset_id "core.numeric_mean_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "mean" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:nullable true .
+
+sfcore:numeric_sd_field
+    a sf:field ;
+    skos:prefLabel "Sample standard deviation" ;
+    skos:definition "Sample standard deviation, or null for fewer than two measurements." ;
+    sf:asset_id "core.numeric_sd_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "sd" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:nullable true .
+
+sfcore:numeric_rsd_field
+    a sf:field ;
+    skos:prefLabel "Relative standard deviation" ;
+    skos:definition "100 times sample standard deviation divided by absolute mean, or null when unavailable." ;
+    sf:asset_id "core.numeric_rsd_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "rsd" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:nullable true .
+
+sfcore:numeric_column_axis
+    a sf:array_axis ;
+    skos:prefLabel "Column position" ;
+    skos:definition "Position of a value within a matrix row." ;
+    sf:asset_id "core.numeric_column_axis" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:axis_id "column" ;
+    sf:axis_kind "index" .
+
+sfcore:numeric_row_field
+    a sf:field ;
+    skos:prefLabel "One numeric row" ;
+    skos:definition "One numeric row." ;
+    sf:asset_id "core.numeric_row_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "row" ;
+    sf:type sf:array ;
+    sf:required true ;
+    sf:nullable false ;
+    sf:items sfcore:real_array_item_column ;
+    sf:has_axis sfcore:numeric_column_axis ;
+    sf:array_layout "row_major" .
+
+sfcore:numeric_index_field
+    a sf:field ;
+    skos:prefLabel "Zero-based point index" ;
+    skos:definition "Zero-based point index." ;
+    sf:asset_id "core.numeric_index_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "index" ;
+    sf:type sf:integer ;
+    sf:required true ;
+    sf:nullable false .
+
+sfcore:numeric_sign_field
+    a sf:field ;
+    skos:prefLabel "Peak sign, either 1 or -1" ;
+    skos:definition "Peak sign, either 1 or -1." ;
+    sf:asset_id "core.numeric_sign_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "sign" ;
+    sf:type sf:integer ;
+    sf:required true ;
+    sf:nullable false .
+
+sfcore:numeric_x_field
+    a sf:field ;
+    skos:prefLabel "Peak coordinate" ;
+    skos:definition "Peak coordinate." ;
+    sf:asset_id "core.numeric_x_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "x" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:nullable false .
+
+sfcore:numeric_height_field
+    a sf:field ;
+    skos:prefLabel "Signed signal height" ;
+    skos:definition "Signed signal height." ;
+    sf:asset_id "core.numeric_height_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "height" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:nullable false .
+
+sfcore:numeric_prominence_field
+    a sf:field ;
+    skos:prefLabel "Peak prominence" ;
+    skos:definition "Peak prominence." ;
+    sf:asset_id "core.numeric_prominence_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "prominence" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:nullable false .
+
+sfcore:numeric_left_field
+    a sf:field ;
+    skos:prefLabel "Left width coordinate" ;
+    skos:definition "Left width coordinate." ;
+    sf:asset_id "core.numeric_left_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "left" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:nullable false .
+
+sfcore:numeric_right_field
+    a sf:field ;
+    skos:prefLabel "Right width coordinate" ;
+    skos:definition "Right width coordinate." ;
+    sf:asset_id "core.numeric_right_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "right" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:nullable false .
+
+sfcore:numeric_area_field
+    a sf:field ;
+    skos:prefLabel "Signed trapezoidal area" ;
+    skos:definition "Signed trapezoidal area." ;
+    sf:asset_id "core.numeric_area_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "area" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:nullable false .
+
+sfcore:numeric_iterations_field
+    a sf:field ;
+    skos:prefLabel "Number of baseline solves" ;
+    skos:definition "Number of baseline solves." ;
+    sf:asset_id "core.numeric_iterations_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "iterations" ;
+    sf:type sf:integer ;
+    sf:required true ;
+    sf:nullable false .
+
+sfcore:numeric_scale_field
+    a sf:field ;
+    skos:prefLabel "Final robust residual scale" ;
+    skos:definition "Final robust residual scale." ;
+    sf:asset_id "core.numeric_scale_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "scale" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:nullable false .
+
+sfcore:numeric_stop_reason_field
+    a sf:field ;
+    skos:prefLabel "Residual scale or iteration limit" ;
+    skos:definition "Residual scale or iteration limit." ;
+    sf:asset_id "core.numeric_stop_reason_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "stop_reason" ;
+    sf:type sf:string ;
+    sf:required true ;
+    sf:nullable false .
+
+sfcore:numeric_nullable_real_field
+    a sf:field ;
+    skos:prefLabel "Optional real value" ;
+    skos:definition "Optional real value." ;
+    sf:asset_id "core.numeric_nullable_real_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "value" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:nullable true .
+
+sfcore:numeric_peak_field
+    a sf:field ;
+    skos:prefLabel "Peak candidate" ;
+    skos:definition "Peak candidate." ;
+    sf:asset_id "core.numeric_peak_field" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:property_name "peak" ;
+    sf:type sf:json ;
+    sf:required true ;
+    sf:nullable false ;
+    sf:has_property
+        sfcore:numeric_index_field,
+        sfcore:numeric_sign_field,
+        sfcore:numeric_x_field,
+        sfcore:numeric_height_field,
+        sfcore:numeric_prominence_field,
+        sfcore:numeric_left_field,
+        sfcore:numeric_right_field,
+        sfcore:numeric_area_field .

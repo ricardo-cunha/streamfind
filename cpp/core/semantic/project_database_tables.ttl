@@ -4,12 +4,12 @@
 
 sfcore:project_table
     a sf:project_database_table ;
-    sf:asset_id "streamfind.project_table" ;
-    sf:type sf:database_table ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project table" ;
     skos:definition "Generic project identity, workflow, project configuration, and framework state." ;
+    sf:asset_id "core.project_table" ;
+    sf:type sf:database_table ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:database_engine "duckdb" ;
     sf:database_table_name "PROJECT" ;
     sf:has_column
@@ -22,12 +22,12 @@ sfcore:project_table
 
 sfcore:audit_trail_table
     a sf:project_database_table ;
-    sf:asset_id "streamfind.audit_trail_table" ;
-    sf:type sf:database_table ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Audit trail table" ;
     skos:definition "Persisted project and workflow operation audit events." ;
+    sf:asset_id "core.audit_trail_table" ;
+    sf:type sf:database_table ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:database_engine "duckdb" ;
     sf:database_table_name "AUDIT_TRAIL" ;
     sf:has_column
@@ -38,12 +38,12 @@ sfcore:audit_trail_table
 
 sfcore:workflow_execution_table
     a sf:project_database_table ;
-    sf:asset_id "streamfind.workflow_execution_table" ;
-    sf:type sf:database_table ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow execution table" ;
     skos:definition "Singleton persisted lifecycle state for the current workflow execution." ;
+    sf:asset_id "core.workflow_execution_table" ;
+    sf:type sf:database_table ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:database_engine "duckdb" ;
     sf:database_table_name "WORKFLOW_EXECUTION" ;
     sf:has_column
@@ -62,12 +62,12 @@ sfcore:workflow_execution_table
 
 sfcore:workflow_execution_step_table
     a sf:project_database_table ;
-    sf:asset_id "streamfind.workflow_execution_step_table" ;
-    sf:type sf:database_table ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow execution step table" ;
     skos:definition "Durable child records for the latest workflow execution, including method state, cache identity, progress, and lifecycle timestamps." ;
+    sf:asset_id "core.workflow_execution_step_table" ;
+    sf:type sf:database_table ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:database_engine "duckdb" ;
     sf:database_table_name "WORKFLOW_EXECUTION_STEP" ;
     sf:has_column
@@ -88,12 +88,12 @@ sfcore:workflow_execution_step_table
 
 sfcore:project_configuration_table
     a sf:project_database_table ;
-    sf:asset_id "streamfind.project_configuration_table" ;
-    sf:type sf:database_table ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project configuration table" ;
     skos:definition "Versioned JSON settings for project behavior." ;
+    sf:asset_id "core.project_configuration_table" ;
+    sf:type sf:database_table ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:database_engine "duckdb" ;
     sf:database_table_name "PROJECT_CONFIGURATION" ;
     sf:has_column
@@ -104,12 +104,12 @@ sfcore:project_configuration_table
 
 sfcore:project_schedule_state_table
     a sf:project_database_table ;
-    sf:asset_id "streamfind.project_schedule_state_table" ;
-    sf:type sf:database_table ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project schedule state table" ;
     skos:definition "Current lifecycle and retry state for each workflow schedule." ;
+    sf:asset_id "core.project_schedule_state_table" ;
+    sf:type sf:database_table ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:database_engine "duckdb" ;
     sf:database_table_name "PROJECT_SCHEDULE_STATE" ;
     sf:has_column
@@ -126,12 +126,12 @@ sfcore:project_schedule_state_table
 
 sfcore:project_schedule_occurrence_table
     a sf:project_database_table ;
-    sf:asset_id "streamfind.project_schedule_occurrence_table" ;
-    sf:type sf:database_table ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project schedule occurrence table" ;
     skos:definition "Durable individual occurrences created by workflow schedules." ;
+    sf:asset_id "core.project_schedule_occurrence_table" ;
+    sf:type sf:database_table ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:database_engine "duckdb" ;
     sf:database_table_name "PROJECT_SCHEDULE_OCCURRENCE" ;
     sf:has_column
@@ -147,12 +147,12 @@ sfcore:project_schedule_occurrence_table
 
 sfcore:project_run_history_table
     a sf:project_database_table ;
-    sf:asset_id "streamfind.project_run_history_table" ;
-    sf:type sf:database_table ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project run history table" ;
     skos:definition "Terminal and in-progress workflow launch history." ;
+    sf:asset_id "core.project_run_history_table" ;
+    sf:type sf:database_table ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:database_engine "duckdb" ;
     sf:database_table_name "PROJECT_RUN_HISTORY" ;
     sf:has_column
@@ -173,12 +173,12 @@ sfcore:project_run_history_table
 
 sfcore:workflow_revision_table
     a sf:project_database_table ;
-    sf:asset_id "streamfind.workflow_revision_table" ;
-    sf:type sf:database_table ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow revision table" ;
     skos:definition "Persisted workflow snapshots indexed by revision." ;
+    sf:asset_id "core.workflow_revision_table" ;
+    sf:type sf:database_table ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:database_engine "duckdb" ;
     sf:database_table_name "WORKFLOW_REVISION" ;
     sf:has_column
@@ -188,12 +188,12 @@ sfcore:workflow_revision_table
 
 sfcore:result_registry_table
     a sf:project_database_table ;
-    sf:asset_id "streamfind.result_registry_table" ;
-    sf:type sf:database_table ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result registry table" ;
     skos:definition "Project-local registry of published workflow results and their producers." ;
+    sf:asset_id "core.result_registry_table" ;
+    sf:type sf:database_table ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:database_engine "duckdb" ;
     sf:database_table_name "RESULT_REGISTRY" ;
     sf:has_column
@@ -209,12 +209,12 @@ sfcore:result_registry_table
 
 sfcore:result_lineage_table
     a sf:project_database_table ;
-    sf:asset_id "streamfind.result_lineage_table" ;
-    sf:type sf:database_table ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result lineage table" ;
     skos:definition "Links published results to the upstream result and connected ports that produced them." ;
+    sf:asset_id "core.result_lineage_table" ;
+    sf:type sf:database_table ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:database_engine "duckdb" ;
     sf:database_table_name "RESULT_LINEAGE" ;
     sf:has_column
@@ -225,12 +225,12 @@ sfcore:result_lineage_table
 
 sfcore:result_cache_table
     a sf:project_database_table ;
-    sf:asset_id "streamfind.result_cache_table" ;
-    sf:type sf:database_table ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result cache table" ;
     skos:definition "Completed operation cache entries and their last-use timestamps." ;
+    sf:asset_id "core.result_cache_table" ;
+    sf:type sf:database_table ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:database_engine "duckdb" ;
     sf:database_table_name "RESULT_CACHE" ;
     sf:has_column
@@ -242,12 +242,12 @@ sfcore:result_cache_table
 
 sfcore:result_cache_output_table
     a sf:project_database_table ;
-    sf:asset_id "streamfind.result_cache_output_table" ;
-    sf:type sf:database_table ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result cache output table" ;
     skos:definition "Ordered result identifiers published by each cached operation output port." ;
+    sf:asset_id "core.result_cache_output_table" ;
+    sf:type sf:database_table ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:database_engine "duckdb" ;
     sf:database_table_name "RESULT_CACHE_OUTPUT" ;
     sf:has_column

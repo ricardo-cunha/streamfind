@@ -449,7 +449,7 @@ describe('application shell', () => {
     await act(async () => {
       resolveCapabilities({ protocol_version: '1.0', endpoints: [], operations: [{
         canonical_id: 'streamfind.array_operations.prepare_pair', label: 'Prepare paired arrays',
-        definition: 'Prepare paired data.', kind: 'operation', plugin: 'streamfind',
+        definition: 'Prepare paired data.', kind: 'operation', plugin: 'core',
         parameters: [], input_ports: [], output_ports: [{ id: 'x', label: 'X coordinates', schema: { type: 'array' } }],
       }] });
     });
@@ -467,7 +467,7 @@ describe('application shell', () => {
     const calls = workflowDefinitionCalls;
     capabilityResponse = Promise.resolve({ protocol_version: '1.0', endpoints: [], operations: [{
       canonical_id: 'streamfind.array_operations.prepare_pair', label: 'Prepare paired arrays',
-      definition: 'Prepare paired data.', kind: 'operation', plugin: 'streamfind',
+      definition: 'Prepare paired data.', kind: 'operation', plugin: 'core',
       parameters: [], input_ports: [], output_ports: [{ id: 'x', label: 'X coordinates', schema: { type: 'array' } }],
     }] });
     await act(async () => { serviceStateListener?.('reconnecting'); });

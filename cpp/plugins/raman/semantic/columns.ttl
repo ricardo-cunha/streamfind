@@ -5,66 +5,66 @@
 
 sfram:analysis_id_column
     a sf:column ;
+    skos:prefLabel "Analysis identifier" ;
+    skos:definition "Identifier derived from the normalized source-file path; shared by the analysis and its spectra, points, and metadata." ;
     sf:asset_id "raman.analysis_id_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Analysis identifier" ;
-    skos:definition "Identifier derived from the normalized source-file path; shared by the analysis and its spectra, points, and metadata." ;
     sf:column_name "analysis_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfram:analysis_column
     a sf:column ;
+    skos:prefLabel "Analysis name" ;
+    skos:definition "Human-readable analysis name derived from the source filename." ;
     sf:asset_id "raman.analysis_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Analysis name" ;
-    skos:definition "Human-readable analysis name derived from the source filename." ;
     sf:column_name "analysis" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfram:file_path_column
     a sf:column ;
+    skos:prefLabel "File path" ;
+    skos:definition "Path to the source file." ;
     sf:asset_id "raman.file_path_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "File path" ;
-    skos:definition "Path to the source file." ;
     sf:column_name "file_path" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfram:file_name_column
     a sf:column ;
+    skos:prefLabel "File name" ;
+    skos:definition "Source filename including extension." ;
     sf:asset_id "raman.file_name_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "File name" ;
-    skos:definition "Source filename including extension." ;
     sf:column_name "file_name" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfram:format_column
     a sf:column ;
+    skos:prefLabel "Format" ;
+    skos:definition "Source file format identifier." ;
     sf:asset_id "raman.format_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Format" ;
-    skos:definition "Source file format identifier." ;
     sf:column_name "format" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfram:technique_column
     a sf:column ;
+    skos:prefLabel "Technique" ;
+    skos:definition "Spectroscopic technique." ;
     sf:asset_id "raman.technique_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Technique" ;
-    skos:definition "Spectroscopic technique." ;
     sf:column_name "technique" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -72,11 +72,11 @@ sfram:technique_column
 
 sfram:acquisition_kind_column
     a sf:column ;
+    skos:prefLabel "Acquisition kind" ;
+    skos:definition "Acquisition shape, distinguishing a single spectrum from a time-resolved sequence and indicating when time units are unknown." ;
     sf:asset_id "raman.acquisition_kind_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Acquisition kind" ;
-    skos:definition "Acquisition shape, distinguishing a single spectrum from a time-resolved sequence and indicating when time units are unknown." ;
     sf:column_name "acquisition_kind" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -84,44 +84,44 @@ sfram:acquisition_kind_column
 
 sfram:number_spectra_column
     a sf:column ;
+    skos:prefLabel "Number of spectra" ;
+    skos:definition "Number of spectra in the source." ;
     sf:asset_id "raman.number_spectra_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Number of spectra" ;
-    skos:definition "Number of spectra in the source." ;
     sf:column_name "number_spectra" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfram:number_points_column
     a sf:column ;
+    skos:prefLabel "Number of points" ;
+    skos:definition "Total spectral points in the source." ;
     sf:asset_id "raman.number_points_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Number of points" ;
-    skos:definition "Total spectral points in the source." ;
     sf:column_name "number_points" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfram:has_time_column
     a sf:column ;
+    skos:prefLabel "Has time" ;
+    skos:definition "Whether the acquisition has a time coordinate." ;
     sf:asset_id "raman.has_time_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Has time" ;
-    skos:definition "Whether the acquisition has a time coordinate." ;
     sf:column_name "has_time" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" .
 
 sfram:time_kind_column
     a sf:column ;
+    skos:prefLabel "Time kind" ;
+    skos:definition "Semantic interpretation of the acquisition-time coordinate, such as elapsed time or retention time." ;
     sf:asset_id "raman.time_kind_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Time kind" ;
-    skos:definition "Semantic interpretation of the acquisition-time coordinate, such as elapsed time or retention time." ;
     sf:column_name "time_kind" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -129,11 +129,11 @@ sfram:time_kind_column
 
 sfram:axis_kind_column
     a sf:column ;
+    skos:prefLabel "Axis kind" ;
+    skos:definition "Semantic kind of the spectral coordinate, such as Raman shift, wavenumber, wavelength, or pixel index." ;
     sf:asset_id "raman.axis_kind_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Axis kind" ;
-    skos:definition "Semantic kind of the spectral coordinate, such as Raman shift, wavenumber, wavelength, or pixel index." ;
     sf:column_name "axis_kind" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -141,143 +141,143 @@ sfram:axis_kind_column
 
 sfram:axis_unit_column
     a sf:column ;
+    skos:prefLabel "Axis unit" ;
+    skos:definition "Unit used by spectral_coordinate for this analysis or spectrum." ;
     sf:asset_id "raman.axis_unit_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Axis unit" ;
-    skos:definition "Unit used by spectral_coordinate for this analysis or spectrum." ;
     sf:column_name "axis_unit" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfram:signal_kind_column
     a sf:column ;
+    skos:prefLabel "Signal kind" ;
+    skos:definition "Interpretation of the measured or processed signal, for example intensity, transmittance, or normalized intensity." ;
     sf:asset_id "raman.signal_kind_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Signal kind" ;
-    skos:definition "Interpretation of the measured or processed signal, for example intensity, transmittance, or normalized intensity." ;
     sf:column_name "signal_kind" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfram:signal_unit_column
     a sf:column ;
+    skos:prefLabel "Signal unit" ;
+    skos:definition "Unit of the measured or processed signal, when known; percent transmittance is represented by signal_kind transmittance and signal_unit %." ;
     sf:asset_id "raman.signal_unit_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Signal unit" ;
-    skos:definition "Unit of the measured or processed signal, when known; percent transmittance is represented by signal_kind transmittance and signal_unit %." ;
     sf:column_name "signal_unit" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfram:start_time_seconds_column
     a sf:column ;
+    skos:prefLabel "Start time in seconds" ;
+    skos:definition "First known acquisition time converted to seconds." ;
     sf:asset_id "raman.start_time_seconds_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Start time in seconds" ;
-    skos:definition "First known acquisition time converted to seconds." ;
     sf:column_name "start_time_seconds" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfram:end_time_seconds_column
     a sf:column ;
+    skos:prefLabel "End time in seconds" ;
+    skos:definition "Last known acquisition time converted to seconds." ;
     sf:asset_id "raman.end_time_seconds_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "End time in seconds" ;
-    skos:definition "Last known acquisition time converted to seconds." ;
     sf:column_name "end_time_seconds" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfram:metadata_json_column
     a sf:column ;
+    skos:prefLabel "Metadata JSON" ;
+    skos:definition "File-level metadata entries emitted by the parser, serialized as a JSON object; repeated keys are represented as arrays." ;
     sf:asset_id "raman.metadata_json_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Metadata JSON" ;
-    skos:definition "File-level metadata entries emitted by the parser, serialized as a JSON object; repeated keys are represented as arrays." ;
     sf:column_name "metadata_json" ;
     sf:type sf:json ;
     sf:storage_type "JSON" .
 
 sfram:spectrum_id_column
     a sf:column ;
+    skos:prefLabel "Spectrum identifier" ;
+    skos:definition "Stable identifier of a spectrum within its source." ;
     sf:asset_id "raman.spectrum_id_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Spectrum identifier" ;
-    skos:definition "Stable identifier of a spectrum within its source." ;
     sf:column_name "spectrum_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfram:spectrum_index_column
     a sf:column ;
+    skos:prefLabel "Spectrum index" ;
+    skos:definition "Zero-based spectrum ordinal." ;
     sf:asset_id "raman.spectrum_index_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Spectrum index" ;
-    skos:definition "Zero-based spectrum ordinal." ;
     sf:column_name "spectrum_index" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfram:source_frame_index_column
     a sf:column ;
+    skos:prefLabel "Source frame index" ;
+    skos:definition "Zero-based frame ordinal in the source file." ;
     sf:asset_id "raman.source_frame_index_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Source frame index" ;
-    skos:definition "Zero-based frame ordinal in the source file." ;
     sf:column_name "source_frame_index" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfram:source_path_column
     a sf:column ;
+    skos:prefLabel "Source path" ;
+    skos:definition "Path of the file supplying this record." ;
     sf:asset_id "raman.source_path_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Source path" ;
-    skos:definition "Path of the file supplying this record." ;
     sf:column_name "source_path" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfram:point_count_column
     a sf:column ;
+    skos:prefLabel "Point count" ;
+    skos:definition "Number of points in a spectrum." ;
     sf:asset_id "raman.point_count_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Point count" ;
-    skos:definition "Number of points in a spectrum." ;
     sf:column_name "point_count" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfram:frame_time_value_column
     a sf:column ;
+    skos:prefLabel "Frame time value" ;
+    skos:definition "Original time value recorded for this frame." ;
     sf:asset_id "raman.frame_time_value_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Frame time value" ;
-    skos:definition "Original time value recorded for this frame." ;
     sf:column_name "frame_time_value" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfram:frame_time_unit_column
     a sf:column ;
+    skos:prefLabel "Frame time unit" ;
+    skos:definition "Unit of the original frame time value." ;
     sf:asset_id "raman.frame_time_unit_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Frame time unit" ;
-    skos:definition "Unit of the original frame time value." ;
     sf:column_name "frame_time_unit" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -285,44 +285,44 @@ sfram:frame_time_unit_column
 
 sfram:time_seconds_column
     a sf:column ;
+    skos:prefLabel "Time in seconds" ;
+    skos:definition "Frame time converted to seconds when its unit is known." ;
     sf:asset_id "raman.time_seconds_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Time in seconds" ;
-    skos:definition "Frame time converted to seconds when its unit is known." ;
     sf:column_name "time_seconds" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfram:source_axis_kind_column
     a sf:column ;
+    skos:prefLabel "Source axis kind" ;
+    skos:definition "Resolved spectral-coordinate kind recorded at import, before downstream point processing." ;
     sf:asset_id "raman.source_axis_kind_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Source axis kind" ;
-    skos:definition "Resolved spectral-coordinate kind recorded at import, before downstream point processing." ;
     sf:column_name "source_axis_kind" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfram:source_axis_unit_column
     a sf:column ;
+    skos:prefLabel "Source axis unit" ;
+    skos:definition "Resolved spectral-coordinate unit recorded at import, before downstream point processing." ;
     sf:asset_id "raman.source_axis_unit_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Source axis unit" ;
-    skos:definition "Resolved spectral-coordinate unit recorded at import, before downstream point processing." ;
     sf:column_name "source_axis_unit" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfram:axis_order_column
     a sf:column ;
+    skos:prefLabel "Axis order" ;
+    skos:definition "Direction of spectral coordinates in stored point order (increasing or decreasing)." ;
     sf:asset_id "raman.axis_order_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Axis order" ;
-    skos:definition "Direction of spectral coordinates in stored point order (increasing or decreasing)." ;
     sf:column_name "axis_order" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -330,99 +330,99 @@ sfram:axis_order_column
 
 sfram:point_index_column
     a sf:column ;
+    skos:prefLabel "Point index" ;
+    skos:definition "Zero-based point ordinal." ;
     sf:asset_id "raman.point_index_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Point index" ;
-    skos:definition "Zero-based point ordinal." ;
     sf:column_name "point_index" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfram:source_point_index_column
     a sf:column ;
+    skos:prefLabel "Source point index" ;
+    skos:definition "Zero-based point ordinal in the source." ;
     sf:asset_id "raman.source_point_index_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Source point index" ;
-    skos:definition "Zero-based point ordinal in the source." ;
     sf:column_name "source_point_index" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfram:source_spectral_coordinate_column
     a sf:column ;
+    skos:prefLabel "Source spectral coordinate" ;
+    skos:definition "Unmodified spectral coordinate from the source." ;
     sf:asset_id "raman.source_spectral_coordinate_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Source spectral coordinate" ;
-    skos:definition "Unmodified spectral coordinate from the source." ;
     sf:column_name "source_spectral_coordinate" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfram:spectral_coordinate_column
     a sf:column ;
+    skos:prefLabel "Spectral coordinate" ;
+    skos:definition "Current spectral coordinate used by downstream processing; initially equal to the source coordinate." ;
     sf:asset_id "raman.spectral_coordinate_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Spectral coordinate" ;
-    skos:definition "Current spectral coordinate used by downstream processing; initially equal to the source coordinate." ;
     sf:column_name "spectral_coordinate" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfram:intensity_column
     a sf:column ;
+    skos:prefLabel "Intensity" ;
+    skos:definition "Current signal value at this spectral point; downstream operations may smooth, normalize, or baseline-correct it." ;
     sf:asset_id "raman.intensity_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Intensity" ;
-    skos:definition "Current signal value at this spectral point; downstream operations may smooth, normalize, or baseline-correct it." ;
     sf:column_name "intensity" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfram:baseline_intensity_column
     a sf:column ;
+    skos:prefLabel "Estimated baseline intensity" ;
+    skos:definition "Baseline estimated before subtraction, aligned to the corresponding spectrum point and not clipped to the observed signal." ;
     sf:asset_id "raman.baseline_intensity_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Estimated baseline intensity" ;
-    skos:definition "Baseline estimated before subtraction, aligned to the corresponding spectrum point and not clipped to the observed signal." ;
     sf:column_name "baseline_intensity" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfram:metadata_key_column
     a sf:column ;
+    skos:prefLabel "Metadata key" ;
+    skos:definition "Metadata field name emitted by the source-format reader." ;
     sf:asset_id "raman.metadata_key_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Metadata key" ;
-    skos:definition "Metadata field name emitted by the source-format reader." ;
     sf:column_name "metadata_key" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfram:occurrence_column
     a sf:column ;
+    skos:prefLabel "Occurrence" ;
+    skos:definition "Zero-based occurrence of a repeated metadata key." ;
     sf:asset_id "raman.occurrence_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Occurrence" ;
-    skos:definition "Zero-based occurrence of a repeated metadata key." ;
     sf:column_name "occurrence" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfram:metadata_value_column
     a sf:column ;
+    skos:prefLabel "Metadata value" ;
+    skos:definition "Metadata value emitted by the source-format reader, preserved as text." ;
     sf:asset_id "raman.metadata_value_column" ;
     sf:from_plugin sfram:raman ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Metadata value" ;
-    skos:definition "Metadata value emitted by the source-format reader, preserved as text." ;
     sf:column_name "metadata_value" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .

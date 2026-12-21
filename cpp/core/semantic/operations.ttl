@@ -2,482 +2,731 @@
 @prefix sfcore: <https://streamfind.dev/catalogue/core#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-sfcore:get_table_variable
-    a sf:operation ;
+sfcore:create_table_variable
+    a sf:variable ;
+    skos:prefLabel "Create table variable" ;
+    skos:definition "Declare a workflow-scoped table variable with an initial value." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.get_table" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.variables.create_table" ;
+    sf:operation_id "streamfind.variables.create_table" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:variables ;
     skos:inScheme sfcore:scheme ;
+    sf:guidance "Declare each name once per workflow. Use Get and Set with the same type after creation." ;
+    sf:cacheable false ;
+    sf:variable_action "create" ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:variable_name_parameter,
+        sfcore:table_variable_initial_value_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:table_result .
+
+sfcore:get_table_variable
+    a sf:variable ;
     skos:prefLabel "Get table variable" ;
     skos:definition "Read a table result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.get_table" ;
+    sf:operation_id "streamfind.variables.get_table" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "get" ;
     sf:execution_effect "workflow_state_read" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:table_result .
 
 sfcore:set_table_variable
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.set_table" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:variables ;
-    skos:inScheme sfcore:scheme ;
+    a sf:variable ;
     skos:prefLabel "Set table variable" ;
     skos:definition "Store a table result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.set_table" ;
+    sf:operation_id "streamfind.variables.set_table" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "set" ;
+    sf:inherit_input_context true ;
     sf:execution_effect "workflow_state_write" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:table_result ;
     sf:has_output_port sfcore:table_result .
 
-sfcore:get_string_variable
-    a sf:operation ;
+sfcore:create_string_variable
+    a sf:variable ;
+    skos:prefLabel "Create string variable" ;
+    skos:definition "Declare a workflow-scoped string variable with an initial value." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.get_string" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.variables.create_string" ;
+    sf:operation_id "streamfind.variables.create_string" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:variables ;
     skos:inScheme sfcore:scheme ;
+    sf:guidance "Declare each name once per workflow. Use Get and Set with the same type after creation." ;
+    sf:cacheable false ;
+    sf:variable_action "create" ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:variable_name_parameter,
+        sfcore:string_variable_initial_value_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:string_value_result .
+
+sfcore:get_string_variable
+    a sf:variable ;
     skos:prefLabel "Get string variable" ;
     skos:definition "Read a string result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.get_string" ;
+    sf:operation_id "streamfind.variables.get_string" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "get" ;
     sf:execution_effect "workflow_state_read" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:string_value_result .
 
 sfcore:set_string_variable
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.set_string" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:variables ;
-    skos:inScheme sfcore:scheme ;
+    a sf:variable ;
     skos:prefLabel "Set string variable" ;
     skos:definition "Store a string result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.set_string" ;
+    sf:operation_id "streamfind.variables.set_string" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "set" ;
+    sf:inherit_input_context true ;
     sf:execution_effect "workflow_state_write" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:string_value_result ;
     sf:has_output_port sfcore:string_value_result .
 
-sfcore:get_integer_variable
-    a sf:operation ;
+sfcore:create_integer_variable
+    a sf:variable ;
+    skos:prefLabel "Create integer variable" ;
+    skos:definition "Declare a workflow-scoped integer variable with an initial value." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.get_integer" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.variables.create_integer" ;
+    sf:operation_id "streamfind.variables.create_integer" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:variables ;
     skos:inScheme sfcore:scheme ;
+    sf:guidance "Declare each name once per workflow. Use Get and Set with the same type after creation." ;
+    sf:cacheable false ;
+    sf:variable_action "create" ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:variable_name_parameter,
+        sfcore:integer_variable_initial_value_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:integer_value_result .
+
+sfcore:get_integer_variable
+    a sf:variable ;
     skos:prefLabel "Get integer variable" ;
     skos:definition "Read a integer result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.get_integer" ;
+    sf:operation_id "streamfind.variables.get_integer" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "get" ;
     sf:execution_effect "workflow_state_read" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:integer_value_result .
 
 sfcore:set_integer_variable
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.set_integer" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:variables ;
-    skos:inScheme sfcore:scheme ;
+    a sf:variable ;
     skos:prefLabel "Set integer variable" ;
     skos:definition "Store a integer result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.set_integer" ;
+    sf:operation_id "streamfind.variables.set_integer" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "set" ;
+    sf:inherit_input_context true ;
     sf:execution_effect "workflow_state_write" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:integer_value_result ;
     sf:has_output_port sfcore:integer_value_result .
 
-sfcore:get_real_variable
-    a sf:operation ;
+sfcore:create_real_variable
+    a sf:variable ;
+    skos:prefLabel "Create real variable" ;
+    skos:definition "Declare a workflow-scoped real variable with an initial value." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.get_real" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.variables.create_real" ;
+    sf:operation_id "streamfind.variables.create_real" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:variables ;
     skos:inScheme sfcore:scheme ;
+    sf:guidance "Declare each name once per workflow. Use Get and Set with the same type after creation." ;
+    sf:cacheable false ;
+    sf:variable_action "create" ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:variable_name_parameter,
+        sfcore:real_variable_initial_value_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:real_value_result .
+
+sfcore:get_real_variable
+    a sf:variable ;
     skos:prefLabel "Get real variable" ;
     skos:definition "Read a real result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.get_real" ;
+    sf:operation_id "streamfind.variables.get_real" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "get" ;
     sf:execution_effect "workflow_state_read" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:real_value_result .
 
 sfcore:set_real_variable
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.set_real" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:variables ;
-    skos:inScheme sfcore:scheme ;
+    a sf:variable ;
     skos:prefLabel "Set real variable" ;
     skos:definition "Store a real result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.set_real" ;
+    sf:operation_id "streamfind.variables.set_real" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "set" ;
+    sf:inherit_input_context true ;
     sf:execution_effect "workflow_state_write" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:real_value_result ;
     sf:has_output_port sfcore:real_value_result .
 
-sfcore:get_boolean_variable
-    a sf:operation ;
+sfcore:create_boolean_variable
+    a sf:variable ;
+    skos:prefLabel "Create boolean variable" ;
+    skos:definition "Declare a workflow-scoped boolean variable with an initial value." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.get_boolean" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.variables.create_boolean" ;
+    sf:operation_id "streamfind.variables.create_boolean" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:variables ;
     skos:inScheme sfcore:scheme ;
+    sf:guidance "Declare each name once per workflow. Use Get and Set with the same type after creation." ;
+    sf:cacheable false ;
+    sf:variable_action "create" ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:variable_name_parameter,
+        sfcore:boolean_variable_initial_value_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_value_result .
+
+sfcore:get_boolean_variable
+    a sf:variable ;
     skos:prefLabel "Get boolean variable" ;
     skos:definition "Read a boolean result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.get_boolean" ;
+    sf:operation_id "streamfind.variables.get_boolean" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "get" ;
     sf:execution_effect "workflow_state_read" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:boolean_value_result .
 
 sfcore:set_boolean_variable
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.set_boolean" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:variables ;
-    skos:inScheme sfcore:scheme ;
+    a sf:variable ;
     skos:prefLabel "Set boolean variable" ;
     skos:definition "Store a boolean result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.set_boolean" ;
+    sf:operation_id "streamfind.variables.set_boolean" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "set" ;
+    sf:inherit_input_context true ;
     sf:execution_effect "workflow_state_write" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:boolean_value_result ;
     sf:has_output_port sfcore:boolean_value_result .
 
-sfcore:get_string_array_variable
-    a sf:operation ;
+sfcore:create_string_array_variable
+    a sf:variable ;
+    skos:prefLabel "Create string array variable" ;
+    skos:definition "Declare a workflow-scoped string array variable with an initial value." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.get_string_array" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.variables.create_string_array" ;
+    sf:operation_id "streamfind.variables.create_string_array" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:variables ;
     skos:inScheme sfcore:scheme ;
+    sf:guidance "Declare each name once per workflow. Use Get and Set with the same type after creation." ;
+    sf:cacheable false ;
+    sf:variable_action "create" ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:variable_name_parameter,
+        sfcore:string_array_variable_initial_value_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:string_arrays_result .
+
+sfcore:get_string_array_variable
+    a sf:variable ;
     skos:prefLabel "Get string array variable" ;
     skos:definition "Read a string array result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.get_string_array" ;
+    sf:operation_id "streamfind.variables.get_string_array" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "get" ;
     sf:execution_effect "workflow_state_read" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:string_arrays_result .
 
 sfcore:set_string_array_variable
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.set_string_array" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:variables ;
-    skos:inScheme sfcore:scheme ;
+    a sf:variable ;
     skos:prefLabel "Set string array variable" ;
     skos:definition "Store a string array result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.set_string_array" ;
+    sf:operation_id "streamfind.variables.set_string_array" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "set" ;
+    sf:inherit_input_context true ;
     sf:execution_effect "workflow_state_write" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:string_arrays_result ;
     sf:has_output_port sfcore:string_arrays_result .
 
-sfcore:get_integer_array_variable
-    a sf:operation ;
+sfcore:create_integer_array_variable
+    a sf:variable ;
+    skos:prefLabel "Create integer array variable" ;
+    skos:definition "Declare a workflow-scoped integer array variable with an initial value." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.get_integer_array" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.variables.create_integer_array" ;
+    sf:operation_id "streamfind.variables.create_integer_array" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:variables ;
     skos:inScheme sfcore:scheme ;
+    sf:guidance "Declare each name once per workflow. Use Get and Set with the same type after creation." ;
+    sf:cacheable false ;
+    sf:variable_action "create" ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:variable_name_parameter,
+        sfcore:integer_array_variable_initial_value_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:integer_arrays_result .
+
+sfcore:get_integer_array_variable
+    a sf:variable ;
     skos:prefLabel "Get integer array variable" ;
     skos:definition "Read a integer array result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.get_integer_array" ;
+    sf:operation_id "streamfind.variables.get_integer_array" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "get" ;
     sf:execution_effect "workflow_state_read" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:integer_arrays_result .
 
 sfcore:set_integer_array_variable
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.set_integer_array" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:variables ;
-    skos:inScheme sfcore:scheme ;
+    a sf:variable ;
     skos:prefLabel "Set integer array variable" ;
     skos:definition "Store a integer array result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.set_integer_array" ;
+    sf:operation_id "streamfind.variables.set_integer_array" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "set" ;
+    sf:inherit_input_context true ;
     sf:execution_effect "workflow_state_write" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:integer_arrays_result ;
     sf:has_output_port sfcore:integer_arrays_result .
 
-sfcore:get_real_array_variable
-    a sf:operation ;
+sfcore:create_real_array_variable
+    a sf:variable ;
+    skos:prefLabel "Create real array variable" ;
+    skos:definition "Declare a workflow-scoped real array variable with an initial value." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.get_real_array" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.variables.create_real_array" ;
+    sf:operation_id "streamfind.variables.create_real_array" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:variables ;
     skos:inScheme sfcore:scheme ;
+    sf:guidance "Declare each name once per workflow. Use Get and Set with the same type after creation." ;
+    sf:cacheable false ;
+    sf:variable_action "create" ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:variable_name_parameter,
+        sfcore:real_array_variable_initial_value_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:real_arrays_result .
+
+sfcore:get_real_array_variable
+    a sf:variable ;
     skos:prefLabel "Get real array variable" ;
     skos:definition "Read a real array result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.get_real_array" ;
+    sf:operation_id "streamfind.variables.get_real_array" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "get" ;
     sf:execution_effect "workflow_state_read" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:real_arrays_result .
 
 sfcore:set_real_array_variable
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.set_real_array" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:variables ;
-    skos:inScheme sfcore:scheme ;
+    a sf:variable ;
     skos:prefLabel "Set real array variable" ;
     skos:definition "Store a real array result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.set_real_array" ;
+    sf:operation_id "streamfind.variables.set_real_array" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "set" ;
+    sf:inherit_input_context true ;
     sf:execution_effect "workflow_state_write" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:real_arrays_result ;
     sf:has_output_port sfcore:real_arrays_result .
 
-sfcore:get_boolean_array_variable
-    a sf:operation ;
+sfcore:create_boolean_array_variable
+    a sf:variable ;
+    skos:prefLabel "Create boolean array variable" ;
+    skos:definition "Declare a workflow-scoped boolean array variable with an initial value." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.get_boolean_array" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.variables.create_boolean_array" ;
+    sf:operation_id "streamfind.variables.create_boolean_array" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:variables ;
     skos:inScheme sfcore:scheme ;
+    sf:guidance "Declare each name once per workflow. Use Get and Set with the same type after creation." ;
+    sf:cacheable false ;
+    sf:variable_action "create" ;
+    sf:execution_effect "workflow_state_write" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:variable_name_parameter,
+        sfcore:boolean_array_variable_initial_value_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:boolean_arrays_result .
+
+sfcore:get_boolean_array_variable
+    a sf:variable ;
     skos:prefLabel "Get boolean array variable" ;
     skos:definition "Read a boolean array result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.get_boolean_array" ;
+    sf:operation_id "streamfind.variables.get_boolean_array" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "get" ;
     sf:execution_effect "workflow_state_read" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:boolean_arrays_result .
 
 sfcore:set_boolean_array_variable
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.variables.set_boolean_array" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:variables ;
-    skos:inScheme sfcore:scheme ;
+    a sf:variable ;
     skos:prefLabel "Set boolean array variable" ;
     skos:definition "Store a boolean array result in the current workflow execution." ;
-    sf:category "workflow-variable" ;
-    sf:guidance "Use the same variable name and type to share a value within one workflow run. Execute a Set before a Get. Values are retained as result references for the duration of the run." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.variables.set_boolean_array" ;
+    sf:operation_id "streamfind.variables.set_boolean_array" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:variables ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the name and type of a variable declared with Create in this workflow." ;
     sf:cacheable false ;
+    sf:variable_action "set" ;
+    sf:inherit_input_context true ;
     sf:execution_effect "workflow_state_write" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:variable_name_parameter, sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:variable_name_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:boolean_arrays_result ;
     sf:has_output_port sfcore:boolean_arrays_result .
 
 sfcore:select_paths
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.inputs.select_paths" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:inputs ;
-    skos:inScheme sfcore:scheme ;
+    a sf:input ;
     skos:prefLabel "Select paths" ;
     skos:definition "Publish a user-provided JSON array of file and folder path strings for connection to a workflow input." ;
-    sf:category "workflow-input" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.inputs.select_paths" ;
+    sf:operation_id "streamfind.inputs.select_paths" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Provide paths as a JSON array of strings, for example [\"/data/run1.mzML\", \"/data/vendor-directory\"]. Connect selectedPaths to the file-path input of an import operation. This operation only publishes the selected paths; it does not scan directories or read the files." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:paths_parameter,
+    sf:has_parameter
+        sfcore:paths_parameter,
         sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:selected_paths_result .
 
 sfcore:constant_value
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.inputs.constant_value" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:inputs ;
-    skos:inScheme sfcore:scheme ;
+    a sf:input ;
     skos:prefLabel "JSON value" ;
     skos:definition "Publish one configured JSON value as a workflow result." ;
-    sf:category "workflow-input" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.inputs.constant_value" ;
+    sf:operation_id "streamfind.inputs.constant_value" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Use this source for a fixed JSON value. Set its label and definition to explain its meaning; the output remains JSON." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:constant_value_parameter,
+    sf:has_parameter
+        sfcore:constant_value_parameter,
         sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:json_value_result .
 
 sfcore:string_value
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.inputs.string_value" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:inputs ;
-    skos:inScheme sfcore:scheme ;
+    a sf:input ;
     skos:prefLabel "String value" ;
     skos:definition "Publish one configured string value as a typed workflow result." ;
-    sf:category "workflow-input" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.inputs.string_value" ;
+    sf:operation_id "streamfind.inputs.string_value" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Set the value, then optionally add a label and definition to explain its role. The output type remains string." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:string_value_parameter,
+    sf:has_parameter
+        sfcore:string_value_parameter,
         sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:string_value_result .
 
 sfcore:integer_value
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.inputs.integer_value" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:inputs ;
-    skos:inScheme sfcore:scheme ;
+    a sf:input ;
     skos:prefLabel "Integer value" ;
     skos:definition "Publish one configured integer value as a typed workflow result." ;
-    sf:category "workflow-input" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.inputs.integer_value" ;
+    sf:operation_id "streamfind.inputs.integer_value" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Set the value, then optionally add a label and definition to explain its role. The output type remains integer." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:integer_value_parameter,
+    sf:has_parameter
+        sfcore:integer_value_parameter,
         sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:integer_value_result .
 
 sfcore:real_value
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.inputs.real_value" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:inputs ;
-    skos:inScheme sfcore:scheme ;
+    a sf:input ;
     skos:prefLabel "Real value" ;
     skos:definition "Publish one configured finite real value as a typed workflow result." ;
-    sf:category "workflow-input" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.inputs.real_value" ;
+    sf:operation_id "streamfind.inputs.real_value" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Set the value, then optionally add a label and definition to explain its role. The output type remains real." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:real_value_parameter,
+    sf:has_parameter
+        sfcore:real_value_parameter,
         sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:real_value_result .
 
 sfcore:boolean_value
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.inputs.boolean_value" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:inputs ;
-    skos:inScheme sfcore:scheme ;
+    a sf:input ;
     skos:prefLabel "Boolean value" ;
     skos:definition "Publish one configured Boolean value as a typed workflow result." ;
-    sf:category "workflow-input" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.inputs.boolean_value" ;
+    sf:operation_id "streamfind.inputs.boolean_value" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Set the value, then optionally add a label and definition to explain its role. The output type remains Boolean." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:boolean_value_parameter,
+    sf:has_parameter
+        sfcore:boolean_value_parameter,
         sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_output_port sfcore:boolean_value_result .
 
 sfcore:write_table_csv
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.outputs.write_table_csv" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:outputs ;
-    skos:inScheme sfcore:scheme ;
+    a sf:output ;
     skos:prefLabel "Write table to CSV" ;
     skos:definition "Write a connected published table result to a CSV file with column headers. The input result is not modified." ;
-    sf:category "data-export" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.outputs.write_table_csv" ;
+    sf:operation_id "streamfind.outputs.write_table_csv" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:outputs ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect a table output to the table input, choose a writable CSV path, and run the operation. The exporter preserves the table columns and values and writes a header row." ;
     sf:cacheable false ;
     sf:execution_effect "external_write" ;
@@ -486,16 +735,16 @@ sfcore:write_table_csv
     sf:has_parameter sfcore:csv_path_parameter .
 
 sfcore:write_json
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.outputs.write_json" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:outputs ;
-    skos:inScheme sfcore:scheme ;
+    a sf:output ;
     skos:prefLabel "Write JSON" ;
     skos:definition "Write a connected JSON artifact to a formatted UTF-8 JSON file without changing the artifact." ;
-    sf:category "data-export" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.outputs.write_json" ;
+    sf:operation_id "streamfind.outputs.write_json" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:outputs ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect a JSON result, choose a writable JSON path, and run the operation. The result payload is written with readable indentation." ;
     sf:cacheable false ;
     sf:execution_effect "external_write" ;
@@ -504,16 +753,16 @@ sfcore:write_json
     sf:has_parameter sfcore:json_path_parameter .
 
 sfcore:read_csv
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.inputs.read_csv" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:inputs ;
-    skos:inScheme sfcore:scheme ;
+    a sf:input ;
     skos:prefLabel "Read CSV" ;
     skos:definition "Read a CSV file and publish its rows as a table with a runtime-resolved column schema." ;
-    sf:category "data-import" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.inputs.read_csv" ;
+    sf:operation_id "streamfind.inputs.read_csv" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Headered UTF-8 CSV with inferred columns is the default. Set header, delimiter, encoding, column_names, and column_types for other formats. Headerless files require column_names. column_types uses string, integer, real, or boolean for each column. Parsing is strict and fail-fast. Types are inferred from the first input block; set column_types when later rows may need a wider type. The worker streams parsed batches into the table, and max_rows sets the output row limit." ;
     sf:cacheable false ;
     sf:execution_effect "external_read" ;
@@ -534,16 +783,16 @@ sfcore:read_csv
     sf:has_output_port sfcore:table_result .
 
 sfcore:list_files
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.inputs.list_files" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:inputs ;
-    skos:inScheme sfcore:scheme ;
+    a sf:input ;
     skos:prefLabel "List file paths" ;
     skos:definition "Return regular file paths as a string array from below an explicit root using a deterministic, bounded glob search." ;
-    sf:category "workflow-input" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.inputs.list_files" ;
+    sf:operation_id "streamfind.inputs.list_files" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "A pattern without a slash matches file names at every searched depth. A pattern with a slash matches a normalized path relative to root. * and ? match within one path segment, while ** may cross directory separators. Symbolic links are never followed. Matches are unique and sorted ordinally; inaccessible paths, duplicate file identities, and exceeded limits fail with a path diagnostic." ;
     sf:cacheable false ;
     sf:execution_effect "external_read" ;
@@ -563,16 +812,16 @@ sfcore:list_files
 
 sfcore:append_string_arrays
     a sf:operation ;
+    skos:prefLabel "Append string arrays" ;
+    skos:definition "Append ordered arrays of string values, preserving their order." ;
     sf:cacheable false ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.array_operations.append_string_arrays" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.array_operations.append_string_arrays" ;
+    sf:operation_id "streamfind.array_operations.append_string_arrays" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:array_operations ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Append string arrays" ;
-    skos:definition "Append ordered arrays of string values, preserving their order." ;
-    sf:category "array-append" ;
     sf:guidance "Connect arrays in the desired order. The result contains their values in that order. To accumulate across iterations, Get a workflow variable, append the new array, and Set the variable. Use execution connections to order the operations." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -584,16 +833,16 @@ sfcore:append_string_arrays
 
 sfcore:append_integer_arrays
     a sf:operation ;
+    skos:prefLabel "Append integer arrays" ;
+    skos:definition "Append ordered arrays of integer values, preserving their order." ;
     sf:cacheable false ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.array_operations.append_integer_arrays" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.array_operations.append_integer_arrays" ;
+    sf:operation_id "streamfind.array_operations.append_integer_arrays" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:array_operations ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Append integer arrays" ;
-    skos:definition "Append ordered arrays of integer values, preserving their order." ;
-    sf:category "array-append" ;
     sf:guidance "Connect arrays in the desired order. The result contains their values in that order. To accumulate across iterations, Get a workflow variable, append the new array, and Set the variable. Use execution connections to order the operations." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -605,16 +854,16 @@ sfcore:append_integer_arrays
 
 sfcore:append_real_arrays
     a sf:operation ;
+    skos:prefLabel "Append real arrays" ;
+    skos:definition "Append ordered arrays of real values, preserving their order." ;
     sf:cacheable false ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.array_operations.append_real_arrays" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.array_operations.append_real_arrays" ;
+    sf:operation_id "streamfind.array_operations.append_real_arrays" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:array_operations ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Append real arrays" ;
-    skos:definition "Append ordered arrays of real values, preserving their order." ;
-    sf:category "array-append" ;
     sf:guidance "Connect arrays in the desired order. The result contains their values in that order. To accumulate across iterations, Get a workflow variable, append the new array, and Set the variable. Use execution connections to order the operations." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -626,16 +875,16 @@ sfcore:append_real_arrays
 
 sfcore:append_boolean_arrays
     a sf:operation ;
+    skos:prefLabel "Append boolean arrays" ;
+    skos:definition "Append ordered arrays of boolean values, preserving their order." ;
     sf:cacheable false ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.array_operations.append_boolean_arrays" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.array_operations.append_boolean_arrays" ;
+    sf:operation_id "streamfind.array_operations.append_boolean_arrays" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:array_operations ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Append boolean arrays" ;
-    skos:definition "Append ordered arrays of boolean values, preserving their order." ;
-    sf:category "array-append" ;
     sf:guidance "Connect arrays in the desired order. The result contains their values in that order. To accumulate across iterations, Get a workflow variable, append the new array, and Set the variable. Use execution connections to order the operations." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -647,16 +896,16 @@ sfcore:append_boolean_arrays
 
 sfcore:bind_table_rows
     a sf:operation ;
+    skos:prefLabel "Append table rows" ;
+    skos:definition "Append rows from an ordered set of tables after validating that their schemas match exactly." ;
     sf:cacheable false ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.table_operations.bind_table_rows" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.table_operations.bind_table_rows" ;
+    sf:operation_id "streamfind.table_operations.bind_table_rows" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:table_operations ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Append table rows" ;
-    skos:definition "Append rows from an ordered set of tables after validating that their schemas match exactly." ;
-    sf:category "table-binding" ;
     sf:guidance "Connect one or more tables in the order to append. Every table must have the same column names, order, and types. The result contains their rows in input order and keeps the original schema." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -668,15 +917,15 @@ sfcore:bind_table_rows
 
 sfcore:table_row_count
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.table_operations.table_row_count" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:table_operations ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Count table rows" ;
     skos:definition "Return the row count recorded for a published table result." ;
-    sf:category "table-inspection" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.table_operations.table_row_count" ;
+    sf:operation_id "streamfind.table_operations.table_row_count" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:table_operations ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect a table. The operation reads its published row-count metadata without scanning table rows. An empty table returns 0. Connect the integer output to a comparison such as Greater than." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -688,15 +937,15 @@ sfcore:table_row_count
 
 sfcore:bind_table_columns
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.table_operations.bind_table_columns" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:table_operations ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Join table columns" ;
     skos:definition "Concatenate columns from two tables by row position after validating equal row counts and unique output column names." ;
-    sf:category "table-binding" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.table_operations.bind_table_columns" ;
+    sf:operation_id "streamfind.table_operations.bind_table_columns" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:table_operations ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect two tables with the same number of rows. Columns are appended horizontally by row position, preserving each input's row order; output column names must be unique across both inputs." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -710,15 +959,15 @@ sfcore:bind_table_columns
 
 sfcore:filter_table_regex
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.table_operations.filter_table_regex" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:table_operations ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Filter table by regex" ;
     skos:definition "Select rows of a table by matching a string column against inclusion and exclusion patterns. Preserves column types and row order." ;
-    sf:category "table-filtering" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.table_operations.filter_table_regex" ;
+    sf:operation_id "streamfind.table_operations.filter_table_regex" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:table_operations ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Choose a string column, such as analysis. Empty inclusion rules select every non-null value. An exclusion match takes precedence. An empty table retains the original schema." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -733,16 +982,16 @@ sfcore:filter_table_regex
     sf:has_output_port sfcore:table_result .
 
 sfcore:table_column_to_array
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.converters.table_column_to_array" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:converters ;
-    skos:inScheme sfcore:scheme ;
+    a sf:conversion ;
     skos:prefLabel "Table column to array" ;
     skos:definition "Convert one numeric table column to a one-dimensional array of real (float64) values and publish the one-based integer source row indices used." ;
-    sf:category "data-conversion" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.converters.table_column_to_array" ;
+    sf:operation_id "streamfind.converters.table_column_to_array" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Declare the source column and null policy. The output is a real (float64) array. Integer values that cannot be represented exactly as float64 and non-finite values fail. Dropped nulls retain their original positions in the integer source_rows array." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -760,16 +1009,16 @@ sfcore:table_column_to_array
         sfcore:source_rows_result .
 
 sfcore:table_xy_to_arrays
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.converters.table_xy_to_arrays" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:converters ;
-    skos:inScheme sfcore:scheme ;
+    a sf:conversion ;
     skos:prefLabel "Table columns to paired arrays" ;
     skos:definition "Convert two numeric table columns to aligned real (float64) arrays and publish their shared one-based integer source-row coordinates." ;
-    sf:category "data-conversion" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.converters.table_xy_to_arrays" ;
+    sf:operation_id "streamfind.converters.table_xy_to_arrays" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Choose x and y columns and describe the real values and units represented by each array. One row mapping is applied to both columns. drop_pair removes a row from both real arrays together; source_rows is an integer array of the original one-based table positions." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -791,16 +1040,16 @@ sfcore:table_xy_to_arrays
         sfcore:source_rows_result .
 
 sfcore:arrays_to_table
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.converters.arrays_to_table" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:converters ;
-    skos:inScheme sfcore:scheme ;
+    a sf:conversion ;
     skos:prefLabel "Arrays to table" ;
     skos:definition "Assemble connected arrays into a table using the declared column names and primitive types, including string, integer, real, and boolean." ;
-    sf:category "data-conversion" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.converters.arrays_to_table" ;
+    sf:operation_id "streamfind.converters.arrays_to_table" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect one array output for each table column. Numbered incoming wires define the order: connection 1 supplies the first column_names and column_types entry, connection 2 supplies the second, and so on. All arrays must have equal lengths and each non-null value must match its declared type. Include source_rows as a column when row provenance must be retained." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -814,16 +1063,16 @@ sfcore:arrays_to_table
     sf:has_output_port sfcore:table_result .
 
 sfcore:record_to_table
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.converters.record_to_table" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:converters ;
-    skos:inScheme sfcore:scheme ;
+    a sf:conversion ;
     skos:prefLabel "JSON to table" ;
     skos:definition "Convert one JSON object into a one-row table using explicitly declared column names and primitive types." ;
-    sf:category "data-conversion" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.converters.record_to_table" ;
+    sf:operation_id "streamfind.converters.record_to_table" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Declare the JSON property order and primitive types using column_names and column_types. The JSON object must have exactly those properties; nulls are retained in nullable columns and values are never guessed or discarded." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -836,150 +1085,157 @@ sfcore:record_to_table
     sf:has_output_port sfcore:table_result .
 
 sfcore:table_row_to_record
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.converters.table_row_to_record" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:converters ;
-    skos:inScheme sfcore:scheme ;
+    a sf:conversion ;
     skos:prefLabel "Table row to JSON" ;
     skos:definition "Convert one selected table row into a JSON object carrying the source table's primitive property names, types, and nullability." ;
-    sf:category "data-conversion" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.converters.table_row_to_record" ;
+    sf:operation_id "streamfind.converters.table_row_to_record" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "row_index is a zero-based integer. The row is selected without reordering, and the JSON object descriptor records every supported source property type and nullability. Unsupported nested or temporal fields fail explicitly." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:table_row_index_parameter,
+    sf:has_parameter
+        sfcore:table_row_index_parameter,
         sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:table_result ;
     sf:has_output_port sfcore:record_value_result .
 
 sfcore:scalar_to_string
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.converters.scalar_to_string" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:converters ;
-    skos:inScheme sfcore:scheme ;
+    a sf:conversion ;
     skos:prefLabel "Scalar to string" ;
     skos:definition "Convert a JSON scalar to text. Strings are unchanged; numbers, Booleans, and null use their JSON spelling." ;
-    sf:category "data-conversion" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.converters.scalar_to_string" ;
+    sf:operation_id "streamfind.converters.scalar_to_string" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect a scalar value when a string parameter or input is required. Objects and arrays are rejected instead of being silently serialized." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:scalar_value_result ;
     sf:has_output_port sfcore:text_result .
 
 sfcore:scalar_to_integer
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.converters.scalar_to_integer" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:converters ;
-    skos:inScheme sfcore:scheme ;
+    a sf:conversion ;
     skos:prefLabel "Value to integer" ;
     skos:definition "Convert a JSON number to an integer when it has no fractional part and fits the integer range." ;
-    sf:category "data-conversion" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.converters.scalar_to_integer" ;
+    sf:operation_id "streamfind.converters.scalar_to_integer" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect a numeric JSON value. Fractional, non-finite, and out-of-range values are rejected." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:scalar_value_result ;
     sf:has_output_port sfcore:integer_value_result .
 
 sfcore:scalar_to_json
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.converters.scalar_to_json" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:converters ;
-    skos:inScheme sfcore:scheme ;
+    a sf:conversion ;
     skos:prefLabel "Scalar to JSON" ;
     skos:definition "Publish a scalar as a JSON value." ;
-    sf:category "data-conversion" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.converters.scalar_to_json" ;
+    sf:operation_id "streamfind.converters.scalar_to_json" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect a scalar output to represent it as JSON. Arrays and objects are rejected." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:scalar_value_result ;
     sf:has_output_port sfcore:json_value_result .
 
 sfcore:integer_to_real
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.converters.integer_to_real" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:converters ;
-    skos:inScheme sfcore:scheme ;
+    a sf:conversion ;
     skos:prefLabel "Integer to real" ;
     skos:definition "Convert an integer to a real value when it can be represented exactly." ;
-    sf:category "data-conversion" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.converters.integer_to_real" ;
+    sf:operation_id "streamfind.converters.integer_to_real" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect an integer output. Integers outside the exact real range are rejected." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:integer_value_result ;
     sf:has_output_port sfcore:real_value_result .
 
 sfcore:json_to_real
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.converters.json_to_real" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:converters ;
-    skos:inScheme sfcore:scheme ;
+    a sf:conversion ;
     skos:prefLabel "JSON to real" ;
     skos:definition "Convert a JSON number to a finite real value." ;
-    sf:category "data-conversion" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.converters.json_to_real" ;
+    sf:operation_id "streamfind.converters.json_to_real" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect a JSON output containing a number. Other JSON values and integers that cannot be represented exactly are rejected." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:json_value_result ;
     sf:has_output_port sfcore:real_value_result .
 
 sfcore:scalar_to_boolean
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.converters.scalar_to_boolean" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:converters ;
-    skos:inScheme sfcore:scheme ;
+    a sf:conversion ;
     skos:prefLabel "Value to Boolean" ;
     skos:definition "Convert a Boolean, true or false string, or numeric zero or one to a Boolean value." ;
-    sf:category "data-conversion" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.converters.scalar_to_boolean" ;
+    sf:operation_id "streamfind.converters.scalar_to_boolean" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Accepted values are Boolean values, the exact strings true and false, and numeric zero or one. Other values fail." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:output_pref_label_parameter,
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:scalar_value_result ;
     sf:has_output_port sfcore:boolean_scalar_result .
 
 sfcore:boolean_and
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.operators.boolean_and" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:operators ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "AND" ;
     skos:definition "Return true when every supplied Boolean operand is true." ;
-    sf:category "workflow-logic" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.operators.boolean_and" ;
+    sf:operation_id "streamfind.operators.boolean_and" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect one or more Boolean outputs. Each input must be a non-null Boolean." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -991,15 +1247,15 @@ sfcore:boolean_and
 
 sfcore:boolean_or
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.operators.boolean_or" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:operators ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "OR" ;
     skos:definition "Return true when at least one supplied Boolean operand is true." ;
-    sf:category "workflow-logic" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.operators.boolean_or" ;
+    sf:operation_id "streamfind.operators.boolean_or" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect one or more Boolean outputs. Each input must be a non-null Boolean." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -1011,15 +1267,15 @@ sfcore:boolean_or
 
 sfcore:boolean_not
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.operators.boolean_not" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:operators ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "NOT" ;
     skos:definition "Return the inverse of one strict Boolean value." ;
-    sf:category "workflow-logic" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.operators.boolean_not" ;
+    sf:operation_id "streamfind.operators.boolean_not" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect one non-null Boolean value." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -1031,15 +1287,15 @@ sfcore:boolean_not
 
 sfcore:equal
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.operators.equal" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:operators ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Equal" ;
     skos:definition "Compare two non-null scalar strings, Booleans, or numbers for equality." ;
-    sf:category "workflow-logic" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.operators.equal" ;
+    sf:operation_id "streamfind.operators.equal" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "String equality is ordinal and case-sensitive. Numeric promotion is allowed only when it preserves integer values. Null, objects, and arrays require explicit handling and are rejected." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -1053,15 +1309,15 @@ sfcore:equal
 
 sfcore:greater_than
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.operators.greater_than" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:operators ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Greater than" ;
     skos:definition "Compare two finite non-null numeric values." ;
-    sf:category "workflow-logic" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.operators.greater_than" ;
+    sf:operation_id "streamfind.operators.greater_than" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Integer comparisons are exact. Mixed integer and real comparisons are rejected when conversion would lose integer precision." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -1075,15 +1331,15 @@ sfcore:greater_than
 
 sfcore:less_than
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.operators.less_than" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:operators ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Less than" ;
     skos:definition "Compare two finite non-null numeric values." ;
-    sf:category "workflow-logic" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.operators.less_than" ;
+    sf:operation_id "streamfind.operators.less_than" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Integer comparisons are exact. Mixed integer and real comparisons are rejected when conversion would lose integer precision." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -1097,15 +1353,15 @@ sfcore:less_than
 
 sfcore:approx_equal
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.operators.approx_equal" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:operators ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Approximately equal" ;
     skos:definition "Compare finite non-null real values using absolute and relative tolerances." ;
-    sf:category "workflow-logic" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.operators.approx_equal" ;
+    sf:operation_id "streamfind.operators.approx_equal" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Returns abs(left - right) <= atol + rtol * max(abs(left), abs(right)). Tolerances must be finite and non-negative." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -1121,15 +1377,15 @@ sfcore:approx_equal
 
 sfcore:in_range
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.operators.in_range" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:operators ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "In range" ;
     skos:definition "Test a finite non-null real value against explicit interval bounds." ;
-    sf:category "workflow-logic" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.operators.in_range" ;
+    sf:operation_id "streamfind.operators.in_range" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "The minimum must not exceed the maximum. Configure each endpoint as inclusive or exclusive." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -1146,15 +1402,15 @@ sfcore:in_range
 
 sfcore:is_null
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.operators.is_null" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:operators ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Is null" ;
     skos:definition "Report whether a value is explicitly null." ;
-    sf:category "workflow-logic" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.operators.is_null" ;
+    sf:operation_id "streamfind.operators.is_null" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "This predicate inspects explicit null data. An absent binding is a validation error, not a null value." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -1166,15 +1422,15 @@ sfcore:is_null
 
 sfcore:is_finite
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.operators.is_finite" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:operators ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Is finite" ;
     skos:definition "Report whether a numeric value is finite." ;
-    sf:category "workflow-logic" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.operators.is_finite" ;
+    sf:operation_id "streamfind.operators.is_finite" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Requires a non-null numeric value. Null and non-numeric inputs produce an actionable type diagnostic." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -1186,15 +1442,15 @@ sfcore:is_finite
 
 sfcore:coalesce
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.operators.coalesce" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:operators ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Coalesce" ;
     skos:definition "Return the first non-null value from two compatible scalar inputs." ;
-    sf:category "workflow-logic" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.operators.coalesce" ;
+    sf:operation_id "streamfind.operators.coalesce" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "The two values must have the same scalar type. Upstream failures are not converted to null." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -1208,15 +1464,15 @@ sfcore:coalesce
 
 sfcore:if_value
     a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.operators.if_value" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:operators ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Select value" ;
     skos:definition "Select one of two already-resolved values using a strict Boolean condition." ;
-    sf:category "workflow-logic" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.operators.if_value" ;
+    sf:operation_id "streamfind.operators.if_value" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Both values are ordinary DAG dependencies and are evaluated before selection. Use structural branch nodes when an unselected side effect must not run." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
@@ -1230,93 +1486,944 @@ sfcore:if_value
     sf:has_output_port sfcore:value_result .
 
 sfcore:assert
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.controls.assert" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:controls ;
-    skos:inScheme sfcore:scheme ;
+    a sf:validation ;
     skos:prefLabel "Assert condition" ;
     skos:definition "Return true when a strict Boolean condition holds; otherwise fail with the supplied diagnostic." ;
-    sf:category "workflow-validation" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.controls.assert" ;
+    sf:operation_id "streamfind.controls.assert" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:controls ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Place the assertion on the dependency path of the operation it protects. A failed assertion terminates the workflow with the supplied message." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
-    sf:has_parameter sfcore:diagnostic_message_parameter,
+    sf:has_parameter
+        sfcore:diagnostic_message_parameter,
         sfcore:output_pref_label_parameter,
         sfcore:output_definition_parameter ;
     sf:has_input_port sfcore:boolean_condition_result ;
     sf:has_output_port sfcore:boolean_value_result .
 
 sfcore:fail
-    a sf:operation ;
-    sf:execution_input sfcore:execution_input_result ;
-    sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.controls.fail" ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:from_module sfcore:controls ;
-    skos:inScheme sfcore:scheme ;
+    a sf:validation ;
     skos:prefLabel "Fail workflow" ;
     skos:definition "Terminate the workflow with a deterministic user-supplied diagnostic." ;
-    sf:category "workflow-validation" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.controls.fail" ;
+    sf:operation_id "streamfind.controls.fail" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:controls ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Use to stop a workflow when a previously computed condition or assertion identifies invalid data." ;
     sf:execution_effect "pure" ;
     sf:retry_safety "safe" ;
     sf:has_parameter sfcore:diagnostic_message_parameter .
 
-sfcore:for_each
-    a sf:operation ;
+sfcore:workflow_function
+    a sf:control ;
+    skos:prefLabel "Workflow function" ;
+    skos:definition "Call a versioned workflow definition through its typed inputs and outputs." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
-    sf:asset_id "streamfind.controls.for_each" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.controls.workflow_function" ;
+    sf:operation_id "streamfind.controls.workflow_function" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:controls ;
     sf:invocation_model "workflow_construct" ;
     skos:inScheme sfcore:scheme ;
+    sf:guidance "Create a function from selected operations or import a definition. Execute starts the function body and Next continues after the body completes successfully. Each call uses its pinned definition version." .
+
+sfcore:for_each
+    a sf:control ;
     skos:prefLabel "For each" ;
     skos:definition "Run a workflow body once for each item in an array, passing explicitly connected values into each iteration." ;
-    sf:category "workflow-control" ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.controls.for_each" ;
+    sf:operation_id "streamfind.controls.for_each" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:controls ;
+    sf:invocation_model "workflow_construct" ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Connect an array to Items. Connect any other typed output to the node to capture that value for use in the body. The body runs sequentially once per item. Outputs expose the final iteration's values; the loop does not automatically collect or append results. To retain results across iterations, initialize a workflow variable before the loop, then Get, update, and Set it in the body. Connect execution pins to order operations and Get the final value after For each completes. For each is a structural workflow construct saved in for_each_calls; it is not invoked as a standalone worker operation." ;
     sf:has_input_port sfcore:for_each_items_result .
 
 sfcore:if
-    a sf:operation ;
+    a sf:control ;
+    skos:prefLabel "If" ;
+    skos:definition "Route workflow execution to the True or False branch on the main workflow canvas based on a Boolean condition." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:if_true_execution_result, sfcore:if_false_execution_result ;
-    sf:asset_id "streamfind.controls.if" ;
-    sf:from_plugin sfcore:streamfind ;
+    sf:asset_id "core.controls.if" ;
+    sf:operation_id "streamfind.controls.if" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:controls ;
     sf:invocation_model "workflow_construct" ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "If" ;
-    skos:definition "Route workflow execution to the True or False branch on the main workflow canvas based on a Boolean condition." ;
-    sf:category "workflow-control" ;
     sf:guidance "Connect a Boolean value to Condition. Connect If.Execute when this decision belongs to an existing execution chain. Connect the True or False execution output to the Execute input of the first operation on that branch. Use each operation's Next output to explicitly chain subsequent operations. Only operations reached by the selected execution route run; their typed data inputs remain separate connections. If is stored as a workflow control construct in conditional_calls, while its branch routes are stored as control_connections." ;
     sf:has_input_port sfcore:boolean_condition_result .
 
 sfcore:loop_inputs
-    a sf:operation ;
-    sf:asset_id "streamfind.controls.loop_inputs" ;
-    sf:from_plugin sfcore:streamfind ;
+    a sf:control ;
+    skos:prefLabel "Loop inputs" ;
+    skos:definition "Expose the values captured by a For each node as typed outputs inside its body graph." ;
+    sf:asset_id "core.controls.loop_inputs" ;
+    sf:operation_id "streamfind.controls.loop_inputs" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:controls ;
     sf:invocation_model "workflow_boundary" ;
     sf:exposed false ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Loop inputs" ;
-    skos:definition "Expose the values captured by a For each node as typed outputs inside its body graph." ;
-    sf:category "workflow-boundary" ;
     sf:guidance "Each output represents a typed value captured from the parent workflow and is available to every iteration. The item output is the current array element. Other outputs represent values connected to For each on the parent canvas. Captured values remain unchanged across iterations. Use workflow variables when values must be updated across iterations." .
 
 sfcore:loop_outputs
-    a sf:operation ;
-    sf:asset_id "streamfind.controls.loop_outputs" ;
-    sf:from_plugin sfcore:streamfind ;
+    a sf:control ;
+    skos:prefLabel "Loop outputs" ;
+    skos:definition "Expose selected outputs from the For each body as dynamically typed outputs on its parent node." ;
+    sf:asset_id "core.controls.loop_outputs" ;
+    sf:operation_id "streamfind.controls.loop_outputs" ;
+    sf:from_plugin sfcore:core ;
     sf:from_module sfcore:controls ;
     sf:invocation_model "workflow_boundary" ;
     sf:exposed false ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Loop outputs" ;
-    skos:definition "Expose selected outputs from the For each body as dynamically typed outputs on its parent node." ;
-    sf:category "workflow-boundary" ;
     sf:guidance "Connect a body operation output to an input here to publish that value through the For each node. The parent receives the value produced by the final iteration; outputs are not automatically collected across iterations. Use Get and Set workflow variable operations with an explicit append operation to retain results across iterations." .
+
+sfcore:real_array_value
+    a sf:input ;
+    skos:prefLabel "Real array value" ;
+    skos:definition "Publish a configured array of finite real values." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.inputs.real_array_value" ;
+    sf:operation_id "streamfind.inputs.real_array_value" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:inputs ;
+    skos:inScheme sfcore:scheme ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:real_array_value_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:real_arrays_result .
+
+sfcore:real_array_value_parameter
+    a sf:parameter ;
+    skos:prefLabel "Values" ;
+    skos:definition "Ordered finite real values." ;
+    sf:asset_id "core.real_array_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "value" ;
+    sf:type sf:array ;
+    sf:example "[1.0,2.0,3.0]" ;
+    sf:items sfcore:real_item_parameter ;
+    sf:required true ;
+    sf:default "[]" .
+
+sfcore:extremum_mode_parameter
+    a sf:parameter ;
+    skos:prefLabel "Extremum" ;
+    skos:definition "Select the minimum or maximum ordinate." ;
+    sf:asset_id "core.extremum_mode_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "mode" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "minimum" ;
+    sf:example "maximum" ;
+    sf:constraints "minimum|maximum" .
+
+sfcore:array_index_parameter
+    a sf:parameter ;
+    skos:prefLabel "Array index" ;
+    skos:definition "Zero-based index into the array." ;
+    sf:asset_id "core.array_index_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "index" ;
+    sf:type sf:integer ;
+    sf:required false ;
+    sf:default 0 ;
+    sf:example 2 ;
+    sf:constraints "{\"minimum\":0}" .
+
+sfcore:paired_extremum
+    a sf:operation ;
+    skos:prefLabel "Paired array extremum" ;
+    skos:definition "Return the coordinate and value at the first minimum or maximum ordinate." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.paired_extremum" ;
+    sf:operation_id "streamfind.array_operations.paired_extremum" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:extremum_mode_parameter,
+        sfcore:fit_coordinate_pref_label_parameter,
+        sfcore:fit_coordinate_definition_parameter,
+        sfcore:fit_value_pref_label_parameter,
+        sfcore:fit_value_definition_parameter ;
+    sf:has_input_port
+        sfcore:numeric_x_result,
+        sfcore:numeric_y_result ;
+    sf:has_output_port
+        sfcore:coordinate_scalar_result,
+        sfcore:real_value_result .
+
+sfcore:highest_peak
+    a sf:operation ;
+    skos:prefLabel "Highest positive peak" ;
+    skos:definition "Select the positive peak with greatest signed height. Fail if no positive peak exists." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.highest_peak" ;
+    sf:operation_id "streamfind.array_operations.highest_peak" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_peaks_result ;
+    sf:has_parameter
+        sfcore:fit_coordinate_pref_label_parameter,
+        sfcore:fit_coordinate_definition_parameter,
+        sfcore:fit_height_pref_label_parameter,
+        sfcore:fit_height_definition_parameter,
+        sfcore:fit_prominence_pref_label_parameter,
+        sfcore:fit_prominence_definition_parameter,
+        sfcore:fit_left_pref_label_parameter,
+        sfcore:fit_left_definition_parameter,
+        sfcore:fit_right_pref_label_parameter,
+        sfcore:fit_right_definition_parameter,
+        sfcore:fit_area_pref_label_parameter,
+        sfcore:fit_area_definition_parameter ;
+    sf:has_output_port
+        sfcore:coordinate_scalar_result,
+        sfcore:peak_height_result,
+        sfcore:peak_prominence_result,
+        sfcore:peak_left_result,
+        sfcore:peak_right_result,
+        sfcore:numeric_area_result .
+
+sfcore:arithmetic_mode_parameter
+    a sf:parameter ;
+    skos:prefLabel "Arithmetic operation" ;
+    skos:definition "Select the operation applied to the two operands." ;
+    sf:asset_id "core.arithmetic_mode_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "mode" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "add" ;
+    sf:example "subtract" ;
+    sf:constraints "add|subtract|multiply|divide" .
+
+sfcore:real_arithmetic
+    a sf:operation ;
+    skos:prefLabel "Real arithmetic" ;
+    skos:definition "Add, subtract, multiply or divide two finite real values." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.operators.real_arithmetic" ;
+    sf:operation_id "streamfind.operators.real_arithmetic" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:operators ;
+    skos:inScheme sfcore:scheme ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:arithmetic_mode_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port
+        sfcore:left_numeric_value_result,
+        sfcore:right_numeric_value_result ;
+    sf:has_output_port sfcore:real_value_result .
+
+sfcore:real_array_at
+    a sf:operation ;
+    skos:prefLabel "Real array at index" ;
+    skos:definition "Read the real value at a zero-based index. Reject out-of-range indices." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.real_array_at" ;
+    sf:operation_id "streamfind.array_operations.real_array_at" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:array_index_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_input_port sfcore:real_arrays_result ;
+    sf:has_output_port sfcore:real_value_result .
+
+sfcore:real_values_to_array
+    a sf:conversion ;
+    skos:prefLabel "Real values to array" ;
+    skos:definition "Collect finite real scalar inputs in connection order." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.converters.real_values_to_array" ;
+    sf:operation_id "streamfind.converters.real_values_to_array" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:converters ;
+    skos:inScheme sfcore:scheme ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:many_input_port sfcore:scalar_values_result ;
+    sf:has_output_port sfcore:real_arrays_result .
+
+sfcore:inverse_linear_fit
+    a sf:operation ;
+    skos:prefLabel "Inverse-linear least squares fit" ;
+    skos:definition "Fit y = A + B/x + C*x by unweighted least squares for positive x. Publish coefficients, fitted values and residuals." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.inverse_linear_fit" ;
+    sf:operation_id "streamfind.array_operations.inverse_linear_fit" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port
+        sfcore:numeric_x_result,
+        sfcore:numeric_y_result ;
+    sf:has_parameter
+        sfcore:fit_coefficients_pref_label_parameter,
+        sfcore:fit_coefficients_definition_parameter,
+        sfcore:fit_fitted_pref_label_parameter,
+        sfcore:fit_fitted_definition_parameter,
+        sfcore:fit_residuals_pref_label_parameter,
+        sfcore:fit_residuals_definition_parameter ;
+    sf:has_output_port
+        sfcore:fit_coefficients_result,
+        sfcore:fit_values_result,
+        sfcore:fit_residuals_result .
+
+sfcore:lookup_keys_parameter
+    a sf:parameter ;
+    skos:prefLabel "Keys" ;
+    skos:definition "Unique real keys for the lookup." ;
+    sf:asset_id "core.lookup_keys_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "keys" ;
+    sf:type sf:array ;
+    sf:example "[2,4,6]" ;
+    sf:items sfcore:real_item_parameter ;
+    sf:required true ;
+    sf:default "[]" .
+
+sfcore:lookup_values_parameter
+    a sf:parameter ;
+    skos:prefLabel "Values" ;
+    skos:definition "Strings corresponding to the keys in order." ;
+    sf:asset_id "core.lookup_values_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "values" ;
+    sf:type sf:array ;
+    sf:example "[\"two\",\"four\",\"six\"]" ;
+    sf:items sfcore:string_item_parameter ;
+    sf:required true ;
+    sf:default "[]" .
+
+sfcore:lookup_real_string
+    a sf:operation ;
+    skos:prefLabel "Lookup string by real key" ;
+    skos:definition "Find the string associated with a unique real key. Fail when the key is absent." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.lookup_real_string" ;
+    sf:operation_id "streamfind.array_operations.lookup_real_string" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_parameter
+        sfcore:lookup_key_parameter,
+        sfcore:lookup_keys_parameter,
+        sfcore:lookup_values_parameter,
+        sfcore:output_pref_label_parameter,
+        sfcore:output_definition_parameter ;
+    sf:has_output_port sfcore:string_value_result .
+
+sfcore:lookup_key_parameter
+    a sf:parameter ;
+    skos:prefLabel "Key" ;
+    skos:definition "Real key to look up." ;
+    sf:asset_id "core.lookup_key_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "key" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:default 0 ;
+    sf:example 2 .
+
+sfcore:fit_coordinate_pref_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "coordinate label" ;
+    skos:definition "Workflow-specific label for the coordinate output." ;
+    sf:asset_id "core.fit_coordinate_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "coordinate_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "coordinate" ;
+    sf:example "coordinate" .
+
+sfcore:fit_coordinate_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "coordinate definition" ;
+    skos:definition "Workflow-specific definition for the coordinate output." ;
+    sf:asset_id "core.fit_coordinate_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "coordinate_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:fit_value_pref_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "value label" ;
+    skos:definition "Workflow-specific label for the value output." ;
+    sf:asset_id "core.fit_value_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "value_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "value" ;
+    sf:example "value" .
+
+sfcore:fit_value_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "value definition" ;
+    skos:definition "Workflow-specific definition for the value output." ;
+    sf:asset_id "core.fit_value_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "value_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:fit_height_pref_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "height label" ;
+    skos:definition "Workflow-specific label for the height output." ;
+    sf:asset_id "core.fit_height_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "height_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "height" ;
+    sf:example "height" .
+
+sfcore:fit_height_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "height definition" ;
+    skos:definition "Workflow-specific definition for the height output." ;
+    sf:asset_id "core.fit_height_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "height_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:fit_prominence_pref_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "prominence label" ;
+    skos:definition "Workflow-specific label for the prominence output." ;
+    sf:asset_id "core.fit_prominence_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "prominence_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "prominence" ;
+    sf:example "prominence" .
+
+sfcore:fit_prominence_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "prominence definition" ;
+    skos:definition "Workflow-specific definition for the prominence output." ;
+    sf:asset_id "core.fit_prominence_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "prominence_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:fit_left_pref_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "left label" ;
+    skos:definition "Workflow-specific label for the left output." ;
+    sf:asset_id "core.fit_left_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "left_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "left" ;
+    sf:example "left" .
+
+sfcore:fit_left_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "left definition" ;
+    skos:definition "Workflow-specific definition for the left output." ;
+    sf:asset_id "core.fit_left_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "left_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:fit_right_pref_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "right label" ;
+    skos:definition "Workflow-specific label for the right output." ;
+    sf:asset_id "core.fit_right_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "right_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "right" ;
+    sf:example "right" .
+
+sfcore:fit_right_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "right definition" ;
+    skos:definition "Workflow-specific definition for the right output." ;
+    sf:asset_id "core.fit_right_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "right_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:fit_area_pref_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "area label" ;
+    skos:definition "Workflow-specific label for the area output." ;
+    sf:asset_id "core.fit_area_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "area_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "area" ;
+    sf:example "area" .
+
+sfcore:fit_area_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "area definition" ;
+    skos:definition "Workflow-specific definition for the area output." ;
+    sf:asset_id "core.fit_area_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "area_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:fit_coefficients_pref_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "coefficients label" ;
+    skos:definition "Workflow-specific label for the coefficients output." ;
+    sf:asset_id "core.fit_coefficients_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "coefficients_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "coefficients" ;
+    sf:example "coefficients" .
+
+sfcore:fit_coefficients_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "coefficients definition" ;
+    skos:definition "Workflow-specific definition for the coefficients output." ;
+    sf:asset_id "core.fit_coefficients_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "coefficients_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:fit_fitted_pref_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "fitted label" ;
+    skos:definition "Workflow-specific label for the fitted output." ;
+    sf:asset_id "core.fit_fitted_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "fitted_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "fitted" ;
+    sf:example "fitted" .
+
+sfcore:fit_fitted_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "fitted definition" ;
+    skos:definition "Workflow-specific definition for the fitted output." ;
+    sf:asset_id "core.fit_fitted_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "fitted_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:fit_residuals_pref_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "residuals label" ;
+    skos:definition "Workflow-specific label for the residuals output." ;
+    sf:asset_id "core.fit_residuals_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "residuals_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "residuals" ;
+    sf:example "residuals" .
+
+sfcore:fit_residuals_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "residuals definition" ;
+    skos:definition "Workflow-specific definition for the residuals output." ;
+    sf:asset_id "core.fit_residuals_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "residuals_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:summarize_measurements
+    a sf:operation ;
+    skos:prefLabel "Summarize measurements" ;
+    skos:definition "Compute count, mean, sample standard deviation and relative standard deviation of present real measurements." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.summarize_measurements" ;
+    sf:operation_id "streamfind.array_operations.summarize_measurements" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Null measurements are ignored. Sample SD requires at least two observations. Relative SD is null when SD is unavailable or the absolute mean is at most 1e-12." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_measurements_result ;
+    sf:has_parameter
+        sfcore:numeric_summary_label_parameter,
+        sfcore:numeric_summary_definition_parameter ;
+    sf:has_output_port sfcore:numeric_summary_result .
+
+sfcore:prepare_pair
+    a sf:operation ;
+    skos:prefLabel "Prepare paired arrays" ;
+    skos:definition "Remove nonfinite pairs, stably sort by x and resolve duplicate coordinates." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.prepare_pair" ;
+    sf:operation_id "streamfind.array_operations.prepare_pair" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use when paired arrays need sorting, removal of nonfinite pairs or duplicate resolution. Already ordered, finite pairs can be connected directly to downstream operations." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port
+        sfcore:numeric_x_result,
+        sfcore:numeric_y_result ;
+    sf:has_parameter
+        sfcore:numeric_minimum_length_parameter,
+        sfcore:numeric_duplicate_policy_parameter,
+        sfcore:numeric_prepare_pair_x_label_parameter,
+        sfcore:numeric_prepare_pair_x_definition_parameter,
+        sfcore:numeric_prepare_pair_y_label_parameter,
+        sfcore:numeric_prepare_pair_y_definition_parameter,
+        sfcore:numeric_prepare_pair_source_indices_label_parameter,
+        sfcore:numeric_prepare_pair_source_indices_definition_parameter,
+        sfcore:numeric_prepare_pair_dropped_label_parameter,
+        sfcore:numeric_prepare_pair_dropped_definition_parameter ;
+    sf:has_output_port
+        sfcore:numeric_x_result,
+        sfcore:numeric_y_result,
+        sfcore:numeric_source_indices_result,
+        sfcore:numeric_dropped_result .
+
+sfcore:common_grid
+    a sf:operation ;
+    skos:prefLabel "Common coordinate grid" ;
+    skos:definition "Create an inclusive evenly spaced grid over the common interval using the shortest input length." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.common_grid" ;
+    sf:operation_id "streamfind.array_operations.common_grid" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Create an inclusive evenly spaced grid over the common interval using the shortest input length. Coordinates and values are supplied explicitly. Use execution connections when ordering is required." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:many_input_port sfcore:numeric_coordinates_result ;
+    sf:has_parameter
+        sfcore:numeric_common_grid_grid_label_parameter,
+        sfcore:numeric_common_grid_grid_definition_parameter ;
+    sf:has_output_port sfcore:numeric_grid_result .
+
+sfcore:interpolate
+    a sf:operation ;
+    skos:prefLabel "Interpolate arrays" ;
+    skos:definition "Linearly interpolate paired values onto an ordered grid without extrapolation." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.interpolate" ;
+    sf:operation_id "streamfind.array_operations.interpolate" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Linearly interpolate paired values onto an ordered grid without extrapolation. Coordinates and values are supplied explicitly. Use execution connections when ordering is required." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port
+        sfcore:numeric_x_result,
+        sfcore:numeric_y_result,
+        sfcore:numeric_grid_result ;
+    sf:has_parameter
+        sfcore:numeric_interpolate_values_label_parameter,
+        sfcore:numeric_interpolate_values_definition_parameter ;
+    sf:has_output_port sfcore:numeric_values_result .
+
+sfcore:stack_rows
+    a sf:operation ;
+    skos:prefLabel "Stack numeric rows" ;
+    skos:definition "Stack equal-length real arrays as rows of a rectangular numeric matrix." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.stack_rows" ;
+    sf:operation_id "streamfind.array_operations.stack_rows" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Connect one real array per row. All rows must have the same number of columns. Wire order determines row order." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:many_input_port sfcore:numeric_rows_result ;
+    sf:has_parameter
+        sfcore:numeric_stack_rows_matrix_label_parameter,
+        sfcore:numeric_stack_rows_matrix_definition_parameter ;
+    sf:has_output_port sfcore:numeric_matrix_result .
+
+sfcore:matrix_shape
+    a sf:operation ;
+    skos:prefLabel "Matrix shape" ;
+    skos:definition "Validate a rectangular real matrix and return its row and column counts." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.matrix_shape" ;
+    sf:operation_id "streamfind.array_operations.matrix_shape" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Use the row and column counts to inspect the matrix dimensions. Empty and ragged matrices are rejected." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_matrix_result ;
+    sf:has_parameter
+        sfcore:numeric_matrix_shape_row_count_label_parameter,
+        sfcore:numeric_matrix_shape_row_count_definition_parameter,
+        sfcore:numeric_matrix_shape_column_count_label_parameter,
+        sfcore:numeric_matrix_shape_column_count_definition_parameter ;
+    sf:has_output_port
+        sfcore:numeric_row_count_result,
+        sfcore:numeric_column_count_result .
+
+sfcore:subtract_reference
+    a sf:operation ;
+    skos:prefLabel "Subtract reference row" ;
+    skos:definition "Subtract a real reference vector from every matrix row, requiring matching column counts." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.subtract_reference" ;
+    sf:operation_id "streamfind.array_operations.subtract_reference" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "The reference length must equal the matrix column count. The result retains the matrix dimensions." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port
+        sfcore:numeric_matrix_result,
+        sfcore:numeric_reference_result ;
+    sf:has_parameter
+        sfcore:numeric_subtract_reference_matrix_label_parameter,
+        sfcore:numeric_subtract_reference_matrix_definition_parameter ;
+    sf:has_output_port sfcore:numeric_matrix_result .
+
+sfcore:summarize_rows
+    a sf:operation ;
+    skos:prefLabel "Summarize numeric rows" ;
+    skos:definition "Compute the mean and sample standard deviation across matrix rows for each column." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.summarize_rows" ;
+    sf:operation_id "streamfind.array_operations.summarize_rows" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Each output position summarizes one column across all rows. Sample standard deviation is null for a single row." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_matrix_result ;
+    sf:has_parameter
+        sfcore:numeric_summarize_rows_mean_label_parameter,
+        sfcore:numeric_summarize_rows_mean_definition_parameter,
+        sfcore:numeric_summarize_rows_sd_label_parameter,
+        sfcore:numeric_summarize_rows_sd_definition_parameter ;
+    sf:has_output_port
+        sfcore:numeric_mean_result,
+        sfcore:numeric_sd_result .
+
+sfcore:robust_baseline
+    a sf:operation ;
+    skos:prefLabel "Robust baseline" ;
+    skos:definition "Estimate a robust smooth baseline using a second-difference penalty and iterative weighted banded solves." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.robust_baseline" ;
+    sf:operation_id "streamfind.array_operations.robust_baseline" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Estimate a robust smooth baseline using a second-difference penalty and iterative weighted banded solves. Coordinates and values are supplied explicitly. Use execution connections when ordering is required." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_signal_result ;
+    sf:has_parameter
+        sfcore:numeric_lambda_parameter,
+        sfcore:numeric_iterations_parameter,
+        sfcore:numeric_cutoff_parameter,
+        sfcore:numeric_robust_baseline_baseline_label_parameter,
+        sfcore:numeric_robust_baseline_baseline_definition_parameter,
+        sfcore:numeric_robust_baseline_diagnostics_label_parameter,
+        sfcore:numeric_robust_baseline_diagnostics_definition_parameter ;
+    sf:has_output_port
+        sfcore:numeric_baseline_result,
+        sfcore:numeric_diagnostics_result .
+
+sfcore:detect_peaks
+    a sf:operation ;
+    skos:prefLabel "Detect signed peaks" ;
+    skos:definition "Detect positive and negative peaks using noise-scaled prominence and measure widths and signed areas." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.detect_peaks" ;
+    sf:operation_id "streamfind.array_operations.detect_peaks" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Connect equal-length real arrays for coordinates and signal intensities. Coordinates must increase strictly. Peak positions, widths and signed areas use the coordinate dimension." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port
+        sfcore:numeric_x_result,
+        sfcore:numeric_signal_result ;
+    sf:has_parameter
+        sfcore:numeric_prominence_factor_parameter,
+        sfcore:numeric_distance_parameter,
+        sfcore:numeric_relative_height_parameter,
+        sfcore:numeric_detect_peaks_peaks_label_parameter,
+        sfcore:numeric_detect_peaks_peaks_definition_parameter ;
+    sf:has_output_port sfcore:numeric_peaks_result .
+
+sfcore:match_peak
+    a sf:operation ;
+    skos:prefLabel "Match peak to target" ;
+    skos:definition "Select the nearest candidate within the target tolerance, preserving positive-first ties." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.match_peak" ;
+    sf:operation_id "streamfind.array_operations.match_peak" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Select the nearest candidate within the target tolerance, preserving positive-first ties. Coordinates and values are supplied explicitly. Use execution connections when ordering is required." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port sfcore:numeric_peaks_result ;
+    sf:has_parameter
+        sfcore:numeric_target_parameter,
+        sfcore:numeric_tolerance_parameter,
+        sfcore:numeric_match_peak_match_label_parameter,
+        sfcore:numeric_match_peak_match_definition_parameter,
+        sfcore:numeric_match_peak_found_label_parameter,
+        sfcore:numeric_match_peak_found_definition_parameter ;
+    sf:has_output_port
+        sfcore:numeric_match_result,
+        sfcore:numeric_found_result .
+
+sfcore:integrate_interval
+    a sf:operation ;
+    skos:prefLabel "Integrate numeric interval" ;
+    skos:definition "Integrate signed values over a coordinate interval using interpolated endpoints and trapezoids." ;
+    sf:execution_input sfcore:execution_input_result ;
+    sf:execution_output sfcore:execution_next_result ;
+    sf:asset_id "core.array_operations.integrate_interval" ;
+    sf:operation_id "streamfind.array_operations.integrate_interval" ;
+    sf:from_plugin sfcore:core ;
+    sf:from_module sfcore:array_operations ;
+    skos:inScheme sfcore:scheme ;
+    sf:guidance "Integrate signed values over a coordinate interval using interpolated endpoints and trapezoids. Coordinates and values are supplied explicitly. Use execution connections when ordering is required." ;
+    sf:execution_effect "pure" ;
+    sf:retry_safety "safe" ;
+    sf:has_input_port
+        sfcore:numeric_x_result,
+        sfcore:numeric_y_result ;
+    sf:has_parameter
+        sfcore:numeric_left_parameter,
+        sfcore:numeric_right_parameter,
+        sfcore:numeric_integrate_interval_area_label_parameter,
+        sfcore:numeric_integrate_interval_area_definition_parameter ;
+    sf:has_output_port sfcore:numeric_area_result .

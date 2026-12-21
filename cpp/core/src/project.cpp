@@ -4,6 +4,7 @@
  */
 
 #include "streamfind/project.hpp"
+#include "streamfind/catalogue.hpp"
 #include "streamfind/fingerprint.hpp"
 #include "streamfind/project_table_store.hpp"
 #include "project_schema.hpp"
@@ -774,6 +775,8 @@ namespace streamfind
     {
         auto output = Json{{"name", name}, {"description", description}, {"type", type.to_json()}, {"default", default_value}, {"required", required}, {"example", example}, {"constraints", constraints}, {"ui", ui}};
         if (!semantic_contract.empty()) output["semantic_contract"] = semantic_contract;
+        if (!output_context_kind.empty()) output["output_context_kind"] = output_context_kind;
+        if (!output_context_port.empty()) output["output_context_port"] = output_context_port;
         return output;
     }
 
@@ -794,6 +797,8 @@ namespace streamfind
         definition.constraints = value.value("constraints", Json::object());
         definition.ui = value.value("ui", Json::object());
         definition.semantic_contract = value.value("semantic_contract", type_value.value("x-streamfind-semantic-contract", ""));
+        definition.output_context_kind = value.value("output_context_kind", "");
+        definition.output_context_port = value.value("output_context_port", "");
         return definition;
     }
 
@@ -1160,6 +1165,18 @@ namespace streamfind
         if (!valid_effect)
             throw Error(ErrorCode::SchemaMismatch,
                         "Invalid operation execution effect: " + definition_.execution_effect);
+        const bool state_effect = definition_.execution_effect == "workflow_state_read" ||
+                                  definition_.execution_effect == "workflow_state_write";
+        if ((definition_.operation_role == "variable") != state_effect)
+            throw Error(ErrorCode::SchemaMismatch,
+                        "Variable operations must declare a workflow state effect: " + definition_.id);
+        const auto &action = definition_.variable_action;
+        if ((definition_.operation_role == "variable" &&
+             (action != "create" && action != "get" && action != "set")) ||
+            (definition_.operation_role != "variable" && !action.empty()) ||
+            (definition_.operation_role == "variable" &&
+             definition_.execution_effect != (action == "get" ? "workflow_state_read" : "workflow_state_write")))
+            throw Error(ErrorCode::SchemaMismatch, "Invalid variable action: " + definition_.id);
         const auto valid_retry_safety = definition_.retry_safety == "unspecified" ||
             definition_.retry_safety == "safe" ||
             definition_.retry_safety == "idempotent" ||
@@ -1196,6 +1213,10 @@ namespace streamfind
                 {"description", definition_.description},
                 {"plugin", definition_.plugin},
                 {"version", definition_.version},
+                {"operation_role", definition_.operation_role},
+                {"operation_class", definition_.operation_class},
+                {"variable_action", definition_.variable_action},
+                {"inherit_input_context", definition_.inherit_input_context},
                 {"project_entry", definition_.project_entry},
                 {"cacheable", definition_.cacheable},
                 {"execution_effect", definition_.execution_effect},
@@ -1676,16 +1697,48 @@ namespace streamfind
 
     void Workflow::validate(const OperationRegistry &registry, bool require_connected_inputs) const
     {
+        // Names belong to the authored workflow, including its reusable definitions.
+        // Count each definition once even when it is called more than once.
+        std::map<std::string, std::string> declarations;
+        const auto check_declaration = [&](const std::string &operation, const Json &parameters,
+                                           const std::string &location) {
+            const auto *registered = registry.find(operation);
+            if (!registered || registered->definition().variable_action != "create") return;
+            if (!parameters.is_object() || !parameters.contains("name") ||
+                !parameters.at("name").is_string() || parameters.at("name").get<std::string>().empty())
+                throw Error(ErrorCode::WorkflowValidation, "Variable declaration requires a name");
+            const auto name = parameters.at("name").get<std::string>();
+            if (!declarations.emplace(name, location).second)
+                throw Error(ErrorCode::WorkflowValidation, "Duplicate variable name: " + name);
+        };
+        for (const auto &operation : operations)
+            if (operation.scope_path.empty())
+                check_declaration(operation.operation, operation.parameters.values, operation.id);
+        for (const auto &graph : subgraphs) {
+            if (!graph.contains("operations")) continue;
+            for (const auto &operation : graph.at("operations"))
+                check_declaration(operation.at("operation").get<std::string>(),
+                                  operation.value("parameters", Json::object()),
+                                  graph.value("id", std::string{}) + ":" + operation.at("id").dump());
+        }
         if (!subgraphs.empty() || !subgraph_calls.empty() || !conditional_calls.empty() ||
             !control_connections.empty() || !for_each_calls.empty()) {
             auto normalized = expand_subgraphs(&registry);
             auto normalized_registry = registry;
+            if (!normalized_registry.find("streamfind.internal.function_boundary")) {
+                OperationDefinition boundary;
+                boundary.id = "streamfind.internal.function_boundary";
+                boundary.name = "Workflow function boundary";
+                boundary.plugin = "core";
+                boundary.cacheable = false;
+                normalized_registry.register_operation(Operation(std::move(boundary)));
+            }
             for (const auto &loop : normalized.for_each_runtime) {
                 if (normalized_registry.find(loop.operation)) continue;
                 OperationDefinition loop_definition;
                 loop_definition.id = loop.operation;
                 loop_definition.name = "Bounded for each";
-                loop_definition.plugin = "streamfind";
+                loop_definition.plugin = "core";
                 loop_definition.cacheable = false;
                 for (auto item = loop.input_schemas.begin(); item != loop.input_schemas.end(); ++item) {
                     const auto &schema = item.value();
@@ -1710,7 +1763,7 @@ namespace streamfind
                 OperationDefinition if_definition;
                 if_definition.id = "streamfind.controls.if";
                 if_definition.name = "If";
-                if_definition.plugin = "streamfind";
+                if_definition.plugin = "core";
                 if_definition.cacheable = false;
                 normalized_registry.register_operation(Operation(std::move(if_definition)));
             }
@@ -1737,7 +1790,7 @@ namespace streamfind
                 // Expansion already validated execution edges. Their runtime IDs are
                 // strings, so do not feed them back into the authoring-graph expander.
                 body.control_connections = Json::array();
-                body.validate(registry, false);
+                body.validate(normalized_registry, false);
             }
             return;
         }
@@ -2262,6 +2315,10 @@ namespace streamfind
         for (const auto &operation : workflow.value("operations", Json::array()))
         {
             const auto operation_id = operation.value("operation", "");
+            if (const auto owner = catalogue::operation_owner(operation_id)) {
+                plugins.insert(owner->first);
+                continue;
+            }
             const auto separator = operation_id.find('.');
             if (separator != std::string::npos && separator > 0)
                 plugins.insert(operation_id.substr(0, separator));
@@ -3320,6 +3377,16 @@ namespace streamfind
         return query_json("SELECT workflow_revision, step_index, operation, parameters, parameter_hash, status, completed_at, result_reference, error_message AS error, cache_key FROM WORKFLOW_EXECUTION_STEP ORDER BY workflow_revision, step_index");
     }
 
+    Json Project::get_workflow_variable_outputs() const
+    {
+        const auto rows = query_json("SELECT result_reference FROM WORKFLOW_EXECUTION LIMIT 1");
+        if (rows.empty() || !rows.front().at("result_reference").is_string()) return Json::array();
+        const auto text = rows.front().at("result_reference").get<std::string>();
+        if (text.empty()) return Json::array();
+        const auto value = Json::parse(text, nullptr, false);
+        return value.is_array() ? value : Json::array();
+    }
+
     Json Project::get_workflow_execution_summary() const
     {
         const auto rows = query_json(
@@ -3575,6 +3642,7 @@ namespace streamfind
             ensure_active(*impl_);
             Connection connection(*impl_);
             query(connection.get(), "DELETE FROM WORKFLOW_EXECUTION_STEP", "reset graph execution steps");
+            query(connection.get(), "UPDATE WORKFLOW_EXECUTION SET result_reference = NULL", "reset variable output bindings");
         }
         std::map<std::string, const WorkflowOperation *> by_id;
         std::map<std::string, std::size_t> indegree;
@@ -3598,8 +3666,9 @@ namespace streamfind
         // Values are immutable result references (or small inline boundary values).
         // The map belongs to this run and is shared by all iteration scopes.
         std::map<std::string, std::pair<std::string, Json>> workflow_variables;
+        Json variable_outputs = Json::array();
         const auto run_variable = [&](const OperationDefinition &definition, const Json &parameters,
-                                      const Json &inputs) -> Json {
+                                      const Json &inputs, const std::string &instance) -> Json {
             const auto name = parameters.at("name").get<std::string>();
             if (name.empty()) throw Error(ErrorCode::WorkflowValidation, "Variable name must not be empty");
             if (definition.output_ports.size() != 1)
@@ -3609,18 +3678,24 @@ namespace streamfind
             const auto found = workflow_variables.find(name);
             if (found != workflow_variables.end() && found->second.first != type)
                 throw Error(ErrorCode::WorkflowValidation, "Variable type mismatch: " + name);
-            if (definition.execution_effect == "workflow_state_write") {
+            if (definition.variable_action == "create") {
+                auto result = runner(definition.id, parameters, instance, Json::object(), "", false);
+                if (!result.contains("emitted_results") || !result.at("emitted_results").contains(port.id))
+                    throw Error(ErrorCode::WorkflowValidation, "Variable initialization did not publish: " + name);
+                workflow_variables[name] = {type, result.at("emitted_results").at(port.id)};
+                return result;
+            }
+            if (found == workflow_variables.end())
+                throw Error(ErrorCode::WorkflowValidation, "Variable has not been created: " + name);
+            if (definition.variable_action == "set") {
                 if (!inputs.contains(port.id))
                     throw Error(ErrorCode::WorkflowValidation, "Variable set requires a value: " + name);
                 workflow_variables[name] = {type, inputs.at(port.id)};
-            } else if (found == workflow_variables.end()) {
-                throw Error(ErrorCode::WorkflowValidation, "Variable has not been set: " + name);
             }
             return Json{{"status", "completed"}, {"emitted_results", {{port.id, workflow_variables.at(name).second}}}};
         };
         const auto is_variable = [](const OperationDefinition &definition) {
-            return definition.execution_effect == "workflow_state_read" ||
-                   definition.execution_effect == "workflow_state_write";
+            return definition.operation_role == "variable";
         };
         const auto output_result_ids = [](const Json &result) {
             Json ids = Json::object();
@@ -3630,28 +3705,34 @@ namespace streamfind
                     ids[port] = reference.at("result_id");
             return ids;
         };
+        const auto record_variable_output = [&](const WorkflowOperation &operation, const Json &result) {
+            const auto ids = output_result_ids(result);
+            if (ids.empty()) return;
+            const auto &path = operation.scope_path;
+            const auto marker = path.rfind("/node:");
+            variable_outputs.push_back({{"node_id", marker == std::string::npos ? operation.id : path.substr(marker + 6)},
+                                        {"scope_path", path}, {"output_result_ids", ids}});
+        };
         std::unordered_set<std::string> completed_control_nodes;
         current_artifacts["$streamfind_conditional_selection"] = Json::object();
         const auto output_context_parameter = [](const OperationDefinition &definition,
                                                  const std::string &port_id,
-                                                 const std::string &suffix,
+                                                 const std::string &kind,
                                                  bool single_output) -> const ParameterDefinition * {
-            const auto find_parameter = [&](const std::string &name) -> const ParameterDefinition * {
-                const auto found = std::find_if(definition.parameters.definitions.begin(),
-                    definition.parameters.definitions.end(), [&](const ParameterDefinition &parameter) {
-                        return parameter.name == name;
-                    });
-                return found == definition.parameters.definitions.end() ? nullptr : &*found;
-            };
-            if (const auto *specific = find_parameter(port_id + suffix)) return specific;
-            return single_output ? find_parameter(suffix == "_pref_label" ? "pref_label" : "definition") : nullptr;
+            const auto found = std::find_if(definition.parameters.definitions.begin(),
+                definition.parameters.definitions.end(), [&](const ParameterDefinition &parameter) {
+                    return parameter.output_context_kind == kind &&
+                        (parameter.output_context_port == port_id ||
+                         (single_output && parameter.output_context_port.empty()));
+                });
+            return found == definition.parameters.definitions.end() ? nullptr : &*found;
         };
         const auto apply_output_context = [&](Json &reference, const OperationDefinition &definition,
                                               const Json &parameters, const std::string &port_id) {
             if (!reference.is_object()) return;
             const bool single_output = definition.output_ports.size() == 1;
             if (const auto *label_parameter = output_context_parameter(
-                    definition, port_id, "_pref_label", single_output)) {
+                    definition, port_id, "label", single_output)) {
                 const auto value = parameters.find(label_parameter->name);
                 if (value != parameters.end() && value->is_string()) {
                     const auto label = value->get<std::string>();
@@ -3659,7 +3740,7 @@ namespace streamfind
                 }
             }
             if (const auto *definition_parameter = output_context_parameter(
-                    definition, port_id, "_definition", single_output)) {
+                    definition, port_id, "definition", single_output)) {
                 const auto value = parameters.find(definition_parameter->name);
                 if (value != parameters.end() && value->is_string() && !value->get<std::string>().empty())
                     reference["definition"] = value->get<std::string>();
@@ -3850,6 +3931,12 @@ namespace streamfind
                                 "Conditional execution metadata is missing: " + branch_id);
                 if_condition_inactive = !completed_control_nodes.contains(
                     branch->value("condition_operation", std::string{}));
+            }
+            if (operation.control.is_object() && operation.control.contains("function_boundary")) {
+                if (!has_control_input || active_control_input) completed_control_nodes.insert(operation.id);
+                for (const auto &target : outgoing[operation_id])
+                    if (--indegree[target] == 0) ready.push_back(target);
+                continue;
             }
             if ((has_control_input && !active_control_input) || if_condition_inactive) {
                 OperationEventCallback skipped_callback;
@@ -4106,6 +4193,12 @@ namespace streamfind
                             body_outgoing[source_id].push_back(target_id);
                             ++body_indegree[target_id];
                         }
+                        for (const auto &dependency : loop->execution_dependencies) {
+                            const auto &source_id = scoped_ids.at(dependency.source_operation);
+                            const auto &target_id = scoped_ids.at(dependency.target_operation);
+                            body_outgoing[source_id].push_back(target_id);
+                            ++body_indegree[target_id];
+                        }
                         Json iteration_artifacts = current_artifacts;
                         iteration_artifacts[loop_id] = {
                             {"input:item", item}, {"input:index", item_index}, {"input:key", key}};
@@ -4136,6 +4229,7 @@ namespace streamfind
                         for (const auto &body_operation : scoped_operations)
                             body_by_id.emplace(body_operation.id, &body_operation);
                         Json body_results = Json::array();
+                        std::unordered_set<std::string> completed_body_controls;
                         std::size_t body_completed = 0;
                         for (std::size_t body_index = 0; body_index < body_ready.size(); ++body_index) {
                             if (cancellation_requested())
@@ -4143,6 +4237,24 @@ namespace streamfind
                                             "Workflow cancellation requested during for_each body");
                             const auto &body_id = body_ready[body_index];
                             const auto &body_operation = *body_by_id.at(body_id);
+                            const bool has_body_control = std::any_of(loop->control_connections.begin(),
+                                loop->control_connections.end(), [&](const Json &edge) {
+                                    return scoped_ids.at(edge.at("target_operation").get<std::string>()) == body_id;
+                                });
+                            const bool active_body_control = std::any_of(loop->control_connections.begin(),
+                                loop->control_connections.end(), [&](const Json &edge) {
+                                    return scoped_ids.at(edge.at("target_operation").get<std::string>()) == body_id &&
+                                        completed_body_controls.contains(scoped_ids.at(
+                                            edge.at("source_operation").get<std::string>()));
+                                });
+                            if ((has_body_control && !active_body_control) ||
+                                (body_operation.control.is_object() && body_operation.control.contains("function_boundary"))) {
+                                if (!has_body_control || active_body_control) completed_body_controls.insert(body_id);
+                                ++body_completed;
+                                for (const auto &target : body_outgoing[body_id])
+                                    if (--body_indegree[target] == 0) body_ready.push_back(target);
+                                continue;
+                            }
                             const auto *body_executor = registry.find(body_operation.operation);
                             if (!body_executor)
                                 throw Error(ErrorCode::WorkflowValidation,
@@ -4190,10 +4302,11 @@ namespace streamfind
                                     return scoped_ids.at(output.value("operation_id", std::string{})) == body_id;
                                 });
                             auto body_result = is_variable(body_executor->definition())
-                                ? run_variable(body_executor->definition(), resolved_parameters, body_inputs)
+                                ? run_variable(body_executor->definition(), resolved_parameters, body_inputs, body_id)
                                 : runner(body_operation.operation, resolved_parameters,
                                     body_id, runner_inputs, cache_key,
                                     body_outgoing[body_id].empty() || is_loop_output);
+                            completed_body_controls.insert(body_id);
                             if (body_result.contains("emitted_results") &&
                                 body_result.at("emitted_results").is_object()) {
                                 for (auto &[output_port, reference] : body_result["emitted_results"].items()) {
@@ -4213,6 +4326,8 @@ namespace streamfind
                             if (body_result.contains("emitted_results") &&
                                 body_result.at("emitted_results").is_object())
                                 iteration_artifacts[body_id] = body_result.at("emitted_results");
+                            if (is_variable(body_executor->definition()))
+                                record_variable_output(body_operation, body_result);
                             body_results.push_back({{"operation_id", body_id},
                                 {"operation", body_operation.operation},
                                 {"scope_path", body_operation.scope_path},
@@ -4223,6 +4338,7 @@ namespace streamfind
                                 if (body_result.contains("emitted_results") &&
                                     body_result.at("emitted_results").is_object()) {
                                     event["output_result_ids"] = output_result_ids(body_result);
+                                    if (is_variable(body_executor->definition())) event["variable_output"] = true;
                                     event["loop_node_id"] = operation.id;
                                     event["local_node_id"] = body_operation.scope_path.substr(
                                         body_operation.scope_path.rfind("/node:") + 6);
@@ -4530,7 +4646,7 @@ namespace streamfind
             if (!operation.scope_path.empty())
                 runner_inputs["$streamfind_scope_path"] = operation.scope_path;
             auto result = is_variable(executor->definition())
-                ? run_variable(executor->definition(), resolved_parameters, inputs)
+                ? run_variable(executor->definition(), resolved_parameters, inputs, operation.id)
                 : runner(operation.operation, effective_parameters, operation.id,
                          runner_inputs, cache_key, outgoing[operation_id].empty());
             if (result.contains("emitted_results") && result.at("emitted_results").is_object()) {
@@ -4593,12 +4709,17 @@ namespace streamfind
                 execute_sql("UPDATE WORKFLOW_EXECUTION_STEP SET result_reference = " +
                             detail::sql_quote(result.at("emitted_results").dump()) +
                             " WHERE step_index = " + std::to_string(index));
+            if (is_variable(executor->definition())) record_variable_output(operation, result);
             executions.push_back({{"operation_id", operation.id},
                                   {"operation", operation.operation},
                                   {"inputs", inputs}, {"result", result}});
             if (event_callback) {
                 Json event{{"cache_hit", false}};
-                if (is_variable(executor->definition())) event["output_result_ids"] = output_result_ids(result);
+                if (is_variable(executor->definition())) {
+                    event["output_result_ids"] = output_result_ids(result);
+                    event["scope_path"] = operation.scope_path;
+                    event["variable_output"] = true;
+                }
                 event_callback(operation.id, "operation.completed", event);
             }
             {
@@ -4632,9 +4753,15 @@ namespace streamfind
                 throw;
             }
         }
-        if (executions.size() != execution_workflow.operations.size())
+        const auto boundary_count = std::count_if(execution_workflow.operations.begin(),
+            execution_workflow.operations.end(), [](const WorkflowOperation &operation) {
+                return operation.control.contains("function_boundary");
+            });
+        if (executions.size() + static_cast<std::size_t>(boundary_count) != execution_workflow.operations.size())
             throw Error(ErrorCode::WorkflowValidation,
                         "Workflow operation graph could not be scheduled");
+        execute_sql("UPDATE WORKFLOW_EXECUTION SET result_reference = " +
+                    detail::sql_quote(variable_outputs.dump()));
         return {{"status", "completed"}, {"operations", executions}};
     }
 

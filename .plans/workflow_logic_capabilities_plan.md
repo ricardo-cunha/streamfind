@@ -1129,17 +1129,43 @@ Package and test logs are under `tmp/logs/l3b-package-retry.log` and
 
 ### L3c — Reusable workflow functions
 
-Status: planned. Represent a workflow function as a typed, versioned subgraph
+Status: in progress. Represent a workflow function as a typed, versioned subgraph
 with explicit input and output boundaries. A call appears as one node on the
 parent canvas and opens its body for editing. A definition can be called more
 than once, including from another function or a For each body. For each remains
 a specialized caller of the same subgraph model, with its own iteration rules.
 
-L2a already persists `subgraphs` and version-pinned `subgraph_calls`, resolves
-typed boundary bindings, checks recursion and expansion limits, and assigns
-scoped result identities. The editor currently handles For each bodies and
-does not round-trip generic calls. Generic calls also need explicit execution
-boundaries and control connections before they can reliably gate side effects.
+L2a persists `subgraphs` and version-pinned `subgraph_calls`, resolves typed
+boundary bindings, checks recursion and expansion limits, and assigns scoped
+result identities. L3c adds canvas round trips, nested body navigation,
+selection conversion, function interface editing, portable function bundles,
+and explicit Execute/Next boundaries. A new version can be forked for a
+selected call while other calls retain their pins. The van Deemter generator
+calls a preparation function which itself calls a CSV reader function.
+
+Function definitions and calls are authored through the existing shared
+`get_workflow`, `validate_workflow`, and `set_workflow` commands. Dedicated
+function commands remain a possible follow-up. Selection conversion supports
+one incoming execution edge and rejects multiple entries. Conditional and loop
+constructs inside a For each body remain restricted by the bounded runner.
+
+The packaged van Deemter example was created as
+`tmp/projects/dev-vandeemter-l3c-final.sf` in this worktree. Its loop calls
+`prepare_trace`, which calls `read_trace`. The packaged CLI completed all seven
+flow conditions and returned a seven-row fit table from node 25. MCP retrieved
+and validated the same saved graph. The packaged canvas showed the preparation
+and reader calls and the reader's typed boundaries. The fit remains provisional
+because the minimum-signal time is a provisional dead time. The service was
+stopped after verification. During the run, repeated CLI status polling sometimes
+timed out while the service was busy; execution subsequently completed.
+
+The refreshed package passed 65 native tests and the frontend passed 181 tests.
+Selection conversion also preserves existing function calls inside the new
+function. The frontend package was refreshed after this change.
+The shared workflow commands support creation, inspection, versioning and
+invocation by editing the complete graph. Dedicated function commands and
+packaged UI tests for selection conversion and import/export remain open before
+the full L3c exit criteria are met.
 
 #### Implementation order and exit criteria
 

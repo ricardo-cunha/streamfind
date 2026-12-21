@@ -18,14 +18,14 @@ import {
 describe('workflow port model', () => {
   it('uses the single data output label when execution pins are present', () => {
     const capability = {
-      plugin: 'streamfind',
+      plugin: 'core',
       output_ports: [
         { id: 'record', label: 'Row data', schema: { type: 'json' } },
         { id: 'next', label: 'Next', schema: { type: 'execution' } },
       ],
       parameters: [
-        { name: 'pref_label', schema: { type: 'string' }, default: 'value' },
-        { name: 'definition', schema: { type: 'string' }, default: '' },
+        { name: 'pref_label', output_context_kind: 'label', schema: { type: 'string' }, default: 'value' },
+        { name: 'definition', output_context_kind: 'definition', schema: { type: 'string' }, default: '' },
       ],
     } as never;
     const [record, next] = nodePorts(capability).outputs;
@@ -33,6 +33,22 @@ describe('workflow port model', () => {
       pref_label: 'First row', definition: 'First row as JSON.',
     })).toMatchObject({ label: 'First row', description: 'First row as JSON.' });
     expect(outputPortPresentation(capability, next, { pref_label: 'First row' }).label).toBe('Next');
+  });
+
+  it('uses declared context metadata regardless of parameter name or plugin', () => {
+    const capability = {
+      plugin: 'example',
+      output_ports: [{ id: 'signal', label: 'Signal' }],
+      parameters: [
+        { name: 'caption', output_context_kind: 'label', output_context_port: 'signal', schema: { type: 'string' } },
+        { name: 'definition', schema: { type: 'string' } },
+      ],
+    } as never;
+    const port = nodePorts(capability).outputs[0];
+    expect(outputPortPresentation(capability, port, { caption: 'Intensity', definition: 'Unrelated' }))
+      .toMatchObject({ label: 'Intensity' });
+    expect(workflowOutputContext(capability, port, { caption: 'Intensity', definition: 'Unrelated' }))
+      .toEqual({ label: 'Intensity' });
   });
   it('normalizes backend ports and derives stable type metadata', () => {
     const capability = {
@@ -97,12 +113,12 @@ describe('workflow port model', () => {
 
   it('shows only saved generic-core output context alongside its catalogue description', () => {
     const capability = {
-      plugin: 'streamfind',
+      plugin: 'core',
       canonical_id: 'streamfind.inputs.select_paths',
       output_ports: [{ id: 'paths', label: 'Selected paths', description: 'Catalogue description.' }],
       parameters: [
-        { name: 'pref_label', schema: { type: 'string' }, default: 'value' },
-        { name: 'definition', schema: { type: 'string' }, default: '' },
+        { name: 'pref_label', output_context_kind: 'label', schema: { type: 'string' }, default: 'value' },
+        { name: 'definition', output_context_kind: 'definition', schema: { type: 'string' }, default: '' },
       ],
     } as never;
     const port = nodePorts(capability).outputs[0];
@@ -117,10 +133,13 @@ describe('workflow port model', () => {
     expect(outputPortPresentation(capability, port, {}).label).toBe('value');
   });
 
-  it('passes connected output context to generic core inputs without changing their type', () => {
+  it('passes connected output context to opted-in inputs without changing their type', () => {
     const target = {
-      plugin: 'streamfind',
+      plugin: 'core',
       canonical_id: 'streamfind.outputs.write_table_csv',
+      operation_role: 'variable',
+      execution_effect: 'workflow_state_write',
+      inherit_input_context: true,
     } as never;
     const input = {
       id: 'table',
@@ -148,21 +167,24 @@ describe('workflow port model', () => {
     expect(connectedInputPortPresentation({
       plugin: 'mass_spec', canonical_id: 'native.plugin.mass_spec.write',
     } as never, input, source)).toEqual(input);
+    expect(connectedInputPortPresentation({
+      plugin: 'mass_spec', inherit_input_context: true,
+    } as never, input, source).label).toBe('Current input table');
   });
 
   it('resolves multi-output context by output port and leaves plugin outputs fixed', () => {
     const generic = {
-      plugin: 'streamfind',
+      plugin: 'core',
       canonical_id: 'streamfind.converters.table_columns_to_paired_arrays',
       output_ports: [
         { id: 'x_values', label: 'X values' },
         { id: 'y_values', label: 'Y values' },
       ],
       parameters: [
-        { name: 'x_values_pref_label', schema: { type: 'string' } },
-        { name: 'x_values_definition', schema: { type: 'string' } },
-        { name: 'y_values_pref_label', schema: { type: 'string' } },
-        { name: 'y_values_definition', schema: { type: 'string' } },
+        { name: 'x_values_pref_label', output_context_kind: 'label', output_context_port: 'x_values', schema: { type: 'string' } },
+        { name: 'x_values_definition', output_context_kind: 'definition', output_context_port: 'x_values', schema: { type: 'string' } },
+        { name: 'y_values_pref_label', output_context_kind: 'label', output_context_port: 'y_values', schema: { type: 'string' } },
+        { name: 'y_values_definition', output_context_kind: 'definition', output_context_port: 'y_values', schema: { type: 'string' } },
       ],
     } as never;
     const [xValues, yValues] = nodePorts(generic).outputs;

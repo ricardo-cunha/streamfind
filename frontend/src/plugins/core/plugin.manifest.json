@@ -8,7 +8,7 @@
   "activation": "bootstrap",
   "source": "src/plugins/core/index.ts",
   "plugins": [
-    "streamfind"
+    "core"
   ],
   "artifactContracts": [
     "https://streamfind.dev/catalogue/core#table",

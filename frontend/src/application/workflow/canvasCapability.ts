@@ -32,15 +32,30 @@ export function canvasNodeCapability(
   if (!node.dynamicPorts)
     return node.capabilityId ? operations.find((item) => item.canonical_id === node.capabilityId) : undefined;
 
+  if (node.kind === 'subgraph_call') {
+    const control = operations.find((item) => item.canonical_id === 'streamfind.controls.workflow_function');
+    const inputs = [...node.dynamicPorts.inputs, ...executionPorts(control?.input_ports)];
+    const outputs = [...node.dynamicPorts.outputs, ...executionPorts(control?.output_ports)];
+    return {
+      ...control, canonical_id: 'streamfind.workflow.function', label: node.title,
+      definition: node.description, input_ports: inputs, output_ports: outputs,
+      canvas: { node_kind: 'operation', outputs_to_canvas: true, input_ports: inputs },
+    } as BackendCapability;
+  }
+
   const inputs = node.dynamicPorts.inputs;
   const outputs = node.dynamicPorts.outputs;
   return {
     asset_id: node.capabilityId || node.kind,
     canonical_id: node.capabilityId || `streamfind.workflow.${node.kind}`,
-    plugin: 'streamfind',
+    plugin: 'core',
+    plugin_label: 'Core',
+    module_label: 'Controls',
     label: node.title,
     definition: node.description,
-    module_id: node.kind === 'for_each' ? 'controls' : 'streamfind.controls',
+    module_id: 'core.controls',
+    operation_role: 'control',
+    operation_class: 'https://streamfind.dev/vocabulary#control',
     kind: 'operation',
     interface: { category: node.kind === 'for_each' ? 'workflow-control' : 'workflow-boundary', guidance: node.description },
     parameters: [],

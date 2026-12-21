@@ -4,16 +4,17 @@
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 sfsensors:explore_opcua_server
-    a sf:operation ;
+    a sf:input ;
+    skos:prefLabel "Explore OPC UA server" ;
+    skos:definition "Connect to an OPC UA endpoint, report endpoint and namespace metadata, and browse a bounded hierarchical node tree from the Objects folder." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.explore_opcua_server" ;
+    sf:operation_id "sensors.base.explore_opcua_server" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
     sf:project_entry true ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Explore OPC UA server" ;
-    skos:definition "Connect to an OPC UA endpoint, report endpoint and namespace metadata, and browse a bounded hierarchical node tree from the Objects folder." ;
     sf:has_parameter
         sfsensors:endpoint_parameter,
         sfsensors:username_parameter,
@@ -25,15 +26,16 @@ sfsensors:explore_opcua_server
 
 sfsensors:inspect_opcua_node
     a sf:operation ;
+    skos:prefLabel "Inspect OPC UA node" ;
+    skos:definition "Connect to an OPC UA endpoint and read the selected node's definition, attributes, current value snapshot, type definition, and property metadata." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.inspect_opcua_node" ;
+    sf:operation_id "sensors.base.inspect_opcua_node" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
     sf:project_entry false ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Inspect OPC UA node" ;
-    skos:definition "Connect to an OPC UA endpoint and read the selected node's definition, attributes, current value snapshot, type definition, and property metadata." ;
     sf:has_parameter
         sfsensors:endpoint_parameter,
         sfsensors:username_parameter,
@@ -42,16 +44,17 @@ sfsensors:inspect_opcua_node
         sfsensors:node_id_parameter .
 
 sfsensors:collect_opcua_data
-    a sf:operation ;
+    a sf:input ;
+    skos:prefLabel "Collect OPC UA data" ;
+    skos:definition "Connect to an OPC UA endpoint, classify each requested node by OPC UA NodeClass, read values only from Variable nodes, and emit one typed row per requested node." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.collect_opcua_data" ;
+    sf:operation_id "sensors.base.collect_opcua_data" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
     sf:project_entry true ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Collect OPC UA data" ;
-    skos:definition "Connect to an OPC UA endpoint, classify each requested node by OPC UA NodeClass, read values only from Variable nodes, and emit one typed row per requested node." ;
     sf:has_parameter
         sfsensors:endpoint_parameter,
         sfsensors:username_parameter,
@@ -61,16 +64,17 @@ sfsensors:collect_opcua_data
     sf:has_output_port sfsensors:opcua_data_result .
 
 sfsensors:capture_opcua_timeseries
-    a sf:operation ;
+    a sf:input ;
+    skos:prefLabel "Capture OPC UA time series" ;
+    skos:definition "Connect to an OPC UA endpoint and capture a bounded sequence of Variable observations with source/server timestamps, quality, status, and typed values." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.capture_opcua_timeseries" ;
+    sf:operation_id "sensors.base.capture_opcua_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
     sf:project_entry true ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Capture OPC UA time series" ;
-    skos:definition "Connect to an OPC UA endpoint and capture a bounded sequence of Variable observations with source/server timestamps, quality, status, and typed values." ;
     sf:has_parameter
         sfsensors:endpoint_parameter,
         sfsensors:username_parameter,
@@ -85,16 +89,17 @@ sfsensors:capture_opcua_timeseries
     sf:has_output_port sfsensors:sensor_timeseries_result .
 
 sfsensors:capture_mqtt_timeseries
-    a sf:operation ;
+    a sf:input ;
+    skos:prefLabel "Capture MQTT time series" ;
+    skos:definition "Subscribe to configured MQTT topics for a bounded interval, decode typed observations, and emit the canonical SENSOR_TIMESERIES table." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.capture_mqtt_timeseries" ;
+    sf:operation_id "sensors.base.capture_mqtt_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
     sf:project_entry true ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Capture MQTT time series" ;
-    skos:definition "Subscribe to configured MQTT topics for a bounded interval, decode typed observations, and emit the canonical SENSOR_TIMESERIES table." ;
     sf:has_parameter
         sfsensors:broker_endpoint_parameter,
         sfsensors:topics_parameter,
@@ -119,15 +124,16 @@ sfsensors:capture_mqtt_timeseries
 
 sfsensors:normalize_sensor_table
     a sf:operation ;
+    skos:prefLabel "Normalize sensor table" ;
+    skos:definition "Map explicitly selected columns from an input table into the SENSOR_TIMESERIES v1 long-format observation contract with typed values, timestamps, quality, and provenance." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.normalize_sensor_table" ;
+    sf:operation_id "sensors.base.normalize_sensor_table" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
     sf:project_entry false ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Normalize sensor table" ;
-    skos:definition "Map explicitly selected columns from an input table into the SENSOR_TIMESERIES v1 long-format observation contract with typed values, timestamps, quality, and provenance." ;
     sf:has_input_port sfsensors:table_input_result ;
     sf:has_parameter
         sfsensors:layout_parameter,
@@ -145,30 +151,32 @@ sfsensors:normalize_sensor_table
     sf:has_output_port sfsensors:sensor_timeseries_result .
 
 sfsensors:validate_timeseries
-    a sf:operation ;
+    a sf:validation ;
+    skos:prefLabel "Validate sensor time series" ;
+    skos:definition "Validate a SENSOR_TIMESERIES_V1 result without changing it, reporting missing or invalid observations, quality and time-origin issues, duplicate timestamps, and per-signal out-of-order rows." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.validate_timeseries" ;
+    sf:operation_id "sensors.base.validate_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
     sf:project_entry false ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Validate sensor time series" ;
-    skos:definition "Validate a SENSOR_TIMESERIES_V1 result without changing it, reporting missing or invalid observations, quality and time-origin issues, duplicate timestamps, and per-signal out-of-order rows." ;
     sf:has_input_port sfsensors:sensor_timeseries_result ;
     sf:has_output_port sfsensors:sensor_validation_report_result .
 
 sfsensors:filter_timeseries
     a sf:operation ;
+    skos:prefLabel "Filter sensor time series" ;
+    skos:definition "Select SENSOR_TIMESERIES observations in an inclusive-start, exclusive-end event-time window without changing their typed values or quality metadata." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.filter_timeseries" ;
+    sf:operation_id "sensors.base.filter_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
     sf:project_entry false ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Filter sensor time series" ;
-    skos:definition "Select SENSOR_TIMESERIES observations in an inclusive-start, exclusive-end event-time window without changing their typed values or quality metadata." ;
     sf:has_input_port sfsensors:sensor_timeseries_result ;
     sf:has_parameter
         sfsensors:start_time_parameter,
@@ -177,15 +185,16 @@ sfsensors:filter_timeseries
 
 sfsensors:resample_timeseries
     a sf:operation ;
+    skos:prefLabel "Resample sensor time series" ;
+    skos:definition "Aggregate SENSOR_TIMESERIES observations into fixed UTC windows anchored at the Unix epoch, preserving typed values, missing data, and quality metadata." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.resample_timeseries" ;
+    sf:operation_id "sensors.base.resample_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
     sf:project_entry false ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Resample sensor time series" ;
-    skos:definition "Aggregate SENSOR_TIMESERIES observations into fixed UTC windows anchored at the Unix epoch, preserving typed values, missing data, and quality metadata." ;
     sf:has_input_port sfsensors:sensor_timeseries_result ;
     sf:has_parameter
         sfsensors:window_seconds_parameter,
@@ -194,15 +203,16 @@ sfsensors:resample_timeseries
 
 sfsensors:rolling_statistics
     a sf:operation ;
+    skos:prefLabel "Calculate rolling statistics" ;
+    skos:definition "Calculate a trailing statistic for each numeric SENSOR_TIMESERIES observation and emit the derived observations using the same canonical table contract." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.rolling_statistics" ;
+    sf:operation_id "sensors.base.rolling_statistics" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
     sf:project_entry false ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calculate rolling statistics" ;
-    skos:definition "Calculate a trailing statistic for each numeric SENSOR_TIMESERIES observation and emit the derived observations using the same canonical table contract." ;
     sf:has_input_port sfsensors:sensor_timeseries_result ;
     sf:has_parameter
         sfsensors:rolling_window_seconds_parameter,
@@ -211,15 +221,16 @@ sfsensors:rolling_statistics
 
 sfsensors:align_timeseries
     a sf:operation ;
+    skos:prefLabel "Align sensor time series" ;
+    skos:definition "Align all signals in each source to the nearest observation of a reference signal within an explicit time tolerance, retaining match status and signed time deltas." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.align_timeseries" ;
+    sf:operation_id "sensors.base.align_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
     sf:project_entry false ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Align sensor time series" ;
-    skos:definition "Align all signals in each source to the nearest observation of a reference signal within an explicit time tolerance, retaining match status and signed time deltas." ;
     sf:has_input_port sfsensors:sensor_timeseries_result ;
     sf:has_parameter
         sfsensors:reference_signal_parameter,
@@ -228,15 +239,16 @@ sfsensors:align_timeseries
 
 sfsensors:project_aligned_timeseries
     a sf:operation ;
+    skos:prefLabel "Project aligned time series" ;
+    skos:definition "Convert SENSOR_ALIGNED_V1 back to the canonical SENSOR_TIMESERIES_V1 contract using an explicit reference or observed time axis while retaining missing matches." ;
     sf:execution_input sfcore:execution_input_result ;
     sf:execution_output sfcore:execution_next_result ;
     sf:asset_id "sensors.base.project_aligned_timeseries" ;
+    sf:operation_id "sensors.base.project_aligned_timeseries" ;
     sf:from_plugin sfsensors:sensors ;
     sf:from_module sfsensors:base ;
     sf:project_entry false ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Project aligned time series" ;
-    skos:definition "Convert SENSOR_ALIGNED_V1 back to the canonical SENSOR_TIMESERIES_V1 contract using an explicit reference or observed time axis while retaining missing matches." ;
     sf:has_input_port sfsensors:sensor_aligned_result ;
     sf:has_parameter sfsensors:time_axis_parameter ;
     sf:has_output_port sfsensors:sensor_timeseries_result .

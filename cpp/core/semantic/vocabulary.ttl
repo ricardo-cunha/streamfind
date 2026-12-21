@@ -7,160 +7,224 @@
 
 sf:operation
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
     skos:prefLabel "Operation" ;
-    skos:definition "A computational capability that can be placed in a project workflow." .
+    skos:definition "A computational capability that can be placed in a project workflow." ;
+    rdfs:subClassOf skos:Concept .
+
+sf:input
+    a rdfs:Class ;
+    skos:prefLabel "Input" ;
+    skos:definition "An operation that introduces configured values or external data." ;
+    rdfs:subClassOf sf:operation .
+
+sf:output
+    a rdfs:Class ;
+    skos:prefLabel "Output" ;
+    skos:definition "An operation that exports data." ;
+    rdfs:subClassOf sf:operation .
+
+sf:variable
+    a rdfs:Class ;
+    skos:prefLabel "Variable" ;
+    skos:definition "An operation that reads or writes workflow state." ;
+    rdfs:subClassOf sf:operation .
+
+sf:control
+    a rdfs:Class ;
+    skos:prefLabel "Control" ;
+    skos:definition "An operation that controls workflow execution." ;
+    rdfs:subClassOf sf:operation .
+
+sf:conversion
+    a rdfs:Class ;
+    skos:prefLabel "Conversion" ;
+    skos:definition "An operation that converts data representations." ;
+    rdfs:subClassOf sf:operation .
+
+sf:validation
+    a rdfs:Class ;
+    skos:prefLabel "Validation" ;
+    skos:definition "An operation that checks data or conditions." ;
+    rdfs:subClassOf sf:operation .
+
+sf:operation_id
+    a rdf:Property ;
+    skos:prefLabel "Operation identifier" ;
+    skos:definition "Stable executable workflow identifier, independent of catalogue ownership and module placement." ;
+    rdfs:domain sf:operation ;
+    rdfs:range rdfs:Literal .
+
+sf:output_context_kind
+    a rdf:Property ;
+    skos:prefLabel "Output context kind" ;
+    skos:definition "Identifies a parameter that supplies the label or definition of an operation output." ;
+    rdfs:domain sf:parameter ;
+    rdfs:range rdfs:Literal .
+
+sf:output_context_port
+    a rdf:Property ;
+    skos:prefLabel "Output context port" ;
+    skos:definition "The output port ID described by this parameter. Omit for a single data output." ;
+    rdfs:domain sf:parameter ;
+    rdfs:range rdfs:Literal .
+
+sf:inherit_input_context
+    a rdf:Property ;
+    skos:prefLabel "Inherit input context" ;
+    skos:definition "Allow a connected source label and definition to describe this operation's input on the canvas." ;
+    rdfs:domain sf:operation ;
+    rdfs:range xsd:boolean .
 
 sf:api_command
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
-    owl:disjointWith sf:operation ;
     skos:prefLabel "API command" ;
-    skos:definition "A callable control-plane capability exposed through the CLI, MCP, service API, or application for managing projects, workflows, executions, and metadata. It is not a workflow data-processing node." .
+    skos:definition "A callable control-plane capability exposed through the CLI, MCP, service API, or application for managing projects, workflows, executions, and metadata. It is not a workflow data-processing node." ;
+    rdfs:subClassOf skos:Concept ;
+    owl:disjointWith sf:operation .
 
 sf:workflow_connection
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
     skos:prefLabel "Workflow connection" ;
-    skos:definition "A project-workflow binding from one operation output port to another operation input port." .
+    skos:definition "A project-workflow binding from one operation output port to another operation input port." ;
+    rdfs:subClassOf skos:Concept .
 
 sf:method
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
     skos:prefLabel "Method" ;
-    skos:definition "A workflow-executable capability available under a plugin." .
+    skos:definition "A workflow-executable capability available under a plugin." ;
+    rdfs:subClassOf skos:Concept .
 
 sf:plugin
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
     skos:prefLabel "Plugin" ;
-    skos:definition "A stable namespace that groups compatible streamfind methods." .
+    skos:definition "A stable namespace that groups compatible streamfind methods." ;
+    rdfs:subClassOf skos:Concept .
 
 sf:plugin_module
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
     skos:prefLabel "Plugin module" ;
-    skos:definition "A native implementation module that provides a cohesive part of a plugin contract." .
+    skos:definition "A native implementation module that provides a cohesive part of a plugin contract." ;
+    rdfs:subClassOf skos:Concept .
 
 sf:parameter
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
     skos:prefLabel "Parameter" ;
-    skos:definition "A named input accepted by a workflow operation." .
+    skos:definition "A named input accepted by a workflow operation." ;
+    rdfs:subClassOf skos:Concept .
 
 sf:fixture
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
     skos:prefLabel "Fixture" ;
-    skos:definition "A backend-neutral example used to verify a semantic contract." .
+    skos:definition "A backend-neutral example used to verify a semantic contract." ;
+    rdfs:subClassOf skos:Concept .
 
 sf:result
     a rdfs:Class ;
-    rdfs:subClassOf sf:artifact_contract ;
     skos:prefLabel "Result" ;
-    skos:definition "A declared data result emitted by a workflow operation and persisted in the project result inventory." .
+    skos:definition "A declared data result emitted by a workflow operation and persisted in the project result inventory." ;
+    rdfs:subClassOf sf:artifact_contract .
 
 sf:data_type
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
     skos:prefLabel "Data type" ;
-    skos:definition "A semantic value shape referenced by sf:type." .
+    skos:definition "A semantic value shape referenced by sf:type." ;
+    rdfs:subClassOf skos:Concept .
 
 sf:table
     a rdfs:Class, sf:data_type ;
-    rdfs:subClassOf sf:data_type ;
     skos:prefLabel "Table data" ;
-    skos:definition "Tabular data exchanged through workflow artifact ports and stored as table results." .
+    skos:definition "Tabular data exchanged through workflow artifact ports and stored as table results." ;
+    rdfs:subClassOf sf:data_type .
 
 sf:database_table
     a rdfs:Class, sf:data_type ;
-    rdfs:subClassOf sf:data_type ;
     skos:prefLabel "Database table data" ;
-    skos:definition "A database table value, distinct from a workflow table result and identified through an internal database-table resource." .
+    skos:definition "A database table value, distinct from a workflow table result and identified through an internal database-table resource." ;
+    rdfs:subClassOf sf:data_type .
 
 sf:project_database_table
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
     skos:prefLabel "Project database table" ;
-    skos:definition "A DuckDB table used for internal project state, not a workflow data contract." .
+    skos:definition "A DuckDB table used for internal project state, not a workflow data contract." ;
+    rdfs:subClassOf skos:Concept .
 
 sf:api_command_result
     a rdfs:Class ;
-    rdfs:subClassOf sf:artifact_contract ;
     skos:prefLabel "API command result" ;
-    skos:definition "A control-plane response schema returned by an API command; it is not a workflow data result or persisted plugin table." .
+    skos:definition "A control-plane response schema returned by an API command; it is not a workflow data result or persisted plugin table." ;
+    rdfs:subClassOf sf:artifact_contract .
 
 sf:artifact_contract
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
     skos:prefLabel "Artifact contract" ;
-    skos:definition "A reusable semantic contract for a workflow artifact, such as a table or structured result." .
+    skos:definition "A reusable semantic contract for a workflow artifact, such as a table or structured result." ;
+    rdfs:subClassOf skos:Concept .
 
 sf:array_axis
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
     skos:prefLabel "Array axis" ;
-    skos:definition "A named dimension of an array artifact. Runtime descriptors provide its length and, for keyed or coordinate axes, a reference to the values." .
+    skos:definition "A named dimension of an array artifact. Runtime descriptors provide its length and, for keyed or coordinate axes, a reference to the values." ;
+    rdfs:subClassOf skos:Concept .
 
 sf:read_dependency
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
     skos:prefLabel "Read dependency" ;
-    skos:definition "A conditional table dependency of a workflow operation." .
+    skos:definition "A conditional table dependency of a workflow operation." ;
+    rdfs:subClassOf skos:Concept .
 
 sf:column
     a rdfs:Class ;
-    rdfs:subClassOf sf:field ;
     skos:prefLabel "Tabular column" ;
-    skos:definition "A typed column in a tabular result or table-shaped parameter, represented by its declared data type in published data." .
+    skos:definition "A typed column in a tabular result or table-shaped parameter, represented by its declared data type in published data." ;
+    rdfs:subClassOf sf:field .
 
 sf:field
     a rdfs:Class ;
-    rdfs:subClassOf skos:Concept ;
     skos:prefLabel "Field" ;
-    skos:definition "A named logical JSON field used by a parameter, result, or object schema." .
+    skos:definition "A named logical JSON field used by a parameter, result, or object schema." ;
+    rdfs:subClassOf skos:Concept .
 
 sf:string
     a rdfs:Class, sf:data_type ;
-    rdfs:subClassOf sf:data_type ;
     skos:prefLabel "String" ;
-    skos:definition "A text value or JSON field." .
+    skos:definition "A text value or JSON field." ;
+    rdfs:subClassOf sf:data_type .
 
 sf:integer
     a rdfs:Class, sf:data_type ;
-    rdfs:subClassOf sf:data_type ;
     skos:prefLabel "Integer" ;
-    skos:definition "An integer value or JSON field." .
+    skos:definition "An integer value or JSON field." ;
+    rdfs:subClassOf sf:data_type .
 
 sf:real
     a rdfs:Class, sf:data_type ;
-    rdfs:subClassOf sf:data_type ;
     skos:prefLabel "Real" ;
-    skos:definition "A real-number value or JSON field." .
+    skos:definition "A real-number value or JSON field." ;
+    rdfs:subClassOf sf:data_type .
 
 sf:boolean
     a rdfs:Class, sf:data_type ;
-    rdfs:subClassOf sf:data_type ;
     skos:prefLabel "Boolean" ;
-    skos:definition "A Boolean value or JSON field." .
+    skos:definition "A Boolean value or JSON field." ;
+    rdfs:subClassOf sf:data_type .
 
 sf:array
     a rdfs:Class, sf:data_type ;
-    rdfs:subClassOf sf:data_type ;
     skos:prefLabel "Array" ;
-    skos:definition "An ordered collection whose item schema is declared by sf:items." .
+    skos:definition "An ordered collection whose item schema is declared by sf:items." ;
+    rdfs:subClassOf sf:data_type .
 
 sf:json
     a rdfs:Class, sf:data_type ;
-    rdfs:subClassOf sf:data_type ;
     skos:prefLabel "JSON" ;
-    skos:definition "A structured JSON value, optionally described by named fields." .
+    skos:definition "A structured JSON value, optionally described by named fields." ;
+    rdfs:subClassOf sf:data_type .
 
 sf:value
     a rdfs:Class, sf:data_type ;
-    rdfs:subClassOf sf:data_type ;
     skos:prefLabel "JSON value" ;
-    skos:definition "One JSON value, including null, a scalar, an array, or an object." .
+    skos:definition "One JSON value, including null, a scalar, an array, or an object." ;
+    rdfs:subClassOf sf:data_type .
 
 sf:accept_scalar_conversion
     a rdf:Property ;
@@ -169,307 +233,313 @@ sf:accept_scalar_conversion
 
 sf:execution
     a rdfs:Class, sf:data_type ;
-    rdfs:subClassOf sf:data_type ;
     skos:prefLabel "Execution flow" ;
-    skos:definition "A workflow control signal that determines which operation runs next and carries no data value." .
+    skos:definition "A workflow control signal that determines which operation runs next and carries no data value." ;
+    rdfs:subClassOf sf:data_type .
 
 sf:timestamp
     a rdfs:Class, sf:data_type ;
-    rdfs:subClassOf sf:data_type ;
     skos:prefLabel "Timestamp" ;
-    skos:definition "A timestamp value or JSON field." .
+    skos:definition "A timestamp value or JSON field." ;
+    rdfs:subClassOf sf:data_type .
 
 sf:path
     a rdfs:Class, sf:data_type ;
-    rdfs:subClassOf sf:string ;
     skos:prefLabel "Path" ;
-    skos:definition "A filesystem path represented on the wire as a string." .
+    skos:definition "A filesystem path represented on the wire as a string." ;
+    rdfs:subClassOf sf:string .
 
 sf:binary
     a rdfs:Class, sf:data_type ;
-    rdfs:subClassOf sf:data_type ;
     skos:prefLabel "Binary" ;
-    skos:definition "A binary value." .
+    skos:definition "A binary value." ;
+    rdfs:subClassOf sf:data_type .
 
 sf:asset_id
     a rdf:Property ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Asset identifier" ;
-    skos:definition "Stable, globally unique identifier for a semantic catalogue asset, scoped by its plugin and ending with the semantic resource name. Module placement can change without changing this identifier." .
+    skos:definition "Stable, globally unique identifier for a semantic catalogue asset, scoped by its plugin and ending with the semantic resource name. Module placement can change without changing this identifier." ;
+    rdfs:range rdfs:Literal .
 
 sf:command_id
     a rdf:Property ;
-    rdfs:domain sf:api_command ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Command identifier" ;
-    skos:definition "Stable identifier of a callable API command." .
+    skos:definition "Stable identifier of a callable API command." ;
+    rdfs:domain sf:api_command ;
+    rdfs:range rdfs:Literal .
 
 sf:parameter_name
     a rdf:Property ;
-    rdfs:domain sf:parameter ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Parameter name" ;
-    skos:definition "Explicit wire name used for a parameter in command schemas and adapter argument objects. When absent, the name is derived from the parameter resource identifier." .
+    skos:definition "Explicit wire name used for a parameter in command schemas and adapter argument objects. When absent, the name is derived from the parameter resource identifier." ;
+    rdfs:domain sf:parameter ;
+    rdfs:range rdfs:Literal .
 
 sf:cli_syntax
     a rdf:Property ;
-    rdfs:domain sf:api_command ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "CLI syntax" ;
-    skos:definition "Canonical public CLI command form for an API command, including its subcommand and option names. JSON file flags represent nested objects or arrays; service lifecycle and embedded developer commands may declare a documented scope exception instead." .
+    skos:definition "Canonical public CLI command form for an API command, including its subcommand and option names. JSON file flags represent nested objects or arrays; service lifecycle and embedded developer commands may declare a documented scope exception instead." ;
+    rdfs:domain sf:api_command ;
+    rdfs:range rdfs:Literal .
 
 sf:operation_version
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Operation version" ;
-    skos:definition "Implementation or catalogue version included in operation identity and cache keys." .
+    skos:definition "Implementation or catalogue version included in operation identity and cache keys." ;
+    rdfs:domain sf:operation ;
+    rdfs:range rdfs:Literal .
 
 sf:invocation_model
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Invocation model" ;
-    skos:definition "Describes whether an operation runs as an independent worker task, is interpreted structurally by the workflow engine, or defines an editor-only workflow boundary." .
+    skos:definition "Describes whether an operation runs as an independent worker task, is interpreted structurally by the workflow engine, or defines an editor-only workflow boundary." ;
+    rdfs:domain sf:operation ;
+    rdfs:range rdfs:Literal .
 
 sf:execution_input
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range sf:result ;
     skos:prefLabel "Execution input" ;
-    skos:definition "The execution flow that activates an operation in a workflow." .
+    skos:definition "The execution flow that activates an operation in a workflow." ;
+    rdfs:domain sf:operation ;
+    rdfs:range sf:result .
 
 sf:execution_output
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range sf:result ;
     skos:prefLabel "Execution output" ;
-    skos:definition "An execution route emitted by an operation after successful completion or branch selection." .
+    skos:definition "An execution route emitted by an operation after successful completion or branch selection." ;
+    rdfs:domain sf:operation ;
+    rdfs:range sf:result .
 
 sf:exposed
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range xsd:boolean ;
     skos:prefLabel "Exposed operation" ;
-    skos:definition "Whether this operation appears in public workflow operation discovery and can be added from the operation palette." .
+    skos:definition "Whether this operation appears in public workflow operation discovery and can be added from the operation palette." ;
+    rdfs:domain sf:operation ;
+    rdfs:range xsd:boolean .
 
 sf:cacheable
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range xsd:boolean ;
     skos:prefLabel "Cacheable" ;
-    skos:definition "Whether a workflow can reuse a previous result when the operation implementation, parameters, inputs, and consumed computational metadata have matching identities. External writes and fresh acquisitions are not cacheable." .
+    skos:definition "Whether a workflow can reuse a previous result when the operation implementation, parameters, inputs, and consumed computational metadata have matching identities. External writes and fresh acquisitions are not cacheable." ;
+    rdfs:domain sf:operation ;
+    rdfs:range xsd:boolean .
+
+sf:variable_action
+    a rdf:Property ;
+    skos:prefLabel "Variable action" ;
+    skos:definition "Declares whether a variable operation creates, reads or sets a workflow variable." ;
+    rdfs:domain sf:variable ;
+    rdfs:range rdfs:Literal .
 
 sf:execution_effect
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Execution effect" ;
-    skos:definition "Classifies an operation as pure, an external read, an external write, or a fresh acquisition. This declaration describes freshness and reuse requirements; it does not itself execute or retry the operation." .
+    skos:definition "Classifies an operation as pure, an external read, an external write, or a fresh acquisition. This declaration describes freshness and reuse requirements; it does not itself execute or retry the operation." ;
+    rdfs:domain sf:operation ;
+    rdfs:range rdfs:Literal .
 
 sf:retry_safety
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Retry safety" ;
-    skos:definition "Declares whether repeating an interrupted operation has no external side effect (safe), repeats the same external effect (idempotent), requires an idempotency key, requires reconciliation of an uncertain outcome, or is forbidden. A safe external read can observe changed source data. Retry orchestration remains the responsibility of the executor and operation owner." .
+    skos:definition "Declares whether repeating an interrupted operation has no external side effect (safe), repeats the same external effect (idempotent), requires an idempotency key, requires reconciliation of an uncertain outcome, or is forbidden. A safe external read can observe changed source data. Retry orchestration remains the responsibility of the executor and operation owner." ;
+    rdfs:domain sf:operation ;
+    rdfs:range rdfs:Literal .
 
 sf:project_entry
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range xsd:boolean ;
     skos:prefLabel "Project entry" ;
-    skos:definition "Whether the operation is a graph root that accepts parameters and publishes initial artifacts without data inputs." .
+    skos:definition "Whether the operation is a graph root that accepts parameters and publishes initial artifacts without data inputs." ;
+    rdfs:domain sf:operation ;
+    rdfs:range xsd:boolean .
 
 sf:has_input_port
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range sf:artifact_contract ;
     skos:prefLabel "Has input port" ;
-    skos:definition "Associates an operation with a reusable artifact contract accepted as input." .
+    skos:definition "Associates an operation with a reusable artifact contract accepted as input." ;
+    rdfs:domain sf:operation ;
+    rdfs:range sf:artifact_contract .
 
 sf:optional_input_port
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range sf:artifact_contract ;
     skos:prefLabel "Optional input port" ;
-    skos:definition "Marks an input artifact contract that may be omitted when the operation has an alternate source or fallback behavior." .
+    skos:definition "Marks an input artifact contract that may be omitted when the operation has an alternate source or fallback behavior." ;
+    rdfs:domain sf:operation ;
+    rdfs:range sf:artifact_contract .
 
 sf:many_input_port
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range sf:artifact_contract ;
     skos:prefLabel "Many-valued input port" ;
-    skos:definition "Marks an input port that accepts multiple incoming workflow connections, preserving their declared order." .
+    skos:definition "Marks an input port that accepts multiple incoming workflow connections, preserving their declared order." ;
+    rdfs:domain sf:operation ;
+    rdfs:range sf:artifact_contract .
 
 sf:allow_structured_value
     a rdf:Property ;
-    rdfs:domain sf:result ;
-    rdfs:range xsd:boolean ;
     skos:prefLabel "Allows structured JSON values" ;
-    skos:definition "Marks a dynamic JSON input contract that accepts array and object outputs in addition to scalar values." .
+    skos:definition "Marks a dynamic JSON input contract that accepts array and object outputs in addition to scalar values." ;
+    rdfs:domain sf:result ;
+    rdfs:range xsd:boolean .
 
 sf:allow_any_json_value
     a rdf:Property ;
-    rdfs:domain sf:parameter ;
-    rdfs:range xsd:boolean ;
     skos:prefLabel "Accepts any JSON value" ;
-    skos:definition "Marks a JSON parameter that accepts scalar, array, object, and null values." .
+    skos:definition "Marks a JSON parameter that accepts scalar, array, object, and null values." ;
+    rdfs:domain sf:parameter ;
+    rdfs:range xsd:boolean .
 
 sf:allow_any_array
     a rdf:Property ;
-    rdfs:domain sf:result ;
-    rdfs:range xsd:boolean ;
     skos:prefLabel "Allows arrays with any item type" ;
-    skos:definition "Marks an array input contract that accepts array outputs regardless of their declared item schema, plus dynamically typed JSON values that the consuming operation validates at runtime." .
+    skos:definition "Marks an array input contract that accepts array outputs regardless of their declared item schema, plus dynamically typed JSON values that the consuming operation validates at runtime." ;
+    rdfs:domain sf:result ;
+    rdfs:range xsd:boolean .
 
 sf:has_output_port
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range sf:artifact_contract ;
     skos:prefLabel "Has output port" ;
-    skos:definition "Associates an operation with a reusable artifact contract published as output." .
+    skos:definition "Associates an operation with a reusable artifact contract published as output." ;
+    rdfs:domain sf:operation ;
+    rdfs:range sf:artifact_contract .
 
 sf:optional_output_port
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range sf:artifact_contract ;
     skos:prefLabel "Optional output port" ;
-    skos:definition "Marks an output artifact contract that is published only when the operation produces optional diagnostic or auxiliary data." .
+    skos:definition "Marks an output artifact contract that is published only when the operation produces optional diagnostic or auxiliary data." ;
+    rdfs:domain sf:operation ;
+    rdfs:range sf:artifact_contract .
 
 sf:source_node_id
     a rdf:Property ;
-    rdfs:domain sf:workflow_connection ;
-    rdfs:range xsd:integer ;
     skos:prefLabel "Source node integer" ;
-    skos:definition "Integer identifier of the workflow node at the output side of a connection." .
+    skos:definition "Integer identifier of the workflow node at the output side of a connection." ;
+    rdfs:domain sf:workflow_connection ;
+    rdfs:range xsd:integer .
 
 sf:source_port_id
     a rdf:Property ;
-    rdfs:domain sf:workflow_connection ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Source port identifier" ;
-    skos:definition "Output port identifier at the source side of a connection." .
+    skos:definition "Output port identifier at the source side of a connection." ;
+    rdfs:domain sf:workflow_connection ;
+    rdfs:range rdfs:Literal .
 
 sf:target_node_id
     a rdf:Property ;
-    rdfs:domain sf:workflow_connection ;
-    rdfs:range xsd:integer ;
     skos:prefLabel "Target node integer" ;
-    skos:definition "Integer identifier of the workflow node at the input side of a connection." .
+    skos:definition "Integer identifier of the workflow node at the input side of a connection." ;
+    rdfs:domain sf:workflow_connection ;
+    rdfs:range xsd:integer .
 
 sf:target_port_id
     a rdf:Property ;
-    rdfs:domain sf:workflow_connection ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Target port identifier" ;
-    skos:definition "Input port identifier at the target side of a connection." .
+    skos:definition "Input port identifier at the target side of a connection." ;
+    rdfs:domain sf:workflow_connection ;
+    rdfs:range rdfs:Literal .
 
 sf:method_id
     a rdf:Property ;
-    rdfs:domain sf:method ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Method identifier" ;
-    skos:definition "Stable identifier of a workflow operation." .
+    skos:definition "Stable identifier of a workflow operation." ;
+    rdfs:domain sf:method ;
+    rdfs:range rdfs:Literal .
 
 sf:from_module
     a rdf:Property ;
-    rdfs:domain skos:Concept ;
-    rdfs:range sf:plugin_module ;
     skos:prefLabel "Module" ;
-    skos:definition "Identifies the plugin module that owns or provides a semantic catalogue resource." .
+    skos:definition "Identifies the plugin module that owns or provides a semantic catalogue resource." ;
+    rdfs:domain skos:Concept ;
+    rdfs:range sf:plugin_module .
 
 sf:conditional_read
     a rdf:Property ;
-    rdfs:domain sf:method ;
-    rdfs:range sf:read_dependency ;
     skos:prefLabel "Conditional read" ;
-    skos:definition "A table read required when its declared condition is true." .
+    skos:definition "A table read required when its declared condition is true." ;
+    rdfs:domain sf:method ;
+    rdfs:range sf:read_dependency .
 
 sf:dependency_table
     a rdf:Property ;
-    rdfs:domain sf:read_dependency ;
-    rdfs:range sf:artifact_contract ;
     skos:prefLabel "Dependency table" ;
-    skos:definition "The table required by a conditional read dependency." .
+    skos:definition "The table required by a conditional read dependency." ;
+    rdfs:domain sf:read_dependency ;
+    rdfs:range sf:artifact_contract .
 
 sf:when
     a rdf:Property ;
-    rdfs:domain sf:read_dependency ;
-    rdfs:range sf:parameter ;
     skos:prefLabel "Dependency condition" ;
-    skos:definition "A boolean method parameter that activates a conditional read." .
+    skos:definition "A boolean method parameter that activates a conditional read." ;
+    rdfs:domain sf:read_dependency ;
+    rdfs:range sf:parameter .
 
 sf:equals
     a rdf:Property ;
-    rdfs:domain sf:read_dependency ;
     skos:prefLabel "Dependency expected value" ;
-    skos:definition "The value at which the dependency condition is active." .
+    skos:definition "The value at which the dependency condition is active." ;
+    rdfs:domain sf:read_dependency .
 
 sf:single_occurrence
     a rdf:Property ;
-    rdfs:domain sf:method ;
-    rdfs:range xsd:boolean ;
     skos:prefLabel "Single occurrence" ;
-    skos:definition "Whether a method may occur only once in a workflow." .
-
+    skos:definition "Whether a method may occur only once in a workflow." ;
+    rdfs:domain sf:method ;
+    rdfs:range xsd:boolean .
 
 sf:category
     a rdf:Property ;
-    rdfs:domain sf:operation ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Interface category" ;
-    skos:definition "Human- and agent-facing category used to group related capabilities in documentation and tool descriptions." .
+    skos:definition "Human- and agent-facing category used to group related capabilities in documentation and tool descriptions." ;
+    rdfs:domain sf:operation ;
+    rdfs:range rdfs:Literal .
 
 sf:guidance
     a rdf:Property ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Usage guidance" ;
-    skos:definition "Action-oriented guidance explaining when and how a capability should be used by a person or an AI agent." .
+    skos:definition "Action-oriented guidance explaining when and how a capability should be used by a person or an AI agent." ;
+    rdfs:range rdfs:Literal .
 
 sf:units
     a rdf:Property ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Units" ;
-    skos:definition "Physical or logical units for a numeric parameter or field." .
+    skos:definition "Physical or logical units for a numeric parameter or field." ;
+    rdfs:range rdfs:Literal .
 
 sf:nullable
     a rdf:Property ;
-    rdfs:range xsd:boolean ;
     skos:prefLabel "Nullable" ;
-    skos:definition "Whether a value may be null in addition to the declared type. For arrays and table columns, this applies to each item or cell; for parameters and fields, it applies to the value itself." .
+    skos:definition "Whether a value may be null in addition to the declared type. For arrays and table columns, this applies to each item or cell; for parameters and fields, it applies to the value itself." ;
+    rdfs:range xsd:boolean .
 
 sf:from_plugin
     a rdf:Property ;
-    rdfs:range sf:plugin ;
     skos:prefLabel "Plugin" ;
-    skos:definition "Identifies the plugin that owns or provides a semantic catalogue resource." .
+    skos:definition "Identifies the plugin that owns or provides a semantic catalogue resource." ;
+    rdfs:range sf:plugin .
 
 sf:has_parameter
     a rdf:Property ;
-    rdfs:range sf:parameter ;
     skos:prefLabel "Has parameter" ;
-    skos:definition "Associates a capability with an accepted parameter." .
+    skos:definition "Associates a capability with an accepted parameter." ;
+    rdfs:range sf:parameter .
 
 sf:required
     a rdf:Property ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Required" ;
-    skos:definition "Indicates whether a parameter must be supplied." .
+    skos:definition "Indicates whether a parameter must be supplied." ;
+    rdfs:range rdfs:Literal .
 
 sf:default_required
     a rdf:Property ;
-    rdfs:domain sf:parameter ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Default required" ;
-    skos:definition "Indicates that a parameter must declare an sf:default value." .
+    skos:definition "Indicates that a parameter must declare an sf:default value." ;
+    rdfs:domain sf:parameter ;
+    rdfs:range rdfs:Literal .
 
 sf:storage_type
     a rdf:Property ;
-    rdfs:domain sf:column ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Storage type" ;
-    skos:definition "Backend-specific physical type used to persist a column." .
+    skos:definition "Backend-specific physical type used to persist a column." ;
+    rdfs:domain sf:column ;
+    rdfs:range rdfs:Literal .
 
 sf:constraints
     a rdf:Property ;
@@ -478,70 +548,70 @@ sf:constraints
 
 sf:const
     a rdf:Property ;
-    rdfs:domain sf:parameter ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Constant value" ;
-    skos:definition "The only accepted value for a parameter, projected as JSON Schema const." .
+    skos:definition "The only accepted value for a parameter, projected as JSON Schema const." ;
+    rdfs:domain sf:parameter ;
+    rdfs:range rdfs:Literal .
 
 sf:type
     a rdf:Property ;
-    rdfs:range sf:data_type ;
     skos:prefLabel "Data type" ;
-    skos:definition "Value shape of a parameter, field, column, result, or API response, expressed as a semantic type class rather than a string literal." .
+    skos:definition "Value shape of a parameter, field, column, result, or API response, expressed as a semantic type class rather than a string literal." ;
+    rdfs:range sf:data_type .
 
 sf:items
     a rdf:Property ;
-    rdfs:range rdfs:Resource ;
     skos:prefLabel "Items" ;
-    skos:definition "Item type class or typed item-schema resource for an array value." .
+    skos:definition "Item type class or typed item-schema resource for an array value." ;
+    rdfs:range rdfs:Resource .
 
 sf:has_axis
     a rdf:Property ;
-    rdfs:domain sf:artifact_contract ;
-    rdfs:range sf:array_axis ;
     skos:prefLabel "Has array axis" ;
-    skos:definition "Declares a named semantic dimension of an array artifact contract." .
+    skos:definition "Declares a named semantic dimension of an array artifact contract." ;
+    rdfs:domain sf:artifact_contract ;
+    rdfs:range sf:array_axis .
 
 sf:axis_id
     a rdf:Property ;
-    rdfs:domain sf:array_axis ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Axis identifier" ;
-    skos:definition "Stable identifier used to select an array dimension in workflow annotations and artifact descriptors." .
+    skos:definition "Stable identifier used to select an array dimension in workflow annotations and artifact descriptors." ;
+    rdfs:domain sf:array_axis ;
+    rdfs:range rdfs:Literal .
 
 sf:axis_kind
     a rdf:Property ;
-    rdfs:domain sf:array_axis ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Axis kind" ;
-    skos:definition "Declares whether an array dimension is ordinal index, keyed labels, or explicit coordinates." .
+    skos:definition "Declares whether an array dimension is ordinal index, keyed labels, or explicit coordinates." ;
+    rdfs:domain sf:array_axis ;
+    rdfs:range rdfs:Literal .
 
 sf:array_layout
     a rdf:Property ;
-    rdfs:domain sf:artifact_contract ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Array layout" ;
-    skos:definition "Declares the traversal order for a multidimensional array payload." .
+    skos:definition "Declares the traversal order for a multidimensional array payload." ;
+    rdfs:domain sf:artifact_contract ;
+    rdfs:range rdfs:Literal .
 
 sf:data_contract
     a rdf:Property ;
-    rdfs:domain rdfs:Resource ;
-    rdfs:range sf:artifact_contract ;
     skos:prefLabel "Data contract" ;
-    skos:definition "Reusable table or JSON data definition accepted by a parameter." .
+    skos:definition "Reusable table or JSON data definition accepted by a parameter." ;
+    rdfs:domain rdfs:Resource ;
+    rdfs:range sf:artifact_contract .
 
 sf:has_property
     a rdf:Property ;
-    rdfs:range sf:field ;
     skos:prefLabel "Has property" ;
-    skos:definition "Associates an object field with one of its named properties." .
+    skos:definition "Associates an object field with one of its named properties." ;
+    rdfs:range sf:field .
 
 sf:property_name
     a rdf:Property ;
-    rdfs:domain sf:field ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Property name" ;
-    skos:definition "JSON property name used inside an object parameter." .
+    skos:definition "JSON property name used inside an object parameter." ;
+    rdfs:domain sf:field ;
+    rdfs:range rdfs:Literal .
 
 sf:example
     a rdf:Property ;
@@ -550,10 +620,10 @@ sf:example
 
 sf:default
     a rdf:Property ;
-    rdfs:domain sf:parameter ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Default" ;
-    skos:definition "Value used when a parameter is not explicitly supplied." .
+    skos:definition "Value used when a parameter is not explicitly supplied." ;
+    rdfs:domain sf:parameter ;
+    rdfs:range rdfs:Literal .
 
 sf:extensions
     a rdf:Property ;
@@ -562,87 +632,87 @@ sf:extensions
 
 sf:has_column
     a rdf:Property ;
-    rdfs:range sf:column ;
     skos:prefLabel "Has column" ;
-    skos:definition "Associates a workflow table contract or project database table with one of its columns." .
+    skos:definition "Associates a workflow table contract or project database table with one of its columns." ;
+    rdfs:range sf:column .
 
 sf:navigation_column
     a rdf:Property ;
-    rdfs:domain sf:artifact_contract ;
-    rdfs:range sf:column ;
     skos:prefLabel "Navigation column" ;
-    skos:definition "Identifies a table column that the runtime should index for efficient row selection, lookup, or visualization navigation." .
+    skos:definition "Identifies a table column that the runtime should index for efficient row selection, lookup, or visualization navigation." ;
+    rdfs:domain sf:artifact_contract ;
+    rdfs:range sf:column .
 
 sf:column_name
     a rdf:Property ;
-    rdfs:domain sf:column ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Column name" ;
-    skos:definition "Name of a column in a tabular value or result." .
+    skos:definition "Name of a column in a tabular value or result." ;
+    rdfs:domain sf:column ;
+    rdfs:range rdfs:Literal .
 
 sf:database_engine
     a rdf:Property ;
-    rdfs:domain sf:project_database_table ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Database engine" ;
-    skos:definition "Database engine that stores the internal project table." .
+    skos:definition "Database engine that stores the internal project table." ;
+    rdfs:domain sf:project_database_table ;
+    rdfs:range rdfs:Literal .
 
 sf:database_table_name
     a rdf:Property ;
-    rdfs:domain sf:project_database_table ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Database table name" ;
-    skos:definition "Physical table name in the internal project database." .
+    skos:definition "Physical table name in the internal project database." ;
+    rdfs:domain sf:project_database_table ;
+    rdfs:range rdfs:Literal .
 
 sf:dynamic_schema
     a rdf:Property ;
-    rdfs:domain sf:artifact_contract ;
-    rdfs:range xsd:boolean ;
     skos:prefLabel "Dynamic schema" ;
-    skos:definition "Indicates that a table contract has no fixed ontology column set and resolves its concrete schema from the published result descriptor at runtime." .
+    skos:definition "Indicates that a table contract has no fixed ontology column set and resolves its concrete schema from the published result descriptor at runtime." ;
+    rdfs:domain sf:artifact_contract ;
+    rdfs:range xsd:boolean .
 
 sf:port_id
     a rdf:Property ;
-    rdfs:domain sf:artifact_contract ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Port identifier" ;
-    skos:definition "Operation-local identifier used when a reusable artifact contract occurs more than once as an input port." .
+    skos:definition "Operation-local identifier used when a reusable artifact contract occurs more than once as an input port." ;
+    rdfs:domain sf:artifact_contract ;
+    rdfs:range rdfs:Literal .
 
 sf:semantic_contract
     a rdf:Property ;
-    rdfs:domain sf:artifact_contract ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Semantic contract" ;
-    skos:definition "Reusable semantic contract represented by an operation-local artifact port identifier." .
+    skos:definition "Reusable semantic contract represented by an operation-local artifact port identifier." ;
+    rdfs:domain sf:artifact_contract ;
+    rdfs:range rdfs:Literal .
 
 sf:reads
     a rdf:Property ;
-    rdfs:range sf:artifact_contract ;
     skos:prefLabel "Reads" ;
-    skos:definition "Table data read by an operation or method." .
+    skos:definition "Table data read by an operation or method." ;
+    rdfs:range sf:artifact_contract .
 
 sf:writes
     a rdf:Property ;
-    rdfs:range sf:artifact_contract ;
     skos:prefLabel "Writes" ;
-    skos:definition "Table data created or modified by an operation or method." .
+    skos:definition "Table data created or modified by an operation or method." ;
+    rdfs:range sf:artifact_contract .
 
 sf:mutates_project
     a rdf:Property ;
-    rdfs:domain sf:api_command ;
-    rdfs:range xsd:boolean ;
     skos:prefLabel "Mutates project" ;
-    skos:definition "Whether an API command changes persisted project state." .
+    skos:definition "Whether an API command changes persisted project state." ;
+    rdfs:domain sf:api_command ;
+    rdfs:range xsd:boolean .
 
 sf:fixture_path
     a rdf:Property ;
-    rdfs:domain sf:fixture ;
-    rdfs:range rdfs:Literal ;
     skos:prefLabel "Fixture path" ;
-    skos:definition "Repository path of the fixture data." .
+    skos:definition "Repository path of the fixture data." ;
+    rdfs:domain sf:fixture ;
+    rdfs:range rdfs:Literal .
 
 sf:returns
     a rdf:Property ;
-    rdfs:range sf:artifact_contract ;
     skos:prefLabel "Returns" ;
-    skos:definition "Associates a capability with its result semantics." .
+    skos:definition "Associates a capability with its result semantics." ;
+    rdfs:range sf:artifact_contract .

@@ -5,29 +5,29 @@
 
 sfms:mass_spec
     a sf:plugin ;
-    sf:from_plugin sfms:mass_spec ;
-    sf:asset_id "mass_spec.mass_spec" ;
     skos:prefLabel "Mass spectrometry" ;
     skos:definition "Mass spectrometry project plugin." ;
+    sf:from_plugin sfms:mass_spec ;
+    sf:asset_id "mass_spec.mass_spec" ;
     sf:guidance "Mass-spectrometry workflow: create or describe the project, discover canonical operations with get_operations(plugin=mass_spec), add configured operation nodes such as mass_spec.base.read_mass_spec_files, connect typed ports, validate the graph, and run_workflow. Use mass-spectrometry target objects with mz, mass, explicit bounds, and optional retention-time, polarity, level, analysis, or name fields." .
 
 sfms:base
     a sf:plugin_module ;
-    sf:asset_id "mass_spec.base" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "MassSpec base module" ;
-    skos:definition "Core mass-spectrometry analyses, spectra, and project operations." .
+    skos:definition "Core mass-spectrometry analyses, spectra, and project operations." ;
+    sf:asset_id "mass_spec.base" ;
+    sf:from_plugin sfms:mass_spec .
 
 sfms:chromatograms
     a sf:plugin_module ;
-    sf:asset_id "mass_spec.chromatograms" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "MassSpec chromatograms" ;
-    skos:definition "Mass-spectrometry chromatogram loading and retention-time operations." .
+    skos:definition "Mass-spectrometry chromatogram loading and retention-time operations." ;
+    sf:asset_id "mass_spec.chromatograms" ;
+    sf:from_plugin sfms:mass_spec .
 
 sfms:nta
     a sf:plugin_module ;
-    sf:asset_id "mass_spec.nta" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "MassSpec NTA module" ;
-    skos:definition "Non-target analysis feature, suspect, and transformation-product methods." .
+    skos:definition "Non-target analysis feature, suspect, and transformation-product methods." ;
+    sf:asset_id "mass_spec.nta" ;
+    sf:from_plugin sfms:mass_spec .

@@ -1,3 +1,4 @@
+import { declaredVariables, newVariableName } from './workflow/variableModel';
 import {
   Fragment,
   useEffect,
@@ -16,7 +17,9 @@ import type { JsonValue, streamfindEvent, WorkflowMetadata } from '../framework/
 import { LoadingLogo } from '../framework/ui/LoadingLogo';
 
 import { ParameterWorkspaceWindow } from './ParameterWorkspaceWindow';
+import { CanvasControlIcon } from './workflow/CanvasControlIcon';
 import { ResultWorkspaceWindow } from './ResultWorkspaceWindow';
+import { anchorChildPath, anchorIterations, anchorResultLoopPath, anchorResults, type AnchorScope } from './results/anchorResults';
 import { latestPublishedResult, resultSourceKey } from '../framework/artifacts/liveResult';
 import { WorkspaceWindow, WorkspaceWindowsProvider, useWorkspaceWindows } from '../framework/windows/WorkspaceWindows';
 import { subscribeAppNotifications } from '../framework/notifications/notificationBus';
@@ -28,6 +31,9 @@ import {
   canvasSnapshotFingerprint,
   canvasNodeNumbers,
   collectForEachBodyDefinition,
+  extractWorkflowFunction,
+  exportWorkflowFunction,
+  importWorkflowFunction,
   connectionOrderMarkerPosition,
   nextCanvasNodeNumber,
   redoCanvasHistory,
@@ -36,6 +42,7 @@ import {
   undoCanvasHistory,
   workflowFingerprint,
   forEachNodePorts,
+  subgraphNodePorts,
   ifNodePorts,
   parameterSectionExpanded,
   LOOP_INPUT_NODE_ID,
@@ -79,6 +86,8 @@ import {
 import { edgeTypeKey, portPosition } from './workflow/portGeometry';
 import { arrangeCanvasNodes, fitCanvasNodes, MIN_CANVAS_SCALE } from './workflow/canvasLayout';
 import { canvasNodeCapability } from './workflow/canvasCapability';
+import { nodeRole, nodeRoleLegend } from './workflow/nodePresentation';
+import { NodeIdentity, NodeRoleGlyph } from './workflow/NodeIdentity';
 import {
   CANVAS_WORLD_HEIGHT,
   CANVAS_WORLD_WIDTH,
@@ -114,12 +123,15 @@ import type {
 function forEachBodyBoundaryNodes(
   definition: WorkflowSubgraphDefinition,
   capabilities: ServiceCapabilities,
+  isFunction = false,
+  bodyNodes: CanvasNode[] = [],
 ): CanvasNode[] {
   const inputCapability = capabilities.operations.find((candidate) =>
     candidate.canonical_id === 'streamfind.controls.loop_inputs');
   const outputCapability = capabilities.operations.find((candidate) =>
     candidate.canonical_id === 'streamfind.controls.loop_outputs');
-  const outputPorts = forEachNodePorts(definition, capabilities).outputs.map((output) => ({
+  const outputPorts = (isFunction ? subgraphNodePorts(definition) :
+    forEachNodePorts(definition, capabilities)).outputs.map((output) => ({
     ...output,
     id: output.id.slice('output:'.length),
     direction: 'input' as const,
@@ -129,12 +141,12 @@ function forEachBodyBoundaryNodes(
     {
       id: LOOP_INPUT_NODE_ID,
       kind: 'subgraph_input',
-      title: inputCapability?.label || 'Loop inputs',
-      description: inputCapability?.definition || '',
-      x: definition.input_node_position?.x ?? 80,
-      y: definition.input_node_position?.y ?? 180,
+      title: isFunction ? 'Workflow inputs' : inputCapability?.label || 'Loop inputs',
+      description: isFunction ? 'Typed values supplied by the calling workflow.' : inputCapability?.definition || '',
+      x: definition.input_node_position?.x ?? (bodyNodes.length ? Math.min(...bodyNodes.map((node) => node.x)) - 380 : 80),
+      y: definition.input_node_position?.y ?? (bodyNodes[0]?.y ?? 180),
       outputsToCanvas: true,
-      capabilityId: inputCapability?.canonical_id || 'streamfind.controls.loop_inputs',
+      ...(isFunction ? {} : { capabilityId: inputCapability?.canonical_id || 'streamfind.controls.loop_inputs' }),
       dynamicPorts: {
         inputs: [],
         outputs: definition.inputs.map((input) => ({
@@ -149,12 +161,12 @@ function forEachBodyBoundaryNodes(
     {
       id: LOOP_OUTPUT_NODE_ID,
       kind: 'subgraph_output',
-      title: outputCapability?.label || 'Loop outputs',
-      description: outputCapability?.definition || '',
-      x: definition.output_node_position?.x ?? 1060,
-      y: definition.output_node_position?.y ?? 180,
+      title: isFunction ? 'Workflow outputs' : outputCapability?.label || 'Loop outputs',
+      description: isFunction ? 'Typed values returned to the calling workflow.' : outputCapability?.definition || '',
+      x: definition.output_node_position?.x ?? (bodyNodes.length ? Math.max(...bodyNodes.map((node) => node.x)) + 380 : 1060),
+      y: definition.output_node_position?.y ?? (bodyNodes.at(-1)?.y ?? 180),
       outputsToCanvas: false,
-      capabilityId: outputCapability?.canonical_id || 'streamfind.controls.loop_outputs',
+      ...(isFunction ? {} : { capabilityId: outputCapability?.canonical_id || 'streamfind.controls.loop_outputs' }),
       dynamicPorts: {
         inputs: outputPorts,
         outputs: [],
@@ -166,6 +178,17 @@ function forEachBodyBoundaryNodes(
 function captureLabel(label: string, inputId: string): string {
   return ['value', 'text'].includes(label.trim().toLocaleLowerCase()) ? inputId : label;
 }
+
+type SubgraphEditor = {
+  nodeId: string;
+  subgraphId: string;
+  rootNodes: CanvasNode[];
+  rootEdges: CanvasEdge[];
+  definition: WorkflowSubgraphDefinition;
+  viewport: { scale: number; offset: Point };
+  isFunction?: boolean;
+  parent?: SubgraphEditor;
+};
 
 function forEachCaptureInputId(inputs: WorkflowSubgraphDefinition['inputs']): string {
   const base = 'value';
@@ -200,6 +223,7 @@ function CanvasShellContent({
   capabilitiesRef.current = capabilities;
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const workflowFileInputRef = useRef<HTMLInputElement | null>(null);
+  const functionFileInputRef = useRef<HTMLInputElement | null>(null);
   const nextId = useRef(1);
   const cancelledOperationIdsRef = useRef(new Set<string>());
   const [nodes, setNodes] = useState<CanvasNode[]>([]);
@@ -208,6 +232,7 @@ function CanvasShellContent({
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState<Point>({ x: 0, y: 0 });
   const initialViewportFittedRef = useRef(false);
+  const pendingSubgraphViewport = useRef<'fit' | { scale: number; offset: Point } | null>(null);
   const arrangeAfterCollapseRef = useRef(false);
   const [worldSize, setWorldSize] = useState({ width: CANVAS_WORLD_WIDTH, height: CANVAS_WORLD_HEIGHT });
   const worldSizeRef = useRef({ width: CANVAS_WORLD_WIDTH, height: CANVAS_WORLD_HEIGHT });
@@ -258,16 +283,16 @@ function CanvasShellContent({
   const [metadataEditorText, setMetadataEditorText] = useState('');
   const [metadataEditorError, setMetadataEditorError] = useState<string | null>(null);
   const [gridVisible, setGridVisible] = useState(false);
+  const [roleLegendVisible, setRoleLegendVisible] = useState(false);
   const [workflowState, setWorkflowState] = useState<WorkflowState>('idle');
   const [activeWorker, setActiveWorker] = useState<RuntimeWorker | null>(null);
   const activeWorkerRef = useRef<RuntimeWorker | null>(null);
-  const [loopEditor, setLoopEditor] = useState<{
-    nodeId: string;
-    subgraphId: string;
-    rootNodes: CanvasNode[];
-    rootEdges: CanvasEdge[];
-    definition: WorkflowSubgraphDefinition;
-  } | null>(null);
+  const [loopEditor, setLoopEditor] = useState<SubgraphEditor | null>(null);
+  const [functionInterfaceText, setFunctionInterfaceText] = useState<string | null>(null);
+  const [functionInterfaceError, setFunctionInterfaceError] = useState<string | null>(null);
+  const [functionCreation, setFunctionCreation] = useState<'empty' | 'selection' | null>(null);
+  const [functionIdentifier, setFunctionIdentifier] = useState('');
+  const [functionCreationError, setFunctionCreationError] = useState<string | null>(null);
   const [cancellingNodeId, setCancellingNodeId] = useState<string | null>(null);
   const [, setWorkflowProgress] = useState({ completed: 0, total: 0, current_step: 0 });
   const workflowExecutionIdRef = useRef<string | null>(null);
@@ -315,11 +340,18 @@ function CanvasShellContent({
   const logSequenceRef = useRef(0);
   const activityLogFeedRef = useRef<HTMLDivElement | null>(null);
   const [currentResults, setCurrentArtifacts] = useState<ResultRecord[]>([]);
+  const [anchorInventory, setAnchorInventory] = useState<ResultRecord[]>([]);
+  const anchorInventoryRequest = useRef(0);
+  const anchorInventoryLoaded = useRef(false);
+  const [anchorIteration, setAnchorIteration] = useState<Record<string, number>>({});
+  const [anchorResultSelection, setAnchorResultSelection] = useState<Record<string, string>>({});
   const [nodeOutputResultIds, setNodeOutputResultIds] = useState<Record<string, Record<string, string>>>({});
+  const [variableOutputs, setVariableOutputs] = useState<import('../framework/backend/protocol').VariableOutputBinding[]>([]);
   const [resultWindows, setResultWindows] = useState<Array<{
     id: string; nodeNumber?: string; title: string; artifact: ResultRecord; mode: 'table' | 'default'; viewerId: string | null; viewerName?: string;
   }>>([]);
   const workspaceWindows = useWorkspaceWindows();
+  const nestedViewerOpen = resultWindows.some((entry) => Boolean(entry.artifact.scope_path));
   const [hoveredOutputAnchor, setHoveredOutputAnchor] = useState<string | null>(null);
   const outputHoverTimeoutRef = useRef<number | null>(null);
 
@@ -356,6 +388,13 @@ function CanvasShellContent({
     if (outputHoverTimeoutRef.current !== null) window.clearTimeout(outputHoverTimeoutRef.current);
     setHoveredOutputAnchor(key);
     if (!artifactsLoadedRef.current) void refreshArtifactsRef.current();
+    if (client && !anchorInventoryLoaded.current && (loopEditor || workflowStructures.subgraphs?.length || variableOutputs.length)) {
+      anchorInventoryLoaded.current = true;
+      const request = ++anchorInventoryRequest.current;
+      void client.results(project.session_id).then((results) => {
+        if (request === anchorInventoryRequest.current) setAnchorInventory(results);
+      }).catch(() => { if (request === anchorInventoryRequest.current) anchorInventoryLoaded.current = false; });
+    }
   };
   const hideOutputRendererMenu = () => {
     if (outputHoverTimeoutRef.current !== null) window.clearTimeout(outputHoverTimeoutRef.current);
@@ -367,6 +406,11 @@ function CanvasShellContent({
     current: '',
   });
   const historyApplyingRef = useRef(false);
+  const [historyAvailability, setHistoryAvailability] = useState({ undo: false, redo: false });
+  const updateHistoryAvailability = () => {
+    const history = historyRef.current;
+    setHistoryAvailability({ undo: history.past.length > 0, redo: history.future.length > 0 });
+  };
   const appendLog = useCallback((message: string, level: CanvasLogLine['level'] = 'info', timestampMs?: number) => {
     const timestamp = timestampMs ?? Date.now();
     setActivityLog((current) => [
@@ -450,6 +494,9 @@ function CanvasShellContent({
       const request = client
         .currentResults(project.session_id)
         .then((artifacts) => {
+          ++anchorInventoryRequest.current;
+          anchorInventoryLoaded.current = false;
+          setAnchorInventory([]);
           setCurrentArtifacts(artifacts);
           currentResultsRef.current = artifacts;
           artifactsLoadedRef.current = true;
@@ -483,6 +530,31 @@ function CanvasShellContent({
   useEffect(() => {
     refreshArtifactsRef.current = refreshArtifacts;
   }, [refreshArtifacts]);
+  useEffect(() => {
+    if (!client || !loopEditor) return;
+    anchorInventoryLoaded.current = true;
+    const request = ++anchorInventoryRequest.current;
+    void client.results(project.session_id).then((results) => {
+      if (request === anchorInventoryRequest.current) setAnchorInventory(results);
+    }).catch(() => { if (request === anchorInventoryRequest.current) anchorInventoryLoaded.current = false; });
+  }, [client, project.session_id, loopEditor?.nodeId, loopEditor?.subgraphId]);
+  useEffect(() => {
+    if (!client || !nestedViewerOpen) return;
+    let active = true;
+    void client.results(project.session_id).then((results) => {
+      if (!active) return;
+      setAnchorInventory(results);
+      anchorInventoryLoaded.current = true;
+      setResultWindows((windows) => windows.map((window) => {
+        if (!window.artifact.scope_path) return window;
+        const latest = results.filter((item) => item.status === 'published' &&
+          resultSourceKey(item) === resultSourceKey(window.artifact))
+          .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))[0];
+        return latest && latest.result_id !== window.artifact.result_id ? { ...window, artifact: latest } : window;
+      }));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [client, project.session_id, nestedViewerOpen, currentResults]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -491,6 +563,12 @@ function CanvasShellContent({
       // Let its handler dismiss that top layer before touching canvas state.
       if (document.querySelector('.sf-ontology-wiki-layer')) return;
       if (workspaceWindows?.activeId) return;
+      if (functionCreation) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setFunctionCreation(null);
+        return;
+      }
       if (artifactCleanupNode && !artifactCleanupBusy) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -519,37 +597,58 @@ function CanvasShellContent({
   }, [
     artifactCleanupBusy,
     artifactCleanupNode,
+    functionCreation,
     workspaceWindows?.activeId,
     picker,
     pickerCapabilityId,
     selectedNodeId,
   ]);
   const nodeTemplates = useMemo(
-    () => capabilityTemplates(capabilities).filter((template) =>
-      !loopEditor || template.kind === 'operation'),
-    [capabilities, loopEditor],
+    () => {
+      const operations = capabilityTemplates(capabilities).filter((template) =>
+        !loopEditor || template.kind === 'operation');
+      const functions: NodeTemplate[] = (workflowStructures.subgraphs || [])
+        .filter((definition) => {
+          for (let editor = loopEditor; editor; editor = editor.parent || null)
+            if (editor.definition.id === definition.id && editor.definition.version === definition.version) return false;
+          return true;
+        })
+        .map((definition) => ({
+          id: `function:${definition.id}@${definition.version}`, kind: 'subgraph_call',
+          title: definition.id.replaceAll('_', ' '), description: 'Reusable workflow function.',
+          icon: 'fa-solid fa-diagram-project', outputsToCanvas: true, module: 'functions',
+          subgraph: { id: definition.id, version: definition.version },
+        }));
+      return [...operations, ...functions];
+    },
+    [capabilities, loopEditor, workflowStructures.subgraphs],
   );
   const workflowStructuresForSave = useMemo(() => {
     if (!loopEditor) return workflowStructures;
     const definition = collectForEachBodyDefinition(loopEditor.definition, nodes, edges,
-      capabilities, workflowRevision, workflowMetadata, workflowDefinitionRevision);
+      capabilities, workflowRevision, workflowMetadata, workflowDefinitionRevision, loopEditor.isFunction);
+    const updated = [definition];
+    for (let parent = loopEditor.parent; parent; parent = parent.parent) updated.push(parent.definition);
     return { subgraphs: [
       ...(workflowStructures.subgraphs || []).filter((item) =>
-        item.id !== definition.id || item.version !== definition.version),
-      definition,
+        !updated.some((entry) => entry.id === item.id && entry.version === item.version)),
+      ...updated,
     ] };
   }, [capabilities, edges, loopEditor, nodes, workflowDefinitionRevision, workflowMetadata,
     workflowRevision, workflowStructures]);
   const currentWorkflow = useMemo(
-    () => canvasWorkflow(
-      loopEditor ? loopEditor.rootNodes : nodes,
-      loopEditor?.rootEdges || edges,
+    () => {
+      let outer = loopEditor;
+      while (outer?.parent) outer = outer.parent;
+      return canvasWorkflow(
+      outer ? outer.rootNodes : nodes,
+      outer?.rootEdges || edges,
       capabilities,
       workflowRevision,
       workflowMetadata,
       workflowDefinitionRevision,
       workflowStructuresForSave,
-    ),
+    ); },
     [capabilities, edges, loopEditor, nodes, workflowDefinitionRevision, workflowMetadata,
       workflowRevision, workflowStructuresForSave],
   );
@@ -590,6 +689,7 @@ function CanvasShellContent({
     }
     if (historyRef.current.current === fingerprint) return;
     historyRef.current = recordCanvasHistory(historyRef.current, snapshot);
+    updateHistoryAvailability();
   }, [edges, interaction, nodes, workflowLoaded]);
 
   const restoreHistorySnapshot = (snapshot: CanvasHistorySnapshot) => {
@@ -603,6 +703,7 @@ function CanvasShellContent({
     const result = undoCanvasHistory(history);
     if (!result) return;
     historyRef.current = result.history;
+    updateHistoryAvailability();
     restoreHistorySnapshot(result.snapshot);
     setStatus('Undid the last workflow edit. Save it to persist the change.');
   };
@@ -612,6 +713,7 @@ function CanvasShellContent({
     const result = redoCanvasHistory(history);
     if (!result) return;
     historyRef.current = result.history;
+    updateHistoryAvailability();
     restoreHistorySnapshot(result.snapshot);
     setStatus('Redid the workflow edit. Save it to persist the change.');
   };
@@ -733,10 +835,21 @@ function CanvasShellContent({
         }
       }
       if (event.type === 'workflow.started') {
+        setVariableOutputs([]);
         workflowExecutionIdRef.current = event.execution_id ?? workflowExecutionIdRef.current;
         setNodeOutputResultIds({});
         resetActivityLog();
         setWorkflowState('queued');
+      }
+      if (event.type === 'operation.completed' && event.operation_id && payload && typeof payload === 'object' &&
+        !Array.isArray(payload) && payload.variable_output === true && typeof payload.scope_path === 'string' &&
+        payload.output_result_ids && typeof payload.output_result_ids === 'object' && !Array.isArray(payload.output_result_ids)) {
+        const path = payload.scope_path;
+        const nodeId = path.includes('/node:') ? path.slice(path.lastIndexOf('/node:') + 6) : event.operation_id;
+        const ids = Object.fromEntries(Object.entries(payload.output_result_ids)
+          .filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+        setVariableOutputs((current) => [...current.filter((item) => item.node_id !== nodeId || item.scope_path !== path),
+          { node_id: nodeId, scope_path: path, output_result_ids: ids }]);
       }
       if (
         event.operation_id && payload && typeof payload === 'object' && !Array.isArray(payload) &&
@@ -861,17 +974,26 @@ function CanvasShellContent({
   useEffect(() => {
     if (surface !== 'workflow' || !client) return undefined;
     let active = true;
+    let refreshedExecution: string | null = null;
     const poll = () =>
       client
         .workflowState(project.session_id)
         .then((result) => {
           if (active) {
+            if (result.variable_outputs && !['queued', 'running', 'cancelling'].includes(result.state))
+              setVariableOutputs(result.variable_outputs);
             workflowExecutionIdRef.current = result.execution_id ?? null;
             setWorkflowState(result.state);
             updateActiveWorker(result.worker ?? null);
             if (result.progress) setWorkflowProgress(result.progress);
             if (result.state === 'completed' || result.state === 'failed' || result.state === 'cancelled') {
-              void refreshArtifacts(true);
+              const execution = `${result.execution_id ?? result.progress?.launch_id ?? ''}:${result.state}`;
+              if (refreshedExecution !== execution) {
+                refreshedExecution = execution;
+                void refreshArtifacts(true);
+              }
+            } else {
+              refreshedExecution = null;
             }
           }
         })
@@ -1024,6 +1146,22 @@ function CanvasShellContent({
   ]);
 
   useLayoutEffect(() => {
+    const pending = pendingSubgraphViewport.current;
+    const canvas = canvasRef.current;
+    if (!pending || !canvas) return;
+    pendingSubgraphViewport.current = null;
+    const viewport = pending === 'fit' && nodes.length
+      ? fitCanvasNodes(nodes, (node) => {
+        const element = Array.from(canvas.querySelectorAll<HTMLElement>('[data-canvas-node]'))
+          .find((candidate) => candidate.dataset.canvasNode === node.id);
+        return element?.offsetHeight || NODE_HEIGHT;
+      }, canvas.clientWidth, canvas.clientHeight)
+      : pending === 'fit' ? { scale: 1, offset: { x: 0, y: 0 } } : pending;
+    setScale(viewport.scale);
+    setOffset(viewport.offset);
+  }, [nodes]);
+
+  useLayoutEffect(() => {
     if (!workflowLoaded || !nodes.length || initialViewportFittedRef.current) return undefined;
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
@@ -1083,6 +1221,7 @@ function CanvasShellContent({
 
   const discardWorkflowChanges = () => {
     if (!workflowDirty || workflowBusy) return;
+    if (!window.confirm('Discard unsaved workflow changes and reload the saved workflow?')) return;
     setStatus('Discarding changes and loading the saved workflow...');
     setWorkflowReloadNonce((value) => value + 1);
   };
@@ -1144,10 +1283,12 @@ function CanvasShellContent({
 
   const clearResultCache = async () => {
     if (!client || workflowBusy) return;
+    if (!window.confirm('Clear cached data and cache history? Published results will be retained.')) return;
     setWorkflowBusy(true);
     try {
       await client.clearResultCache(project.session_id);
       historyRef.current = { past: [], current: historyRef.current.current, future: [] };
+      updateHistoryAvailability();
       setStatus('Cached data and cache history were cleared; published results were retained.');
       await refreshArtifacts(true);
     } catch (error) {
@@ -1159,6 +1300,7 @@ function CanvasShellContent({
 
   const clearAllResults = async () => {
     if (!client || workflowBusy) return;
+    if (!window.confirm('Delete all published results and cached data for this project?')) return;
     setWorkflowBusy(true);
     try {
       await client.clearAllResults(project.session_id);
@@ -1173,6 +1315,7 @@ function CanvasShellContent({
 
   const resetWorkflow = () => {
     if (workflowBusy) return;
+    if (nodes.length && !window.confirm('Reset the workflow to an empty definition? You can undo this edit before saving.')) return;
     nextId.current = 1;
     setNodes([]);
     setEdges([]);
@@ -1216,6 +1359,8 @@ function CanvasShellContent({
         operations: parsed.operations,
         connections: parsed.connections,
         ...(Array.isArray(parsed.subgraphs) ? { subgraphs: parsed.subgraphs } : {}),
+        ...(Array.isArray(parsed.subgraph_calls) ? { subgraph_calls: parsed.subgraph_calls } : {}),
+        ...(Array.isArray(parsed.control_connections) ? { control_connections: parsed.control_connections } : {}),
         ...(Array.isArray(parsed.conditional_calls) ? { conditional_calls: parsed.conditional_calls } : {}),
         ...(Array.isArray(parsed.for_each_calls) ? { for_each_calls: parsed.for_each_calls } : {}),
       };
@@ -1262,6 +1407,108 @@ function CanvasShellContent({
   }, [client, project.session_id, surface, workflowState]);
 
   const nodeMap = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+  // The canvas editor keeps the parent nodes when entering a function or loop.
+  const anchorContext = useMemo(() => {
+    const editors: SubgraphEditor[] = [];
+    for (let editor = loopEditor; editor; editor = editor.parent || null) editors.unshift(editor);
+    let path = '';
+    let iteration: number | undefined;
+    let loopPath: string | undefined;
+    let keys: string[] | undefined;
+    for (const editor of editors) {
+      const callNode = editor.rootNodes.find((node) => node.id === editor.nodeId);
+      if (!callNode) break;
+      path = anchorChildPath(path, editor.nodeId, editor.definition, !editor.isFunction);
+      if (!editor.isFunction) {
+        loopPath = path;
+        keys = callNode.forEachCall?.key_values;
+        iteration = anchorIteration[path] ?? anchorIterations(anchorInventory, path).at(-1)?.index;
+      }
+    }
+    return { path, iteration, loopPath, keys };
+  }, [loopEditor, anchorIteration, anchorInventory]);
+  const resolveAnchor = (node: CanvasNode, port: string, scope: AnchorScope = anchorContext) => {
+    const definitions = workflowStructures.subgraphs || [];
+    if (node.kind === 'subgraph_output') return [];
+    if (node.kind === 'subgraph_input' && loopEditor) {
+      const parent = loopEditor.parent;
+      const scopePath = scope.path.split('/').slice(0, -2).join('/');
+      const inputId = port.replace(/^input:/, '');
+      // The loop item is selected from the caller's published array.
+      if (!loopEditor.isFunction && ['index', 'key'].includes(inputId)) return [];
+      const targetPort = loopEditor.isFunction ? `input:${inputId}` : inputId === 'item' ? 'input:items' : `input:${inputId}`;
+      const incoming = loopEditor.rootEdges.filter((edge) => edge.target === loopEditor.nodeId && edge.targetPort === targetPort);
+      return incoming.flatMap((edge) => {
+        const source = loopEditor.rootNodes.find((item) => item.id === edge.source);
+        return source ? anchorResults(anchorInventory, { path: scopePath, iteration: parent ? scope.iteration : undefined },
+          source, edge.sourcePort, definitions, variableOutputs) : [];
+      });
+    }
+    const inventory = anchorInventory.length ? anchorInventory : currentResults;
+    return anchorResults(inventory, scope, node, port, definitions, variableOutputs);
+  };
+  const inputAnchorResults = (node: CanvasNode, port: string) => edges
+    .filter((edge) => edge.target === node.id && edge.targetPort === port)
+    .flatMap((edge) => {
+      const source = nodeMap.get(edge.source);
+      if (!source) return [];
+      if (source.kind === 'subgraph_input') return resolveAnchor(source, edge.sourcePort);
+      return resolveAnchor(source, edge.sourcePort);
+    });
+  const renderAnchorResults = (node: CanvasNode, port: NodePort, results: ResultRecord[], key: string) => {
+    if (hoveredOutputAnchor !== key) return null;
+    const allPublished = results.filter((item) => item.status === 'published');
+    const call = key.startsWith('input|') ? undefined : node.forEachCall;
+    const loopPath = call ? anchorChildPath(anchorContext.path, node.id,
+      { id: call.subgraph_id, version: call.version }, true) : undefined;
+    const resultLoopPath = !key.startsWith('input|') && (node.forEachCall || node.subgraphCall)
+      ? anchorResultLoopPath(allPublished) : undefined;
+    const iterationPath = loopPath || anchorContext.loopPath || resultLoopPath;
+    const availableIterations = iterationPath ? anchorIterations(
+      anchorInventory.length ? anchorInventory : allPublished, iterationPath) : [];
+    // A loop may contain function calls before the runtime iteration segment.
+    const resultIterations = resultLoopPath ? anchorIterations(allPublished, resultLoopPath) : [];
+    const choices = availableIterations.length ? availableIterations : resultIterations;
+    const selectedIteration = iterationPath ? anchorIteration[iterationPath] ??
+      (loopPath ? choices.at(-1)?.index : anchorContext.iteration) ?? choices.at(-1)?.index : undefined;
+    // Resolution already selected the iteration. Variable outputs may reference a
+    // result created outside that iteration, so its producer path can differ.
+    const published = allPublished;
+    const selected = published.find((item) => item.result_id === anchorResultSelection[key]) || published[0];
+    if (!allPublished.length && !choices.length) return null;
+    return <div className="sf-output-artifact-popover sf-output-renderer-menu is-visible" role="dialog"
+      aria-label={`Results for ${port.label}`} onMouseDown={(event) => event.stopPropagation()}
+      onMouseEnter={() => showOutputRendererMenu(key)} onMouseLeave={hideOutputRendererMenu}>
+      <strong>{port.label}</strong>
+      {iterationPath && choices.length > 0 && <label className="sf-anchor-result-field">
+        <span className="sf-anchor-field-title">Iteration</span>
+        <select value={selectedIteration ?? ''} onChange={(event) => {
+          setAnchorIteration((current) => ({ ...current, [iterationPath]: Number(event.target.value) }));
+        }}>
+          {choices.map((item) => <option key={item.index} value={item.index}>
+            {item.index} · {call?.key_values?.[item.index] || anchorContext.keys?.[item.index] || item.key}</option>)}
+        </select>
+      </label>}
+      {published.length > 1 && <label className="sf-anchor-result-field">
+        <span className="sf-anchor-field-title">Published result</span>
+        <select value={selected.result_id} onChange={(event) => setAnchorResultSelection((current) =>
+          ({ ...current, [key]: event.target.value }))}>
+          {published.map((item) => <option key={item.result_id} value={item.result_id}>
+            {item.created_at || item.result_id}</option>)}
+        </select>
+      </label>}
+      {selected && <div className="sf-anchor-result">
+        <span className="sf-output-artifact-id"><code>{displayResultId(selected.result_id)}</code></span>
+        <span>{artifactSummary(selected)}</span>
+        {artifactViewers(selected).map((viewer) => <button type="button" key={viewer.id}
+          onClick={(event) => { event.stopPropagation(); openArtifactViewer(selected, 'default', viewer.id, node.id, port.label); }}>
+          {viewer.label}</button>)}
+        {isJsonArtifact(selected) && <button type="button" onClick={(event) => {
+          event.stopPropagation(); openArtifactViewer(selected, 'default', null, node.id, port.label);
+        }}>View JSON</button>}
+      </div>}
+    </div>;
+  };
   const nodeNumbers = useMemo(() => canvasNodeNumbers(nodes, edges), [edges, nodes]);
   const toWorld = (event: ReactMouseEvent): Point => {
     const rect = canvasRef.current?.getBoundingClientRect();
@@ -1271,7 +1518,12 @@ function CanvasShellContent({
   const nodeCapability = (node: CanvasNode) => canvasNodeCapability(node, capabilities.operations);
   const resultLabels = useMemo(() => {
     const labels: Record<string, string> = {};
-    for (const result of currentResults) {
+    for (const result of [...currentResults, ...anchorInventory]) {
+      if (result.scope_path && result.node_number) {
+        const definition = capabilities.operations.find((item) => item.canonical_id === result.producer_operation);
+        const port = nodePorts(definition).outputs.find((item) => item.id === (result.output_port || result.output_port_id));
+        if (port) labels[result.result_id] = `${result.node_number} ${port.label}`;
+      }
       const node = nodeMap.get(result.producer_instance);
       if (!node) continue;
       const number = nodeNumbers.get(node.id);
@@ -1286,7 +1538,18 @@ function CanvasShellContent({
       labels[result.result_id] = `${number} ${presentation.label}`;
     }
     return labels;
-  }, [currentResults, nodeMap, nodeNumbers, capabilities.operations]);
+  }, [currentResults, anchorInventory, nodeMap, nodeNumbers, capabilities.operations]);
+  const viewerResults = useMemo(() => {
+    if (!anchorInventory.length) return currentResults;
+    const latest = new Map<string, ResultRecord>();
+    for (const result of [...currentResults, ...anchorInventory]) {
+      if (result.status !== 'published') continue;
+      const key = resultSourceKey(result);
+      const previous = latest.get(key);
+      if (!previous || (result.created_at || '') > (previous.created_at || '')) latest.set(key, result);
+    }
+    return [...latest.values()];
+  }, [currentResults, anchorInventory]);
   const connectedInputPresentation = (
     targetNode: CanvasNode,
     targetCapability: ReturnType<typeof nodeCapability>,
@@ -1624,6 +1887,129 @@ function CanvasShellContent({
     rightDragRef.current = { start: toWorld(event), moved: false };
     setSelectionBox(null);
   };
+  const openFunctionCreation = (mode: 'empty' | 'selection') => {
+    setFunctionIdentifier('my_function');
+    setFunctionCreationError(null);
+    setFunctionCreation(mode);
+  };
+  const submitFunctionCreation = () => {
+    const name = functionIdentifier.trim();
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name) ||
+        workflowStructures.subgraphs?.some((definition) => definition.id === name)) {
+      setFunctionCreationError('Choose a unique identifier using letters, numbers and underscores, starting with a letter.');
+      return;
+    }
+    if (functionCreation === 'empty') {
+      createEmptyFunction(name);
+      setFunctionCreation(null);
+      return;
+    }
+    if (functionCreation !== 'selection') return;
+    try {
+      const result = extractWorkflowFunction(nodes, edges, selectedNodeIds, name,
+        String(nextId.current), capabilities);
+      nextId.current++;
+      setWorkflowStructures((current) => ({ subgraphs: [...(current.subgraphs || []), result.definition] }));
+      setNodes(result.nodes);
+      setEdges(result.edges);
+      setSelectedNodeIds([]);
+      setSelectedNodeId(null);
+      setFunctionCreation(null);
+      setStatus(`Created workflow function ${name}. Save the workflow to persist it.`);
+    } catch (error) {
+      setFunctionCreationError(error instanceof Error ? error.message : 'Could not create workflow function.');
+    }
+  };
+  const createEmptyFunction = (id: string) => {
+    const definition: WorkflowSubgraphDefinition = { id, version: 1, inputs: [], outputs: [], operations: [], connections: [] };
+    const callId = String(nextId.current++);
+    const call: CanvasNode = { id: callId, kind: 'subgraph_call', title: id.replaceAll('_', ' '),
+      description: 'Reusable workflow function.', x: picker?.x || 100, y: picker?.y || 100, outputsToCanvas: true,
+      subgraphCall: { id: Number(callId), subgraph_id: id, version: 1 }, dynamicPorts: subgraphNodePorts(definition) };
+    setWorkflowStructures((current) => ({ subgraphs: [...(current.subgraphs || []), definition] }));
+    setNodes((current) => [...current, call]);
+    setPicker(null);
+    setStatus(`Created ${id}. Open its body to add operations and interface ports.`);
+  };
+  const applyFunctionInterface = () => {
+    if (!loopEditor?.isFunction || functionInterfaceText === null) return;
+    try {
+      const parsed = JSON.parse(functionInterfaceText) as { inputs: typeof loopEditor.definition.inputs; outputs: typeof loopEditor.definition.outputs };
+      if (!Array.isArray(parsed.inputs) || !Array.isArray(parsed.outputs)) throw new Error('Provide inputs and outputs arrays.');
+      for (const ports of [parsed.inputs, parsed.outputs]) {
+        const ids = new Set<string>();
+        for (const port of ports) {
+          if (!port.id || ids.has(port.id) || !port.schema?.type) throw new Error('Each port needs a unique id and a schema type.');
+          ids.add(port.id);
+        }
+      }
+      const definition = { ...loopEditor.definition, inputs: parsed.inputs, outputs: parsed.outputs };
+      setLoopEditor({ ...loopEditor, definition });
+      setEdges((current) => [
+        ...current.filter((edge) => edge.source !== LOOP_INPUT_NODE_ID && edge.target !== LOOP_OUTPUT_NODE_ID),
+        ...parsed.inputs.flatMap((port) => (port.targets || []).map((target) => ({
+          id: `input-${port.id}-${target.operation_id}-${target.target_port}`, source: LOOP_INPUT_NODE_ID,
+          sourcePort: port.id, target: String(target.operation_id), targetPort: target.target_port,
+        }))),
+        ...parsed.outputs.filter((port) => port.source_operation && port.source_port).map((port) => ({
+          id: `output-${port.id}`, source: String(port.source_operation), sourcePort: port.source_port,
+          target: LOOP_OUTPUT_NODE_ID, targetPort: port.id,
+        })),
+      ]);
+      setNodes((current) => current.map((node) => {
+        if (node.id === LOOP_INPUT_NODE_ID) return { ...node, dynamicPorts: { inputs: [], outputs: parsed.inputs.map((port) =>
+          ({ id: port.id, label: port.pref_label || port.id, description: port.definition, direction: 'output' as const, schema: port.schema })) } };
+        if (node.id === LOOP_OUTPUT_NODE_ID) return { ...node, dynamicPorts: { outputs: [], inputs: parsed.outputs.map((port) =>
+          ({ id: port.id, label: port.pref_label || port.id, description: port.definition, direction: 'input' as const, schema: port.schema })) } };
+        return node;
+      }));
+      setFunctionInterfaceText(null);
+      setFunctionInterfaceError(null);
+      setStatus('Function interface updated. Return to the parent to update its calls.');
+    } catch (error) { setFunctionInterfaceError(error instanceof Error ? error.message : 'Invalid interface.'); }
+  };
+  const exportSelectedFunction = () => {
+    const node = selectedFunctionNode;
+    const call = node?.subgraphCall || (loopEditor?.isFunction
+      ? { subgraph_id: loopEditor.definition.id, version: loopEditor.definition.version } : undefined);
+    if (!call) return;
+    try {
+      const definitions = workflowStructuresForSave.subgraphs || [];
+      const bundle = exportWorkflowFunction(call, definitions);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }));
+      const link = document.createElement('a'); link.href = url; link.download = `${call.subgraph_id}.function.json`;
+      link.click(); URL.revokeObjectURL(url);
+    } catch (error) { setStatus(error instanceof Error ? error.message : 'Function export failed.'); }
+  };
+  const forkSelectedFunction = () => {
+    const node = selectedFunctionNode;
+    const call = node?.subgraphCall;
+    if (!node || !call) return;
+    const definitions = workflowStructures.subgraphs || [];
+    const source = definitions.find((item) => item.id === call.subgraph_id && item.version === call.version);
+    if (!source) return;
+    const version = Math.max(...definitions.filter((item) => item.id === source.id).map((item) => item.version)) + 1;
+    const copy = { ...structuredClone(source), version };
+    setWorkflowStructures({ subgraphs: [...definitions, copy] });
+    setNodes((current) => current.map((item) => item.id === node.id
+      ? { ...item, subgraphCall: { ...call, version }, dynamicPorts: subgraphNodePorts(copy) } : item));
+    setStatus(`Created ${source.id} version ${version} for this call. Other calls retain their pinned versions.`);
+  };
+  const importFunction = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]; event.target.value = '';
+    if (!file) return;
+    try {
+      const { entry, definitions } = importWorkflowFunction(JSON.parse(await file.text()), workflowStructures.subgraphs || []);
+      const definition = definitions.find((item) => item.id === entry.subgraph_id && item.version === entry.version)!;
+      const id = String(nextId.current++);
+      const call: CanvasNode = { id, kind: 'subgraph_call', title: definition.id.replaceAll('_', ' '),
+        description: 'Reusable workflow function.', x: picker?.x || 100, y: picker?.y || 100, outputsToCanvas: true,
+        subgraphCall: { id: Number(id), ...entry }, dynamicPorts: subgraphNodePorts(definition) };
+      setWorkflowStructures({ subgraphs: definitions });
+      setNodes((current) => [...current, call]); setPicker(null);
+      setStatus(`Imported ${definition.id}. Validate and save the workflow to persist it.`);
+    } catch (error) { setStatus(error instanceof Error ? error.message : 'Function import failed.'); }
+  };
   const beginNodeDrag = (event: ReactMouseEvent, node: CanvasNode) => {
     event.stopPropagation();
     if (event.button === 2) {
@@ -1679,7 +2065,8 @@ function CanvasShellContent({
     if (target.kind === 'for_each' && targetPort === 'input:items')
       return sourcePort?.schema?.type === 'array' ||
         (Array.isArray(sourcePort?.schema?.type) && sourcePort.schema.type.includes('array'));
-    if (loopEditor && target.kind === 'subgraph_output' && sourcePort?.schema) return true;
+    if (loopEditor && target.kind === 'subgraph_output' && sourcePort?.schema)
+      return !loopEditor.isFunction || !!(targetInput && portMatchesPort(sourcePort, targetInput));
     const targetParameter = targetCapability?.parameters.find((parameter) => parameter.name === parameterName);
     const compatibleTypes = sourcePort && targetInput ? portMatchesPort(sourcePort, targetInput) : false;
     const parameterCompatible =
@@ -1726,9 +2113,9 @@ function CanvasShellContent({
       const definition = { ...loopEditor.definition, outputs: loopEditor.definition.outputs.map((output) =>
         output.id === targetPort ? {
           ...output,
-          schema: sourcePort.schema!,
-          pref_label: presentation.label,
-          definition: presentation.description || '',
+          schema: loopEditor.isFunction ? output.schema : sourcePort.schema!,
+          pref_label: loopEditor.isFunction ? output.pref_label : presentation.label,
+          definition: loopEditor.isFunction ? output.definition : presentation.description || '',
         } : output) };
       syncLoopOutputDefinition(definition);
     }
@@ -1740,7 +2127,8 @@ function CanvasShellContent({
   };
   const syncLoopOutputDefinition = (definition: WorkflowSubgraphDefinition) => {
     setLoopEditor((current) => current ? { ...current, definition } : current);
-    const inputs = forEachNodePorts(definition, capabilities).outputs.map((output) => ({
+    const inputs = (loopEditor?.isFunction ? subgraphNodePorts(definition) :
+      forEachNodePorts(definition, capabilities)).outputs.map((output) => ({
       ...output,
       id: output.id.slice('output:'.length),
       direction: 'input' as const,
@@ -1844,9 +2232,9 @@ function CanvasShellContent({
     const sourcePort = source && nodePorts(nodeCapability(source)).outputs.find(
       (port) => port.id === activeConnection.sourcePort,
     );
-    if (!source || !sourcePort?.schema || source.kind !== 'operation') {
+    if (!source || !sourcePort?.schema || !['operation', 'subgraph_call', 'for_each'].includes(source.kind)) {
       setConnection(null);
-      setStatus('Loop outputs can only expose a typed operation output.');
+      setStatus('Workflow outputs require a typed operation or function output.');
       return;
     }
     const baseId = sourcePort.id.replace(/[^A-Za-z0-9_]/g, '_') || 'output';
@@ -1961,15 +2349,27 @@ function CanvasShellContent({
   }, [edges, loopEditor, workspaceWindows?.activeId, removeForEachCaptureForConnection, removeLoopOutputsForConnections,
     selectedEdgeId, selectedNodeId, selectedNodeIds, setStatus]);
   const openForEachBody = (node: CanvasNode) => {
-    if (node.kind !== 'for_each' || !node.forEachCall || loopEditor) return;
-    const existing = (workflowStructures.subgraphs || []).find(
-      (definition) => definition.id === node.forEachCall?.subgraph_id &&
-        definition.version === node.forEachCall?.version,
+    const call = node.kind === 'for_each' ? node.forEachCall :
+      node.kind === 'subgraph_call' ? node.subgraphCall : undefined;
+    if (!call || (loopEditor && node.kind !== 'subgraph_call')) return;
+    let parent = loopEditor || undefined;
+    let structures = workflowStructures.subgraphs || [];
+    if (parent) {
+      const saved = collectForEachBodyDefinition(parent.definition, nodes, edges,
+        capabilities, workflowRevision, workflowMetadata, workflowDefinitionRevision, parent.isFunction);
+      parent = { ...parent, definition: saved };
+      structures = [...structures.filter((item) => item.id !== saved.id || item.version !== saved.version), saved];
+      setWorkflowStructures({ subgraphs: structures });
+    }
+    const isFunction = node.kind === 'subgraph_call';
+    const existing = structures.find(
+      (definition) => definition.id === call.subgraph_id &&
+        definition.version === call.version,
     );
     const definition: WorkflowSubgraphDefinition = existing || {
-      id: node.forEachCall.subgraph_id,
-      version: node.forEachCall.version,
-      inputs: [{ id: 'item', schema: { type: 'json' }, targets: [] }],
+      id: call.subgraph_id,
+      version: call.version,
+      inputs: isFunction ? [] : [{ id: 'item', schema: { type: 'json' }, targets: [] }],
       outputs: [], operations: [], connections: [],
     };
     const bodyCanvas = workflowToCanvas({
@@ -1979,8 +2379,13 @@ function CanvasShellContent({
       },
       operations: definition.operations,
       connections: definition.connections,
+      subgraphs: structures,
+      subgraph_calls: definition.subgraph_calls,
+      for_each_calls: definition.for_each_calls,
+      conditional_calls: definition.conditional_calls,
+      control_connections: definition.control_connections,
     }, capabilities);
-    const boundaryNodes = forEachBodyBoundaryNodes(definition, capabilities);
+    const boundaryNodes = forEachBodyBoundaryNodes(definition, capabilities, isFunction, bodyCanvas.nodes);
     const boundaryEdges: CanvasEdge[] = [];
     for (const input of definition.inputs) {
       for (const target of input.targets || []) boundaryEdges.push({
@@ -1998,7 +2403,8 @@ function CanvasShellContent({
       });
     }
     setLoopEditor({ nodeId: node.id, subgraphId: definition.id,
-      rootNodes: nodes, rootEdges: edges, definition });
+      rootNodes: nodes, rootEdges: edges, definition, isFunction, parent, viewport: { scale, offset } });
+    pendingSubgraphViewport.current = 'fit';
     setNodes([...bodyCanvas.nodes, ...boundaryNodes]);
     setEdges([
       ...boundaryEdges.filter((edge) => edge.source === LOOP_INPUT_NODE_ID),
@@ -2014,18 +2420,24 @@ function CanvasShellContent({
   const closeForEachBody = () => {
     if (!loopEditor) return;
     const definition = collectForEachBodyDefinition(loopEditor.definition, nodes, edges,
-      capabilities, workflowRevision, workflowMetadata, workflowDefinitionRevision);
+      capabilities, workflowRevision, workflowMetadata, workflowDefinitionRevision, loopEditor.isFunction);
     const { inputs, outputs } = definition;
     setWorkflowStructures((current) => ({ subgraphs: [
       ...(current.subgraphs || []).filter((item) => item.id !== definition.id || item.version !== definition.version),
       definition,
     ] }));
-    setNodes(loopEditor.rootNodes.map((node) =>
-      node.id === loopEditor.nodeId && node.kind === 'for_each' && node.forEachCall
-        ? { ...node,
-            dynamicPorts: forEachNodePorts(definition, capabilities) } : node));
+    const restoredNodes = loopEditor.rootNodes.map((node) => {
+      if (node.subgraphCall?.subgraph_id === definition.id && node.subgraphCall.version === definition.version)
+        return { ...node, dynamicPorts: subgraphNodePorts(definition) };
+      if (node.forEachCall?.subgraph_id === definition.id && node.forEachCall.version === definition.version)
+        return { ...node, dynamicPorts: forEachNodePorts(definition, capabilities) };
+      return node;
+    });
+    pendingSubgraphViewport.current = loopEditor.viewport;
+    setNodes(restoredNodes);
+    nextId.current = nextCanvasNodeNumber(restoredNodes);
     setEdges(loopEditor.rootEdges);
-    setLoopEditor(null);
+    setLoopEditor(loopEditor.parent || null);
     setSelectedNodeId(null);
     setSelectedNodeIds([]);
     setStatus(`Updated the parent workflow with ${definition.operations.length} body operation(s), ` +
@@ -2061,6 +2473,8 @@ function CanvasShellContent({
       operations: [],
       connections: [],
     } : undefined;
+    const functionDefinition = template.subgraph && workflowStructures.subgraphs?.find((definition) =>
+      definition.id === template.subgraph?.id && definition.version === template.subgraph?.version);
     const node: CanvasNode = {
       id,
       kind: template.kind,
@@ -2076,11 +2490,19 @@ function CanvasShellContent({
             capabilities.operations.find((item) => item.canonical_id === template.capabilityId) as BackendCapability,
           )
         : {},
+      ...(template.capabilityId && capabilities.operations.find((item) => item.canonical_id === template.capabilityId)?.variable_action === 'create'
+        ? { parameters: { ...defaultParameters(capabilities.operations.find((item) => item.canonical_id === template.capabilityId) as BackendCapability),
+            name: newVariableName(declaredVariables(currentWorkflow, capabilities.operations)) } }
+        : {}),
       ...(forEachCall ? {
         forEachCall,
         dynamicPorts: forEachNodePorts(forEachDefinition, capabilities),
       } : {}),
       ...(template.kind === 'if' ? { dynamicPorts: ifNodePorts(capabilities) } : {}),
+      ...(template.subgraph ? {
+        subgraphCall: { id: Number(id), subgraph_id: template.subgraph.id, version: template.subgraph.version },
+        dynamicPorts: subgraphNodePorts(functionDefinition),
+      } : {}),
     };
     if (forEachDefinition) {
       setWorkflowStructures((current) => ({ subgraphs: [...(current.subgraphs || []), forEachDefinition] }));
@@ -2095,10 +2517,15 @@ function CanvasShellContent({
         id, kind: template.kind, title: template.title, description: template.description,
         x: position.x, y: position.y, outputsToCanvas: template.outputsToCanvas,
         capabilityId: template.capabilityId,
+        dynamicPorts: node.dynamicPorts,
       }, capabilities.operations);
       const targetPort = sourceIsExecution
         ? nodePorts(targetCapabilityForCanvas).inputs.find((port) =>
             port.schema?.type === 'execution' && portMatchesPort(sourcePort, port))?.id || ''
+        : template.kind === 'subgraph_call'
+          ? subgraphNodePorts(functionDefinition).inputs.find((port) =>
+              sourcePort && portMatchesPort(sourcePort, nodePorts(canvasNodeCapability(node, capabilities.operations)).inputs
+                .find((candidate) => candidate.id === port.id)!))?.id || ''
         : template.kind === 'for_each'
         ? (sourcePort?.schema?.type === 'array' ? 'input:items' : '')
         : template.kind === 'if'
@@ -2139,8 +2566,17 @@ function CanvasShellContent({
           portMatchesPort(sourcePort, port));
       if (template.kind === 'for_each') return sourcePort?.schema?.type === 'array';
       if (template.kind === 'if') return sourcePort?.schema?.type === 'boolean';
+      if (template.subgraph) {
+        const definition = workflowStructures.subgraphs?.find((item) =>
+          item.id === template.subgraph?.id && item.version === template.subgraph?.version);
+        const ports = subgraphNodePorts(definition);
+        return ports.inputs.some((port) => sourcePort && portMatchesPort(sourcePort,
+          nodePorts(canvasNodeCapability({ id: 'template', kind: 'subgraph_call', title: '', description: '',
+            x: 0, y: 0, outputsToCanvas: true, dynamicPorts: ports }, capabilities.operations))
+            .inputs.find((candidate) => candidate.id === port.id)!));
+      }
       if (source.kind === 'method') return template.kind === 'method';
-      if (source.kind === 'operation' || source.kind === 'for_each' || source.kind === 'if' ||
+      if (source.kind === 'operation' || source.kind === 'for_each' || source.kind === 'if' || source.kind === 'subgraph_call' ||
           source.kind === 'subgraph_input')
         return (
           (template.kind === 'operation' || template.kind === 'extract' || template.kind === 'plot') &&
@@ -2154,7 +2590,7 @@ function CanvasShellContent({
         );
       return false;
     });
-  }, [capabilities.operations, nodeMap, nodeTemplates, picker]);
+  }, [capabilities.operations, nodeMap, nodeTemplates, picker, workflowStructures.subgraphs]);
   const paletteModules = useMemo(
     () =>
       [
@@ -2510,6 +2946,9 @@ function CanvasShellContent({
   const runningNodeId = nodes.find((node) => node.executionState === 'running')?.id ?? null;
   const nodeExecutionActive = runningNodeId !== null;
   const nodeControlsLocked = workflowBusy || workflowExecutionActive || nodeExecutionActive;
+  const selectedFunctionNode = selectedNodeIds.length === 1
+    ? nodes.find((item) => item.id === selectedNodeIds[0] && item.subgraphCall)
+    : undefined;
   const selectedNode = selectedNodeId ? nodeMap.get(selectedNodeId) : undefined;
   const selectedCapability = selectedNode ? nodeCapability(selectedNode) : undefined;
   const pickerCapability = pickerCapabilityId
@@ -2556,7 +2995,7 @@ function CanvasShellContent({
         suppressContextMenuRef.current = false;
       }}
     >
-      <div className="sf-canvas-toolbar" onMouseDown={(event) => event.stopPropagation()}>
+      <div className="sf-canvas-toolbar" role="group" aria-label="Canvas controls" onMouseDown={(event) => event.stopPropagation()}>
         {onProjectHub ? (
           <button
             type="button"
@@ -2565,15 +3004,15 @@ function CanvasShellContent({
             aria-label="Project Hub"
             title="Project Hub"
           >
-            <i className="fa-solid fa-house" />
+            <CanvasControlIcon name="home" />
           </button>
         ) : null}
-        <button type="button" className="sf-canvas-control" onClick={() => zoom(0.1)} title="Zoom in">
-          <i className="fa-solid fa-plus" />
+        <button type="button" className="sf-canvas-control" onClick={() => zoom(0.1)} title="Zoom in" aria-label="Zoom in" disabled={scale >= 2.8}>
+          <CanvasControlIcon name="zoomIn" />
         </button>
         <span className="sf-canvas-zoom">{Math.round(scale * 100)}%</span>
-        <button type="button" className="sf-canvas-control" onClick={() => zoom(-0.1)} title="Zoom out">
-          <i className="fa-solid fa-minus" />
+        <button type="button" className="sf-canvas-control" onClick={() => zoom(-0.1)} title="Zoom out" aria-label="Zoom out" disabled={scale <= MIN_CANVAS_SCALE}>
+          <CanvasControlIcon name="zoomOut" />
         </button>
         <button
           type="button"
@@ -2581,8 +3020,9 @@ function CanvasShellContent({
           onClick={arrangeNodes}
           disabled={nodeControlsLocked}
           title="Reset view and arrange nodes"
+          aria-label="Reset view and arrange nodes"
         >
-          <i className="fa-solid fa-crosshairs" />
+          <CanvasControlIcon name="arrange" />
         </button>
         <button
           type="button"
@@ -2592,16 +3032,24 @@ function CanvasShellContent({
           title="Collapse all node parameters"
           aria-label="Collapse all node parameters"
         >
-          <i className="fa-solid fa-compress" />
+          <CanvasControlIcon name="collapse" />
         </button>
         <button
           type="button"
           className={`sf-canvas-control ${gridVisible ? 'active' : ''}`}
           onClick={() => setGridVisible((value) => !value)}
           title="Toggle grid"
+          aria-label="Toggle grid"
+          aria-pressed={gridVisible}
         >
-          <i className="fa-solid fa-grip" />
+          <CanvasControlIcon name="grid" />
         </button>
+        <button type="button" className={`sf-canvas-control ${roleLegendVisible ? 'active' : ''}`}
+          onClick={() => setRoleLegendVisible((visible) => !visible)}
+          aria-label="Node role legend" aria-expanded={roleLegendVisible} title="Node role legend">
+          <CanvasControlIcon name="legend" />
+        </button>
+        <span className="sf-canvas-control-divider" aria-hidden="true" />
         <button
           type="button"
           className="sf-canvas-control"
@@ -2610,13 +3058,47 @@ function CanvasShellContent({
           title="Add Operation"
           aria-label="Add Operation"
         >
-          <i className="fa-solid fa-diagram-project" />
+          <CanvasControlIcon name="add" />
         </button>
+        <button type="button" className="sf-canvas-control" onClick={() => openFunctionCreation('selection')}
+          disabled={nodeControlsLocked || !selectedNodeIds.length}
+          title="Convert selected operations to a workflow function"
+          aria-label="Convert selection to workflow function">
+          <CanvasControlIcon name="group" />
+        </button>
+        <button type="button" className="sf-canvas-control" onClick={() => openFunctionCreation('empty')}
+          disabled={nodeControlsLocked} title="Create an empty workflow function" aria-label="Create workflow function">
+          <CanvasControlIcon name="createFunction" />
+        </button>
+        <input ref={functionFileInputRef} type="file" accept="application/json,.json" hidden
+          onChange={(event) => void importFunction(event)} />
+        <button type="button" className="sf-canvas-control" disabled={nodeControlsLocked}
+          title="Import workflow function" aria-label="Import workflow function" onClick={() => functionFileInputRef.current?.click()}>
+          <CanvasControlIcon name="importFunction" />
+        </button>
+        <button type="button" className="sf-canvas-control"
+          disabled={nodeControlsLocked || !(selectedFunctionNode || loopEditor?.isFunction)}
+          title="Export workflow function" aria-label="Export workflow function" onClick={exportSelectedFunction}>
+          <CanvasControlIcon name="exportFunction" />
+        </button>
+        <button type="button" className="sf-canvas-control" onClick={forkSelectedFunction}
+          disabled={nodeControlsLocked || !selectedFunctionNode}
+          title="Copy the selected workflow function to a new version" aria-label="Create function version">
+          <CanvasControlIcon name="versionFunction" />
+        </button>
+        {loopEditor?.isFunction ? (
+          <button type="button" className="sf-canvas-control" title="Edit function interface"
+            aria-label="Edit function interface" onClick={() => {
+              setFunctionInterfaceError(null);
+              setFunctionInterfaceText(JSON.stringify({ inputs: loopEditor.definition.inputs,
+                outputs: loopEditor.definition.outputs }, null, 2));
+            }}><CanvasControlIcon name="editFunctionInterface" /></button>
+        ) : null}
         {loopEditor ? (
           <>
             <button type="button" className="sf-canvas-control" onClick={closeForEachBody}
               title="Return to the parent workflow" aria-label="Return to parent workflow">
-              <i className="fa-solid fa-arrow-left" />
+              <CanvasControlIcon name="parentWorkflow" />
             </button>
           </>
         ) : null}
@@ -2629,6 +3111,7 @@ function CanvasShellContent({
               onChange={(event) => void applyImportedWorkflow(event)}
               hidden
             />
+            <span className="sf-canvas-control-divider" aria-hidden="true" />
             <button
               type="button"
               className={`sf-canvas-control ${workflowDirty ? 'unsaved' : ''}`}
@@ -2637,7 +3120,7 @@ function CanvasShellContent({
               title={workflowDirty ? 'Save workflow changes' : 'Workflow is saved'}
               aria-label="Save workflow"
             >
-              <i className="fa-solid fa-floppy-disk" />
+              <CanvasControlIcon name="save" />
             </button>
             <button
               type="button"
@@ -2647,7 +3130,7 @@ function CanvasShellContent({
               title="Edit workflow metadata JSON"
               aria-label="Edit workflow metadata"
             >
-              <i className="fa-solid fa-tag" />
+              <CanvasControlIcon name="metadata" />
             </button>
             <button
               type="button"
@@ -2657,7 +3140,7 @@ function CanvasShellContent({
               title="Discard changes and reload saved workflow"
               aria-label="Discard workflow changes"
             >
-              <i className="fa-solid fa-rotate-left" />
+              <CanvasControlIcon name="discard" />
             </button>
             <button
               type="button"
@@ -2667,27 +3150,27 @@ function CanvasShellContent({
               title="Reset workflow to empty"
               aria-label="Reset workflow to empty"
             >
-              <i className="fa-solid fa-broom" />
+              <CanvasControlIcon name="reset" />
             </button>
             <button
               type="button"
               className="sf-canvas-control"
               onClick={undoWorkflowEdit}
-              disabled={nodeControlsLocked}
+              disabled={nodeControlsLocked || !historyAvailability.undo}
               title="Undo workflow edit"
               aria-label="Undo workflow edit"
             >
-              <i className="fa-solid fa-arrow-left" />
+              <CanvasControlIcon name="undo" />
             </button>
             <button
               type="button"
               className="sf-canvas-control"
               onClick={redoWorkflowEdit}
-              disabled={nodeControlsLocked}
+              disabled={nodeControlsLocked || !historyAvailability.redo}
               title="Redo workflow edit"
               aria-label="Redo workflow edit"
             >
-              <i className="fa-solid fa-arrow-right" />
+              <CanvasControlIcon name="redo" />
             </button>
             <button
               type="button"
@@ -2697,7 +3180,7 @@ function CanvasShellContent({
               title="Clear cached data and cache history"
               aria-label="Clear cached data and cache history"
             >
-              <i className="fa-solid fa-database" />
+              <CanvasControlIcon name="clearCache" />
             </button>
             <button
               type="button"
@@ -2707,7 +3190,7 @@ function CanvasShellContent({
               title="Clear all results"
               aria-label="Clear all results"
             >
-              <i className="fa-solid fa-trash-can" />
+              <CanvasControlIcon name="clearResults" />
             </button>
             <button
               type="button"
@@ -2717,7 +3200,7 @@ function CanvasShellContent({
               title="Export workflow JSON"
               aria-label="Export workflow JSON"
             >
-              <i className="fa-solid fa-file-export" />
+              <CanvasControlIcon name="exportWorkflow" />
             </button>
             <button
               type="button"
@@ -2727,8 +3210,9 @@ function CanvasShellContent({
               title="Load workflow JSON"
               aria-label="Load workflow JSON"
             >
-              <i className="fa-solid fa-file-import" />
+              <CanvasControlIcon name="loadWorkflow" />
             </button>
+            <span className="sf-canvas-control-divider" aria-hidden="true" />
             <button
               type="button"
               className="sf-canvas-control"
@@ -2736,7 +3220,7 @@ function CanvasShellContent({
               disabled={nodeControlsLocked}
               title="Validate workflow"
             >
-              <i className="fa-solid fa-check" />
+              <CanvasControlIcon name="validate" />
             </button>
             <button
               type="button"
@@ -2745,7 +3229,7 @@ function CanvasShellContent({
               disabled={nodeControlsLocked}
               title="Run workflow"
             >
-              <i className="fa-solid fa-play" />
+              <CanvasControlIcon name="run" />
             </button>
             <button
               type="button"
@@ -2754,11 +3238,29 @@ function CanvasShellContent({
               disabled={(!workflowExecutionActive && !directOperationActive) || workflowBusy}
               title={directOperationActive ? 'Cancel operation' : 'Cancel workflow'}
             >
-              <i className="fa-solid fa-stop" />
+              <CanvasControlIcon name="stop" />
             </button>
           </>
         ) : null}
       </div>
+      {roleLegendVisible ? (
+        <aside className="sf-node-role-legend" aria-label="Node role legend"
+          onMouseDown={(event) => event.stopPropagation()}>
+          <div className="sf-node-legend-heading">
+            <strong>Node roles</strong>
+            <button type="button" className="sf-icon-button sf-close-button" aria-label="Close node role legend"
+              onClick={() => setRoleLegendVisible(false)}><i className="fa-solid fa-xmark" /></button>
+          </div>
+          <div className="sf-node-legend-entries">
+            {nodeRoleLegend.map((entry) => (
+              <div key={entry.role} data-node-role={entry.role}>
+                <div className="sf-node-role-tile"><NodeRoleGlyph role={entry.role} /></div>
+                <span>{entry.label}</span>
+              </div>
+            ))}
+          </div>
+        </aside>
+      ) : null}
       {surface === 'workflow' && !workflowLoaded ? (
         <div className="sf-canvas-workflow-loading" role="status" aria-live="polite">
           <LoadingLogo
@@ -2950,29 +3452,29 @@ function CanvasShellContent({
           const capability = nodeCapability(node);
           const pluginId = capability?.plugin || 'core';
           const pluginClass = pluginClassName(pluginId);
-          const outputArtifact = (port: NodePort) => {
-            const nodeKey = loopEditor ? `loop:${loopEditor.nodeId}:${node.id}` : node.id;
-            const outputId = node.kind === 'for_each' && port.id.startsWith('output:')
-              ? port.id.slice('output:'.length) : port.id;
+          const role = nodeRole(node, capability);
+          const outputArtifacts = (port: NodePort) => {
+            const loopPath = node.forEachCall ? anchorChildPath(anchorContext.path, node.id,
+              { id: node.forEachCall.subgraph_id, version: node.forEachCall.version }, true) : undefined;
+            const selectedIteration = loopPath ? anchorIteration[loopPath] : anchorContext.iteration;
+            const resolved = resolveAnchor(node, port.id, { ...anchorContext, iteration: selectedIteration });
+            if (resolved.length) return resolved;
+            if (loopEditor || node.subgraphCall || node.forEachCall) return [];
+            const nodeKey = node.id;
+            const outputId = node.kind === 'for_each' && port.id.startsWith('output:') ? port.id.slice(7) : port.id;
             const resultId = nodeOutputResultIds[nodeKey]?.[outputId];
-            if (resultId) return currentResults.find((artifact) =>
-              artifact.status === 'published' && artifact.result_id === resultId);
-            if (node.kind === 'for_each') return undefined;
-            return currentResults
-                  .filter(
-                    (artifact) =>
-                      artifact.status === 'published' &&
-                      (artifact.output_port || artifact.output_port_id
-                        ? (artifact.output_port || artifact.output_port_id) === outputId
-                        : artifactContractMatches(artifact.contract_id, port.semanticContract)) &&
-                      artifact.producer_instance === node.id,
-                  )
-                  .at(-1);
+            if (resultId) return currentResults.filter((item) => item.status === 'published' && item.result_id === resultId);
+            if (node.kind !== 'operation' || loopEditor) return [];
+            return currentResults.filter((item) => item.status === 'published' && item.producer_instance === node.id &&
+              (item.output_port || item.output_port_id ? (item.output_port || item.output_port_id) === outputId :
+                artifactContractMatches(item.contract_id, port.semanticContract))).slice(-1);
           };
+          const outputArtifact = (port: NodePort) => outputArtifacts(port)[0];
           return (
             <div
               key={node.id}
               data-canvas-node={node.id}
+              data-node-role={role}
               className={`sf-canvas-node ${node.kind} sf-plugin-${pluginClass} ${node.executionState === 'running' ? 'running' : ''}${selectedNodeIds.includes(node.id) ? ' selected' : ''}`}
               style={{ left: node.x, top: node.y, '--sf-domain-base': pluginColor(pluginId) } as CSSProperties}
               onMouseDown={(event) => beginNodeDrag(event, node)}
@@ -3081,12 +3583,9 @@ function CanvasShellContent({
                     <i className="fa-solid fa-eraser" />
                   </button>
                 </div>
-                <strong className="sf-node-title">{capability?.label || node.title}</strong>
+                <NodeIdentity node={node} capability={capability} role={role} />
                 {!capability && node.kind === 'operation' ? (
                   <span role="status">Operation definition unavailable</span>
-                ) : null}
-                {capability?.module_label || capability?.module_id ? (
-                  <span>{capability.module_label || capability.module_id}</span>
                 ) : null}
               </div>
               {nodePorts(capability).inputs.length ? (
@@ -3104,6 +3603,10 @@ function CanvasShellContent({
                             aria-label={`Connect to ${node.title} input ${port.label}${port.multiple ? ', accepts multiple connections; numbered wires show connection order' : ''}`}
                             onMouseDown={(event) => event.stopPropagation()}
                             onMouseUp={(event) => finishConnection(event, node, port.id)}
+                            onMouseEnter={() => showOutputRendererMenu(`input|${node.id}|${port.id}`)}
+                            onMouseLeave={hideOutputRendererMenu}
+                            onFocus={() => showOutputRendererMenu(`input|${node.id}|${port.id}`)}
+                            onBlur={hideOutputRendererMenu}
                           >
                             <i className={typeIcon(visualPortTypeKey(port))} aria-hidden="true" />
                           </button>
@@ -3121,6 +3624,8 @@ function CanvasShellContent({
                             {port.required ? ' *' : ''}
                             {port.multiple ? ' · multiple' : ''}
                           </button>
+                          {hoveredOutputAnchor === `input|${node.id}|${port.id}` &&
+                            renderAnchorResults(node, port, inputAnchorResults(node, port.id), `input|${node.id}|${port.id}`)}
                         </div>
                       </div>
                     );
@@ -3156,6 +3661,8 @@ function CanvasShellContent({
                         aria-label={`Connect from ${node.title} output ${port.label}`}
                         onMouseDown={(event) => beginConnection(event, node, port.id)}
                         onMouseEnter={() => showOutputRendererMenu(`${node.id}|${port.id}`)}
+                        onFocus={() => showOutputRendererMenu(`${node.id}|${port.id}`)}
+                        onBlur={hideOutputRendererMenu}
                         onMouseLeave={hideOutputRendererMenu}
                         onMouseUp={(event) => event.stopPropagation()}
                         onDoubleClick={(event) => {
@@ -3176,54 +3683,7 @@ function CanvasShellContent({
                       >
                         <i className={typeIcon(visualPortTypeKey(port))} aria-hidden="true" />
                       </button>
-                      {outputArtifact(port) && hoveredOutputAnchor === `${node.id}|${port.id}` ? (
-                        <div
-                          className="sf-output-artifact-popover sf-output-renderer-menu is-visible"
-                          role="dialog"
-                          aria-label={`Render ${port.label}`}
-                          onMouseDown={(event) => event.stopPropagation()}
-                          onMouseEnter={() => showOutputRendererMenu(`${node.id}|${port.id}`)}
-                          onMouseLeave={hideOutputRendererMenu}
-                        >
-                          <strong>{port.label}</strong>
-                          <span className="sf-output-artifact-id">
-                            <code>{displayResultId((outputArtifact(port) as ResultRecord).result_id)}</code>
-                          </span>
-                          <span>{artifactSummary(outputArtifact(port) as ResultRecord)}</span>
-                          {port.description ? <span>{port.description}</span> : null}
-                          {(() => {
-                            const artifact = outputArtifact(port) as ResultRecord;
-                            const compatibleViewers = artifactViewers(artifact);
-                            return compatibleViewers.length || isJsonArtifact(artifact) ? (
-                              <>
-                                {compatibleViewers.map((viewer) => (
-                                  <button
-                                    type="button"
-                                    key={viewer.id}
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      openArtifactViewer(artifact, 'default', viewer.id, node.id, port.label);
-                                    }}
-                                  >
-                                    {viewer.label}
-                                  </button>
-                                ))}
-                                {isJsonArtifact(artifact) ? (
-                                  <button
-                                    type="button"
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      openArtifactViewer(artifact, 'default', null, node.id, port.label);
-                                    }}
-                                  >
-                                    View JSON
-                                  </button>
-                                ) : null}
-                              </>
-                            ) : null;
-                          })()}
-                        </div>
-                      ) : null}
+                      {renderAnchorResults(node, port, outputArtifacts(port), `${node.id}|${port.id}`)}
                     </div>
                     );
                   })
@@ -3429,6 +3889,9 @@ function CanvasShellContent({
                             </div>
                           );
                         }
+                        const variableOptions = parameter.name === 'name' &&
+                          (capability.variable_action === 'get' || capability.variable_action === 'set')
+                          ? declaredVariables(currentWorkflow, capabilities.operations, capability) : undefined;
                         const constrainedValues = Array.isArray(parameter.schema.enum)
                           ? parameter.schema.enum.filter(
                               (candidate) =>
@@ -3478,7 +3941,15 @@ function CanvasShellContent({
                               <div
                                 className={isSimplePathParameter(parameter) ? 'sf-canvas-scalar-path-row' : undefined}
                               >
-                                {constrainedValues.length > 0 ? (
+                                {variableOptions ? (
+                                  <select aria-label="Variable name" value={typeof value === 'string' ? value : ''}
+                                    onChange={(event) => updateNodeParameter(node.id, parameter.name, event.target.value)}>
+                                    <option value="">Select a variable</option>
+                                    {typeof value === 'string' && value && !variableOptions.includes(value)
+                                      ? <option value={value}>{value} (missing)</option> : null}
+                                    {variableOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+                                  </select>
+                                ) : constrainedValues.length > 0 ? (
                                   <select
                                     value={
                                       constrainedValues.some(
@@ -3576,12 +4047,12 @@ function CanvasShellContent({
                   ) : null}
                 </>
               ) : null}
-              {!loopEditor && node.kind === 'for_each' ? (
+              {((!loopEditor && node.kind === 'for_each') || node.kind === 'subgraph_call') ? (
                 <button
                   type="button"
                   className="sf-node-info sf-node-edit-loop"
                   aria-label={`Edit the body of ${node.title}`}
-                  title="Edit loop body"
+                  title={node.kind === 'subgraph_call' ? 'Edit workflow function' : 'Edit loop body'}
                   onMouseDown={(event) => event.stopPropagation()}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -3595,6 +4066,29 @@ function CanvasShellContent({
           );
         })}
       </div>
+      {functionCreation ? (
+        <div className="sf-dialog-backdrop sf-canvas-confirmation-backdrop" role="presentation"
+          onMouseDown={() => setFunctionCreation(null)}>
+          <form className="sf-dialog sf-canvas-confirmation-dialog" role="dialog" aria-modal="true"
+            aria-labelledby="sf-function-create-title" onMouseDown={(event) => event.stopPropagation()}
+            onSubmit={(event) => { event.preventDefault(); submitFunctionCreation(); }}>
+            <div className="sf-dialog-heading">
+              <h2 id="sf-function-create-title">{functionCreation === 'selection' ? 'Convert selection to function' : 'Create workflow function'}</h2>
+              <button type="button" className="sf-icon-button sf-close-button" aria-label="Close function creation"
+                onClick={() => setFunctionCreation(null)}><i className="fa-solid fa-xmark" /></button>
+            </div>
+            <label>Function identifier
+              <input autoFocus value={functionIdentifier} onFocus={(event) => event.target.select()}
+                onChange={(event) => { setFunctionIdentifier(event.target.value); setFunctionCreationError(null); }} />
+            </label>
+            {functionCreationError ? <p role="alert" className="sf-json-editor-error">{functionCreationError}</p> : null}
+            <div className="sf-dialog-actions">
+              <button type="button" className="sf-button secondary" onClick={() => setFunctionCreation(null)}>Cancel</button>
+              <button type="submit" className="sf-button primary">Create function</button>
+            </div>
+          </form>
+        </div>
+      ) : null}
       {metadataEditorOpen ? (
         <WorkspaceWindow id="workflow-metadata" title="Workflow metadata" kind="JSON editor"
           subtitle="Edit workflow metadata or add any extra JSON entries."
@@ -3618,6 +4112,18 @@ function CanvasShellContent({
                 Validate and apply
               </button>
             </footer>
+        </WorkspaceWindow>
+      ) : null}
+      {functionInterfaceText !== null ? (
+        <WorkspaceWindow id="function-interface" title="Function interface" kind="JSON editor"
+          subtitle="Edit typed inputs, outputs, labels and descriptions. Connect ports on the canvas."
+          backdropClassName="sf-json-editor-overlay" className="sf-json-editor-modal"
+          closeLabel="Close function interface" onClose={() => setFunctionInterfaceText(null)}>
+          <textarea aria-label="Function interface JSON" value={functionInterfaceText} spellCheck={false}
+            onChange={(event) => { setFunctionInterfaceText(event.target.value); setFunctionInterfaceError(null); }} />
+          {functionInterfaceError ? <p className="sf-json-editor-error">{functionInterfaceError}</p> : null}
+          <footer><button type="button" className="sf-button secondary" onClick={() => setFunctionInterfaceText(null)}>Cancel</button>
+            <button type="button" className="sf-button primary" onClick={applyFunctionInterface}>Apply</button></footer>
         </WorkspaceWindow>
       ) : null}
       {artifactCleanupNode ? (
@@ -3708,18 +4214,17 @@ function CanvasShellContent({
             {filteredTemplates.map((template) => {
               const capability = capabilities.operations.find((item) => item.canonical_id === template.capabilityId);
               const ports = nodePorts(capability);
+              const role = nodeRole({ kind: template.kind }, capability);
               const metadata = `${template.pluginLabel || template.plugin || 'core'} · ${template.moduleLabel || template.module || 'base'} · ${ports.inputs.length} input${ports.inputs.length === 1 ? '' : 's'} · ${ports.outputs.length} output${ports.outputs.length === 1 ? '' : 's'}`;
               return (
                 <article
-                  className={`sf-operation-deck-card sf-operation-deck-card-${operationDeckDensity(template.title, metadata)} sf-plugin-${pluginClassName(
-                    template.plugin || 'unknown',
-                  )}`}
-                  style={{ '--sf-domain-color': pluginColor(template.plugin) } as CSSProperties}
+                  className={`sf-operation-deck-card sf-operation-deck-card-${operationDeckDensity(template.title, metadata)}`}
                   key={template.id}
                   data-plugin={template.plugin || 'unknown'}
+                  data-node-role={role}
                 >
                   <div className="sf-operation-deck-card-content">
-                    <strong>{template.title}</strong>
+                    <strong><span className="sf-node-palette-role"><NodeRoleGlyph role={role} /></span>{template.title}</strong>
                     <small>{metadata}</small>
                   </div>
                   <button
@@ -3940,7 +4445,7 @@ function CanvasShellContent({
         }} />)}
       {resultWindows.map((entry) => <ResultWorkspaceWindow key={entry.id} id={entry.id}
         nodeNumber={entry.nodeNumber} title={entry.title} artifact={entry.artifact} mode={entry.mode}
-        viewerId={entry.viewerId} viewerName={entry.viewerName} sessionId={project.session_id} pluginApi={pluginApi} resultLabels={resultLabels} currentResults={currentResults} client={client}
+        viewerId={entry.viewerId} viewerName={entry.viewerName} sessionId={project.session_id} pluginApi={pluginApi} resultLabels={resultLabels} currentResults={viewerResults} client={client}
         onClose={() => setResultWindows((current) => current.filter((item) => item.id !== entry.id))} />)}
     </div>
   );

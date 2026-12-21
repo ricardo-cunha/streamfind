@@ -9,7 +9,7 @@ function(streamfind_add_core_semantic_catalogue target semantic_dir output_dir)
         COMMAND ${CMAKE_COMMAND} -E make_directory "${output_dir}"
         COMMAND $<TARGET_FILE:streamfind_sdk_catalogue>
             --core-semantic "${semantic_dir}"
-            --core-only --catalogue-kind core --plugin streamfind
+            --core-only --catalogue-kind core --plugin core
             --output-json "${output_dir}/catalogue.json"
             --output-matrix "${output_dir}/capability_matrix.json"
             --output-db "${output_dir}/catalogue.duckdb"

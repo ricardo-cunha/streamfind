@@ -329,6 +329,28 @@ Json constant_value(OperationExecutionContext &, const Json &parameters,
     return parameters.at("value");
 }
 
+Json publish_converted_table(OperationExecutionContext &, const std::string &, const std::string &,
+                             const std::vector<std::string> &, const Json &, const std::vector<Json> &, const Json &);
+
+Json create_table_variable(OperationExecutionContext &context, const Json &parameters,
+                           const std::string &instance, const Json &) {
+    const auto &table = parameters.at("value");
+    const auto &declared = table.at("columns");
+    if (!declared.is_array() || declared.empty())
+        throw std::invalid_argument("Initial table must declare at least one typed column");
+    std::vector<std::string> names;
+    Json types = Json::array();
+    std::vector<Json> columns;
+    for (const auto &column : declared) {
+        names.push_back(column.at("name").get<std::string>());
+        types.push_back(column.at("type"));
+        columns.push_back(column.at("values"));
+    }
+    const auto reference = publish_converted_table(context, "streamfind.variables.create_table",
+        instance, names, types, columns, Json::object());
+    return {{"emitted_results", {{"table", reference}}}};
+}
+
 Json workflow_variable(OperationExecutionContext &, const Json &, const std::string &, const Json &) {
     throw std::logic_error("Workflow variables are handled by the workflow executor");
 }
@@ -2414,10 +2436,12 @@ void register_operations(const Json &entries, OperationRegistry &operations) {
     for (const auto &entry : entries) {
         if (entry.value("kind", "") != "operation") continue;
         const auto canonical_id = entry.value("canonical_id", "");
-        if (canonical_id.rfind("streamfind.variables.get_", 0) == 0 ||
-            canonical_id.rfind("streamfind.variables.set_", 0) == 0) {
+        if (entry.value("operation_role", "") == "variable" && entry.value("plugin", "") == "core") {
             auto definition = catalogue::operation_definition(entry);
-            operations.register_operation(Operation(std::move(definition), &detail::workflow_variable));
+            const auto executor = definition.variable_action == "create"
+                ? (canonical_id == "streamfind.variables.create_table" ? &detail::create_table_variable : &detail::constant_value)
+                : &detail::workflow_variable;
+            operations.register_operation(Operation(std::move(definition), executor));
         } else if (canonical_id == "streamfind.inputs.select_paths") {
             auto definition = catalogue::operation_definition(entry);
             operations.register_operation(

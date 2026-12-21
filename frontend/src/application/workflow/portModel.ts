@@ -24,40 +24,27 @@ export type WorkflowOutputContext = {
   definition?: string;
 };
 
-function supportsWorkflowOutputContext(capability: BackendCapability | undefined): boolean {
-  return capability?.plugin === 'streamfind';
-}
-
 function outputContextParameterNames(
   capability: BackendCapability | undefined,
   port: NodePort,
 ): { label?: string; definition?: string } {
   const outputs = nodePorts(capability).outputs.filter((output) => !schemaTypes(output.schema).includes('execution'));
   if (schemaTypes(port.schema).includes('execution')) return {};
-  const parameter = (name: string) => capability?.parameters.find((candidate) => candidate.name === name);
-  const specificLabel = `${port.id}_pref_label`;
-  const specificDefinition = `${port.id}_definition`;
+  const parameter = (kind: 'label' | 'definition') => capability?.parameters.find((candidate) =>
+    candidate.output_context_kind === kind &&
+    (candidate.output_context_port === port.id || (!candidate.output_context_port && outputs.length === 1)))?.name;
   return {
-    label: parameter(specificLabel)
-      ? specificLabel
-      : outputs.length === 1 && parameter('pref_label')
-        ? 'pref_label'
-        : undefined,
-    definition: parameter(specificDefinition)
-      ? specificDefinition
-      : outputs.length === 1 && parameter('definition')
-        ? 'definition'
-        : undefined,
+    label: parameter('label'),
+    definition: parameter('definition'),
   };
 }
 
-/** Custom output context is workflow-specific and only supported by generic core operations. */
+/** Resolve workflow output context declared by the operation's semantic contract. */
 export function workflowOutputContext(
   capability: BackendCapability | undefined,
   port: NodePort,
   parameters: Record<string, unknown> = {},
 ): WorkflowOutputContext {
-  if (!supportsWorkflowOutputContext(capability)) return {};
   const names = outputContextParameterNames(capability, port);
   const configured = (name: string | undefined): string | undefined => {
     if (!name || !Object.prototype.hasOwnProperty.call(parameters, name)) return undefined;
@@ -77,7 +64,6 @@ export function outputPortPresentation(
   port: NodePort,
   parameters: Record<string, unknown> = {},
 ): NodePort {
-  if (!supportsWorkflowOutputContext(capability)) return port;
   const parameter = (name: string) => capability?.parameters.find((candidate) => candidate.name === name);
   const configured = (name: string): string | undefined => {
     const value = parameters[name] ?? parameter(name)?.default;
@@ -94,13 +80,13 @@ export function outputPortPresentation(
   };
 }
 
-/** Show workflow output context on a generic core input fed by a single connection. */
+/** Show connected output context when the operation declares input inheritance. */
 export function connectedInputPortPresentation(
   capability: BackendCapability | undefined,
   port: NodePort,
   sourcePort: NodePort | undefined,
 ): NodePort {
-  if (!supportsWorkflowOutputContext(capability) || !sourcePort) return port;
+  if (!capability?.inherit_input_context || !sourcePort) return port;
   return {
     ...port,
     label: sourcePort.label,

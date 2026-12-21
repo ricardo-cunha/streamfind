@@ -34,6 +34,8 @@ ParameterDefinition parameter_definition(const Json &item) {
     parameter.example = item.value("example", Json(nullptr));
     parameter.constraints = item.value("constraints", Json::object());
     parameter.semantic_contract = item.value("semantic_contract", semantic_contract);
+    parameter.output_context_kind = item.value("output_context_kind", "");
+    parameter.output_context_port = item.value("output_context_port", "");
     return parameter;
 }
 
@@ -81,6 +83,10 @@ OperationDefinition operation_definition(const Json &entry) {
     definition.description = entry.value("definition", entry.value("label", ""));
     definition.plugin = entry.value("plugin", "");
     definition.version = entry.value("operation_version", "1");
+    definition.operation_role = entry.value("operation_role", "");
+    definition.operation_class = entry.value("operation_class", "");
+    definition.variable_action = entry.value("variable_action", "");
+    definition.inherit_input_context = entry.value("inherit_input_context", false);
     definition.cacheable = entry.value("cacheable", true);
     definition.execution_effect = entry.value("execution_effect", "unspecified");
     definition.retry_safety = entry.value("retry_safety", "unspecified");

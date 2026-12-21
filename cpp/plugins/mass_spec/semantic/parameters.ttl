@@ -5,12 +5,12 @@
 
 sfms:debug_rt_parameter
     a sf:parameter ;
+    skos:prefLabel "Debug RT" ;
+    skos:definition "Optional retention time used to select a component-creation diagnostic trace. Zero disables RT debugging." ;
     sf:asset_id "mass_spec.debug_rt_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Debug RT" ;
     sf:parameter_name "debug_rt" ;
-    skos:definition "Optional retention time used to select a component-creation diagnostic trace. Zero disables RT debugging." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.0 ;
@@ -18,12 +18,12 @@ sfms:debug_rt_parameter
 
 sfms:debug_component_parameter
     a sf:parameter ;
+    skos:prefLabel "Debug component" ;
+    skos:definition "Optional component identifier to include in annotation diagnostics. Empty disables component debugging." ;
     sf:asset_id "mass_spec.debug_component_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Debug component" ;
     sf:parameter_name "debug_component" ;
-    skos:definition "Optional component identifier to include in annotation diagnostics. Empty disables component debugging." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -31,12 +31,12 @@ sfms:debug_component_parameter
 
 sfms:debug_feature_group_parameter
     a sf:parameter ;
+    skos:prefLabel "Debug feature group" ;
+    skos:definition "Optional feature-group identifier to include in feature gap-filling diagnostics." ;
     sf:asset_id "mass_spec.debug_feature_group_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Debug feature group" ;
     sf:parameter_name "debug_feature_group" ;
-    skos:definition "Optional feature-group identifier to include in feature gap-filling diagnostics." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -44,12 +44,12 @@ sfms:debug_feature_group_parameter
 
 sfms:levels_parameter
     a sf:parameter ;
+    skos:prefLabel "MS levels" ;
+    skos:definition "Optional mass spectrometry levels to include." ;
     sf:asset_id "mass_spec.levels_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MS levels" ;
     sf:parameter_name "levels" ;
-    skos:definition "Optional mass spectrometry levels to include." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default_required true ;
@@ -59,12 +59,12 @@ sfms:levels_parameter
 
 sfms:rt_min_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum retention time" ;
+    skos:definition "Optional lower retention-time bound." ;
     sf:asset_id "mass_spec.rt_min_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum retention time" ;
     sf:parameter_name "rt_min" ;
-    skos:definition "Optional lower retention-time bound." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.0 ;
@@ -73,12 +73,12 @@ sfms:rt_min_parameter
 
 sfms:rt_max_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum retention time" ;
+    skos:definition "Optional upper retention-time bound." ;
     sf:asset_id "mass_spec.rt_max_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum retention time" ;
     sf:parameter_name "rt_max" ;
-    skos:definition "Optional upper retention-time bound." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.0 ;
@@ -87,12 +87,12 @@ sfms:rt_max_parameter
 
 sfms:indices_parameter
     a sf:parameter ;
+    skos:prefLabel "Indices" ;
+    skos:definition "Optional zero-based data row indices." ;
     sf:asset_id "mass_spec.indices_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Indices" ;
     sf:parameter_name "indices" ;
-    skos:definition "Optional zero-based data row indices." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default_required true ;
@@ -102,12 +102,12 @@ sfms:indices_parameter
 
 sfms:rt_windows_parameter
     a sf:parameter ;
+    skos:prefLabel "Retention-time windows" ;
+    skos:definition "Optional retention-time windows for feature detection. Each row contains an inclusive lower bound in rtmin and upper bound in rtmax; omitted or empty means the full retention-time range." ;
     sf:asset_id "mass_spec.rt_windows_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Retention-time windows" ;
     sf:parameter_name "rt_windows" ;
-    skos:definition "Optional retention-time windows for feature detection. Each row contains an inclusive lower bound in rtmin and upper bound in rtmax; omitted or empty means the full retention-time range." ;
     sf:type sf:table ;
     sf:data_contract sfms:rt_windows_result ;
     sf:required false ;
@@ -115,30 +115,28 @@ sfms:rt_windows_parameter
     sf:default "[]" ;
     sf:example "[{\"rtmin\":0,\"rtmax\":1800}]" .
 
-
 sfms:grouping_method_parameter
     a sf:parameter ;
+    skos:prefLabel "Feature grouping alignment method" ;
+    skos:definition "Alignment method used when grouping features across analyses: internal_standards or obi_warp." ;
     sf:asset_id "mass_spec.grouping_method_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Feature grouping alignment method" ;
     sf:parameter_name "grouping_method" ;
-    skos:definition "Alignment method used when grouping features across analyses: internal_standards or obi_warp." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "obi_warp" ;
     sf:constraints "internal_standards|obi_warp" ;
     sf:example "internal_standards" .
 
-
 sfms:internal_standards_parameter
     a sf:parameter ;
+    skos:prefLabel "Internal standards for feature grouping" ;
+    skos:definition "Internal-standard assignments used to align features when grouping_method_parameter is internal_standards. The table is optional for other alignment methods and is supplied through a table connection." ;
     sf:asset_id "mass_spec.internal_standards_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal standards for feature grouping" ;
     sf:parameter_name "internal_standards" ;
-    skos:definition "Internal-standard assignments used to align features when grouping_method_parameter is internal_standards. The table is optional for other alignment methods and is supplied through a table connection." ;
     sf:type sf:table ;
     sf:data_contract sfms:internal_standards_result ;
     sf:required false ;
@@ -146,15 +144,14 @@ sfms:internal_standards_parameter
     sf:default "[]" ;
     sf:example "[]" .
 
-
 sfms:ppm_threshold_parameter
     a sf:parameter ;
+    skos:prefLabel "Feature ppm threshold" ;
+    skos:definition "Maximum relative m/z distance used to group MS1 traces." ;
     sf:asset_id "mass_spec.ppm_threshold_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Feature ppm threshold" ;
     sf:parameter_name "ppm_threshold" ;
-    skos:definition "Maximum relative m/z distance used to group MS1 traces." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;
@@ -163,12 +160,12 @@ sfms:ppm_threshold_parameter
 
 sfms:noise_threshold_parameter
     a sf:parameter ;
+    skos:prefLabel "Feature noise threshold" ;
+    skos:definition "Minimum MS1 intensity considered during feature detection." ;
     sf:asset_id "mass_spec.noise_threshold_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Feature noise threshold" ;
     sf:parameter_name "noise_threshold" ;
-    skos:definition "Minimum MS1 intensity considered during feature detection." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;
@@ -177,12 +174,12 @@ sfms:noise_threshold_parameter
 
 sfms:min_snr_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum feature SNR" ;
+    skos:definition "Minimum signal-to-noise ratio for a detected feature." ;
     sf:asset_id "mass_spec.min_snr_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum feature SNR" ;
     sf:parameter_name "min_snr" ;
-    skos:definition "Minimum signal-to-noise ratio for a detected feature." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 3.0 ;
@@ -190,12 +187,12 @@ sfms:min_snr_parameter
 
 sfms:min_traces_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum feature traces" ;
+    skos:definition "Minimum number of spectra contributing to a detected feature." ;
     sf:asset_id "mass_spec.min_traces_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum feature traces" ;
     sf:parameter_name "min_traces" ;
-    skos:definition "Minimum number of spectra contributing to a detected feature." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -204,12 +201,12 @@ sfms:min_traces_parameter
 
 sfms:baseline_window_parameter
     a sf:parameter ;
+    skos:prefLabel "Baseline window" ;
+    skos:definition "Retention-time baseline window used by NTA peak detection." ;
     sf:asset_id "mass_spec.baseline_window_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Baseline window" ;
     sf:parameter_name "baseline_window" ;
-    skos:definition "Retention-time baseline window used by NTA peak detection." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;
@@ -218,12 +215,12 @@ sfms:baseline_window_parameter
 
 sfms:max_feature_width_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum feature width" ;
+    skos:definition "Maximum chromatographic peak width used by NTA peak detection." ;
     sf:asset_id "mass_spec.max_feature_width_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum feature width" ;
     sf:parameter_name "max_feature_width" ;
-    skos:definition "Maximum chromatographic peak width used by NTA peak detection." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;
@@ -232,12 +229,12 @@ sfms:max_feature_width_parameter
 
 sfms:base_quantile_parameter
     a sf:parameter ;
+    skos:prefLabel "Base noise quantile" ;
+    skos:definition "Base percentile (strictly between 0 and 1) used to estimate the per-bin noise threshold from positive spectrum intensities. Lower values estimate a lower noise floor and can preserve weaker peaks; higher values apply stronger noise filtering. The operation adapts this percentile to spectrum variability and signal-to-noise ratio, then applies noise_threshold as a minimum." ;
     sf:asset_id "mass_spec.base_quantile_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Base noise quantile" ;
     sf:parameter_name "base_quantile" ;
-    skos:definition "Base percentile (strictly between 0 and 1) used to estimate the per-bin noise threshold from positive spectrum intensities. Lower values estimate a lower noise floor and can preserve weaker peaks; higher values apply stronger noise filtering. The operation adapts this percentile to spectrum variability and signal-to-noise ratio, then applies noise_threshold as a minimum." ;
     sf:constraints "{\"exclusiveMinimum\":0,\"exclusiveMaximum\":1}" ;
     sf:type sf:real ;
     sf:required false ;
@@ -247,12 +244,12 @@ sfms:base_quantile_parameter
 
 sfms:targets_parameter
     a sf:parameter ;
+    skos:prefLabel "Targets" ;
+    skos:definition "Optional mass-spectrometry target rows supplied inline as schema-validated JSON or through a connection to a persisted targets table artifact. The matching contract contains mass/mz and optional retention-time, analysis, polarity, level, and name fields; chemical identity fields are not part of this table." ;
     sf:asset_id "mass_spec.targets_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Targets" ;
     sf:parameter_name "targets" ;
-    skos:definition "Optional mass-spectrometry target rows supplied inline as schema-validated JSON or through a connection to a persisted targets table artifact. The matching contract contains mass/mz and optional retention-time, analysis, polarity, level, and name fields; chemical identity fields are not part of this table." ;
     sf:guidance "Use an array of objects such as [{\"mass\":267.1834,\"name\":\"Metoprolol\"}]. Omit analysis_names and analysis to search all analyses. Omit polarity to search both polarities; include polarity in a row only when it is a deliberate constraint. A mass or mz value is expanded by ppm; an exact rt value is expanded by rt_tolerance seconds. Use mass_min/mass_max, mzmin/mzmax, or rtmin/rtmax for explicit inclusive ranges. The returned features_table is a new persisted artifact." ;
     sf:type sf:table ;
     sf:data_contract sfms:targets_result ;
@@ -262,12 +259,12 @@ sfms:targets_parameter
 
 sfms:mrm_quantification_method_parameter
     a sf:parameter ;
+    skos:prefLabel "MRM quantification method" ;
+    skos:definition "One method row per analyte or internal-standard target. MRM calibration validates and publishes this table for MRM quantification and calibration-bundle operations. Each analyte requires a quantifier precursor/product m/z transition and regression model; an optional qualifier transition, retention-time window, polarity, and target-specific m/z tolerance can further constrain peak selection. An analyte can reference one method row with role internal_standard. Calibration and quantification use separate analysis-assignment tables and the same concentration unit. When rt is omitted, the strongest matching peak by response_metric (area by default, or height) is selected." ;
     sf:asset_id "mass_spec.mrm_quantification_method_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
     sf:parameter_name "mrm_quantification_method" ;
-    skos:prefLabel "MRM quantification method" ;
-    skos:definition "One method row per analyte or internal-standard target. MRM calibration validates and publishes this table for MRM quantification and calibration-bundle operations. Each analyte requires a quantifier precursor/product m/z transition and regression model; an optional qualifier transition, retention-time window, polarity, and target-specific m/z tolerance can further constrain peak selection. An analyte can reference one method row with role internal_standard. Calibration and quantification use separate analysis-assignment tables and the same concentration unit. When rt is omitted, the strongest matching peak by response_metric (area by default, or height) is selected." ;
     sf:guidance "Regression equations: linear y=m*x+b; linear_through_zero y=m*x; mean_response_factor y=m*x where m is the weighted mean of y/x and zero-concentration points are ignored; quadratic y=a2*x^2+a1*x+a0; power y=a*x^p (positive x and y required); wagner ln(y)=a2*ln(x)^2+a1*ln(x)+a0 (positive x and y required); hill y=(a+b*x^n)/(c+x^n), an iterative saturating model. Weight options are point weights: none=1; 1/x=1/max(|x|,1e-5); 1/x2=1/max(x^2,1e-10); 1/y=1/max(|y|,1e-8); 1/y2=1/max(y^2,1e-16); ln x=max(|ln(x)|,|ln(1e-5)|), rejecting negative x; ln y=max(|ln(y)|,|ln(1e-8)|), rejecting negative y. Example: {\"target_id\":\"ciprofloxacin\",\"role\":\"analyte\",\"internal_standard_id\":\"ciprofloxacin_d8\",\"normalization\":\"internal_standard\",\"regression_model\":\"hill\",\"weighting\":\"1/x2\",\"intercept_mode\":\"free\"}. Select models using fit diagnostics, residuals, monotonicity, calibration range, and back-calculated accuracy; R squared alone is insufficient." ;
     sf:type sf:table ;
     sf:data_contract sfms:mrm_quantification_method_result ;
@@ -277,11 +274,11 @@ sfms:mrm_quantification_method_parameter
 
 sfms:mrm_transition_tolerance_parameter
     a sf:parameter ;
+    skos:prefLabel "Transition tolerance (ppm)" ;
+    skos:definition "Precursor and product m/z tolerance used to select MRM transitions." ;
     sf:asset_id "mass_spec.mrm_transition_tolerance_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Transition tolerance (ppm)" ;
-    skos:definition "Precursor and product m/z tolerance used to select MRM transitions." ;
     sf:parameter_name "transition_tolerance_ppm" ;
     sf:type sf:real ;
     sf:required false ;
@@ -291,12 +288,12 @@ sfms:mrm_transition_tolerance_parameter
 
 sfms:mrm_calibration_analyses_assignments_parameter
     a sf:parameter ;
+    skos:prefLabel "MRM calibration analysis assignments" ;
+    skos:definition "Assign at least one calibrator row per analysis and target in the chromatogram peaks table. Provide a positive integer calibration_level, non-negative nominal_concentration, positive dilution_factor, and non-empty concentration_unit. Every row must use the same unit, and target_id must exist in the MRM method. Use the same analysis and calibration level for an internal-standard target required by the analyte method. Delete a row to omit that calibrator. Unmatched analyses or transitions are reported in the calibration observations." ;
     sf:asset_id "mass_spec.mrm_calibration_analyses_assignments_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM calibration analysis assignments" ;
     sf:parameter_name "mrm_calibration_analyses_assignments" ;
-    skos:definition "Assign at least one calibrator row per analysis and target in the chromatogram peaks table. Provide a positive integer calibration_level, non-negative nominal_concentration, positive dilution_factor, and non-empty concentration_unit. Every row must use the same unit, and target_id must exist in the MRM method. Use the same analysis and calibration level for an internal-standard target required by the analyte method. Delete a row to omit that calibrator. Unmatched analyses or transitions are reported in the calibration observations." ;
     sf:type sf:table ;
     sf:data_contract sfms:mrm_calibration_assignments_result ;
     sf:required true ;
@@ -306,12 +303,12 @@ sfms:mrm_calibration_analyses_assignments_parameter
 
 sfms:mrm_quantification_analyses_assignments_parameter
     a sf:parameter ;
+    skos:prefLabel "MRM quantification analysis assignments" ;
+    skos:definition "Assign at least one row per analysis and target to quantify. sample_type must be blank, zero, qc, or unknown; QC rows require a positive nominal_concentration. Provide a positive dilution_factor and non-empty concentration_unit on every row. All units must match the connected MRM calibration, and target_id must exist in its method. For an analyte using internal-standard normalization, assign its internal-standard target in the same analysis. Remove a row to omit it. Unmatched analyses or transitions are reported in the MRM quantification results." ;
     sf:asset_id "mass_spec.mrm_quantification_analyses_assignments_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM quantification analysis assignments" ;
     sf:parameter_name "mrm_quantification_analyses_assignments" ;
-    skos:definition "Assign at least one row per analysis and target to quantify. sample_type must be blank, zero, qc, or unknown; QC rows require a positive nominal_concentration. Provide a positive dilution_factor and non-empty concentration_unit on every row. All units must match the connected MRM calibration, and target_id must exist in its method. For an analyte using internal-standard normalization, assign its internal-standard target in the same analysis. Remove a row to omit it. Unmatched analyses or transitions are reported in the MRM quantification results." ;
     sf:type sf:table ;
     sf:data_contract sfms:mrm_quantification_assignments_result ;
     sf:required true ;
@@ -321,11 +318,11 @@ sfms:mrm_quantification_analyses_assignments_parameter
 
 sfms:mrm_calibration_directory_parameter
     a sf:parameter ;
+    skos:prefLabel "Calibration directory" ;
+    skos:definition "Directory for an MRM calibration bundle containing calibration.arrow, calibration-models.arrow, quantification-method.arrow, and manifest.json. Save MRM calibration creates the bundle in a new directory whose parent exists; Load MRM calibration reads an existing bundle directory." ;
     sf:asset_id "mass_spec.mrm_calibration_directory_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration directory" ;
-    skos:definition "Directory for an MRM calibration bundle containing calibration.arrow, calibration-models.arrow, quantification-method.arrow, and manifest.json. Save MRM calibration creates the bundle in a new directory whose parent exists; Load MRM calibration reads an existing bundle directory." ;
     sf:parameter_name "calibration_directory" ;
     sf:type sf:string ;
     sf:path_kind "directory" ;
@@ -335,12 +332,12 @@ sfms:mrm_calibration_directory_parameter
 
 sfms:minimum_calibration_points_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum calibration points" ;
+    skos:definition "Minimum number of valid calibrator observations required for a calibration model." ;
     sf:asset_id "mass_spec.minimum_calibration_points_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum calibration points" ;
     sf:parameter_name "minimum_calibration_points" ;
-    skos:definition "Minimum number of valid calibrator observations required for a calibration model." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -350,12 +347,12 @@ sfms:minimum_calibration_points_parameter
 
 sfms:require_qualifier_parameter
     a sf:parameter ;
+    skos:prefLabel "Require qualifier" ;
+    skos:definition "Require a coeluting qualifier and an acceptable ion ratio for targets with a configured qualifier. Targets without a qualifier remain unconfirmed." ;
     sf:asset_id "mass_spec.require_qualifier_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Require qualifier" ;
     sf:parameter_name "require_qualifier" ;
-    skos:definition "Require a coeluting qualifier and an acceptable ion ratio for targets with a configured qualifier. Targets without a qualifier remain unconfirmed." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default_required true ;
@@ -364,12 +361,12 @@ sfms:require_qualifier_parameter
 
 sfms:qc_max_relative_error_parameter
     a sf:parameter ;
+    skos:prefLabel "QC maximum relative error percent" ;
+    skos:definition "Maximum absolute deviation from 100 percent allowed for QC accuracy. Set to zero to require exactly 100 percent accuracy." ;
     sf:asset_id "mass_spec.qc_max_relative_error_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "QC maximum relative error percent" ;
     sf:parameter_name "qc_max_relative_error" ;
-    skos:definition "Maximum absolute deviation from 100 percent allowed for QC accuracy. Set to zero to require exactly 100 percent accuracy." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;
@@ -379,12 +376,12 @@ sfms:qc_max_relative_error_parameter
 
 sfms:targets_csv_path_parameter
     a sf:parameter ;
+    skos:prefLabel "Targets CSV path" ;
+    skos:definition "CSV file containing mass-spectrometry target rows. A target requires mass or mz; optional formula, SMILES, InChI, and InChIKey columns are ignored because they are not part of the targets_table contract." ;
     sf:asset_id "mass_spec.targets_csv_path_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Targets CSV path" ;
     sf:parameter_name "targets_csv_path" ;
-    skos:definition "CSV file containing mass-spectrometry target rows. A target requires mass or mz; optional formula, SMILES, InChI, and InChIKey columns are ignored because they are not part of the targets_table contract." ;
     sf:type sf:string ;
     sf:required true ;
     sf:default_required true ;
@@ -394,12 +391,12 @@ sfms:targets_csv_path_parameter
 
 sfms:suspect_targets_csv_path_parameter
     a sf:parameter ;
+    skos:prefLabel "Suspect targets CSV path" ;
+    skos:definition "CSV file containing validated suspect chemical identities and optional positive- and negative-mode MS2 reference peaks." ;
     sf:asset_id "mass_spec.suspect_targets_csv_path_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Suspect targets CSV path" ;
     sf:parameter_name "suspect_targets_csv_path" ;
-    skos:definition "CSV file containing validated suspect chemical identities and optional positive- and negative-mode MS2 reference peaks." ;
     sf:type sf:string ;
     sf:required true ;
     sf:default_required true ;
@@ -409,12 +406,12 @@ sfms:suspect_targets_csv_path_parameter
 
 sfms:mol_file_path_parameter
     a sf:parameter ;
+    skos:prefLabel "MOL file path" ;
+    skos:definition "Path to one MDL MOL file containing a chemical structure. Open Babel reads the structure and derives the canonical SMILES, formula, InChI, InChIKey, exact mass, and optional xLogP." ;
     sf:asset_id "mass_spec.mol_file_path_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MOL file path" ;
     sf:parameter_name "mol_file_path" ;
-    skos:definition "Path to one MDL MOL file containing a chemical structure. Open Babel reads the structure and derives the canonical SMILES, formula, InChI, InChIKey, exact mass, and optional xLogP." ;
     sf:type sf:string ;
     sf:required true ;
     sf:default_required true ;
@@ -424,12 +421,12 @@ sfms:mol_file_path_parameter
 
 sfms:compound_name_parameter
     a sf:parameter ;
+    skos:prefLabel "Compound name" ;
+    skos:definition "Optional name assigned to the suspect target. When empty, the MOL title is used and then Compound is used as a fallback." ;
     sf:asset_id "mass_spec.compound_name_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Compound name" ;
     sf:parameter_name "compound_name" ;
-    skos:definition "Optional name assigned to the suspect target. When empty, the MOL title is used and then Compound is used as a fallback." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default_required true ;
@@ -438,12 +435,12 @@ sfms:compound_name_parameter
 
 sfms:suspect_targets_parameter
     a sf:parameter ;
+    skos:prefLabel "Suspect targets" ;
+    skos:definition "Optional suspect or candidate rows supplied inline or through a persisted suspect-targets table. Rows may provide chemical identity through SMILES, InChI, formula, mass, or m/z; retention time and positive- or negative-mode MS2 reference fragments are optional." ;
     sf:asset_id "mass_spec.suspect_targets_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Suspect targets" ;
     sf:parameter_name "suspect_targets" ;
-    skos:definition "Optional suspect or candidate rows supplied inline or through a persisted suspect-targets table. Rows may provide chemical identity through SMILES, InChI, formula, mass, or m/z; retention time and positive- or negative-mode MS2 reference fragments are optional." ;
     sf:type sf:table ;
     sf:data_contract sfms:suspect_targets_result ;
     sf:required false ;
@@ -452,12 +449,12 @@ sfms:suspect_targets_parameter
 
 sfms:polarity_parameter
     a sf:parameter ;
+    skos:prefLabel "Ion polarity" ;
+    skos:definition "Ion polarity: use 1 for positive ions, -1 for negative ions, or omit it to use the operation's default polarity handling." ;
     sf:asset_id "mass_spec.polarity_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Ion polarity" ;
     sf:parameter_name "polarity" ;
-    skos:definition "Ion polarity: use 1 for positive ions, -1 for negative ions, or omit it to use the operation's default polarity handling." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 0 ;
@@ -466,12 +463,12 @@ sfms:polarity_parameter
 
 sfms:ppm_parameter
     a sf:parameter ;
+    skos:prefLabel "Mass tolerance" ;
+    skos:definition "Mass tolerance in parts per million. For an exact mz or mass target, this expands the matching interval around the target." ;
     sf:asset_id "mass_spec.ppm_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Mass tolerance" ;
     sf:parameter_name "ppm" ;
-    skos:definition "Mass tolerance in parts per million. For an exact mz or mass target, this expands the matching interval around the target." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 10.0 ;
@@ -481,12 +478,12 @@ sfms:ppm_parameter
 
 sfms:rt_tolerance_parameter
     a sf:parameter ;
+    skos:prefLabel "Retention-time tolerance" ;
+    skos:definition "Retention-time tolerance in seconds applied when a target supplies exact rt. It is not a substitute for rt_min/rt_max when an explicit interval is needed." ;
     sf:asset_id "mass_spec.rt_tolerance_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Retention-time tolerance" ;
     sf:parameter_name "rt_tolerance" ;
-    skos:definition "Retention-time tolerance in seconds applied when a target supplies exact rt. It is not a substitute for rt_min/rt_max when an explicit interval is needed." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 60.0 ;
@@ -496,12 +493,12 @@ sfms:rt_tolerance_parameter
 
 sfms:charge_parameter
     a sf:parameter ;
+    skos:prefLabel "Ion charge" ;
+    skos:definition "Positive integer charge used when converting a neutral mass target to m/z. Omit it to use charge 1." ;
     sf:asset_id "mass_spec.charge_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Ion charge" ;
     sf:parameter_name "charge" ;
-    skos:definition "Positive integer charge used when converting a neutral mass target to m/z. Omit it to use charge 1." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 1 ;
@@ -510,12 +507,12 @@ sfms:charge_parameter
 
 sfms:mz_clust_parameter
     a sf:parameter ;
+    skos:prefLabel "m/z clustering tolerance" ;
+    skos:definition "Maximum m/z distance used when merging points." ;
     sf:asset_id "mass_spec.mz_clust_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "m/z clustering tolerance" ;
     sf:parameter_name "mz_clust" ;
-    skos:definition "Maximum m/z distance used when merging points." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.003 ;
@@ -523,12 +520,12 @@ sfms:mz_clust_parameter
 
 sfms:presence_parameter
     a sf:parameter ;
+    skos:prefLabel "Trace presence" ;
+    skos:definition "Minimum fraction of unique retention times in which a cluster must appear." ;
     sf:asset_id "mass_spec.presence_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Trace presence" ;
     sf:parameter_name "presence" ;
-    skos:definition "Minimum fraction of unique retention times in which a cluster must appear." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.8 ;
@@ -536,12 +533,12 @@ sfms:presence_parameter
 
 sfms:isolation_window_parameter
     a sf:parameter ;
+    skos:prefLabel "Isolation window" ;
+    skos:definition "Precursor isolation window width." ;
     sf:asset_id "mass_spec.isolation_window_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Isolation window" ;
     sf:parameter_name "isolation_window" ;
-    skos:definition "Precursor isolation window width." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 1.3 ;
@@ -549,12 +546,12 @@ sfms:isolation_window_parameter
 
 sfms:min_intensity_ms1_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum MS1 intensity" ;
+    skos:definition "Minimum peak intensity retained from MS1 spectra." ;
     sf:asset_id "mass_spec.min_intensity_ms1_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum MS1 intensity" ;
     sf:parameter_name "min_intensity_ms1" ;
-    skos:definition "Minimum peak intensity retained from MS1 spectra." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 50.0 ;
@@ -562,12 +559,12 @@ sfms:min_intensity_ms1_parameter
 
 sfms:min_intensity_ms2_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum MS2 intensity" ;
+    skos:definition "Minimum peak intensity retained from MS2 spectra." ;
     sf:asset_id "mass_spec.min_intensity_ms2_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum MS2 intensity" ;
     sf:parameter_name "min_intensity_ms2" ;
-    skos:definition "Minimum peak intensity retained from MS2 spectra." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 5.0 ;
@@ -575,12 +572,12 @@ sfms:min_intensity_ms2_parameter
 
 sfms:chromatogram_id_regex_parameter
     a sf:parameter ;
+    skos:prefLabel "Chromatogram ID regular expressions" ;
+    skos:definition "Regular expressions used to select chromatogram identifiers." ;
     sf:asset_id "mass_spec.chromatogram_id_regex_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Chromatogram ID regular expressions" ;
     sf:parameter_name "chromatogram_id_regex" ;
-    skos:definition "Regular expressions used to select chromatogram identifiers." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[]" ;
@@ -589,12 +586,12 @@ sfms:chromatogram_id_regex_parameter
 
 sfms:analysis_name_regex_parameter
     a sf:parameter ;
+    skos:prefLabel "Analysis name regular expressions" ;
+    skos:definition "Optional analysis selectors. Plain values, including names with periods, select exact analysis names. Values containing regular-expression syntax such as anchors, quantifiers, groups, character classes, or escapes select names using ECMAScript regex search. Use ^sample1$ for an anchored exact match or ^QC_.*$ for a prefix pattern. An empty array selects all analyses." ;
     sf:asset_id "mass_spec.analysis_name_regex_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Analysis name regular expressions" ;
     sf:parameter_name "analysis_name_regex" ;
-    skos:definition "Optional analysis selectors. Plain values, including names with periods, select exact analysis names. Values containing regular-expression syntax such as anchors, quantifiers, groups, character classes, or escapes select names using ECMAScript regex search. Use ^sample1$ for an anchored exact match or ^QC_.*$ for a prefix pattern. An empty array selects all analyses." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[]" ;
@@ -603,12 +600,12 @@ sfms:analysis_name_regex_parameter
 
 sfms:ignore_case_parameter
     a sf:parameter ;
+    skos:prefLabel "Ignore selector case" ;
+    skos:definition "Whether analysis-name and chromatogram ID regular-expression selectors ignore case." ;
     sf:asset_id "mass_spec.ignore_case_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Ignore selector case" ;
     sf:parameter_name "ignore_case" ;
-    skos:definition "Whether analysis-name and chromatogram ID regular-expression selectors ignore case." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default true ;
@@ -616,12 +613,12 @@ sfms:ignore_case_parameter
 
 sfms:filtered_parameter
     a sf:parameter ;
+    skos:prefLabel "Include filtered features" ;
+    skos:definition "When false (default), rows marked filtered=true are excluded from operation processing. Set true to include those rows." ;
     sf:asset_id "mass_spec.filtered_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Include filtered features" ;
     sf:parameter_name "filtered" ;
-    skos:definition "When false (default), rows marked filtered=true are excluded from operation processing. Set true to include those rows." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default false ;
@@ -629,12 +626,12 @@ sfms:filtered_parameter
 
 sfms:rt_window_parameter
     a sf:parameter ;
+    skos:prefLabel "Retention-time window" ;
+    skos:definition "Two-element [min, max] retention-time offset applied to each feature's detection window." ;
     sf:asset_id "mass_spec.rt_window_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Retention-time window" ;
     sf:parameter_name "rt_window" ;
-    skos:definition "Two-element [min, max] retention-time offset applied to each feature's detection window." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[-2.5, 2.5]" ;
@@ -643,12 +640,12 @@ sfms:rt_window_parameter
 
 sfms:max_component_rt_span_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum component RT span" ;
+    skos:definition "Maximum total difference in seconds between the earliest and latest feature RT in a component. Pairwise RT and EIC/isotope compatibility still determine candidate links; candidate links are processed strongest-first, and a link is rejected if merging its two groups would exceed this total-span limit. This prevents transitive RT chaining from creating very broad components." ;
     sf:asset_id "mass_spec.max_component_rt_span_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum component RT span" ;
     sf:parameter_name "max_component_rt_span" ;
-    skos:definition "Maximum total difference in seconds between the earliest and latest feature RT in a component. Pairwise RT and EIC/isotope compatibility still determine candidate links; candidate links are processed strongest-first, and a link is rejected if merging its two groups would exceed this total-span limit. This prevents transitive RT chaining from creating very broad components." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 20 ;
@@ -658,12 +655,12 @@ sfms:max_component_rt_span_parameter
 
 sfms:mz_window_parameter
     a sf:parameter ;
+    skos:prefLabel "m/z window" ;
+    skos:definition "Two-element [min, max] m/z offset applied to each feature's m/z bounds." ;
     sf:asset_id "mass_spec.mz_window_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "m/z window" ;
     sf:parameter_name "mz_window" ;
-    skos:definition "Two-element [min, max] m/z offset applied to each feature's m/z bounds." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[]" ;
@@ -672,12 +669,12 @@ sfms:mz_window_parameter
 
 sfms:min_traces_intensity_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum trace intensity" ;
+    skos:definition "Minimum intensity a spectrum must meet to be considered for feature spectrum loading." ;
     sf:asset_id "mass_spec.min_traces_intensity_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum trace intensity" ;
     sf:parameter_name "min_traces_intensity" ;
-    skos:definition "Minimum intensity a spectrum must meet to be considered for feature spectrum loading." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.0 ;
@@ -685,12 +682,12 @@ sfms:min_traces_intensity_parameter
 
 sfms:rt_expand_parameter
     a sf:parameter ;
+    skos:prefLabel "Retention-time expansion" ;
+    skos:definition "Retention-time window expanded around a target feature when matching across analyses." ;
     sf:asset_id "mass_spec.rt_expand_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Retention-time expansion" ;
     sf:parameter_name "rt_expand" ;
-    skos:definition "Retention-time window expanded around a target feature when matching across analyses." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 10.0 ;
@@ -698,12 +695,12 @@ sfms:rt_expand_parameter
 
 sfms:mz_expand_parameter
     a sf:parameter ;
+    skos:prefLabel "m/z expansion" ;
+    skos:definition "m/z tolerance expanded around a target feature when matching across analyses." ;
     sf:asset_id "mass_spec.mz_expand_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "m/z expansion" ;
     sf:parameter_name "mz_expand" ;
-    skos:definition "m/z tolerance expanded around a target feature when matching across analyses." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.005 ;
@@ -711,12 +708,12 @@ sfms:mz_expand_parameter
 
 sfms:min_correlation_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum correlation" ;
+    skos:definition "Minimum Pearson correlation between feature EICs required to join them into a component." ;
     sf:asset_id "mass_spec.min_correlation_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum correlation" ;
     sf:parameter_name "min_correlation" ;
-    skos:definition "Minimum Pearson correlation between feature EICs required to join them into a component." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.8 ;
@@ -724,12 +721,12 @@ sfms:min_correlation_parameter
 
 sfms:max_isotopes_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum isotopes" ;
+    skos:definition "Maximum number of isotopes considered per element during annotation." ;
     sf:asset_id "mass_spec.max_isotopes_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum isotopes" ;
     sf:parameter_name "max_isotopes" ;
-    skos:definition "Maximum number of isotopes considered per element during annotation." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 8 ;
@@ -737,12 +734,12 @@ sfms:max_isotopes_parameter
 
 sfms:max_charge_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum charge" ;
+    skos:definition "Maximum charge state considered during isotope annotation." ;
     sf:asset_id "mass_spec.max_charge_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum charge" ;
     sf:parameter_name "max_charge" ;
-    skos:definition "Maximum charge state considered during isotope annotation." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 1 ;
@@ -750,12 +747,12 @@ sfms:max_charge_parameter
 
 sfms:max_gaps_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum gaps" ;
+    skos:definition "Maximum allowed gaps in a feature annotation chain." ;
     sf:asset_id "mass_spec.max_gaps_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum gaps" ;
     sf:parameter_name "max_gaps" ;
-    skos:definition "Maximum allowed gaps in a feature annotation chain." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 1 ;
@@ -763,12 +760,12 @@ sfms:max_gaps_parameter
 
 sfms:isotope_elements_parameter
     a sf:parameter ;
+    skos:prefLabel "Isotope elements" ;
+    skos:definition "Elements and allowed isotope-count ranges for annotation. Each entry must use Element:min-max syntax, such as C:1-80. D is an opt-in stable-label transition and uses the exact deuterium-minus-hydrogen mass shift." ;
     sf:asset_id "mass_spec.isotope_elements_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Isotope elements" ;
     sf:parameter_name "isotope_elements" ;
-    skos:definition "Elements and allowed isotope-count ranges for annotation. Each entry must use Element:min-max syntax, such as C:1-80. D is an opt-in stable-label transition and uses the exact deuterium-minus-hydrogen mass shift." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[\"C:1-80\",\"N:0-10\",\"O:0-20\",\"S:0-4\",\"Cl:0-6\",\"Br:0-4\"]" ;
@@ -777,12 +774,12 @@ sfms:isotope_elements_parameter
 
 sfms:formula_elements_parameter
     a sf:parameter ;
+    skos:prefLabel "Formula elements" ;
+    skos:definition "Allowed elemental symbols for estimated formula generation in annotate_components. The default is an organic non-target screening set. Boron, silicon, selenium, arsenic, and deuterium can be added explicitly when the sample context supports them. C and H are required." ;
     sf:asset_id "mass_spec.formula_elements_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Formula elements" ;
     sf:parameter_name "formula_elements" ;
-    skos:definition "Allowed elemental symbols for estimated formula generation in annotate_components. The default is an organic non-target screening set. Boron, silicon, selenium, arsenic, and deuterium can be added explicitly when the sample context supports them. C and H are required." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[\"C\",\"H\",\"N\",\"O\",\"P\",\"S\",\"F\",\"Cl\",\"Br\",\"I\"]" ;
@@ -791,12 +788,12 @@ sfms:formula_elements_parameter
 
 sfms:formula_constraints_parameter
     a sf:parameter ;
+    skos:prefLabel "Formula constraints" ;
+    skos:definition "Optional elemental-count constraints for estimated formulas. Entries use Element:count or Element:min-max syntax, such as D:22 or D:0-22. This is useful for stable-isotope-labelled compounds; constrained elements are enabled for formula generation automatically." ;
     sf:asset_id "mass_spec.formula_constraints_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Formula constraints" ;
     sf:parameter_name "formula_constraints" ;
-    skos:definition "Optional elemental-count constraints for estimated formulas. Entries use Element:count or Element:min-max syntax, such as D:22 or D:0-22. This is useful for stable-isotope-labelled compounds; constrained elements are enabled for formula generation automatically." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[]" ;
@@ -805,12 +802,12 @@ sfms:formula_constraints_parameter
 
 sfms:annotation_modifications_parameter
     a sf:parameter ;
+    skos:prefLabel "Annotation modifications" ;
+    skos:definition "Optional allow-list of built-in or validated signed molecular-formula modification expressions used by annotate_components. Entries use expressions such as +Na, +NH4, 2M+H, -H2O, -CO2, or +2NOH. The polarity-specific base ions [M+H]+ and [M-H]- are assigned implicitly and are not modifications. A leading plus selects an adduct-like modification and a leading minus selects a neutral loss; formulas and leading coefficients are validated and their masses are derived at runtime. When omitted, the common small-molecule NTS modifications are used: +Na, +NH4, +K, +Cl, +FA-H, +CH3COO, -H2O, -CO2, -NH3, and -CO. Less frequent solvent, dimer, halogen, and other loss rules remain available through an explicit list; an explicit empty array disables modification matching." ;
     sf:asset_id "mass_spec.annotation_modifications_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Annotation modifications" ;
     sf:parameter_name "annotation_modifications" ;
-    skos:definition "Optional allow-list of built-in or validated signed molecular-formula modification expressions used by annotate_components. Entries use expressions such as +Na, +NH4, 2M+H, -H2O, -CO2, or +2NOH. The polarity-specific base ions [M+H]+ and [M-H]- are assigned implicitly and are not modifications. A leading plus selects an adduct-like modification and a leading minus selects a neutral loss; formulas and leading coefficients are validated and their masses are derived at runtime. When omitted, the common small-molecule NTS modifications are used: +Na, +NH4, +K, +Cl, +FA-H, +CH3COO, -H2O, -CO2, -NH3, and -CO. Less frequent solvent, dimer, halogen, and other loss rules remain available through an explicit list; an explicit empty array disables modification matching." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[\"+Na\",\"+NH4\",\"+K\",\"+Cl\",\"+FA-H\",\"+CH3COO\",\"-H2O\",\"-CO2\",\"-NH3\",\"-CO\"]" ;
@@ -819,12 +816,12 @@ sfms:annotation_modifications_parameter
 
 sfms:min_samples_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum samples" ;
+    skos:definition "Minimum number of analyses in which a feature must appear to form a group." ;
     sf:asset_id "mass_spec.min_samples_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum samples" ;
     sf:parameter_name "min_samples" ;
-    skos:definition "Minimum number of analyses in which a feature must appear to form a group." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 1 ;
@@ -832,12 +829,12 @@ sfms:min_samples_parameter
 
 sfms:bin_size_parameter
     a sf:parameter ;
+    skos:prefLabel "Group bin size" ;
+    skos:definition "Retention-time bin size used when grouping features." ;
     sf:asset_id "mass_spec.bin_size_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Group bin size" ;
     sf:parameter_name "bin_size" ;
-    skos:definition "Retention-time bin size used when grouping features." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 5.0 ;
@@ -845,12 +842,12 @@ sfms:bin_size_parameter
 
 sfms:rt_deviation_parameter
     a sf:parameter ;
+    skos:prefLabel "RT deviation" ;
+    skos:definition "Retention-time deviation tolerance used when grouping features." ;
     sf:asset_id "mass_spec.rt_deviation_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "RT deviation" ;
     sf:parameter_name "rt_deviation" ;
-    skos:definition "Retention-time deviation tolerance used when grouping features." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 5.0 ;
@@ -858,12 +855,12 @@ sfms:rt_deviation_parameter
 
 sfms:min_number_traces_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum number of traces" ;
+    skos:definition "Minimum number of EIC traces required to fill a feature gap." ;
     sf:asset_id "mass_spec.min_number_traces_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum number of traces" ;
     sf:parameter_name "min_number_traces" ;
-    skos:definition "Minimum number of EIC traces required to fill a feature gap." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 5 ;
@@ -871,12 +868,12 @@ sfms:min_number_traces_parameter
 
 sfms:rt_apex_deviation_parameter
     a sf:parameter ;
+    skos:prefLabel "RT apex deviation" ;
+    skos:definition "Maximum retention-time deviation of a detected peak apex from the expected feature RT." ;
     sf:asset_id "mass_spec.rt_apex_deviation_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "RT apex deviation" ;
     sf:parameter_name "rt_apex_deviation" ;
-    skos:definition "Maximum retention-time deviation of a detected peak apex from the expected feature RT." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 1.0 ;
@@ -884,12 +881,12 @@ sfms:rt_apex_deviation_parameter
 
 sfms:min_signal_to_noise_ratio_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum signal-to-noise ratio" ;
+    skos:definition "Minimum signal-to-noise ratio for a filled feature peak." ;
     sf:asset_id "mass_spec.min_signal_to_noise_ratio_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum signal-to-noise ratio" ;
     sf:parameter_name "min_signal_to_noise_ratio" ;
-    skos:definition "Minimum signal-to-noise ratio for a filled feature peak." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 3.0 ;
@@ -897,12 +894,12 @@ sfms:min_signal_to_noise_ratio_parameter
 
 sfms:min_gaussian_fit_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum Gaussian fit" ;
+    skos:definition "Minimum Gaussian fit R-squared for a filled feature peak." ;
     sf:asset_id "mass_spec.min_gaussian_fit_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum Gaussian fit" ;
     sf:parameter_name "min_gaussian_fit" ;
-    skos:definition "Minimum Gaussian fit R-squared for a filled feature peak." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.2 ;
@@ -910,12 +907,12 @@ sfms:min_gaussian_fit_parameter
 
 sfms:max_peak_width_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum peak width" ;
+    skos:definition "Maximum chromatographic peak width allowed for a filled feature." ;
     sf:asset_id "mass_spec.max_peak_width_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum peak width" ;
     sf:parameter_name "max_peak_width" ;
-    skos:definition "Maximum chromatographic peak width allowed for a filled feature." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 30.0 ;
@@ -923,12 +920,12 @@ sfms:max_peak_width_parameter
 
 sfms:within_replicate_parameter
     a sf:parameter ;
+    skos:prefLabel "Within replicate" ;
+    skos:definition "Whether gap filling considers only intra-replicate feature groups." ;
     sf:asset_id "mass_spec.within_replicate_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Within replicate" ;
     sf:parameter_name "within_replicate" ;
-    skos:definition "Whether gap filling considers only intra-replicate feature groups." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default false ;
@@ -936,12 +933,12 @@ sfms:within_replicate_parameter
 
 sfms:blank_threshold_parameter
     a sf:parameter ;
+    skos:prefLabel "Blank threshold" ;
+    skos:definition "Fraction of blank intensity above which a feature is flagged as contamination." ;
     sf:asset_id "mass_spec.blank_threshold_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Blank threshold" ;
     sf:parameter_name "blank_threshold" ;
-    skos:definition "Fraction of blank intensity above which a feature is flagged as contamination." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 5.0 ;
@@ -949,12 +946,12 @@ sfms:blank_threshold_parameter
 
 sfms:sec_parameter
     a sf:parameter ;
+    skos:prefLabel "RT tolerance seconds" ;
+    skos:definition "Retention-time tolerance in seconds used during suspect screening." ;
     sf:asset_id "mass_spec.sec_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "RT tolerance seconds" ;
     sf:parameter_name "sec" ;
-    skos:definition "Retention-time tolerance in seconds used during suspect screening." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 15.0 ;
@@ -962,26 +959,25 @@ sfms:sec_parameter
 
 sfms:isotope_ppm_parameter
     a sf:parameter ;
+    skos:prefLabel "Isotope m/z tolerance" ;
+    skos:definition "m/z tolerance in ppm used when matching theoretical isotope peaks to observed MS1 peaks." ;
     sf:asset_id "mass_spec.isotope_ppm_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Isotope m/z tolerance" ;
     sf:parameter_name "isotope_ppm" ;
-    skos:definition "m/z tolerance in ppm used when matching theoretical isotope peaks to observed MS1 peaks." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 5.0 ;
     sf:example 5.0 .
 
-
 sfms:ppm_ms2_parameter
     a sf:parameter ;
+    skos:prefLabel "MS2 ppm tolerance" ;
+    skos:definition "m/z tolerance in ppm used when matching MS2 fragments." ;
     sf:asset_id "mass_spec.ppm_ms2_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MS2 ppm tolerance" ;
     sf:parameter_name "ppm_ms2" ;
-    skos:definition "m/z tolerance in ppm used when matching MS2 fragments." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 10.0 ;
@@ -989,12 +985,12 @@ sfms:ppm_ms2_parameter
 
 sfms:mzr_ms2_parameter
     a sf:parameter ;
+    skos:prefLabel "MS2 m/z ratio tolerance" ;
+    skos:definition "m/z tolerance used when matching MS2 fragment ratios." ;
     sf:asset_id "mass_spec.mzr_ms2_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MS2 m/z ratio tolerance" ;
     sf:parameter_name "mzr_ms2" ;
-    skos:definition "m/z tolerance used when matching MS2 fragment ratios." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.008 ;
@@ -1002,12 +998,12 @@ sfms:mzr_ms2_parameter
 
 sfms:min_cosine_similarity_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum cosine similarity" ;
+    skos:definition "Minimum cosine similarity for an MS2 match to be accepted." ;
     sf:asset_id "mass_spec.min_cosine_similarity_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum cosine similarity" ;
     sf:parameter_name "min_cosine_similarity" ;
-    skos:definition "Minimum cosine similarity for an MS2 match to be accepted." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.7 ;
@@ -1015,12 +1011,12 @@ sfms:min_cosine_similarity_parameter
 
 sfms:min_shared_fragments_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum shared fragments" ;
+    skos:definition "Minimum number of shared MS2 fragments required for an assignment." ;
     sf:asset_id "mass_spec.min_shared_fragments_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum shared fragments" ;
     sf:parameter_name "min_shared_fragments" ;
-    skos:definition "Minimum number of shared MS2 fragments required for an assignment." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 3 ;
@@ -1028,12 +1024,12 @@ sfms:min_shared_fragments_parameter
 
 sfms:top_parameter
     a sf:parameter ;
+    skos:prefLabel "Top peaks" ;
+    skos:definition "Maximum number of MS2 peaks retained per feature; 0 means no limit." ;
     sf:asset_id "mass_spec.top_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Top peaks" ;
     sf:parameter_name "top" ;
-    skos:definition "Maximum number of MS2 peaks retained per feature; 0 means no limit." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 0 ;
@@ -1041,12 +1037,12 @@ sfms:top_parameter
 
 sfms:rel_min_intensity_parameter
     a sf:parameter ;
+    skos:prefLabel "Relative minimum intensity" ;
+    skos:definition "Relative minimum intensity threshold applied to MS2 peaks." ;
     sf:asset_id "mass_spec.rel_min_intensity_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Relative minimum intensity" ;
     sf:parameter_name "rel_min_intensity" ;
-    skos:definition "Relative minimum intensity threshold applied to MS2 peaks." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.01 ;
@@ -1054,12 +1050,12 @@ sfms:rel_min_intensity_parameter
 
 sfms:blank_clean_parameter
     a sf:parameter ;
+    skos:prefLabel "Blank clean MS2" ;
+    skos:definition "Whether MS2 peaks found in blank analyses are removed." ;
     sf:asset_id "mass_spec.blank_clean_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Blank clean MS2" ;
     sf:parameter_name "blank_clean" ;
-    skos:definition "Whether MS2 peaks found in blank analyses are removed." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default false ;
@@ -1067,12 +1063,12 @@ sfms:blank_clean_parameter
 
 sfms:remove_above_precursor_mz_parameter
     a sf:parameter ;
+    skos:prefLabel "Remove MS2 peaks above precursor m/z" ;
+    skos:definition "Remove MS2 peaks whose m/z is higher than the precursor m/z of the feature. Such peaks are not expected to be product-ion fragments." ;
     sf:asset_id "mass_spec.remove_above_precursor_mz_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Remove MS2 peaks above precursor m/z" ;
     sf:parameter_name "remove_above_precursor_mz" ;
-    skos:definition "Remove MS2 peaks whose m/z is higher than the precursor m/z of the feature. Such peaks are not expected to be product-ion fragments." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default true ;
@@ -1080,12 +1076,12 @@ sfms:remove_above_precursor_mz_parameter
 
 sfms:blank_presence_threshold_parameter
     a sf:parameter ;
+    skos:prefLabel "Blank presence threshold" ;
+    skos:definition "Minimum presence across blanks for an MS2 peak to be treated as a blank contaminant." ;
     sf:asset_id "mass_spec.blank_presence_threshold_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Blank presence threshold" ;
     sf:parameter_name "blank_presence_threshold" ;
-    skos:definition "Minimum presence across blanks for an MS2 peak to be treated as a blank contaminant." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.5 ;
@@ -1093,12 +1089,12 @@ sfms:blank_presence_threshold_parameter
 
 sfms:global_presence_threshold_parameter
     a sf:parameter ;
+    skos:prefLabel "Global presence threshold" ;
+    skos:definition "Minimum presence across all analyses for an MS2 peak to be retained." ;
     sf:asset_id "mass_spec.global_presence_threshold_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Global presence threshold" ;
     sf:parameter_name "global_presence_threshold" ;
-    skos:definition "Minimum presence across all analyses for an MS2 peak to be retained." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.0 ;
@@ -1106,12 +1102,12 @@ sfms:global_presence_threshold_parameter
 
 sfms:mp_rt_window_parameter
     a sf:parameter ;
+    skos:prefLabel "Matrix suppression RT window" ;
+    skos:definition "Retention-time window used when computing matrix/suppression factors." ;
     sf:asset_id "mass_spec.mp_rt_window_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Matrix suppression RT window" ;
     sf:parameter_name "mp_rt_window" ;
-    skos:definition "Retention-time window used when computing matrix/suppression factors." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 60.0 ;
@@ -1119,12 +1115,12 @@ sfms:mp_rt_window_parameter
 
 sfms:ref_blank_replicate_parameter
     a sf:parameter ;
+    skos:prefLabel "Reference blank replicate" ;
+    skos:definition "Name of the blank replicate used as reference for matrix/suppression correction." ;
     sf:asset_id "mass_spec.ref_blank_replicate_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Reference blank replicate" ;
     sf:parameter_name "ref_blank_replicate" ;
-    skos:definition "Name of the blank replicate used as reference for matrix/suppression correction." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -1132,12 +1128,12 @@ sfms:ref_blank_replicate_parameter
 
 sfms:min_sn_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum signal-to-noise" ;
+    skos:definition "Optional minimum signal-to-noise threshold; null disables." ;
     sf:asset_id "mass_spec.min_sn_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum signal-to-noise" ;
     sf:parameter_name "min_sn" ;
-    skos:definition "Optional minimum signal-to-noise threshold; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1145,12 +1141,12 @@ sfms:min_sn_parameter
 
 sfms:min_intensity_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum feature intensity" ;
+    skos:definition "Optional minimum feature apex intensity; null disables." ;
     sf:asset_id "mass_spec.min_intensity_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum feature intensity" ;
     sf:parameter_name "min_intensity" ;
-    skos:definition "Optional minimum feature apex intensity; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1158,12 +1154,12 @@ sfms:min_intensity_parameter
 
 sfms:min_area_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum feature area" ;
+    skos:definition "Optional minimum integrated feature area; null disables." ;
     sf:asset_id "mass_spec.min_area_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum feature area" ;
     sf:parameter_name "min_area" ;
-    skos:definition "Optional minimum integrated feature area; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1171,12 +1167,12 @@ sfms:min_area_parameter
 
 sfms:min_width_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum peak width" ;
+    skos:definition "Optional minimum chromatographic peak width in seconds; null disables." ;
     sf:asset_id "mass_spec.min_width_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum peak width" ;
     sf:parameter_name "min_width" ;
-    skos:definition "Optional minimum chromatographic peak width in seconds; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1184,12 +1180,12 @@ sfms:min_width_parameter
 
 sfms:max_width_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum peak width" ;
+    skos:definition "Optional maximum chromatographic peak width in seconds; null disables." ;
     sf:asset_id "mass_spec.max_width_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum peak width" ;
     sf:parameter_name "max_width" ;
-    skos:definition "Optional maximum chromatographic peak width in seconds; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1197,12 +1193,12 @@ sfms:max_width_parameter
 
 sfms:max_ppm_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum mass error ppm" ;
+    skos:definition "Optional maximum acceptable mass error in ppm; null disables." ;
     sf:asset_id "mass_spec.max_ppm_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum mass error ppm" ;
     sf:parameter_name "max_ppm" ;
-    skos:definition "Optional maximum acceptable mass error in ppm; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1210,12 +1206,12 @@ sfms:max_ppm_parameter
 
 sfms:min_fwhm_rt_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum RT full width half max" ;
+    skos:definition "Optional minimum RT full width at half maximum; null disables." ;
     sf:asset_id "mass_spec.min_fwhm_rt_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum RT full width half max" ;
     sf:parameter_name "min_fwhm_rt" ;
-    skos:definition "Optional minimum RT full width at half maximum; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1223,12 +1219,12 @@ sfms:min_fwhm_rt_parameter
 
 sfms:max_fwhm_rt_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum RT full width half max" ;
+    skos:definition "Optional maximum RT full width at half maximum; null disables." ;
     sf:asset_id "mass_spec.max_fwhm_rt_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum RT full width half max" ;
     sf:parameter_name "max_fwhm_rt" ;
-    skos:definition "Optional maximum RT full width at half maximum; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1236,12 +1232,12 @@ sfms:max_fwhm_rt_parameter
 
 sfms:min_fwhm_mz_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum m/z full width half max" ;
+    skos:definition "Optional minimum m/z full width at half maximum; null disables." ;
     sf:asset_id "mass_spec.min_fwhm_mz_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum m/z full width half max" ;
     sf:parameter_name "min_fwhm_mz" ;
-    skos:definition "Optional minimum m/z full width at half maximum; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1249,12 +1245,12 @@ sfms:min_fwhm_mz_parameter
 
 sfms:max_fwhm_mz_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum m/z full width half max" ;
+    skos:definition "Optional maximum m/z full width at half maximum; null disables." ;
     sf:asset_id "mass_spec.max_fwhm_mz_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum m/z full width half max" ;
     sf:parameter_name "max_fwhm_mz" ;
-    skos:definition "Optional maximum m/z full width at half maximum; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1262,12 +1258,12 @@ sfms:max_fwhm_mz_parameter
 
 sfms:min_gaussian_a_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum Gaussian amplitude" ;
+    skos:definition "Optional minimum fitted Gaussian amplitude; null disables." ;
     sf:asset_id "mass_spec.min_gaussian_a_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum Gaussian amplitude" ;
     sf:parameter_name "min_gaussian_a" ;
-    skos:definition "Optional minimum fitted Gaussian amplitude; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1275,12 +1271,12 @@ sfms:min_gaussian_a_parameter
 
 sfms:min_gaussian_mu_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum Gaussian centre" ;
+    skos:definition "Optional minimum fitted Gaussian centre; null disables." ;
     sf:asset_id "mass_spec.min_gaussian_mu_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum Gaussian centre" ;
     sf:parameter_name "min_gaussian_mu" ;
-    skos:definition "Optional minimum fitted Gaussian centre; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1288,12 +1284,12 @@ sfms:min_gaussian_mu_parameter
 
 sfms:max_gaussian_mu_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum Gaussian centre" ;
+    skos:definition "Optional maximum fitted Gaussian centre; null disables." ;
     sf:asset_id "mass_spec.max_gaussian_mu_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum Gaussian centre" ;
     sf:parameter_name "max_gaussian_mu" ;
-    skos:definition "Optional maximum fitted Gaussian centre; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1301,12 +1297,12 @@ sfms:max_gaussian_mu_parameter
 
 sfms:min_gaussian_sigma_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum Gaussian sigma" ;
+    skos:definition "Optional minimum fitted Gaussian sigma; null disables." ;
     sf:asset_id "mass_spec.min_gaussian_sigma_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum Gaussian sigma" ;
     sf:parameter_name "min_gaussian_sigma" ;
-    skos:definition "Optional minimum fitted Gaussian sigma; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1314,12 +1310,12 @@ sfms:min_gaussian_sigma_parameter
 
 sfms:max_gaussian_sigma_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum Gaussian sigma" ;
+    skos:definition "Optional maximum Gaussian sigma; null disables." ;
     sf:asset_id "mass_spec.max_gaussian_sigma_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum Gaussian sigma" ;
     sf:parameter_name "max_gaussian_sigma" ;
-    skos:definition "Optional maximum Gaussian sigma; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1327,12 +1323,12 @@ sfms:max_gaussian_sigma_parameter
 
 sfms:min_gaussian_r2_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum Gaussian R-squared" ;
+    skos:definition "Optional minimum Gaussian fit R-squared; null disables." ;
     sf:asset_id "mass_spec.min_gaussian_r2_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum Gaussian R-squared" ;
     sf:parameter_name "min_gaussian_r2" ;
-    skos:definition "Optional minimum Gaussian fit R-squared; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1340,12 +1336,12 @@ sfms:min_gaussian_r2_parameter
 
 sfms:max_jaggedness_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum jaggedness" ;
+    skos:definition "Optional maximum permitted peak jaggedness; null disables." ;
     sf:asset_id "mass_spec.max_jaggedness_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum jaggedness" ;
     sf:parameter_name "max_jaggedness" ;
-    skos:definition "Optional maximum permitted peak jaggedness; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1353,12 +1349,12 @@ sfms:max_jaggedness_parameter
 
 sfms:min_sharpness_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum sharpness" ;
+    skos:definition "Optional minimum peak sharpness; null disables." ;
     sf:asset_id "mass_spec.min_sharpness_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum sharpness" ;
     sf:parameter_name "min_sharpness" ;
-    skos:definition "Optional minimum peak sharpness; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1366,12 +1362,12 @@ sfms:min_sharpness_parameter
 
 sfms:min_asymmetry_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum asymmetry" ;
+    skos:definition "Optional minimum accepted peak asymmetry; null disables." ;
     sf:asset_id "mass_spec.min_asymmetry_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum asymmetry" ;
     sf:parameter_name "min_asymmetry" ;
-    skos:definition "Optional minimum accepted peak asymmetry; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1379,12 +1375,12 @@ sfms:min_asymmetry_parameter
 
 sfms:max_asymmetry_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum asymmetry" ;
+    skos:definition "Optional maximum accepted peak asymmetry; null disables." ;
     sf:asset_id "mass_spec.max_asymmetry_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum asymmetry" ;
     sf:parameter_name "max_asymmetry" ;
-    skos:definition "Optional maximum accepted peak asymmetry; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1392,12 +1388,12 @@ sfms:max_asymmetry_parameter
 
 sfms:max_modality_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum modality" ;
+    skos:definition "Optional maximum number of local maxima; null disables." ;
     sf:asset_id "mass_spec.max_modality_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum modality" ;
     sf:parameter_name "max_modality" ;
-    skos:definition "Optional maximum number of local maxima; null disables." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "null" ;
@@ -1405,26 +1401,25 @@ sfms:max_modality_parameter
 
 sfms:min_plates_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum theoretical plates" ;
+    skos:definition "Optional minimum theoretical plate count; null disables." ;
     sf:asset_id "mass_spec.min_plates_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum theoretical plates" ;
     sf:parameter_name "min_plates" ;
-    skos:definition "Optional minimum theoretical plate count; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
     sf:example 100.0 .
 
-
 sfms:remove_filled_parameter
     a sf:parameter ;
+    skos:prefLabel "Remove filled features" ;
+    skos:definition "Whether features marked as filled should be removed." ;
     sf:asset_id "mass_spec.remove_filled_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Remove filled features" ;
     sf:parameter_name "remove_filled" ;
-    skos:definition "Whether features marked as filled should be removed." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default false ;
@@ -1432,12 +1427,12 @@ sfms:remove_filled_parameter
 
 sfms:min_size_eic_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum EIC size" ;
+    skos:definition "Optional minimum number of points in the stored extracted-ion chromatogram; null disables." ;
     sf:asset_id "mass_spec.min_size_eic_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum EIC size" ;
     sf:parameter_name "min_size_eic" ;
-    skos:definition "Optional minimum number of points in the stored extracted-ion chromatogram; null disables." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "null" ;
@@ -1445,12 +1440,12 @@ sfms:min_size_eic_parameter
 
 sfms:min_size_ms1_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum MS1 size" ;
+    skos:definition "Optional minimum number of stored MS1 points; null disables." ;
     sf:asset_id "mass_spec.min_size_ms1_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum MS1 size" ;
     sf:parameter_name "min_size_ms1" ;
-    skos:definition "Optional minimum number of stored MS1 points; null disables." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "null" ;
@@ -1458,12 +1453,12 @@ sfms:min_size_ms1_parameter
 
 sfms:min_size_ms2_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum MS2 size" ;
+    skos:definition "Optional minimum number of stored MS2 fragment peaks; null disables." ;
     sf:asset_id "mass_spec.min_size_ms2_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum MS2 size" ;
     sf:parameter_name "min_size_ms2" ;
-    skos:definition "Optional minimum number of stored MS2 fragment peaks; null disables." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "null" ;
@@ -1471,12 +1466,12 @@ sfms:min_size_ms2_parameter
 
 sfms:min_rel_presence_replicate_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum relative presence in replicate" ;
+    skos:definition "Optional minimum relative presence within replicate analyses; null disables." ;
     sf:asset_id "mass_spec.min_rel_presence_replicate_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum relative presence in replicate" ;
     sf:parameter_name "min_rel_presence_replicate" ;
-    skos:definition "Optional minimum relative presence within replicate analyses; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default "null" ;
@@ -1484,12 +1479,12 @@ sfms:min_rel_presence_replicate_parameter
 
 sfms:remove_isotopes_parameter
     a sf:parameter ;
+    skos:prefLabel "Remove isotopes" ;
+    skos:definition "Whether isotope-annotated features should be removed." ;
     sf:asset_id "mass_spec.remove_isotopes_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Remove isotopes" ;
     sf:parameter_name "remove_isotopes" ;
-    skos:definition "Whether isotope-annotated features should be removed." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default false ;
@@ -1497,12 +1492,12 @@ sfms:remove_isotopes_parameter
 
 sfms:remove_adducts_parameter
     a sf:parameter ;
+    skos:prefLabel "Remove adducts" ;
+    skos:definition "Whether annotated adduct features should be removed." ;
     sf:asset_id "mass_spec.remove_adducts_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Remove adducts" ;
     sf:parameter_name "remove_adducts" ;
-    skos:definition "Whether annotated adduct features should be removed." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default false ;
@@ -1510,12 +1505,12 @@ sfms:remove_adducts_parameter
 
 sfms:remove_losses_parameter
     a sf:parameter ;
+    skos:prefLabel "Remove losses" ;
+    skos:definition "Whether annotated neutral-loss or in-source fragment features should be removed." ;
     sf:asset_id "mass_spec.remove_losses_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Remove losses" ;
     sf:parameter_name "remove_losses" ;
-    skos:definition "Whether annotated neutral-loss or in-source fragment features should be removed." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default false ;
@@ -1523,12 +1518,12 @@ sfms:remove_losses_parameter
 
 sfms:names_parameter
     a sf:parameter ;
+    skos:prefLabel "Names" ;
+    skos:definition "Optional names to match; empty keeps all." ;
     sf:asset_id "mass_spec.names_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Names" ;
     sf:parameter_name "names" ;
-    skos:definition "Optional names to match; empty keeps all." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[]" ;
@@ -1537,12 +1532,12 @@ sfms:names_parameter
 
 sfms:min_score_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum score" ;
+    skos:definition "Optional minimum match score to keep; null disables." ;
     sf:asset_id "mass_spec.min_score_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum score" ;
     sf:parameter_name "min_score" ;
-    skos:definition "Optional minimum match score to keep; null disables." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.0 ;
@@ -1550,12 +1545,12 @@ sfms:min_score_parameter
 
 sfms:max_error_rt_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum RT error" ;
+    skos:definition "Optional maximum absolute retention-time error; null disables." ;
     sf:asset_id "mass_spec.max_error_rt_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum RT error" ;
     sf:parameter_name "max_error_rt" ;
-    skos:definition "Optional maximum absolute retention-time error; null disables." ;
     sf:type sf:real ;
     sf:nullable true ;
     sf:required false ;
@@ -1564,12 +1559,12 @@ sfms:max_error_rt_parameter
 
 sfms:max_error_mass_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum mass error" ;
+    skos:definition "Optional maximum absolute mass error; null disables." ;
     sf:asset_id "mass_spec.max_error_mass_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum mass error" ;
     sf:parameter_name "max_error_mass" ;
-    skos:definition "Optional maximum absolute mass error; null disables." ;
     sf:type sf:real ;
     sf:nullable true ;
     sf:required false ;
@@ -1578,12 +1573,12 @@ sfms:max_error_mass_parameter
 
 sfms:deduplicate_internal_standards_parameter
     a sf:parameter ;
+    skos:prefLabel "Deduplicate internal-standard matches" ;
+    skos:definition "Keep one candidate per analysis, polarity, and chemical identity when duplicate internal-standard matches remain. Candidates are prioritized by absolute RT error, absolute mass error, shared fragments, score, intensity, area, cosine similarity, identification level, and candidate rank." ;
     sf:asset_id "mass_spec.deduplicate_internal_standards_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Deduplicate internal-standard matches" ;
     sf:parameter_name "deduplicate_internal_standards" ;
-    skos:definition "Keep one candidate per analysis, polarity, and chemical identity when duplicate internal-standard matches remain. Candidates are prioritized by absolute RT error, absolute mass error, shared fragments, score, intensity, area, cosine similarity, identification level, and candidate rank." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default false ;
@@ -1591,12 +1586,12 @@ sfms:deduplicate_internal_standards_parameter
 
 sfms:id_levels_parameter
     a sf:parameter ;
+    skos:prefLabel "Identification levels" ;
+    skos:definition "Optional identification levels to keep; empty keeps all." ;
     sf:asset_id "mass_spec.id_levels_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Identification levels" ;
     sf:parameter_name "id_levels" ;
-    skos:definition "Optional identification levels to keep; empty keeps all." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[]" ;
@@ -1605,12 +1600,12 @@ sfms:id_levels_parameter
 
 sfms:transformation_products_parameter
     a sf:parameter ;
+    skos:prefLabel "Transformation products" ;
+    skos:definition "Optional transformation-product candidate rows supplied inline as schema-validated JSON or through a persisted table connection." ;
     sf:asset_id "mass_spec.transformation_products_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Transformation products" ;
     sf:parameter_name "transformation_products" ;
-    skos:definition "Optional transformation-product candidate rows supplied inline as schema-validated JSON or through a persisted table connection." ;
     sf:type sf:table ;
     sf:data_contract sfms:transformation_product_candidates_result ;
     sf:required false ;
@@ -1619,12 +1614,12 @@ sfms:transformation_products_parameter
 
 sfms:chromatographic_phase_parameter
     a sf:parameter ;
+    skos:prefLabel "Chromatographic phase" ;
+    skos:definition "Chromatographic phase used for RT-plausibility scoring: reverse_phase or hilic." ;
     sf:asset_id "mass_spec.chromatographic_phase_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Chromatographic phase" ;
     sf:parameter_name "chromatographic_phase" ;
-    skos:definition "Chromatographic phase used for RT-plausibility scoring: reverse_phase or hilic." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -1633,12 +1628,12 @@ sfms:chromatographic_phase_parameter
 
 sfms:top_n_parameter
     a sf:parameter ;
+    skos:prefLabel "MetFrag top N candidates" ;
+    skos:definition "Maximum number of score-ranked MetFrag candidates streamfind evaluates and retains per feature. MetFrag still performs its configured database search; this limit bounds downstream structure normalization, isotope scoring, and result construction." ;
     sf:asset_id "mass_spec.top_n_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MetFrag top N candidates" ;
     sf:parameter_name "top_n" ;
-    skos:definition "Maximum number of score-ranked MetFrag candidates streamfind evaluates and retains per feature. MetFrag still performs its configured database search; this limit bounds downstream structure normalization, isotope scoring, and result construction." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 5 ;
@@ -1646,12 +1641,12 @@ sfms:top_n_parameter
 
 sfms:database_type_parameter
     a sf:parameter ;
+    skos:prefLabel "MetFrag database type" ;
+    skos:definition "Candidate database used by MetFrag for suspect screening." ;
     sf:asset_id "mass_spec.database_type_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MetFrag database type" ;
     sf:parameter_name "database_type" ;
-    skos:definition "Candidate database used by MetFrag for suspect screening." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "LocalCSV" ;
@@ -1660,12 +1655,12 @@ sfms:database_type_parameter
 
 sfms:database_path_parameter
     a sf:parameter ;
+    skos:prefLabel "MetFrag database path" ;
+    skos:definition "Path to the local CSV, PSV, or SDF database used by MetFrag. For PubChemLite or CompToxCSV, provide the selected database file; for LocalCSV, provide this path when no suspect-target rows are supplied." ;
     sf:asset_id "mass_spec.database_path_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MetFrag database path" ;
     sf:parameter_name "database_path" ;
-    skos:definition "Path to the local CSV, PSV, or SDF database used by MetFrag. For PubChemLite or CompToxCSV, provide the selected database file; for LocalCSV, provide this path when no suspect-target rows are supplied." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -1674,12 +1669,12 @@ sfms:database_path_parameter
 
 sfms:score_types_parameter
     a sf:parameter ;
+    skos:prefLabel "MetFrag score types" ;
+    skos:definition "MetFrag scoring method names; paired with score_weights." ;
     sf:asset_id "mass_spec.score_types_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MetFrag score types" ;
     sf:parameter_name "score_types" ;
-    skos:definition "MetFrag scoring method names; paired with score_weights." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[\"FragmenterScore\"]" ;
@@ -1688,12 +1683,12 @@ sfms:score_types_parameter
 
 sfms:score_weights_parameter
     a sf:parameter ;
+    skos:prefLabel "MetFrag score weights" ;
+    skos:definition "Weights paired with score_types (same length)." ;
     sf:asset_id "mass_spec.score_weights_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MetFrag score weights" ;
     sf:parameter_name "score_weights" ;
-    skos:definition "Weights paired with score_types (same length)." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[1.0]" ;
@@ -1702,12 +1697,12 @@ sfms:score_weights_parameter
 
 sfms:pre_processing_candidate_filter_parameter
     a sf:parameter ;
+    skos:prefLabel "MetFrag pre-processing filters" ;
+    skos:definition "MetFrag candidate filters applied before scoring. The operation default is UnconnectedCompoundFilter because isotope evidence is scored separately. An empty array is normalized to the operation default because MetFrag does not accept an empty pre-processing filter property." ;
     sf:asset_id "mass_spec.pre_processing_candidate_filter_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MetFrag pre-processing filters" ;
     sf:parameter_name "pre_processing_candidate_filter" ;
-    skos:definition "MetFrag candidate filters applied before scoring. The operation default is UnconnectedCompoundFilter because isotope evidence is scored separately. An empty array is normalized to the operation default because MetFrag does not accept an empty pre-processing filter property." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[\"UnconnectedCompoundFilter\"]" ;
@@ -1716,12 +1711,12 @@ sfms:pre_processing_candidate_filter_parameter
 
 sfms:post_processing_candidate_filter_parameter
     a sf:parameter ;
+    skos:prefLabel "MetFrag post-processing filters" ;
+    skos:definition "MetFrag candidate filters applied after scoring. The default InChIKeyFilter collapses equivalent structures; set this array to [] to disable post-processing filters and retain otherwise equivalent candidates." ;
     sf:asset_id "mass_spec.post_processing_candidate_filter_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MetFrag post-processing filters" ;
     sf:parameter_name "post_processing_candidate_filter" ;
-    skos:definition "MetFrag candidate filters applied after scoring. The default InChIKeyFilter collapses equivalent structures; set this array to [] to disable post-processing filters and retain otherwise equivalent candidates." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default "[\"InChIKeyFilter\"]" ;
@@ -1730,12 +1725,12 @@ sfms:post_processing_candidate_filter_parameter
 
 sfms:maximum_tree_depth_parameter
     a sf:parameter ;
+    skos:prefLabel "MetFrag maximum tree depth" ;
+    skos:definition "Maximum MetFrag fragmentation tree depth." ;
     sf:asset_id "mass_spec.maximum_tree_depth_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MetFrag maximum tree depth" ;
     sf:parameter_name "maximum_tree_depth" ;
-    skos:definition "Maximum MetFrag fragmentation tree depth." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 2 ;
@@ -1743,12 +1738,12 @@ sfms:maximum_tree_depth_parameter
 
 sfms:number_threads_parameter
     a sf:parameter ;
+    skos:prefLabel "MetFrag number of threads" ;
+    skos:definition "Thread count for the MetFrag command line." ;
     sf:asset_id "mass_spec.number_threads_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MetFrag number of threads" ;
     sf:parameter_name "number_threads" ;
-    skos:definition "Thread count for the MetFrag command line." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 1 ;
@@ -1756,12 +1751,12 @@ sfms:number_threads_parameter
 
 sfms:feature_parallelism_parameter
     a sf:parameter ;
+    skos:prefLabel "MetFrag feature parallelism" ;
+    skos:definition "Maximum number of independent feature-level MetFrag jobs running at once. Keep this low when number_threads is high." ;
     sf:asset_id "mass_spec.feature_parallelism_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MetFrag feature parallelism" ;
     sf:parameter_name "feature_parallelism" ;
-    skos:definition "Maximum number of independent feature-level MetFrag jobs running at once. Keep this low when number_threads is high." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 2 ;
@@ -1770,12 +1765,12 @@ sfms:feature_parallelism_parameter
 
 sfms:feature_timeout_seconds_parameter
     a sf:parameter ;
+    skos:prefLabel "Feature timeout" ;
+    skos:definition "Maximum seconds allowed for one MetFrag child-process search. Zero disables the timeout. If any selected feature times out, the whole operation fails and no partial result is published; the error identifies the analysis and feature." ;
     sf:asset_id "mass_spec.feature_timeout_seconds_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Feature timeout" ;
     sf:parameter_name "feature_timeout_seconds" ;
-    skos:definition "Maximum seconds allowed for one MetFrag child-process search. Zero disables the timeout. If any selected feature times out, the whole operation fails and no partial result is published; the error identifies the analysis and feature." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 0 ;
@@ -1785,12 +1780,12 @@ sfms:feature_timeout_seconds_parameter
 
 sfms:cache_candidates_parameter
     a sf:parameter ;
+    skos:prefLabel "Cache MetFrag candidate results" ;
+    skos:definition "Reuse results for identical database, mass, polarity, tolerance, and MS2 queries within the operation." ;
     sf:asset_id "mass_spec.cache_candidates_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Cache MetFrag candidate results" ;
     sf:parameter_name "cache_candidates" ;
-    skos:definition "Reuse results for identical database, mass, polarity, tolerance, and MS2 queries within the operation." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default true ;
@@ -1798,12 +1793,12 @@ sfms:cache_candidates_parameter
 
 sfms:include_fragment_smiles_parameter
     a sf:parameter ;
+    skos:prefLabel "Include MetFrag fragment SMILES" ;
+    skos:definition "Write and retain MetFrag FragmentSmilesPSV output used for fragment-level SMILES annotations. Disable to reduce output I/O when those annotations are not needed." ;
     sf:asset_id "mass_spec.include_fragment_smiles_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Include MetFrag fragment SMILES" ;
     sf:parameter_name "include_fragment_smiles" ;
-    skos:definition "Write and retain MetFrag FragmentSmilesPSV output used for fragment-level SMILES annotations. Disable to reduce output I/O when those annotations are not needed." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default true ;
@@ -1811,12 +1806,12 @@ sfms:include_fragment_smiles_parameter
 
 sfms:use_smiles_parameter
     a sf:parameter ;
+    skos:prefLabel "MetFrag use SMILES" ;
+    skos:definition "Whether the candidate SMILES is passed to MetFrag." ;
     sf:asset_id "mass_spec.use_smiles_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MetFrag use SMILES" ;
     sf:parameter_name "use_smiles" ;
-    skos:definition "Whether the candidate SMILES is passed to MetFrag." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default true ;
@@ -1824,12 +1819,12 @@ sfms:use_smiles_parameter
 
 sfms:debug_parameter
     a sf:parameter ;
+    skos:prefLabel "Debug" ;
+    skos:definition "Whether to keep debug/result files (e.g. MetFrag PSV outputs)." ;
     sf:asset_id "mass_spec.debug_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Debug" ;
     sf:parameter_name "debug" ;
-    skos:definition "Whether to keep debug/result files (e.g. MetFrag PSV outputs)." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default false ;
@@ -1837,12 +1832,12 @@ sfms:debug_parameter
 
 sfms:merge_parameter
     a sf:parameter ;
+    skos:prefLabel "Merge peaks" ;
+    skos:definition "Whether to combine candidates whose apexes are within merge_distance and whose source-baseline-corrected inter-apex valley remains above 40% of the smaller apex height. A valley at or below 40% keeps both peaks separate; a merged pair is reported once at its stronger apex." ;
     sf:asset_id "mass_spec.merge_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Merge peaks" ;
     sf:parameter_name "merge" ;
-    skos:definition "Whether to combine candidates whose apexes are within merge_distance and whose source-baseline-corrected inter-apex valley remains above 40% of the smaller apex height. A valley at or below 40% keeps both peaks separate; a merged pair is reported once at its stronger apex." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default true ;
@@ -1850,12 +1845,12 @@ sfms:merge_parameter
 
 sfms:merge_distance_parameter
     a sf:parameter ;
+    skos:prefLabel "Merge distance" ;
+    skos:definition "Maximum apex-to-apex separation, in retention-time seconds, at which a shallow-valley pair may merge. The valley must remain above 40% of the smaller apex height; the configured distance is applied directly." ;
     sf:asset_id "mass_spec.merge_distance_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Merge distance" ;
     sf:parameter_name "merge_distance" ;
-    skos:definition "Maximum apex-to-apex separation, in retention-time seconds, at which a shallow-valley pair may merge. The valley must remain above 40% of the smaller apex height; the configured distance is applied directly." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 6.0 ;
@@ -1863,12 +1858,12 @@ sfms:merge_distance_parameter
 
 sfms:min_peak_height_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum peak height" ;
+    skos:definition "Minimum apex intensity for a chromatographic peak to be accepted." ;
     sf:asset_id "mass_spec.min_peak_height_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum peak height" ;
     sf:parameter_name "min_peak_height" ;
-    skos:definition "Minimum apex intensity for a chromatographic peak to be accepted." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.0 ;
@@ -1876,12 +1871,12 @@ sfms:min_peak_height_parameter
 
 sfms:min_peak_distance_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum peak distance" ;
+    skos:definition "Optional minimum separation between candidate peak apices, in retention-time seconds. Candidates closer than this are reduced to the stronger apex before merging; the default of 0 leaves nearby-peak handling to the Merge peaks setting and inter-apex valley." ;
     sf:asset_id "mass_spec.min_peak_distance_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum peak distance" ;
     sf:parameter_name "min_peak_distance" ;
-    skos:definition "Optional minimum separation between candidate peak apices, in retention-time seconds. Candidates closer than this are reduced to the stronger apex before merging; the default of 0 leaves nearby-peak handling to the Merge peaks setting and inter-apex valley." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.0 ;
@@ -1889,12 +1884,12 @@ sfms:min_peak_distance_parameter
 
 sfms:min_peak_width_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum peak width" ;
+    skos:definition "Minimum chromatographic peak width in retention-time units." ;
     sf:asset_id "mass_spec.min_peak_width_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum peak width" ;
     sf:parameter_name "min_peak_width" ;
-    skos:definition "Minimum chromatographic peak width in retention-time units." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.0 ;
@@ -1902,12 +1897,12 @@ sfms:min_peak_width_parameter
 
 sfms:peak_trace_padding_seconds_parameter
     a sf:parameter ;
+    skos:prefLabel "Peak trace padding" ;
+    skos:definition "Retention-time padding added on both sides of each detected peak when storing its EIC arrays." ;
     sf:asset_id "mass_spec.peak_trace_padding_seconds_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Peak trace padding" ;
     sf:parameter_name "peak_trace_padding_seconds" ;
-    skos:definition "Retention-time padding added on both sides of each detected peak when storing its EIC arrays." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 10.0 ;
@@ -1915,12 +1910,12 @@ sfms:peak_trace_padding_seconds_parameter
 
 sfms:smoothing_enabled_parameter
     a sf:parameter ;
+    skos:prefLabel "Enable peak-detection smoothing" ;
+    skos:definition "Apply the adaptive intensity smoother before chromatographic peak detection. When false, raw intensities are used and eic_smoothed is an exact copy of eic_intensity." ;
     sf:asset_id "mass_spec.smoothing_enabled_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Enable peak-detection smoothing" ;
     sf:parameter_name "smoothing_enabled" ;
-    skos:definition "Apply the adaptive intensity smoother before chromatographic peak detection. When false, raw intensities are used and eic_smoothed is an exact copy of eic_intensity." ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default_required true ;
@@ -1929,12 +1924,12 @@ sfms:smoothing_enabled_parameter
 
 sfms:smoothing_window_parameter
     a sf:parameter ;
+    skos:prefLabel "Main smoothing window (data points)" ;
+    skos:definition "Length of the main adaptive smoothing window in sampled EIC data points used during find_features peak detection. The default is 7; larger values suppress more noise but can merge, flatten, or remove nearby weak peaks. This is a point count, not a retention-time duration in seconds." ;
     sf:asset_id "mass_spec.smoothing_window_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Main smoothing window (data points)" ;
     sf:parameter_name "smoothing_window" ;
-    skos:definition "Length of the main adaptive smoothing window in sampled EIC data points used during find_features peak detection. The default is 7; larger values suppress more noise but can merge, flatten, or remove nearby weak peaks. This is a point count, not a retention-time duration in seconds." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -1943,12 +1938,12 @@ sfms:smoothing_window_parameter
 
 sfms:smoothing_sharp_window_parameter
     a sf:parameter ;
+    skos:prefLabel "Sharp-peak smoothing window (data points)" ;
+    skos:definition "Reduced adaptive smoothing window in sampled EIC data points for sharp peaks and cluster edges. The default is 3 and it must be positive and no larger than the main smoothing window. This is a point count, not a retention-time duration in seconds." ;
     sf:asset_id "mass_spec.smoothing_sharp_window_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Sharp-peak smoothing window (data points)" ;
     sf:parameter_name "smoothing_sharp_window" ;
-    skos:definition "Reduced adaptive smoothing window in sampled EIC data points for sharp peaks and cluster edges. The default is 3 and it must be positive and no larger than the main smoothing window. This is a point count, not a retention-time duration in seconds." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -1957,12 +1952,12 @@ sfms:smoothing_sharp_window_parameter
 
 sfms:smoothing_strength_parameter
     a sf:parameter ;
+    skos:prefLabel "Peak-detection smoothing strength" ;
+    skos:definition "Blend between raw and fully smoothed intensities during find_features peak detection: 0 uses raw data and 1 uses the configured adaptive smoother." ;
     sf:asset_id "mass_spec.smoothing_strength_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Peak-detection smoothing strength" ;
     sf:parameter_name "smoothing_strength" ;
-    skos:definition "Blend between raw and fully smoothed intensities during find_features peak detection: 0 uses raw data and 1 uses the configured adaptive smoother." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;
@@ -1971,12 +1966,12 @@ sfms:smoothing_strength_parameter
 
 sfms:analysis_names_parameter
     a sf:parameter ;
+    skos:prefLabel "Analysis names" ;
+    skos:definition "Array of analysis names to process. When omitted or empty, all analyses in the project are processed. Use this to limit baseline correction, smoothing, or peak detection to specific analyses." ;
     sf:asset_id "mass_spec.analysis_names_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Analysis names" ;
     sf:parameter_name "analysis_names" ;
-    skos:definition "Array of analysis names to process. When omitted or empty, all analyses in the project are processed. Use this to limit baseline correction, smoothing, or peak detection to specific analyses." ;
     sf:type sf:array ;
     sf:required false ;
     sf:default_required true ;
@@ -1986,12 +1981,12 @@ sfms:analysis_names_parameter
 
 sfms:baseline_algorithm_parameter
     a sf:parameter ;
+    skos:prefLabel "Baseline correction algorithm" ;
+    skos:definition "Algorithm used to estimate the chromatographic baseline before peak detection. Supported values: none (no correction), rolling_min (sliding-window minimum, fast and robust for well-separated peaks, controlled by window_size), als (asymmetric least-squares, fits a smooth baseline that hugs signal minima while ignoring peaks, controlled by lambda and asymmetry_penalty, better for drifting baselines or overlapping peaks), moving_average (sliding-window arithmetic mean, follows broad trends well, controlled by window_size, best for smooth gradient elution profiles without sharp peaks)." ;
     sf:asset_id "mass_spec.baseline_algorithm_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Baseline correction algorithm" ;
     sf:parameter_name "baseline_algorithm" ;
-    skos:definition "Algorithm used to estimate the chromatographic baseline before peak detection. Supported values: none (no correction), rolling_min (sliding-window minimum, fast and robust for well-separated peaks, controlled by window_size), als (asymmetric least-squares, fits a smooth baseline that hugs signal minima while ignoring peaks, controlled by lambda and asymmetry_penalty, better for drifting baselines or overlapping peaks), moving_average (sliding-window arithmetic mean, follows broad trends well, controlled by window_size, best for smooth gradient elution profiles without sharp peaks)." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default_required true ;
@@ -2000,12 +1995,12 @@ sfms:baseline_algorithm_parameter
 
 sfms:smoothing_algorithm_parameter
     a sf:parameter ;
+    skos:prefLabel "Smoothing algorithm" ;
+    skos:definition "Algorithm used to reduce high-frequency noise in the processed chromatogram signal. Supported values: none (no smoothing), moving_average (sliding-window arithmetic mean, removes noise but broadens peaks, controlled by window_size), savitzky_golay (polynomial local regression, preserves peak shape and height better than moving average, controlled by window_size and poly_order)." ;
     sf:asset_id "mass_spec.smoothing_algorithm_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Smoothing algorithm" ;
     sf:parameter_name "smoothing_algorithm" ;
-    skos:definition "Algorithm used to reduce high-frequency noise in the processed chromatogram signal. Supported values: none (no smoothing), moving_average (sliding-window arithmetic mean, removes noise but broadens peaks, controlled by window_size), savitzky_golay (polynomial local regression, preserves peak shape and height better than moving average, controlled by window_size and poly_order)." ;
     sf:type sf:string ;
     sf:required false ;
     sf:default_required true ;
@@ -2014,12 +2009,12 @@ sfms:smoothing_algorithm_parameter
 
 sfms:window_size_parameter
     a sf:parameter ;
+    skos:prefLabel "Window size" ;
+    skos:definition "Number of data points in the sliding window. For rolling_min baseline: half-width of the minimum-finding window, typical range 20-200 points. For moving_average smoothing: full width of the averaging window, must be odd. For savitzky_golay smoothing: full width of the polynomial fitting window, must be odd and at least poly_order + 1, typical range 5-21 points." ;
     sf:asset_id "mass_spec.window_size_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Window size" ;
     sf:parameter_name "window_size" ;
-    skos:definition "Number of data points in the sliding window. For rolling_min baseline: half-width of the minimum-finding window, typical range 20-200 points. For moving_average smoothing: full width of the averaging window, must be odd. For savitzky_golay smoothing: full width of the polynomial fitting window, must be odd and at least poly_order + 1, typical range 5-21 points." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default 0 ;
@@ -2027,12 +2022,12 @@ sfms:window_size_parameter
 
 sfms:poly_order_parameter
     a sf:parameter ;
+    skos:prefLabel "Polynomial order" ;
+    skos:definition "Order of the local polynomial used by Savitzky-Golay smoothing. Must be less than window_size. A value of 2 (quadratic) preserves peak heights well and is the most common choice. Higher orders (3-5) follow the signal more closely but remove less noise. Typical range: 2-3." ;
     sf:asset_id "mass_spec.poly_order_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Polynomial order" ;
     sf:parameter_name "poly_order" ;
-    skos:definition "Order of the local polynomial used by Savitzky-Golay smoothing. Must be less than window_size. A value of 2 (quadratic) preserves peak heights well and is the most common choice. Higher orders (3-5) follow the signal more closely but remove less noise. Typical range: 2-3." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -2041,12 +2036,12 @@ sfms:poly_order_parameter
 
 sfms:lambda_parameter
     a sf:parameter ;
+    skos:prefLabel "ALS smoothness parameter" ;
+    skos:definition "Smoothness penalty (lambda) for asymmetric least-squares baseline correction. Lambda is auto-scaled by the signal range squared, so this value controls relative smoothness. A larger value produces a smoother baseline that follows broad trends; a smaller value allows the baseline to follow rapid changes. Typical range: 0.1-10. Default 1.0 works well for most chromatographic data. Only used when baseline_algorithm is als." ;
     sf:asset_id "mass_spec.lambda_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "ALS smoothness parameter" ;
     sf:parameter_name "lambda" ;
-    skos:definition "Smoothness penalty (lambda) for asymmetric least-squares baseline correction. Lambda is auto-scaled by the signal range squared, so this value controls relative smoothness. A larger value produces a smoother baseline that follows broad trends; a smaller value allows the baseline to follow rapid changes. Typical range: 0.1-10. Default 1.0 works well for most chromatographic data. Only used when baseline_algorithm is als." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;
@@ -2055,12 +2050,12 @@ sfms:lambda_parameter
 
 sfms:asymmetry_penalty_parameter
     a sf:parameter ;
+    skos:prefLabel "ALS asymmetry penalty" ;
+    skos:definition "Asymmetry weight (p) for ALS baseline correction. Controls how aggressively the baseline avoids peaks: a smaller value places more weight below peaks, producing a lower baseline; a larger value (closer to 0.5) treats the signal more symmetrically. Typical range: 0.001-0.1. Default 0.01 works well for most chromatographic data. Only used when baseline_algorithm is als." ;
     sf:asset_id "mass_spec.asymmetry_penalty_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "ALS asymmetry penalty" ;
     sf:parameter_name "asymmetry_penalty" ;
-    skos:definition "Asymmetry weight (p) for ALS baseline correction. Controls how aggressively the baseline avoids peaks: a smaller value places more weight below peaks, producing a lower baseline; a larger value (closer to 0.5) treats the signal more symmetrically. Typical range: 0.001-0.1. Default 0.01 works well for most chromatographic data. Only used when baseline_algorithm is als." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;
@@ -2069,12 +2064,12 @@ sfms:asymmetry_penalty_parameter
 
 sfms:max_iterations_parameter
     a sf:parameter ;
+    skos:prefLabel "ALS maximum iterations" ;
+    skos:definition "Maximum number of iterations for the asymmetric least-squares baseline algorithm. More iterations give a more converged baseline but take longer. Typical range: 5-20. Default 10 is sufficient for most chromatograms. Only used when baseline_algorithm is als." ;
     sf:asset_id "mass_spec.max_iterations_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "ALS maximum iterations" ;
     sf:parameter_name "max_iterations" ;
-    skos:definition "Maximum number of iterations for the asymmetric least-squares baseline algorithm. More iterations give a more converged baseline but take longer. Typical range: 5-20. Default 10 is sufficient for most chromatograms. Only used when baseline_algorithm is als." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -2083,12 +2078,12 @@ sfms:max_iterations_parameter
 
 sfms:source_paths_parameter
     a sf:parameter ;
+    skos:prefLabel "MS source paths" ;
+    skos:definition "Files or vendor directories to read and discover as logical mass-spectrometry analyses." ;
     sf:asset_id "mass_spec.source_paths_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MS source paths" ;
     sf:parameter_name "source_paths" ;
-    skos:definition "Files or vendor directories to read and discover as logical mass-spectrometry analyses." ;
     sf:type sf:array ;
     sf:required true ;
     sf:items sfms:file_path_column ;
@@ -2097,12 +2092,12 @@ sfms:source_paths_parameter
 
 sfms:fragmentation_depth_parameter
     a sf:parameter ;
+    skos:prefLabel "Fragmentation depth" ;
+    skos:definition "Maximum top-down MetFrag fragmentation depth for each suspect target structure. Values from 1 to 8 are supported; higher depths can grow the fragment tree rapidly." ;
     sf:asset_id "mass_spec.fragmentation_depth_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Fragmentation depth" ;
     sf:parameter_name "fragmentation_depth" ;
-    skos:definition "Maximum top-down MetFrag fragmentation depth for each suspect target structure. Values from 1 to 8 are supported; higher depths can grow the fragment tree rapidly." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -2112,12 +2107,12 @@ sfms:fragmentation_depth_parameter
 
 sfms:fragmenter_timeout_seconds_parameter
     a sf:parameter ;
+    skos:prefLabel "Fragmenter component timeout" ;
+    skos:definition "Maximum wall-clock time for one MetFrag Fragmenter process handling a disconnected SMILES component. Each component gets its own timeout." ;
     sf:asset_id "mass_spec.fragmenter_timeout_seconds_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Fragmenter component timeout" ;
     sf:parameter_name "fragmenter_timeout_seconds" ;
-    skos:definition "Maximum wall-clock time for one MetFrag Fragmenter process handling a disconnected SMILES component. Each component gets its own timeout." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -2128,12 +2123,12 @@ sfms:fragmenter_timeout_seconds_parameter
 
 sfms:fragmenter_output_limit_mb_parameter
     a sf:parameter ;
+    skos:prefLabel "Fragmenter output limit" ;
+    skos:definition "Maximum combined standard output and error file size for one component's MetFrag Fragmenter process. The process is stopped if it exceeds this limit." ;
     sf:asset_id "mass_spec.fragmenter_output_limit_mb_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Fragmenter output limit" ;
     sf:parameter_name "fragmenter_output_limit_mb" ;
-    skos:definition "Maximum combined standard output and error file size for one component's MetFrag Fragmenter process. The process is stopped if it exceeds this limit." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -2144,12 +2139,12 @@ sfms:fragmenter_output_limit_mb_parameter
 
 sfms:maximum_fragment_rows_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum fragment rows" ;
+    skos:definition "Maximum total number of fragment rows emitted by one operation across all target structures and disconnected components. Exceeding the limit fails the operation instead of publishing a silently truncated tree." ;
     sf:asset_id "mass_spec.maximum_fragment_rows_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum fragment rows" ;
     sf:parameter_name "maximum_fragment_rows" ;
-    skos:definition "Maximum total number of fragment rows emitted by one operation across all target structures and disconnected components. Exceeding the limit fails the operation instead of publishing a silently truncated tree." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -2160,12 +2155,12 @@ sfms:maximum_fragment_rows_parameter
 
 sfms:max_inverse_candidates_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum inverse candidates per root" ;
+    skos:definition "Maximum number of unique structure-bearing inverse-fragmentation rows generated for the single MOL-derived main compound root by bounded graph edits." ;
     sf:asset_id "mass_spec.max_inverse_candidates_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum inverse candidates per root" ;
     sf:parameter_name "max_inverse_candidates" ;
-    skos:definition "Maximum number of unique structure-bearing inverse-fragmentation rows generated for the single MOL-derived main compound root by bounded graph edits." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -2174,12 +2169,12 @@ sfms:max_inverse_candidates_parameter
 
 sfms:max_attachment_variants_per_fragment_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum attachment variants per fragment" ;
+    skos:definition "Maximum number of valid Open Babel attachment positions retained for each unique observed fragment unit. A bounded value prevents attachment-site enumeration from dominating inverse expansion." ;
     sf:asset_id "mass_spec.max_attachment_variants_per_fragment_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum attachment variants per fragment" ;
     sf:parameter_name "max_attachment_variants_per_fragment" ;
-    skos:definition "Maximum number of valid Open Babel attachment positions retained for each unique observed fragment unit. A bounded value prevents attachment-site enumeration from dominating inverse expansion." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -2189,12 +2184,12 @@ sfms:max_attachment_variants_per_fragment_parameter
 
 sfms:max_fragment_units_per_candidate_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum fragment units per candidate" ;
+    skos:definition "Maximum number of distinct observed fragment structures attached to one MOL-derived root candidate. The bounded structure path supports one or two units; formula-only combinations belong to a separate future operation." ;
     sf:asset_id "mass_spec.max_fragment_units_per_candidate_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum fragment units per candidate" ;
     sf:parameter_name "max_fragment_units_per_candidate" ;
-    skos:definition "Maximum number of distinct observed fragment structures attached to one MOL-derived root candidate. The bounded structure path supports one or two units; formula-only combinations belong to a separate future operation." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -2204,12 +2199,12 @@ sfms:max_fragment_units_per_candidate_parameter
 
 sfms:max_local_edit_candidates_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum local edit candidates" ;
+    skos:definition "Maximum number of validated root-local structure hypotheses, including positional H/D exchange, oxygenation, fluorination, chlorination, and bromination, retained before bond-order isomers use the remaining budget." ;
     sf:asset_id "mass_spec.max_local_edit_candidates_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum local edit candidates" ;
     sf:parameter_name "max_local_edit_candidates" ;
-    skos:definition "Maximum number of validated root-local structure hypotheses, including positional H/D exchange, oxygenation, fluorination, chlorination, and bromination, retained before bond-order isomers use the remaining budget." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -2219,12 +2214,12 @@ sfms:max_local_edit_candidates_parameter
 
 sfms:number_duplicate_formulas_parameter
     a sf:parameter ;
+    skos:prefLabel "Number of duplicate formulas" ;
+    skos:definition "Maximum number of fragment SMILES retained for each chemical formula. Zero keeps all fragments and positive values keep the first rows in input order for each formula." ;
     sf:asset_id "mass_spec.number_duplicate_formulas_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Number of duplicate formulas" ;
     sf:parameter_name "number_duplicate_formulas" ;
-    skos:definition "Maximum number of fragment SMILES retained for each chemical formula. Zero keeps all fragments and positive values keep the first rows in input order for each formula." ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default_required true ;
@@ -2233,12 +2228,12 @@ sfms:number_duplicate_formulas_parameter
 
 sfms:fragmentation_tree_minimum_mass_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum fragment mass" ;
+    skos:definition "Optional inclusive lower bound for fragment exact mass. Null keeps the lower side unbounded." ;
     sf:asset_id "mass_spec.fragmentation_tree_minimum_mass_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum fragment mass" ;
     sf:parameter_name "fragmentation_tree_minimum_mass" ;
-    skos:definition "Optional inclusive lower bound for fragment exact mass. Null keeps the lower side unbounded." ;
     sf:type sf:real ;
     sf:nullable true ;
     sf:required false ;
@@ -2248,12 +2243,12 @@ sfms:fragmentation_tree_minimum_mass_parameter
 
 sfms:fragmentation_tree_maximum_mass_parameter
     a sf:parameter ;
+    skos:prefLabel "Maximum fragment mass" ;
+    skos:definition "Optional inclusive upper bound for fragment exact mass. Null keeps the upper side unbounded." ;
     sf:asset_id "mass_spec.fragmentation_tree_maximum_mass_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum fragment mass" ;
     sf:parameter_name "fragmentation_tree_maximum_mass" ;
-    skos:definition "Optional inclusive upper bound for fragment exact mass. Null keeps the upper side unbounded." ;
     sf:type sf:real ;
     sf:nullable true ;
     sf:required false ;
@@ -2263,12 +2258,12 @@ sfms:fragmentation_tree_maximum_mass_parameter
 
 sfms:min_quantifier_snr_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum quantifier S/N" ;
+    skos:definition "Minimum selected quantifier S/N. Zero disables the check." ;
     sf:asset_id "mass_spec.min_quantifier_snr_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum quantifier S/N" ;
     sf:parameter_name "min_quantifier_snr" ;
-    skos:definition "Minimum selected quantifier S/N. Zero disables the check." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;
@@ -2277,12 +2272,12 @@ sfms:min_quantifier_snr_parameter
 
 sfms:min_qualifier_snr_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum qualifier S/N" ;
+    skos:definition "Minimum selected qualifier S/N. Zero disables the check." ;
     sf:asset_id "mass_spec.min_qualifier_snr_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum qualifier S/N" ;
     sf:parameter_name "min_qualifier_snr" ;
-    skos:definition "Minimum selected qualifier S/N. Zero disables the check." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;
@@ -2291,12 +2286,12 @@ sfms:min_qualifier_snr_parameter
 
 sfms:min_internal_standard_snr_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum internal-standard S/N" ;
+    skos:definition "Minimum selected internal-standard S/N. Zero disables the check." ;
     sf:asset_id "mass_spec.min_internal_standard_snr_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum internal-standard S/N" ;
     sf:parameter_name "min_internal_standard_snr" ;
-    skos:definition "Minimum selected internal-standard S/N. Zero disables the check." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;
@@ -2305,12 +2300,12 @@ sfms:min_internal_standard_snr_parameter
 
 sfms:qualifier_ratio_tolerance_percent_parameter
     a sf:parameter ;
+    skos:prefLabel "Ion ratio tolerance (%)" ;
+    skos:definition "Maximum absolute relative deviation from the reference ion ratio in percent." ;
     sf:asset_id "mass_spec.qualifier_ratio_tolerance_percent_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Ion ratio tolerance (%)" ;
     sf:parameter_name "qualifier_ratio_tolerance_percent" ;
-    skos:definition "Maximum absolute relative deviation from the reference ion ratio in percent." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;
@@ -2319,12 +2314,12 @@ sfms:qualifier_ratio_tolerance_percent_parameter
 
 sfms:min_internal_standard_fraction_parameter
     a sf:parameter ;
+    skos:prefLabel "Minimum internal-standard fraction" ;
+    skos:definition "Minimum sample internal-standard response divided by the calibrator median. Zero disables the check." ;
     sf:asset_id "mass_spec.min_internal_standard_fraction_parameter" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum internal-standard fraction" ;
     sf:parameter_name "min_internal_standard_fraction" ;
-    skos:definition "Minimum sample internal-standard response divided by the calibrator median. Zero disables the check." ;
     sf:type sf:real ;
     sf:required false ;
     sf:default_required true ;

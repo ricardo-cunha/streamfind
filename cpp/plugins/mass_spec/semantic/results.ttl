@@ -5,58 +5,58 @@
 
 sfms:find_features_debug_result
     a sf:result ;
+    skos:prefLabel "Find features debug result" ;
+    skos:definition "Structured in-artifact diagnostic payload produced by mass-spec feature detection when debug selectors are enabled." ;
     sf:asset_id "mass_spec.find_features_debug_result" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Find features debug result" ;
-    skos:definition "Structured in-artifact diagnostic payload produced by mass-spec feature detection when debug selectors are enabled." ;
     sf:type sf:json .
 
 sfms:create_components_debug_result
     a sf:result ;
+    skos:prefLabel "Create components debug result" ;
+    skos:definition "Structured in-artifact diagnostic payload produced by component creation." ;
     sf:asset_id "mass_spec.create_components_debug_result" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Create components debug result" ;
-    skos:definition "Structured in-artifact diagnostic payload produced by component creation." ;
     sf:type sf:json .
 
 sfms:annotate_components_debug_result
     a sf:result ;
+    skos:prefLabel "Annotate components debug result" ;
+    skos:definition "Structured in-artifact diagnostic payload produced by component annotation." ;
     sf:asset_id "mass_spec.annotate_components_debug_result" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Annotate components debug result" ;
-    skos:definition "Structured in-artifact diagnostic payload produced by component annotation." ;
     sf:type sf:json .
 
 sfms:fill_features_debug_result
     a sf:result ;
+    skos:prefLabel "Fill feature gaps debug result" ;
+    skos:definition "Structured in-artifact diagnostic payload produced by feature gap filling." ;
     sf:asset_id "mass_spec.fill_features_debug_result" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Fill feature gaps debug result" ;
-    skos:definition "Structured in-artifact diagnostic payload produced by feature gap filling." ;
     sf:type sf:json .
 
 sfms:group_features_debug_result
     a sf:result ;
+    skos:prefLabel "Group features debug result" ;
+    skos:definition "Structured in-artifact diagnostic payload produced by feature grouping." ;
     sf:asset_id "mass_spec.group_features_debug_result" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Group features debug result" ;
-    skos:definition "Structured in-artifact diagnostic payload produced by feature grouping." ;
     sf:type sf:json .
 
 sfms:analyses_result
     a sf:result ;
+    skos:prefLabel "Analyses table" ;
+    skos:definition "Persisted summary and metadata for imported mass spectrometry analyses." ;
     sf:asset_id "mass_spec.base.analyses_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Analyses table" ;
-    skos:definition "Persisted summary and metadata for imported mass spectrometry analyses." ;
     sf:has_column
         sfms:analysis_name_column,
         sfms:analysis_index_column,
@@ -82,13 +82,13 @@ sfms:analyses_result
 
 sfms:spectra_headers_result
     a sf:result ;
+    skos:prefLabel "Spectra headers table" ;
+    skos:definition "Persisted header metadata for spectra in a mass spectrometry analysis." ;
     sf:asset_id "mass_spec.base.spectra_headers_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Spectra headers table" ;
-    skos:definition "Persisted header metadata for spectra in a mass spectrometry analysis." ;
     sf:has_column
         sfms:analysis_name_column,
         sfms:index_column,
@@ -116,13 +116,13 @@ sfms:spectra_headers_result
 
 sfms:chromatograms_headers_result
     a sf:result ;
+    skos:prefLabel "Chromatograms headers table" ;
+    skos:definition "Persisted header metadata for chromatograms in a mass spectrometry analysis." ;
     sf:asset_id "mass_spec.base.chromatograms_headers_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Chromatograms headers table" ;
-    skos:definition "Persisted header metadata for chromatograms in a mass spectrometry analysis." ;
     sf:has_column
         sfms:analysis_name_column,
         sfms:index_column,
@@ -145,13 +145,13 @@ sfms:chromatograms_headers_result
 
 sfms:chromatograms_result
     a sf:result ;
+    skos:prefLabel "Chromatograms table" ;
+    skos:definition "Persisted self-describing chromatogram point records for mass spectrometry analyses. Each point carries the channel metadata needed to identify its acquisition transition." ;
     sf:asset_id "mass_spec.chromatograms.chromatograms_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Chromatograms table" ;
-    skos:definition "Persisted self-describing chromatogram point records for mass spectrometry analyses. Each point carries the channel metadata needed to identify its acquisition transition." ;
     sf:navigation_column sfms:analysis_name_column, sfms:index_column, sfms:precursor_mz_column, sfms:product_mz_column, sfms:chromatogram_type_column, sfms:signal_type_column, sfms:detector_column, sfms:channel_column, sfms:wavelength_nm_column, sfms:polarity_column ;
     sf:has_column
         sfms:analysis_name_column,
@@ -174,13 +174,13 @@ sfms:chromatograms_result
 
 sfms:chromatogram_peaks_result
     a sf:result ;
+    skos:prefLabel "Chromatogram peaks table" ;
+    skos:definition "Persisted chromatographic peak records. Detector-independent: one self-describing row per detected peak within a chromatogram, including channel metadata and optional padded EIC arrays." ;
     sf:asset_id "mass_spec.chromatograms.chromatogram_peaks_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Chromatogram peaks table" ;
-    skos:definition "Persisted chromatographic peak records. Detector-independent: one self-describing row per detected peak within a chromatogram, including channel metadata and optional padded EIC arrays." ;
     sf:navigation_column sfms:analysis_name_column, sfms:chromatogram_index_column, sfms:precursor_mz_column, sfms:product_mz_column, sfms:chromatogram_type_column, sfms:signal_type_column, sfms:detector_column, sfms:channel_column, sfms:wavelength_nm_column, sfms:polarity_column ;
     sf:has_column
         sfms:analysis_name_column,
@@ -224,13 +224,13 @@ sfms:chromatogram_peaks_result
 
 sfms:mrm_quantification_method_result
     a sf:result ;
+    skos:prefLabel "MRM quantification method table" ;
+    skos:definition "One lean horizontal row per analyte or internal standard containing retention-time, response/calibration, precursor/product m/z transition, normalization, and qualifier-ratio settings consumed by MRM calibration and quantification." ;
     sf:asset_id "mass_spec.chromatograms.mrm_quantification_method_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM quantification method table" ;
-    skos:definition "One lean horizontal row per analyte or internal standard containing retention-time, response/calibration, precursor/product m/z transition, normalization, and qualifier-ratio settings consumed by MRM calibration and quantification." ;
     sf:has_column
         sfms:quant_target_id_column,
         sfms:quant_role_column,
@@ -257,13 +257,13 @@ sfms:mrm_quantification_method_result
 
 sfms:mrm_calibration_assignments_result
     a sf:result ;
+    skos:prefLabel "MRM calibration analysis assignments" ;
+    skos:definition "Calibrator-only analysis, target, concentration, dilution, unit, and calibration-level assignments for MRM calibration." ;
     sf:asset_id "mass_spec.chromatograms.mrm_calibration_assignments_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM calibration analysis assignments" ;
-    skos:definition "Calibrator-only analysis, target, concentration, dilution, unit, and calibration-level assignments for MRM calibration." ;
     sf:has_column
         sfms:analysis_name_column,
         sfms:quant_target_id_column,
@@ -274,13 +274,13 @@ sfms:mrm_calibration_assignments_result
 
 sfms:mrm_quantification_assignments_result
     a sf:result ;
+    skos:prefLabel "MRM quantification analysis assignments" ;
+    skos:definition "Quantification analysis, target, sample type, concentration, dilution, and unit assignments for MRM quantification." ;
     sf:asset_id "mass_spec.chromatograms.mrm_quantification_assignments_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM quantification analysis assignments" ;
-    skos:definition "Quantification analysis, target, sample type, concentration, dilution, and unit assignments for MRM quantification." ;
     sf:has_column
         sfms:analysis_name_column,
         sfms:quant_target_id_column,
@@ -291,13 +291,13 @@ sfms:mrm_quantification_assignments_result
 
 sfms:mrm_quantification_result
     a sf:result ;
+    skos:prefLabel "MRM quantification results" ;
+    skos:definition "One result row per assigned analyte and analysis, with selected MRM transition responses, optional qualifier and internal-standard diagnostics, calculated and dilution-corrected concentrations, concentration units, and QC accuracy status." ;
     sf:asset_id "mass_spec.chromatograms.mrm_quantification_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM quantification results" ;
-    skos:definition "One result row per assigned analyte and analysis, with selected MRM transition responses, optional qualifier and internal-standard diagnostics, calculated and dilution-corrected concentrations, concentration units, and QC accuracy status." ;
     sf:has_column
         sfms:analysis_name_column,
         sfms:quant_target_id_column,
@@ -377,13 +377,13 @@ sfms:mrm_quantification_result
 
 sfms:mrm_calibration_observations_result
     a sf:result ;
+    skos:prefLabel "MRM calibration observations" ;
+    skos:definition "One analyte calibrator observation per assigned analysis and target, with selected quantifier, qualifier, and internal-standard peak measurements and integration boundaries, nominal and regression concentrations, measured response, back-calculation diagnostics, and the calibration_id linking it to fitted models. QC and non-calibrator samples are not included." ;
     sf:asset_id "mass_spec.chromatograms.mrm_calibration_observations_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM calibration observations" ;
-    skos:definition "One analyte calibrator observation per assigned analysis and target, with selected quantifier, qualifier, and internal-standard peak measurements and integration boundaries, nominal and regression concentrations, measured response, back-calculation diagnostics, and the calibration_id linking it to fitted models. QC and non-calibrator samples are not included." ;
     sf:has_column
         sfms:quant_target_id_column,
         sfms:analysis_name_column,
@@ -448,13 +448,13 @@ sfms:mrm_calibration_observations_result
 
 sfms:mrm_calibration_models_result
     a sf:result ;
+    skos:prefLabel "MRM calibration models" ;
+    skos:definition "One fitted model per calibrated analyte target, including fit diagnostics and the method signature, linked to its calibrator observations by calibration_id." ;
     sf:asset_id "mass_spec.chromatograms.mrm_calibration_models_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:chromatograms ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM calibration models" ;
-    skos:definition "One fitted model per calibrated analyte target, including fit diagnostics and the method signature, linked to its calibrator observations by calibration_id." ;
     sf:has_column
         sfms:mrm_calibration_id_column,
         sfms:mrm_method_signature_column,
@@ -487,13 +487,13 @@ sfms:mrm_calibration_models_result
 
 sfms:features_result
     a sf:result ;
+    skos:prefLabel "Features table" ;
+    skos:definition "Persisted features (i.e., chromatographic mass spectrometry peaks) detected for non-target analysis." ;
     sf:asset_id "mass_spec.nta.features_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Features table" ;
-    skos:definition "Persisted features (i.e., chromatographic mass spectrometry peaks) detected for non-target analysis." ;
     sf:navigation_column sfms:analysis_name_column, sfms:feature_column, sfms:feature_component_column, sfms:rt_column, sfms:mz_column ;
     sf:has_column
         sfms:analysis_name_column,
@@ -589,13 +589,13 @@ sfms:features_result
 
 sfms:suspects_result
     a sf:result ;
+    skos:prefLabel "Suspects table" ;
+    skos:definition "Persisted suspect-screening assignment rows." ;
     sf:asset_id "mass_spec.nta.suspects_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Suspects table" ;
-    skos:definition "Persisted suspect-screening assignment rows." ;
     sf:navigation_column sfms:analysis_name_column, sfms:feature_column, sfms:feature_component_column, sfms:exp_rt_column, sfms:exp_mass_column ;
     sf:has_column
         sfms:analysis_name_column,
@@ -648,13 +648,13 @@ sfms:suspects_result
 
 sfms:internal_standards_result
     a sf:result ;
+    skos:prefLabel "Internal standards table" ;
+    skos:definition "Persisted internal-standard assignment rows with a shared suspect-identification vocabulary and an independent contract for alignment, correction, and QC." ;
     sf:asset_id "mass_spec.nta.internal_standards_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal standards table" ;
-    skos:definition "Persisted internal-standard assignment rows with a shared suspect-identification vocabulary and an independent contract for alignment, correction, and QC." ;
     skos:broader sfms:suspects_result ;
     sf:has_column
         sfms:analysis_name_column,
@@ -707,13 +707,13 @@ sfms:internal_standards_result
 
 sfms:transformation_products_result
     a sf:result ;
+    skos:prefLabel "Transformation products table" ;
+    skos:definition "Persisted transformation-product assignment rows." ;
     sf:asset_id "mass_spec.nta.transformation_products_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Transformation products table" ;
-    skos:definition "Persisted transformation-product assignment rows." ;
     sf:has_column
         sfms:analysis_name_column,
         sfms:feature_group_column,
@@ -752,12 +752,12 @@ sfms:transformation_products_result
 
 sfms:tic_result
     a sf:result ;
+    skos:prefLabel "Total ion current" ;
+    skos:definition "Table of total ion current records." ;
     sf:asset_id "mass_spec.tic_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Total ion current" ;
-    skos:definition "Table of total ion current records." ;
     sf:has_column
         sfms:analysis_name_column,
         sfms:replicate_name_column,
@@ -771,12 +771,12 @@ sfms:tic_result
 
 sfms:spectra_result
     a sf:result ;
+    skos:prefLabel "Spectra" ;
+    skos:definition "Table of raw spectra." ;
     sf:asset_id "mass_spec.spectra_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Spectra" ;
-    skos:definition "Table of raw spectra." ;
     sf:has_column
         sfms:analysis_name_column,
         sfms:replicate_name_column,
@@ -794,12 +794,12 @@ sfms:spectra_result
 
 sfms:eic_result
     a sf:result ;
+    skos:prefLabel "Extracted ion chromatograms" ;
+    skos:definition "Table of extracted ion chromatogram spectra." ;
     sf:asset_id "mass_spec.eic_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Extracted ion chromatograms" ;
-    skos:definition "Table of extracted ion chromatogram spectra." ;
     sf:navigation_column sfms:analysis_name_column, sfms:name_column, sfms:rt_column, sfms:mz_column ;
     sf:has_column
         sfms:analysis_name_column,
@@ -818,12 +818,12 @@ sfms:eic_result
 
 sfms:ms1_result
     a sf:result ;
+    skos:prefLabel "MS1 spectra" ;
+    skos:definition "Table of clustered and presence-filtered MS1 spectrum points." ;
     sf:asset_id "mass_spec.ms1_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MS1 spectra" ;
-    skos:definition "Table of clustered and presence-filtered MS1 spectrum points." ;
     sf:navigation_column sfms:analysis_name_column, sfms:name_column, sfms:rt_column, sfms:mz_column ;
     sf:has_column
         sfms:analysis_name_column,
@@ -842,12 +842,12 @@ sfms:ms1_result
 
 sfms:ms2_result
     a sf:result ;
+    skos:prefLabel "MS2 spectra" ;
+    skos:definition "Table of clustered and presence-filtered MS2 spectrum points." ;
     sf:asset_id "mass_spec.ms2_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MS2 spectra" ;
-    skos:definition "Table of clustered and presence-filtered MS2 spectrum points." ;
     sf:navigation_column sfms:analysis_name_column, sfms:name_column, sfms:rt_column, sfms:mz_column ;
     sf:has_column
         sfms:analysis_name_column,
@@ -866,53 +866,53 @@ sfms:ms2_result
 
 sfms:analysis_names_result
     a sf:result ;
+    skos:prefLabel "Analysis names" ;
+    skos:definition "Analysis names ordered as stored in the analyses table." ;
     sf:asset_id "mass_spec.analysis_names_result" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Analysis names" ;
-    skos:definition "Analysis names ordered as stored in the analyses table." ;
     sf:type sf:array ;
     sf:items sfms:analysis_name_column .
 
 sfms:replicate_names_result
     a sf:result ;
+    skos:prefLabel "Replicate names" ;
+    skos:definition "Replicate names ordered as stored in the analyses table." ;
     sf:asset_id "mass_spec.replicate_names_result" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Replicate names" ;
-    skos:definition "Replicate names ordered as stored in the analyses table." ;
     sf:type sf:array ;
     sf:items sfms:replicate_name_column .
 
 sfms:blank_names_result
     a sf:result ;
+    skos:prefLabel "Blank names" ;
+    skos:definition "Blank names ordered as stored in the analyses table." ;
     sf:asset_id "mass_spec.blank_names_result" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Blank names" ;
-    skos:definition "Blank names ordered as stored in the analyses table." ;
     sf:type sf:array ;
     sf:items sfms:blank_name_column .
 
 sfms:concentrations_result
     a sf:result ;
+    skos:prefLabel "Concentrations" ;
+    skos:definition "Concentrations ordered as stored in the analyses table." ;
     sf:asset_id "mass_spec.concentrations_result" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Concentrations" ;
-    skos:definition "Concentrations ordered as stored in the analyses table." ;
     sf:type sf:array ;
     sf:items sfms:concentration_column .
 
 sfms:targets_result
     a sf:result ;
+    skos:prefLabel "Targets table" ;
+    skos:definition "Schema for target rows supplied inline or through a published table connection." ;
     sf:asset_id "mass_spec.base.targets_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Targets table" ;
-    skos:definition "Schema for target rows supplied inline or through a published table connection." ;
     sf:has_column
         sfms:name_column,
         sfms:analysis_name_column,
@@ -930,26 +930,26 @@ sfms:targets_result
 
 sfms:rt_windows_result
     a sf:result ;
+    skos:prefLabel "Retention-time windows table" ;
+    skos:definition "Optional rows defining inclusive retention-time windows for mass-spectrometry feature detection." ;
     sf:asset_id "mass_spec.nta.rt_windows_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Retention-time windows table" ;
-    skos:definition "Optional rows defining inclusive retention-time windows for mass-spectrometry feature detection." ;
     sf:has_column
         sfms:rt_min_column,
         sfms:rt_max_column .
 
 sfms:suspect_targets_result
     a sf:result ;
+    skos:prefLabel "Suspect targets table" ;
+    skos:definition "Schema for suspect or MetFrag candidate rows. Mass or m/z is sufficient for matching; chemical identity, retention time, and positive- or negative-mode MS2 reference spectra are optional." ;
     sf:asset_id "mass_spec.nta.suspect_targets_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Suspect targets table" ;
-    skos:definition "Schema for suspect or MetFrag candidate rows. Mass or m/z is sufficient for matching; chemical identity, retention time, and positive- or negative-mode MS2 reference spectra are optional." ;
     sf:has_column
         sfms:name_column,
         sfms:mass_column,
@@ -968,13 +968,13 @@ sfms:suspect_targets_result
 
 sfms:transformation_product_candidates_result
     a sf:result ;
+    skos:prefLabel "Transformation candidates table" ;
+    skos:definition "Schema for candidate transformation-product rows supplied to transformation-product assignment." ;
     sf:asset_id "mass_spec.nta.transformation_product_candidates_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:nta ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Transformation candidates table" ;
-    skos:definition "Schema for candidate transformation-product rows supplied to transformation-product assignment." ;
     sf:has_column
         sfms:tp_product_name_column,
         sfms:tp_transformation_column,
@@ -996,16 +996,15 @@ sfms:transformation_product_candidates_result
         sfms:in_ch_i_column,
         sfms:in_ch_i_key_column .
 
-
 sfms:fragmentation_tree_result
     a sf:result ;
+    skos:prefLabel "MetFrag fragmentation tree table" ;
+    skos:definition "One row per generated MetFrag fragment. The shared name column identifies the source suspect; the shared SMILES, formula, and mass columns describe the fragment. Parent references, tree depth, atom/bond provenance, and matched neutral-loss data are also retained." ;
     sf:asset_id "mass_spec.base.fragmentation_tree_result" ;
     sf:type sf:table ;
     sf:from_plugin sfms:mass_spec ;
     sf:from_module sfms:base ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MetFrag fragmentation tree table" ;
-    skos:definition "One row per generated MetFrag fragment. The shared name column identifies the source suspect; the shared SMILES, formula, and mass columns describe the fragment. Parent references, tree depth, atom/bond provenance, and matched neutral-loss data are also retained." ;
     sf:has_column
         sfms:name_column,
         sfms:fragment_id_column,

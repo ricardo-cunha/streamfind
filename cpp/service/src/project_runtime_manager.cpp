@@ -920,7 +920,8 @@ Json ProjectRuntimeManager::workflow_snapshot(const std::string &session_id) con
         persisted_state = "completed";
     Json snapshot{{"session_id", session_id}, {"state", persisted_state},
                 {"progress", progress_snapshot},
-                {"execution_available", true}};
+                {"execution_available", true},
+                {"variable_outputs", iterator->second->get_workflow_variable_outputs()}};
     snapshot["worker"] = nullptr;
     return snapshot;
 }
@@ -1747,7 +1748,8 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
                     const auto *target_definition = target != workflow.operations.end() && operations_
                         ? operations_->find(target->operation) : nullptr;
                     const bool variable_write = target_definition &&
-                        target_definition->definition().execution_effect == "workflow_state_write";
+                        target_definition->definition().operation_role == "variable" &&
+                        target_definition->definition().variable_action == "set";
                     const bool array_append = target != workflow.operations.end() &&
                         target->operation.rfind("streamfind.array_operations.append_", 0) == 0;
                     const bool loop_capture = target != workflow.operations.end() &&

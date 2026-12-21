@@ -146,6 +146,9 @@ struct STREAMFIND_CORE_API ParameterDefinition {
     Json constraints = Json::object();
     /// Semantic table contract required when this parameter is connection-bound.
     std::string semantic_contract;
+    /// Optional output label or definition supplied by this parameter.
+    std::string output_context_kind;
+    std::string output_context_port;
     /// Projected input schema used to validate an Arrow-backed table parameter.
     Json table_input_schema = Json::object();
     /// UI hints that do not affect execution semantics.
@@ -278,6 +281,8 @@ struct STREAMFIND_CORE_API OperationDefinition {
     };
 
     std::string id, name, description, plugin, version{"1"};
+    std::string operation_role, operation_class, variable_action;
+    bool inherit_input_context{false};
     bool project_entry{false};
     bool cacheable{true};
     /// External interaction class used to determine freshness and reuse rules.
@@ -378,6 +383,7 @@ struct STREAMFIND_CORE_API WorkflowForEachRuntime {
     std::vector<WorkflowOperation> operations;
     std::vector<WorkflowConnection> connections;
     Json control_connections = Json::array();
+    std::vector<WorkflowExecutionDependency> execution_dependencies;
     Json inputs = Json::object();
     Json input_schemas = Json::object();
     Json outputs = Json::object();
@@ -598,6 +604,8 @@ public:
     std::vector<AuditEntry> get_audit_trail() const;
     /** @brief Return persisted execution rows for every workflow step. */
     Json get_workflow_execution() const;
+    /** @brief Return output references recorded for variable nodes in the latest workflow run. */
+    Json get_workflow_variable_outputs() const;
     /** @brief Return only the lightweight persisted workflow execution summary. */
     Json get_workflow_execution_summary() const;
     /** @brief Return immutable table and structured result artifacts published by workflows. */

@@ -2,83 +2,83 @@
 @prefix sf: <https://streamfind.dev/vocabulary#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
-sfcore:streamfind
+sfcore:core
     a sf:plugin ;
-    sf:from_plugin sfcore:streamfind ;
-    sf:asset_id "streamfind.streamfind" ;
-    skos:inScheme sfcore:scheme ;
-    skos:prefLabel "streamfind" ;
+    skos:prefLabel "Core" ;
     skos:definition "Generic streamfind project contract." ;
+    sf:from_plugin sfcore:core ;
+    sf:asset_id "core.core" ;
+    skos:inScheme sfcore:scheme ;
     sf:guidance "Project entry points: call create once with project_path to create a DuckDB-backed project, then use get_operations and get_operation to discover canonical workflow operations and their schemas. Build a persisted operation graph with add_operation and connect_operations, or submit the complete graph with set_workflow. Each operation node carries its parameters; connections bind typed output ports to typed input ports. Call validate_workflow before run_workflow, then inspect get_result_inventory and returned structured results. Every project tool call carries project_path; no method discovery or session connection is needed for the operation-graph workflow." .
 
 sfcore:base
     a sf:plugin_module ;
-    sf:asset_id "streamfind.base" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Core contracts" ;
-    skos:definition "Shared generic result and parameter contracts used by core workflow capabilities." .
+    skos:definition "Shared generic result and parameter contracts used by core workflow capabilities." ;
+    sf:asset_id "core.base" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme .
 
 sfcore:inputs
     a sf:plugin_module ;
-    sf:asset_id "streamfind.inputs" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Inputs" ;
-    skos:definition "Operations that introduce configured values and external data into a workflow." .
+    skos:definition "Operations that introduce configured values and external data into a workflow." ;
+    sf:asset_id "core.inputs" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme .
 
 sfcore:converters
     a sf:plugin_module ;
-    sf:asset_id "streamfind.converters" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Converters" ;
-    skos:definition "Operations that convert values between JSON, arrays, and tables." .
+    skos:definition "Operations that convert values between JSON, arrays, and tables." ;
+    sf:asset_id "core.converters" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme .
 
 sfcore:operators
     a sf:plugin_module ;
-    sf:asset_id "streamfind.operators" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operators" ;
-    skos:definition "Logical, comparison, and value-selection operations for typed workflow values." .
+    skos:definition "Logical, comparison, and value-selection operations for typed workflow values." ;
+    sf:asset_id "core.operators" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme .
 
 sfcore:table_operations
     a sf:plugin_module ;
-    sf:asset_id "streamfind.table_operations" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Table operations" ;
-    skos:definition "Operations that filter, append, collect, or join workflow tables." .
+    skos:definition "Operations that filter, append, collect, or join workflow tables." ;
+    sf:asset_id "core.table_operations" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme .
 
 sfcore:array_operations
     a sf:plugin_module ;
-    sf:asset_id "streamfind.array_operations" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Array operations" ;
-    skos:definition "Operations on ordered arrays of typed values." .
+    skos:definition "Operations on ordered arrays of typed values." ;
+    sf:asset_id "core.array_operations" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme .
 
 sfcore:controls
     a sf:plugin_module ;
-    sf:asset_id "streamfind.controls" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Controls" ;
-    skos:definition "Workflow constructs that control graph execution, plus operations that validate conditions or stop execution with an explicit failure." .
+    skos:definition "Workflow constructs that control graph execution, plus operations that validate conditions or stop execution with an explicit failure." ;
+    sf:asset_id "core.controls" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme .
 
 sfcore:variables
     a sf:plugin_module ;
-    sf:asset_id "streamfind.variables" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Variables" ;
-    skos:definition "Read and update typed values scoped to a single workflow execution." .
+    skos:definition "Read and update typed values scoped to a single workflow execution." ;
+    sf:asset_id "core.variables" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme .
 
 sfcore:outputs
     a sf:plugin_module ;
-    sf:asset_id "streamfind.outputs" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Outputs" ;
-    skos:definition "Operations that write workflow artifacts to external files." .
+    skos:definition "Operations that write workflow artifacts to external files." ;
+    sf:asset_id "core.outputs" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme .

@@ -101,6 +101,7 @@ sfcore:ApiCommandShape
 sfcore:OperationShape
     a sh:NodeShape ;
     sh:targetClass sf:operation ;
+    sh:property [ sh:path sf:inherit_input_context ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
     sh:property [ sh:path sf:cacheable ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
     sh:property [ sh:path sf:execution_effect ; sh:maxCount 1 ; sh:in ( "unspecified" "pure" "external_read" "external_write" "workflow_state_read" "workflow_state_write" "fresh_acquisition" ) ] ;
     sh:property [ sh:path sf:retry_safety ; sh:maxCount 1 ; sh:in ( "unspecified" "safe" "idempotent" "requires_idempotency_key" "reconcile_uncertain" "never" ) ] ;
@@ -118,7 +119,7 @@ sfcore:OperationShape
     sh:property [ sh:path sf:returns ; sh:maxCount 1 ; sh:class sf:result ] ;
     sh:property [ sh:path sf:reads ; sh:class sf:artifact_contract ] ;
     sh:property [ sh:path sf:writes ; sh:class sf:artifact_contract ] ;
-    sh:property [ sh:path sf:category ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path sf:operation_id ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
     sh:property [ sh:path sf:guidance ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
     sh:sparql [
         sh:message "Only the Loop inputs and Loop outputs editor boundaries may omit execution ports." ;
@@ -240,6 +241,7 @@ sfcore:WorkflowConstructShape
         sh:message "A structural workflow construct requires usage guidance and must declare its statically known inputs." ;
         sh:select """
             PREFIX sf: <https://streamfind.dev/vocabulary#>
+            PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
             SELECT $this WHERE {
                 $this sf:invocation_model "workflow_construct" .
                 {
@@ -247,6 +249,7 @@ sfcore:WorkflowConstructShape
                 }
                 UNION
                 {
+                    FILTER ($this != sfcore:workflow_function)
                     FILTER NOT EXISTS { $this sf:has_input_port ?input . }
                 }
                 UNION
@@ -271,8 +274,9 @@ sfcore:CoreOutputContextShape
             PREFIX sf: <https://streamfind.dev/vocabulary#>
             PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
             SELECT $this WHERE {
-                $this sf:from_plugin sfcore:streamfind ; sf:has_output_port ?output .
+                $this sf:from_plugin sfcore:core ; sf:has_output_port ?output .
                 FILTER NOT EXISTS { $this sf:invocation_model "workflow_construct" }
+                FILTER NOT EXISTS { $this a sf:variable }
                 FILTER NOT EXISTS {
                     $this sf:has_output_port ?other .
                     FILTER (?other != ?output)
@@ -291,7 +295,7 @@ sfcore:CoreOutputContextShape
             PREFIX sf: <https://streamfind.dev/vocabulary#>
             PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
             SELECT $this WHERE {
-                $this sf:from_plugin sfcore:streamfind ; sf:has_output_port ?output ; sf:has_parameter ?parameter .
+                $this sf:from_plugin sfcore:core ; sf:has_output_port ?output ; sf:has_parameter ?parameter .
                 FILTER NOT EXISTS { $this sf:invocation_model "workflow_construct" }
                 FILTER NOT EXISTS {
                     $this sf:has_output_port ?other .
@@ -308,7 +312,7 @@ sfcore:CoreOutputContextShape
             PREFIX sf: <https://streamfind.dev/vocabulary#>
             PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
             SELECT $this WHERE {
-                $this sf:from_plugin sfcore:streamfind ; sf:has_output_port ?output .
+                $this sf:from_plugin sfcore:core ; sf:has_output_port ?output .
                 FILTER NOT EXISTS { $this sf:invocation_model "workflow_construct" }
                 ?output sf:port_id ?port_id .
                 FILTER EXISTS {
@@ -330,7 +334,7 @@ sfcore:CoreOutputContextShape
             PREFIX sf: <https://streamfind.dev/vocabulary#>
             PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
             SELECT $this WHERE {
-                $this sf:from_plugin sfcore:streamfind ; sf:has_output_port ?output ; sf:has_parameter ?parameter .
+                $this sf:from_plugin sfcore:core ; sf:has_output_port ?output ; sf:has_parameter ?parameter .
                 FILTER NOT EXISTS { $this sf:invocation_model "workflow_construct" }
                 FILTER EXISTS {
                     $this sf:has_output_port ?other .
@@ -347,7 +351,7 @@ sfcore:CoreOutputContextShape
             PREFIX sf: <https://streamfind.dev/vocabulary#>
             PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
             SELECT $this WHERE {
-                $this sf:from_plugin sfcore:streamfind ; sf:has_parameter ?parameter .
+                $this sf:from_plugin sfcore:core ; sf:has_parameter ?parameter .
                 FILTER NOT EXISTS { $this sf:invocation_model "workflow_construct" }
                 FILTER NOT EXISTS { $this sf:has_output_port ?output . }
                 ?parameter sf:parameter_name ?name .
@@ -361,7 +365,7 @@ sfcore:CoreOutputContextShape
             PREFIX sf: <https://streamfind.dev/vocabulary#>
             PREFIX sfcore: <https://streamfind.dev/catalogue/core#>
             SELECT $this WHERE {
-                $this sf:from_plugin sfcore:streamfind ; sf:has_parameter ?parameter .
+                $this sf:from_plugin sfcore:core ; sf:has_parameter ?parameter .
                 FILTER NOT EXISTS { $this sf:invocation_model "workflow_construct" }
                 ?parameter sf:parameter_name ?name .
                 FILTER (REGEX(STR(?name), "^(pref_label|definition|[A-Za-z][A-Za-z0-9_]*_(pref_label|definition))$"))
@@ -431,6 +435,8 @@ sf:read_dependency_shape
 sfcore:ParameterShape
     a sh:NodeShape ;
     sh:targetClass sf:parameter ;
+    sh:property [ sh:path sf:output_context_kind ; sh:maxCount 1 ; sh:in ( "label" "definition" ) ] ;
+    sh:property [ sh:path sf:output_context_port ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
     sh:property [ sh:path sf:from_plugin ; sh:minCount 1 ; sh:maxCount 1 ; sh:class sf:plugin ] ;
     sh:property [ sh:path sf:required ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
     sh:property [ sh:path sf:default ; sh:maxCount 1 ] ;

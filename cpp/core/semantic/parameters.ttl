@@ -4,24 +4,25 @@
 
 sfcore:variable_name_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.variable_name_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Variable name" ;
-    skos:definition "Name shared by reads and writes of the same workflow-scoped variable." ;
+    skos:definition "Unique name of a workflow-scoped variable, shared across all variable types." ;
+    sf:asset_id "core.variable_name_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
     sf:parameter_name "name" ;
     sf:type sf:string ;
     sf:required true ;
-    sf:default "value" ;
+    sf:default "" ;
     sf:example "combined_table" .
 
 sfcore:regex_filter_column_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.regex_filter_column_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "String column" ;
     skos:definition "Column whose values are matched against the regex rules." ;
+    sf:asset_id "core.regex_filter_column_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "column_name" ;
     sf:type sf:string ;
     sf:required true ;
@@ -30,11 +31,11 @@ sfcore:regex_filter_column_parameter
 
 sfcore:include_regex_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.include_regex_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Include patterns" ;
     skos:definition "Keep non-null values matching any of these ECMAScript regular expressions. An empty array imposes no inclusion restriction." ;
+    sf:asset_id "core.include_regex_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "include_patterns" ;
     sf:type sf:array ;
     sf:items sfcore:string_item_parameter ;
@@ -44,11 +45,11 @@ sfcore:include_regex_parameter
 
 sfcore:exclude_regex_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.exclude_regex_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Exclude patterns" ;
     skos:definition "Drop values matching any of these ECMAScript regular expressions." ;
+    sf:asset_id "core.exclude_regex_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "exclude_patterns" ;
     sf:type sf:array ;
     sf:items sfcore:string_item_parameter ;
@@ -58,11 +59,11 @@ sfcore:exclude_regex_parameter
 
 sfcore:regex_ignore_case_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.regex_ignore_case_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Ignore case" ;
     skos:definition "Use case-insensitive regular expression matching." ;
+    sf:asset_id "core.regex_ignore_case_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "ignore_case" ;
     sf:type sf:boolean ;
     sf:required false ;
@@ -71,11 +72,11 @@ sfcore:regex_ignore_case_parameter
 
 sfcore:project_path_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.project_path_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project folder path" ;
     skos:definition "Filesystem path of a streamfind .sf project folder containing project.duckdb and data/." ;
+    sf:asset_id "core.project_path_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "project_path" ;
     sf:type sf:string ;
     sf:required true ;
@@ -84,12 +85,12 @@ sfcore:project_path_parameter
 
 sfcore:execution_mode_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.execution_mode_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow execution mode" ;
-    sf:parameter_name "execution_mode" ;
     skos:definition "Controls when workflow node results become published and inspectable. Both modes retain every completed node result on disk and in the project result inventory. detailed publishes each node result immediately; pipeline publishes the retained results together when the workflow reaches a terminal state." ;
+    sf:asset_id "core.execution_mode_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "execution_mode" ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "detailed" ;
@@ -98,26 +99,25 @@ sfcore:execution_mode_parameter
 
 sfcore:execution_status_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.execution_status_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow execution status" ;
-    sf:parameter_name "status" ;
     skos:definition "Requested lifecycle transition for a workflow execution. The running transition starts the saved workflow and may include execution_mode; cancelling or cancelled requests cancellation." ;
+    sf:asset_id "core.execution_status_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "status" ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
     sf:constraints "running|cancelling|cancelled" ;
     sf:example "running" .
 
-
 sfcore:plugin_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.plugin_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project plugin" ;
     skos:definition "Plugin identifier used to discover canonical workflow operations and capabilities; it is not a project-level assignment." ;
+    sf:asset_id "core.plugin_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "plugin" ;
     sf:type sf:string ;
     sf:required true ;
@@ -127,12 +127,12 @@ sfcore:plugin_parameter
 
 sfcore:scheduler_settings_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.scheduler_settings_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler settings" ;
-    sf:parameter_name "scheduler_settings" ;
     skos:definition "The complete canonical scheduler settings object accepted by the app, CLI, and MCP setter. Required keys are enabled (boolean, default false), execution_mode (detailed or pipeline), and trigger (exactly one interval or after_completion object). Optional retry_policy applies to failed scheduled runs for either trigger; max_retries counts additional attempts and zero disables retries. Cancelled and interrupted runs are not retried and suspend scheduling. Settings may be changed during an active scheduled occurrence; that occurrence and its bounded retries retain their original definition, and the replacement applies after the occurrence reaches a final outcome. Disabling prevents future admissions while the active run finishes. Interval deadlines missed during an active run coalesce into one run after completion, and runs for one project never overlap. Workflow and schedule identifiers are service-managed and must not be supplied." ;
+    sf:asset_id "core.scheduler_settings_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "scheduler_settings" ;
     sf:type sf:json ;
     sf:required true ;
     sf:default "{\"enabled\":false,\"execution_mode\":\"detailed\",\"trigger\":{\"type\":\"interval\",\"seconds\":300}}" ;
@@ -145,12 +145,12 @@ sfcore:scheduler_settings_parameter
 
 sfcore:scheduler_settings_revision_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.scheduler_settings_revision_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler settings revision" ;
-    sf:parameter_name "configuration_revision" ;
     skos:definition "Current configuration_revision returned by get_scheduler_settings or scheduler get. Pass it unchanged to set_scheduler_settings or scheduler set so concurrent edits do not silently overwrite one another; stale revisions are rejected." ;
+    sf:asset_id "core.scheduler_settings_revision_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "configuration_revision" ;
     sf:type sf:integer ;
     sf:required true ;
     sf:default "" ;
@@ -159,12 +159,12 @@ sfcore:scheduler_settings_revision_parameter
 
 sfcore:scheduler_history_limit_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.scheduler_history_limit_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler history page size" ;
-    sf:parameter_name "history_limit" ;
     skos:definition "Maximum number of newest run-history entries returned by get_scheduler_state. Values are bounded to keep status responses manageable." ;
+    sf:asset_id "core.scheduler_history_limit_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "history_limit" ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "100" ;
@@ -173,12 +173,12 @@ sfcore:scheduler_history_limit_parameter
 
 sfcore:scheduler_history_offset_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.scheduler_history_offset_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler history offset" ;
-    sf:parameter_name "history_offset" ;
     skos:definition "Zero-based offset into run history ordered newest first. Add the page size to the previous offset to request the next older page." ;
+    sf:asset_id "core.scheduler_history_offset_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "history_offset" ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "0" ;
@@ -187,11 +187,11 @@ sfcore:scheduler_history_offset_parameter
 
 sfcore:scheduler_occurrence_item_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.scheduler_occurrence_item_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler occurrence item" ;
     skos:definition "One persisted trigger occurrence, including its key, due time, status, attempt and associated launch when admitted." ;
+    sf:asset_id "core.scheduler_occurrence_item_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:type sf:json ;
     sf:required true ;
     sf:default "{}" ;
@@ -199,11 +199,11 @@ sfcore:scheduler_occurrence_item_parameter
 
 sfcore:scheduler_run_history_item_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.scheduler_run_history_item_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Scheduler run history item" ;
     skos:definition "One workflow launch record with trigger, attempt, execution mode, timestamps, outcome and redacted error." ;
+    sf:asset_id "core.scheduler_run_history_item_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:type sf:json ;
     sf:required true ;
     sf:default "{}" ;
@@ -211,12 +211,12 @@ sfcore:scheduler_run_history_item_parameter
 
 sfcore:workflow_metadata_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.workflow_metadata_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow metadata" ;
-    sf:parameter_name "workflow_metadata" ;
     skos:definition "Descriptive JSON metadata attached to the saved workflow definition, including its required name and description. Replacing it does not modify operations or connections." ;
+    sf:asset_id "core.workflow_metadata_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "workflow_metadata" ;
     sf:type sf:json ;
     sf:required false ;
     sf:default "{}" ;
@@ -225,12 +225,12 @@ sfcore:workflow_metadata_parameter
 
 sfcore:workflow_metadata_replacement_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.workflow_metadata_replacement_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Replacement workflow metadata" ;
-    sf:parameter_name "workflow_metadata" ;
     skos:definition "Complete replacement object for workflow.metadata. Must contain a non-empty name and description; additional descriptive keys are allowed. Does not include operations or connections." ;
+    sf:asset_id "core.workflow_metadata_replacement_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "workflow_metadata" ;
     sf:type sf:json ;
     sf:required true ;
     sf:default "{\"name\":\"Untitled workflow\",\"description\":\"Describe the purpose of this workflow.\"}" ;
@@ -239,12 +239,12 @@ sfcore:workflow_metadata_replacement_parameter
 
 sfcore:workflow_definition_revision_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.workflow_definition_revision_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow definition revision" ;
-    sf:parameter_name "definition_revision" ;
     skos:definition "Current concurrency revision returned by get_workflow. Read metadata.definition_revision from the same workflow snapshot used to select the edit." ;
+    sf:asset_id "core.workflow_definition_revision_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "definition_revision" ;
     sf:type sf:integer ;
     sf:required true ;
     sf:default_required false ;
@@ -253,40 +253,40 @@ sfcore:workflow_definition_revision_parameter
 
 sfcore:workflow_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.workflow_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow" ;
+    skos:definition "Versioned workflow graph with required identity and revision metadata, operation nodes, typed data connections, execution connections, pinned reusable subgraphs, conditional calls, and bounded sequential for_each calls. A function definition declares inputs with target bindings and outputs with source bindings. Calls reference a subgraph ID and version. Preserve the metadata identity and revision fields returned by get_workflow when saving." ;
+    sf:asset_id "core.workflow_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "workflow" ;
-    skos:definition "Versioned workflow graph with required identity and revision metadata, operation nodes, explicit typed connections, pinned reusable subgraphs, strict conditional calls, and bounded sequential for_each calls. Preserve the metadata identity and revision fields returned by get_workflow when saving." ;
     sf:type sf:json ;
     sf:required true ;
     sf:default "{}" ;
-    sf:constraints "{\"required\":[\"metadata\",\"operations\",\"connections\"],\"properties\":{\"metadata\":{\"type\":\"object\",\"required\":[\"name\",\"description\",\"schema_version\",\"workflow_id\",\"version\",\"definition_revision\"],\"properties\":{\"schema_version\":{\"const\":3},\"workflow_id\":{\"type\":\"string\",\"minLength\":1},\"version\":{\"type\":\"integer\",\"minimum\":1},\"definition_revision\":{\"type\":\"integer\",\"minimum\":1}}},\"operations\":{\"type\":\"array\"},\"connections\":{\"type\":\"array\"},\"subgraphs\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"subgraph_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"conditional_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"for_each_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}}},\"additionalProperties\":false}" ;
+    sf:constraints "{\"required\":[\"metadata\",\"operations\",\"connections\"],\"properties\":{\"metadata\":{\"type\":\"object\",\"required\":[\"name\",\"description\",\"schema_version\",\"workflow_id\",\"version\",\"definition_revision\"],\"properties\":{\"schema_version\":{\"const\":3},\"workflow_id\":{\"type\":\"string\",\"minLength\":1},\"version\":{\"type\":\"integer\",\"minimum\":1},\"definition_revision\":{\"type\":\"integer\",\"minimum\":1}}},\"operations\":{\"type\":\"array\"},\"connections\":{\"type\":\"array\"},\"subgraphs\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"subgraph_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"control_connections\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"conditional_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"for_each_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}}},\"additionalProperties\":false}" ;
     sf:example "{\"metadata\":{\"name\":\"Peak review\",\"description\":\"Review chromatographic peaks\",\"schema_version\":3,\"workflow_id\":\"peak-review\",\"version\":1,\"definition_revision\":1},\"operations\":[],\"connections\":[]}" .
 
 sfcore:optional_workflow_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.optional_workflow_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Candidate workflow" ;
-    sf:parameter_name "workflow" ;
     skos:definition "Optional candidate workflow graph to validate. When omitted, validate the project's saved workflow; when supplied, validate this candidate without saving it." ;
+    sf:asset_id "core.optional_workflow_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "workflow" ;
     sf:type sf:json ;
     sf:required false ;
     sf:default_required false ;
-    sf:constraints "{\"required\":[\"metadata\",\"operations\",\"connections\"],\"properties\":{\"metadata\":{\"type\":\"object\",\"required\":[\"name\",\"description\",\"schema_version\",\"workflow_id\",\"version\",\"definition_revision\"],\"properties\":{\"schema_version\":{\"const\":3},\"workflow_id\":{\"type\":\"string\",\"minLength\":1},\"version\":{\"type\":\"integer\",\"minimum\":1},\"definition_revision\":{\"type\":\"integer\",\"minimum\":1}}},\"operations\":{\"type\":\"array\"},\"connections\":{\"type\":\"array\"},\"subgraphs\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"subgraph_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"conditional_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"for_each_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}}},\"additionalProperties\":false}" ;
+    sf:constraints "{\"required\":[\"metadata\",\"operations\",\"connections\"],\"properties\":{\"metadata\":{\"type\":\"object\",\"required\":[\"name\",\"description\",\"schema_version\",\"workflow_id\",\"version\",\"definition_revision\"],\"properties\":{\"schema_version\":{\"const\":3},\"workflow_id\":{\"type\":\"string\",\"minLength\":1},\"version\":{\"type\":\"integer\",\"minimum\":1},\"definition_revision\":{\"type\":\"integer\",\"minimum\":1}}},\"operations\":{\"type\":\"array\"},\"connections\":{\"type\":\"array\"},\"subgraphs\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"subgraph_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"control_connections\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"conditional_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}},\"for_each_calls\":{\"type\":\"array\",\"items\":{\"type\":\"object\"}}},\"additionalProperties\":false}" ;
     sf:example "{\"operations\":[],\"connections\":[]}" .
 
 sfcore:parameters_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.parameters_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Method parameters" ;
-    sf:parameter_name "parameters" ;
     skos:definition "JSON object containing operation-specific parameter values. Use the selected operation's schema from get_operation; unknown keys are rejected." ;
+    sf:asset_id "core.parameters_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "parameters" ;
     sf:type sf:json ;
     sf:required false ;
     sf:default "{}" ;
@@ -294,11 +294,11 @@ sfcore:parameters_parameter
 
 sfcore:paths_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.paths_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Paths" ;
     skos:definition "File and folder path strings selected for a workflow input." ;
+    sf:asset_id "core.paths_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "paths" ;
     sf:type sf:array ;
     sf:required true ;
@@ -308,11 +308,11 @@ sfcore:paths_parameter
 
 sfcore:constant_value_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.constant_value_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "JSON value" ;
     skos:definition "JSON value emitted by a workflow input node." ;
+    sf:asset_id "core.constant_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "value" ;
     sf:type sf:json ;
     sf:allow_any_json_value true ;
@@ -322,11 +322,11 @@ sfcore:constant_value_parameter
 
 sfcore:string_value_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.string_value_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Value" ;
     skos:definition "Text value published by the String value workflow input." ;
+    sf:asset_id "core.string_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "value" ;
     sf:type sf:string ;
     sf:required true ;
@@ -335,11 +335,11 @@ sfcore:string_value_parameter
 
 sfcore:integer_value_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.integer_value_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Value" ;
     skos:definition "Integer value published by the Integer value workflow input." ;
+    sf:asset_id "core.integer_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "value" ;
     sf:type sf:integer ;
     sf:required true ;
@@ -348,11 +348,11 @@ sfcore:integer_value_parameter
 
 sfcore:real_value_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.real_value_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Value" ;
     skos:definition "Finite real value published by the Real value workflow input." ;
+    sf:asset_id "core.real_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "value" ;
     sf:type sf:real ;
     sf:required true ;
@@ -361,11 +361,11 @@ sfcore:real_value_parameter
 
 sfcore:boolean_value_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.boolean_value_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Value" ;
     skos:definition "Boolean value published by the Boolean value workflow input." ;
+    sf:asset_id "core.boolean_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "value" ;
     sf:type sf:boolean ;
     sf:required true ;
@@ -374,11 +374,12 @@ sfcore:boolean_value_parameter
 
 sfcore:output_pref_label_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.output_pref_label_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Label" ;
     skos:definition "Optional semantic label for this generic operation output. Use it to state what the data represents, such as retention time." ;
+    sf:asset_id "core.output_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
     sf:parameter_name "pref_label" ;
     sf:type sf:string ;
     sf:required false ;
@@ -387,11 +388,12 @@ sfcore:output_pref_label_parameter
 
 sfcore:output_definition_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.output_definition_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Definition" ;
     skos:definition "Optional description of this generic operation output, including scientific meaning and units." ;
+    sf:asset_id "core.output_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
     sf:parameter_name "definition" ;
     sf:type sf:string ;
     sf:required false ;
@@ -400,11 +402,13 @@ sfcore:output_definition_parameter
 
 sfcore:values_pref_label_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.values_pref_label_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Values label" ;
     skos:definition "Optional semantic label for the values output array." ;
+    sf:asset_id "core.values_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "values" ;
     sf:parameter_name "values_pref_label" ;
     sf:type sf:string ;
     sf:required false ;
@@ -413,11 +417,13 @@ sfcore:values_pref_label_parameter
 
 sfcore:source_rows_pref_label_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.source_rows_pref_label_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Source rows label" ;
     skos:definition "Optional semantic label for the source_rows output array." ;
+    sf:asset_id "core.source_rows_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "source_rows" ;
     sf:parameter_name "source_rows_pref_label" ;
     sf:type sf:string ;
     sf:required false ;
@@ -426,11 +432,13 @@ sfcore:source_rows_pref_label_parameter
 
 sfcore:source_rows_definition_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.source_rows_definition_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Source rows definition" ;
     skos:definition "Description of the row positions represented by source_rows." ;
+    sf:asset_id "core.source_rows_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "source_rows" ;
     sf:parameter_name "source_rows_definition" ;
     sf:type sf:string ;
     sf:required false ;
@@ -439,11 +447,13 @@ sfcore:source_rows_definition_parameter
 
 sfcore:x_values_pref_label_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.x_values_pref_label_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "X values label" ;
     skos:definition "Optional semantic label for the x_values output array." ;
+    sf:asset_id "core.x_values_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "x_values" ;
     sf:parameter_name "x_values_pref_label" ;
     sf:type sf:string ;
     sf:required false ;
@@ -452,11 +462,13 @@ sfcore:x_values_pref_label_parameter
 
 sfcore:y_values_pref_label_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.y_values_pref_label_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Y values label" ;
     skos:definition "Optional semantic label for the y_values output array." ;
+    sf:asset_id "core.y_values_pref_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "y_values" ;
     sf:parameter_name "y_values_pref_label" ;
     sf:type sf:string ;
     sf:required false ;
@@ -465,12 +477,12 @@ sfcore:y_values_pref_label_parameter
 
 sfcore:csv_path_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.csv_path_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "CSV output path" ;
-    sf:parameter_name "csv_path" ;
     skos:definition "Filesystem path where a connected table is written as a UTF-8 CSV file, including a header row." ;
+    sf:asset_id "core.csv_path_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "csv_path" ;
     sf:type sf:string ;
     sf:path_kind "file-output" ;
     sf:required true ;
@@ -479,12 +491,12 @@ sfcore:csv_path_parameter
 
 sfcore:json_path_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.json_path_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "JSON output path" ;
-    sf:parameter_name "json_path" ;
     skos:definition "Filesystem path where a connected JSON artifact is written as formatted UTF-8 JSON." ;
+    sf:asset_id "core.json_path_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "json_path" ;
     sf:type sf:string ;
     sf:path_kind "file-output" ;
     sf:required true ;
@@ -493,12 +505,12 @@ sfcore:json_path_parameter
 
 sfcore:csv_input_path_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.csv_input_path_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "CSV input path" ;
-    sf:parameter_name "csv_input_path" ;
     skos:definition "Filesystem path of a CSV file to import as a table with a runtime-resolved schema." ;
+    sf:asset_id "core.csv_input_path_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "csv_input_path" ;
     sf:type sf:string ;
     sf:path_kind "file" ;
     sf:required true ;
@@ -507,11 +519,11 @@ sfcore:csv_input_path_parameter
 
 sfcore:file_discovery_root_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.file_discovery_root_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Discovery root" ;
     skos:definition "Directory below which file discovery is bounded." ;
+    sf:asset_id "core.file_discovery_root_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "root" ;
     sf:type sf:string ;
     sf:path_kind "directory" ;
@@ -521,11 +533,11 @@ sfcore:file_discovery_root_parameter
 
 sfcore:file_pattern_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.file_pattern_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "File pattern" ;
     skos:definition "Glob pattern for file names, or for normalized paths relative to the discovery root when it contains a slash. Supports *, ?, and **." ;
+    sf:asset_id "core.file_pattern_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "pattern" ;
     sf:type sf:string ;
     sf:required false ;
@@ -534,11 +546,11 @@ sfcore:file_pattern_parameter
 
 sfcore:file_recursive_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.file_recursive_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Search subdirectories" ;
     skos:definition "Search below the discovery root without following symbolic links." ;
+    sf:asset_id "core.file_recursive_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "recursive" ;
     sf:type sf:boolean ;
     sf:required false ;
@@ -547,11 +559,11 @@ sfcore:file_recursive_parameter
 
 sfcore:file_case_sensitive_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.file_case_sensitive_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Case-sensitive match" ;
     skos:definition "Match pattern letters exactly when true; false applies ASCII case folding." ;
+    sf:asset_id "core.file_case_sensitive_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "case_sensitive" ;
     sf:type sf:boolean ;
     sf:required false ;
@@ -560,11 +572,11 @@ sfcore:file_case_sensitive_parameter
 
 sfcore:file_allow_empty_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.file_allow_empty_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Allow no matches" ;
     skos:definition "Return an empty path array instead of failing when no file matches." ;
+    sf:asset_id "core.file_allow_empty_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "allow_empty" ;
     sf:type sf:boolean ;
     sf:required false ;
@@ -573,11 +585,11 @@ sfcore:file_allow_empty_parameter
 
 sfcore:file_max_entries_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.file_max_entries_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Maximum entries scanned" ;
     skos:definition "Maximum number of filesystem entries visited during discovery." ;
+    sf:asset_id "core.file_max_entries_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "max_entries" ;
     sf:type sf:integer ;
     sf:required false ;
@@ -587,11 +599,11 @@ sfcore:file_max_entries_parameter
 
 sfcore:file_max_results_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.file_max_results_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Maximum files returned" ;
     skos:definition "Maximum number of matching files returned by discovery." ;
+    sf:asset_id "core.file_max_results_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "max_results" ;
     sf:type sf:integer ;
     sf:required false ;
@@ -601,11 +613,11 @@ sfcore:file_max_results_parameter
 
 sfcore:file_absolute_paths_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.file_absolute_paths_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Return absolute paths" ;
     skos:definition "Return discovered paths as absolute paths rooted at the selected discovery directory. The default returns normalized paths relative to root." ;
+    sf:asset_id "core.file_absolute_paths_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "absolute_paths" ;
     sf:type sf:boolean ;
     sf:required false ;
@@ -614,11 +626,11 @@ sfcore:file_absolute_paths_parameter
 
 sfcore:csv_header_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.csv_header_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Header row" ;
     skos:definition "Whether the first CSV row contains column names. Headerless input requires declared column names." ;
+    sf:asset_id "core.csv_header_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "header" ;
     sf:type sf:boolean ;
     sf:required false ;
@@ -627,11 +639,11 @@ sfcore:csv_header_parameter
 
 sfcore:csv_delimiter_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.csv_delimiter_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "CSV delimiter" ;
     skos:definition "One-character field delimiter, or auto to retain dialect detection." ;
+    sf:asset_id "core.csv_delimiter_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "delimiter" ;
     sf:type sf:string ;
     sf:required false ;
@@ -640,11 +652,11 @@ sfcore:csv_delimiter_parameter
 
 sfcore:csv_encoding_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.csv_encoding_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "CSV encoding" ;
     skos:definition "Text encoding accepted by the bundled CSV reader." ;
+    sf:asset_id "core.csv_encoding_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "encoding" ;
     sf:type sf:string ;
     sf:required false ;
@@ -654,11 +666,11 @@ sfcore:csv_encoding_parameter
 
 sfcore:csv_quote_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.csv_quote_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Quote character" ;
     skos:definition "One-character CSV quote marker." ;
+    sf:asset_id "core.csv_quote_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "quote" ;
     sf:type sf:string ;
     sf:required false ;
@@ -667,11 +679,11 @@ sfcore:csv_quote_parameter
 
 sfcore:csv_escape_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.csv_escape_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Escape character" ;
     skos:definition "One-character CSV escape marker." ;
+    sf:asset_id "core.csv_escape_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "escape" ;
     sf:type sf:string ;
     sf:required false ;
@@ -680,11 +692,11 @@ sfcore:csv_escape_parameter
 
 sfcore:csv_null_tokens_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.csv_null_tokens_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Null tokens" ;
     skos:definition "Strings that the CSV parser maps to null values." ;
+    sf:asset_id "core.csv_null_tokens_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "null_tokens" ;
     sf:type sf:array ;
     sf:items sfcore:string_item_parameter ;
@@ -694,11 +706,11 @@ sfcore:csv_null_tokens_parameter
 
 sfcore:csv_column_names_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.csv_column_names_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "CSV column names" ;
     skos:definition "Explicit column names in file order. Required for headerless input and must be unique." ;
+    sf:asset_id "core.csv_column_names_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "column_names" ;
     sf:type sf:array ;
     sf:items sfcore:string_item_parameter ;
@@ -708,11 +720,11 @@ sfcore:csv_column_names_parameter
 
 sfcore:csv_column_type_item_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.csv_column_type_item_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "CSV column type" ;
     skos:definition "Supported scalar type for one CSV column." ;
+    sf:asset_id "core.csv_column_type_item_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "string" ;
@@ -721,11 +733,11 @@ sfcore:csv_column_type_item_parameter
 
 sfcore:csv_column_types_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.csv_column_types_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "CSV column types" ;
     skos:definition "Optional types in file order: string, integer, real, or boolean. When supplied, the array length must match the column count." ;
+    sf:asset_id "core.csv_column_types_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "column_types" ;
     sf:type sf:array ;
     sf:items sfcore:csv_column_type_item_parameter ;
@@ -735,11 +747,11 @@ sfcore:csv_column_types_parameter
 
 sfcore:csv_max_rows_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.csv_max_rows_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Maximum CSV rows" ;
     skos:definition "Reject table output that exceeds this row limit." ;
+    sf:asset_id "core.csv_max_rows_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "max_rows" ;
     sf:type sf:integer ;
     sf:required false ;
@@ -749,12 +761,12 @@ sfcore:csv_max_rows_parameter
 
 sfcore:destination_project_path_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.destination_project_path_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Destination project folder path" ;
-    sf:parameter_name "destination_project_path" ;
     skos:definition "Filesystem path for the copied streamfind .sf project folder." ;
+    sf:asset_id "core.destination_project_path_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "destination_project_path" ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
@@ -762,12 +774,12 @@ sfcore:destination_project_path_parameter
 
 sfcore:operation_id_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.operation_id_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow operation node ID" ;
-    sf:parameter_name "operation_id" ;
     skos:definition "Integer identifier assigned to a workflow operation node." ;
+    sf:asset_id "core.operation_id_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "operation_id" ;
     sf:type sf:integer ;
     sf:required true ;
     sf:default "" ;
@@ -775,12 +787,12 @@ sfcore:operation_id_parameter
 
 sfcore:operation_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.operation_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation identifier" ;
-    sf:parameter_name "operation" ;
     skos:definition "Canonical catalogue identifier of the operation to add to the workflow." ;
+    sf:asset_id "core.operation_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "operation" ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
@@ -788,12 +800,12 @@ sfcore:operation_parameter
 
 sfcore:operation_patch_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.operation_patch_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow operation changes" ;
-    sf:parameter_name "patch" ;
     skos:definition "Partial operation-node changes. Supported keys are operation, parameters, inputs, and position." ;
+    sf:asset_id "core.operation_patch_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "patch" ;
     sf:type sf:json ;
     sf:required true ;
     sf:default "{}" ;
@@ -801,12 +813,12 @@ sfcore:operation_patch_parameter
 
 sfcore:connection_index_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.connection_index_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow connection index" ;
-    sf:parameter_name "connection_index" ;
     skos:definition "Zero-based index of a connection in the current workflow definition." ;
+    sf:asset_id "core.connection_index_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "connection_index" ;
     sf:type sf:integer ;
     sf:required true ;
     sf:default "0" ;
@@ -814,12 +826,12 @@ sfcore:connection_index_parameter
 
 sfcore:source_operation_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.source_operation_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Source operation node ID" ;
-    sf:parameter_name "source_operation" ;
     skos:definition "Integer identifier of the workflow node that publishes the connected output." ;
+    sf:asset_id "core.source_operation_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "source_operation" ;
     sf:type sf:integer ;
     sf:required true ;
     sf:default "" ;
@@ -827,12 +839,12 @@ sfcore:source_operation_parameter
 
 sfcore:source_port_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.source_port_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Source output port" ;
-    sf:parameter_name "source_port" ;
     skos:definition "Semantic output contract published by the source operation." ;
+    sf:asset_id "core.source_port_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "source_port" ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
@@ -840,12 +852,12 @@ sfcore:source_port_parameter
 
 sfcore:target_operation_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.target_operation_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Target operation node ID" ;
-    sf:parameter_name "target_operation" ;
     skos:definition "Integer identifier of the workflow node that consumes the connected input." ;
+    sf:asset_id "core.target_operation_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "target_operation" ;
     sf:type sf:integer ;
     sf:required true ;
     sf:default "" ;
@@ -853,12 +865,12 @@ sfcore:target_operation_parameter
 
 sfcore:target_port_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.target_port_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Target input port" ;
-    sf:parameter_name "target_port" ;
     skos:definition "Semantic input contract consumed by the target operation." ;
+    sf:asset_id "core.target_port_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "target_port" ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
@@ -866,12 +878,12 @@ sfcore:target_port_parameter
 
 sfcore:output_port_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.output_port_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Output contract" ;
-    sf:parameter_name "output_port" ;
     skos:definition "Semantic output contract to locate in the artifact inventory." ;
+    sf:asset_id "core.output_port_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "output_port" ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -879,12 +891,12 @@ sfcore:output_port_parameter
 
 sfcore:result_id_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.result_id_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result identifier" ;
-    sf:parameter_name "result_id" ;
     skos:definition "Exact immutable result identifier returned by the result inventory." ;
+    sf:asset_id "core.result_id_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "result_id" ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -892,12 +904,12 @@ sfcore:result_id_parameter
 
 sfcore:result_producer_operation_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.result_producer_operation_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result producer operation" ;
-    sf:parameter_name "operation" ;
     skos:definition "Canonical operation identifier that produced a candidate result artifact." ;
+    sf:asset_id "core.result_producer_operation_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "operation" ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -905,12 +917,12 @@ sfcore:result_producer_operation_parameter
 
 sfcore:result_workflow_revision_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.result_workflow_revision_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result workflow revision" ;
-    sf:parameter_name "workflow_revision" ;
     skos:definition "Workflow revision that published the candidate result artifact." ;
+    sf:asset_id "core.result_workflow_revision_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "workflow_revision" ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "" ;
@@ -919,12 +931,12 @@ sfcore:result_workflow_revision_parameter
 
 sfcore:operation_instance_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.operation_instance_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation node ID" ;
-    sf:parameter_name "operation_instance" ;
     skos:definition "Integer workflow node identifier that produced or consumes a result." ;
+    sf:asset_id "core.operation_instance_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "operation_instance" ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "" ;
@@ -932,12 +944,12 @@ sfcore:operation_instance_parameter
 
 sfcore:include_data_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.include_data_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Include artifact data" ;
-    sf:parameter_name "include_data" ;
     skos:definition "When true, fetch the selected artifact's data. In MCP, read the native JSON value from structuredContent.results[0].data; table data is an array of row objects, while JSON artifacts contain their published JSON payload. Use columns, filters, limit, and offset to keep table responses focused and bounded." ;
+    sf:asset_id "core.include_data_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "include_data" ;
     sf:type sf:boolean ;
     sf:required false ;
     sf:default "false" ;
@@ -945,12 +957,12 @@ sfcore:include_data_parameter
 
 sfcore:result_limit_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.result_limit_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result row limit" ;
-    sf:parameter_name "limit" ;
     skos:definition "Maximum number of table rows returned when result data is requested. For MCP, choose a small limit when inspecting examples or matching rows; request further pages with offset only when needed." ;
+    sf:asset_id "core.result_limit_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "limit" ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "1000" ;
@@ -959,12 +971,12 @@ sfcore:result_limit_parameter
 
 sfcore:result_offset_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.result_offset_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result row offset" ;
-    sf:parameter_name "offset" ;
     skos:definition "Number of table rows to skip when result data is requested." ;
+    sf:asset_id "core.result_offset_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "offset" ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default "0" ;
@@ -973,12 +985,12 @@ sfcore:result_offset_parameter
 
 sfcore:result_columns_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.result_columns_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result table columns" ;
-    sf:parameter_name "columns" ;
     skos:definition "Non-empty list of table column names to return when include_data is true for a table result. Choose exact names from that result's published schema and request only columns needed for the task; the MCP response provides these values as structured JSON row objects." ;
+    sf:asset_id "core.result_columns_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "columns" ;
     sf:type sf:array ;
     sf:items sfcore:result_column_parameter ;
     sf:required false ;
@@ -988,12 +1000,12 @@ sfcore:result_columns_parameter
 
 sfcore:result_column_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.result_column_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result table column" ;
-    sf:parameter_name "result_column" ;
     skos:definition "Exact name of a column in the selected table result." ;
+    sf:asset_id "core.result_column_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "result_column" ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
@@ -1002,12 +1014,12 @@ sfcore:result_column_parameter
 
 sfcore:result_filters_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.result_filters_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result table filters" ;
-    sf:parameter_name "filters" ;
     skos:definition "Optional array of filters applied by the shared result query service before pagination. Each filter names a column and an operator: eq, neq, gt, gte, lt, lte, between, in, is_null, or is_not_null. Scalar comparisons use value; between uses min and max; in uses values. Null operators need no value. Column names must exist in the table schema." ;
+    sf:asset_id "core.result_filters_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "filters" ;
     sf:type sf:array ;
     sf:items sfcore:result_filter_parameter ;
     sf:required false ;
@@ -1016,12 +1028,12 @@ sfcore:result_filters_parameter
 
 sfcore:result_filter_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.result_filter_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result table filter" ;
-    sf:parameter_name "result_filter" ;
     skos:definition "One predicate in a result table query. The operator selects which value fields apply; value, min, max, and values are optional because their use depends on the chosen operator." ;
+    sf:asset_id "core.result_filter_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "result_filter" ;
     sf:type sf:json ;
     sf:required true ;
     sf:default "{}" ;
@@ -1036,11 +1048,11 @@ sfcore:result_filter_parameter
 
 sfcore:result_filter_value_item_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.result_filter_value_item_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Result filter value item" ;
     skos:definition "One JSON value compared by the in operator." ;
+    sf:asset_id "core.result_filter_value_item_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:type sf:json ;
     sf:required true ;
     sf:default "null" ;
@@ -1048,12 +1060,12 @@ sfcore:result_filter_value_item_parameter
 
 sfcore:module_filter_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.module_filter_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation module filter" ;
-    sf:parameter_name "module" ;
     skos:definition "Optional exact module identifier used to narrow operation catalogue search." ;
+    sf:asset_id "core.module_filter_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "module" ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -1061,12 +1073,12 @@ sfcore:module_filter_parameter
 
 sfcore:operation_identifier_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.operation_identifier_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation identifier" ;
-    sf:parameter_name "operation" ;
     skos:definition "Canonical executable operation ID returned by get_operations, for example mass_spec.chromatograms.load_chromatograms." ;
+    sf:asset_id "core.operation_identifier_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "operation" ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
@@ -1074,12 +1086,12 @@ sfcore:operation_identifier_parameter
 
 sfcore:operation_arguments_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.operation_arguments_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation arguments" ;
-    sf:parameter_name "arguments" ;
     skos:definition "Operation-specific parameter object. Its accepted fields are defined by the selected operation's catalogue schema." ;
+    sf:asset_id "core.operation_arguments_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "arguments" ;
     sf:type sf:json ;
     sf:required false ;
     sf:default "{}" ;
@@ -1087,12 +1099,12 @@ sfcore:operation_arguments_parameter
 
 sfcore:search_text_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.search_text_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Catalogue search text" ;
-    sf:parameter_name "search" ;
     skos:definition "Optional case-insensitive text used to search exposed operation identifiers and descriptions." ;
+    sf:asset_id "core.search_text_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "search" ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -1100,12 +1112,12 @@ sfcore:search_text_parameter
 
 sfcore:operation_inputs_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.operation_inputs_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Operation input artifacts" ;
-    sf:parameter_name "inputs" ;
     skos:definition "Explicit operation input values keyed by the operation's declared input port names. Use only when inputs are not resolved from a unique saved workflow node." ;
+    sf:asset_id "core.operation_inputs_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "inputs" ;
     sf:type sf:json ;
     sf:required false ;
     sf:default "{}" ;
@@ -1113,12 +1125,12 @@ sfcore:operation_inputs_parameter
 
 sfcore:operation_position_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.operation_position_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Workflow node position" ;
-    sf:parameter_name "position" ;
     skos:definition "Optional workflow canvas position for the new node, expressed as an object with numeric x and y coordinates." ;
+    sf:asset_id "core.operation_position_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "position" ;
     sf:type sf:json ;
     sf:required false ;
     sf:default_required false ;
@@ -1126,12 +1138,12 @@ sfcore:operation_position_parameter
 
 sfcore:dependency_ids_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dependency_ids_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Dependency identifiers" ;
-    sf:parameter_name "dependency_ids" ;
     skos:definition "Dependency IDs returned by get_dependencies. Install only after reviewing the declared source, license, and network requirements." ;
+    sf:asset_id "core.dependency_ids_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "dependency_ids" ;
     sf:type sf:array ;
     sf:items sfcore:string_item_parameter ;
     sf:required true ;
@@ -1140,12 +1152,12 @@ sfcore:dependency_ids_parameter
 
 sfcore:allow_network_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.allow_network_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Allow network access" ;
-    sf:parameter_name "allow_network" ;
     skos:definition "Required explicit consent for dependency installation through the service. Set true to authorize provider network access; false is rejected." ;
+    sf:asset_id "core.allow_network_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "allow_network" ;
     sf:type sf:boolean ;
     sf:required true ;
     sf:default_required false ;
@@ -1154,11 +1166,11 @@ sfcore:allow_network_parameter
 
 sfcore:dev_managed_home_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_managed_home_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Managed development home" ;
     skos:definition "Optional root directory used by streamfind-dev for installed plugins and viewers. Omit to use the package's configured managed home." ;
+    sf:asset_id "core.dev_managed_home_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "managed_home" ;
     sf:type sf:path ;
     sf:required false ;
@@ -1167,11 +1179,11 @@ sfcore:dev_managed_home_parameter
 
 sfcore:dev_workspace_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_workspace_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Development workspace" ;
     skos:definition "Directory where streamfind-dev creates or locates an external plugin or viewer source project." ;
+    sf:asset_id "core.dev_workspace_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "workspace" ;
     sf:type sf:path ;
     sf:required false ;
@@ -1180,11 +1192,11 @@ sfcore:dev_workspace_parameter
 
 sfcore:dev_sdk_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_sdk_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Developer SDK path" ;
     skos:definition "Path to the installed streamfind SDK used to build or validate an external native plugin." ;
+    sf:asset_id "core.dev_sdk_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "sdk" ;
     sf:type sf:path ;
     sf:required true ;
@@ -1193,11 +1205,11 @@ sfcore:dev_sdk_parameter
 
 sfcore:dev_sdk_optional_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_sdk_optional_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Developer SDK path" ;
     skos:definition "Optional installed SDK path used to inspect developer setup." ;
+    sf:asset_id "core.dev_sdk_optional_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "sdk" ;
     sf:type sf:path ;
     sf:required false ;
@@ -1206,11 +1218,11 @@ sfcore:dev_sdk_optional_parameter
 
 sfcore:dev_package_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_package_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Package path" ;
     skos:definition "Path to a validated external plugin or viewer package to inspect or install." ;
+    sf:asset_id "core.dev_package_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "package" ;
     sf:type sf:path ;
     sf:required true ;
@@ -1219,11 +1231,11 @@ sfcore:dev_package_parameter
 
 sfcore:dev_package_optional_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_package_optional_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Package path" ;
     skos:definition "Optional package path used to inspect developer setup." ;
+    sf:asset_id "core.dev_package_optional_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "package" ;
     sf:type sf:path ;
     sf:required false ;
@@ -1232,11 +1244,11 @@ sfcore:dev_package_optional_parameter
 
 sfcore:dev_target_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_target_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Development target kind" ;
     skos:definition "Installed target category to list or inspect." ;
+    sf:asset_id "core.dev_target_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "target" ;
     sf:type sf:string ;
     sf:required false ;
@@ -1246,11 +1258,11 @@ sfcore:dev_target_parameter
 
 sfcore:dev_inspect_target_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_inspect_target_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Inspection target kind" ;
     skos:definition "Whether the package path refers to a native plugin or viewer package." ;
+    sf:asset_id "core.dev_inspect_target_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "target" ;
     sf:type sf:string ;
     sf:required false ;
@@ -1260,11 +1272,11 @@ sfcore:dev_inspect_target_parameter
 
 sfcore:dev_task_id_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_task_id_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Developer task ID" ;
     skos:definition "Task ID returned by an asynchronous streamfind-dev action, scoped to the originating MCP process." ;
+    sf:asset_id "core.dev_task_id_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "task_id" ;
     sf:type sf:string ;
     sf:required true ;
@@ -1273,11 +1285,11 @@ sfcore:dev_task_id_parameter
 
 sfcore:dev_name_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_name_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Project name" ;
     skos:definition "Name for a newly scaffolded external plugin or viewer project." ;
+    sf:asset_id "core.dev_name_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "name" ;
     sf:type sf:string ;
     sf:required true ;
@@ -1286,11 +1298,11 @@ sfcore:dev_name_parameter
 
 sfcore:dev_plugin_id_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_plugin_id_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Native plugin project" ;
     skos:definition "Path or registered identifier of the external native plugin source project for a streamfind-dev action." ;
+    sf:asset_id "core.dev_plugin_id_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "plugin" ;
     sf:type sf:string ;
     sf:required true ;
@@ -1299,11 +1311,11 @@ sfcore:dev_plugin_id_parameter
 
 sfcore:dev_viewer_id_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_viewer_id_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Viewer project" ;
     skos:definition "Path or registered identifier of the external viewer source project for a streamfind-dev action." ;
+    sf:asset_id "core.dev_viewer_id_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "viewer" ;
     sf:type sf:string ;
     sf:required true ;
@@ -1312,11 +1324,11 @@ sfcore:dev_viewer_id_parameter
 
 sfcore:dev_build_path_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_build_path_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Build directory" ;
     skos:definition "Optional build output directory for the external native plugin action." ;
+    sf:asset_id "core.dev_build_path_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "build" ;
     sf:type sf:path ;
     sf:required false ;
@@ -1325,11 +1337,11 @@ sfcore:dev_build_path_parameter
 
 sfcore:dev_async_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_async_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Run asynchronously" ;
     skos:definition "When true for a supported build or test action, return a task ID immediately; poll with dev_task_status or request cancellation with dev_task_cancel." ;
+    sf:asset_id "core.dev_async_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "async" ;
     sf:type sf:boolean ;
     sf:required false ;
@@ -1338,11 +1350,11 @@ sfcore:dev_async_parameter
 
 sfcore:dev_contract_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_contract_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Viewer artifact contract" ;
     skos:definition "Semantic artifact contract identifier that the new viewer consumes." ;
+    sf:asset_id "core.dev_contract_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "contract" ;
     sf:type sf:string ;
     sf:required true ;
@@ -1351,11 +1363,11 @@ sfcore:dev_contract_parameter
 
 sfcore:dev_identity_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_identity_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Installed package ID" ;
     skos:definition "Stable package ID of an installed plugin or viewer to activate." ;
+    sf:asset_id "core.dev_identity_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "id" ;
     sf:type sf:string ;
     sf:required true ;
@@ -1364,26 +1376,25 @@ sfcore:dev_identity_parameter
 
 sfcore:dev_version_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.dev_version_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Package version" ;
     skos:definition "Optional exact installed version to activate; omit to use the framework's default selection." ;
+    sf:asset_id "core.dev_version_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "version" ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
     sf:example "1.2.0" .
 
-
 sfcore:analysis_names_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.analysis_names_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Analysis names" ;
-    sf:parameter_name "analysis_names" ;
     skos:definition "Array of analysis file names without filename extensions." ;
+    sf:asset_id "core.analysis_names_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "analysis_names" ;
     sf:type sf:array ;
     sf:required true ;
     sf:default_required true ;
@@ -1393,12 +1404,12 @@ sfcore:analysis_names_parameter
 
 sfcore:replicate_names_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.replicate_names_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Replicate names" ;
-    sf:parameter_name "replicate_names" ;
     skos:definition "Replicate labels ordered by analysis name." ;
+    sf:asset_id "core.replicate_names_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "replicate_names" ;
     sf:type sf:array ;
     sf:required true ;
     sf:default "[]" ;
@@ -1407,12 +1418,12 @@ sfcore:replicate_names_parameter
 
 sfcore:blank_names_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.blank_names_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Blank names" ;
-    sf:parameter_name "blank_names" ;
     skos:definition "Blank labels ordered by analysis name." ;
+    sf:asset_id "core.blank_names_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "blank_names" ;
     sf:type sf:array ;
     sf:required true ;
     sf:default "[]" ;
@@ -1421,12 +1432,12 @@ sfcore:blank_names_parameter
 
 sfcore:concentrations_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.concentrations_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Concentrations" ;
-    sf:parameter_name "concentrations" ;
     skos:definition "Analysis concentrations ordered by analysis name." ;
+    sf:asset_id "core.concentrations_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "concentrations" ;
     sf:type sf:array ;
     sf:required true ;
     sf:default "[]" ;
@@ -1435,11 +1446,11 @@ sfcore:concentrations_parameter
 
 sfcore:string_item_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.string_item_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Item" ;
     skos:definition "One string value in a string array parameter." ;
+    sf:asset_id "core.string_item_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:type sf:string ;
     sf:required true ;
     sf:default "" ;
@@ -1447,11 +1458,11 @@ sfcore:string_item_parameter
 
 sfcore:integer_item_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.integer_item_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Item" ;
     skos:definition "One integer value in an integer array parameter." ;
+    sf:asset_id "core.integer_item_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:type sf:integer ;
     sf:required true ;
     sf:default 0 ;
@@ -1459,11 +1470,11 @@ sfcore:integer_item_parameter
 
 sfcore:real_item_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.real_item_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Item" ;
     skos:definition "One real value in a real array parameter." ;
+    sf:asset_id "core.real_item_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:type sf:real ;
     sf:required true ;
     sf:default 0.0 ;
@@ -1471,11 +1482,11 @@ sfcore:real_item_parameter
 
 sfcore:approx_absolute_tolerance_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.approx_absolute_tolerance_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Absolute tolerance" ;
     skos:definition "Finite non-negative absolute tolerance for approximate equality." ;
+    sf:asset_id "core.approx_absolute_tolerance_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "atol" ;
     sf:type sf:real ;
     sf:required false ;
@@ -1484,11 +1495,11 @@ sfcore:approx_absolute_tolerance_parameter
 
 sfcore:approx_relative_tolerance_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.approx_relative_tolerance_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Relative tolerance" ;
     skos:definition "Finite non-negative relative tolerance for approximate equality." ;
+    sf:asset_id "core.approx_relative_tolerance_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "rtol" ;
     sf:type sf:real ;
     sf:required false ;
@@ -1497,11 +1508,11 @@ sfcore:approx_relative_tolerance_parameter
 
 sfcore:include_minimum_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.include_minimum_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Include minimum" ;
     skos:definition "Whether the lower interval bound is inclusive." ;
+    sf:asset_id "core.include_minimum_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "include_minimum" ;
     sf:type sf:boolean ;
     sf:required false ;
@@ -1510,11 +1521,11 @@ sfcore:include_minimum_parameter
 
 sfcore:include_maximum_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.include_maximum_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Include maximum" ;
     skos:definition "Whether the upper interval bound is inclusive." ;
+    sf:asset_id "core.include_maximum_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "include_maximum" ;
     sf:type sf:boolean ;
     sf:required false ;
@@ -1523,11 +1534,11 @@ sfcore:include_maximum_parameter
 
 sfcore:diagnostic_message_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.diagnostic_message_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Diagnostic message" ;
     skos:definition "Actionable message reported when an assertion fails or a deterministic failure is raised." ;
+    sf:asset_id "core.diagnostic_message_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "message" ;
     sf:type sf:string ;
     sf:required true ;
@@ -1536,12 +1547,12 @@ sfcore:diagnostic_message_parameter
 
 sfcore:debug_analysis_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.debug_analysis_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Debug analysis" ;
-    sf:parameter_name "debug_analysis" ;
     skos:definition "Optional analysis name to include in plugin diagnostic logging. Empty disables the analysis selector." ;
+    sf:asset_id "core.debug_analysis_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "debug_analysis" ;
     sf:type sf:string ;
     sf:required false ;
     sf:default "" ;
@@ -1549,12 +1560,12 @@ sfcore:debug_analysis_parameter
 
 sfcore:debug_mz_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.debug_mz_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Debug m/z" ;
-    sf:parameter_name "debug_mz" ;
     skos:definition "Optional m/z value to include in plugin diagnostic logging. Zero disables the m/z selector." ;
+    sf:asset_id "core.debug_mz_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "debug_mz" ;
     sf:type sf:real ;
     sf:required false ;
     sf:default 0.0 ;
@@ -1562,12 +1573,12 @@ sfcore:debug_mz_parameter
 
 sfcore:debug_spec_idx_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.debug_spec_idx_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Debug spectrum index" ;
-    sf:parameter_name "debug_spec_idx" ;
     skos:definition "Optional zero-based spectrum index to include in plugin diagnostic logging. -1 disables the spectrum selector." ;
+    sf:asset_id "core.debug_spec_idx_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "debug_spec_idx" ;
     sf:type sf:integer ;
     sf:required false ;
     sf:default -1 ;
@@ -1575,11 +1586,11 @@ sfcore:debug_spec_idx_parameter
 
 sfcore:conversion_column_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.conversion_column_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Column name" ;
     skos:definition "Name of the source table column to convert." ;
+    sf:asset_id "core.conversion_column_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "column_name" ;
     sf:type sf:string ;
     sf:required true ;
@@ -1588,11 +1599,11 @@ sfcore:conversion_column_parameter
 
 sfcore:x_column_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.x_column_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "X column" ;
     skos:definition "Name of the numeric table column converted to real x-coordinate values." ;
+    sf:asset_id "core.x_column_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "x_column" ;
     sf:type sf:string ;
     sf:required true ;
@@ -1601,11 +1612,11 @@ sfcore:x_column_parameter
 
 sfcore:y_column_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.y_column_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Y column" ;
     skos:definition "Name of the numeric table column converted to real y-coordinate values." ;
+    sf:asset_id "core.y_column_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "y_column" ;
     sf:type sf:string ;
     sf:required true ;
@@ -1614,11 +1625,13 @@ sfcore:y_column_parameter
 
 sfcore:x_values_definition_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.x_values_definition_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "X values definition" ;
     skos:definition "Meaning and units of values in the real (float64) x-coordinate output array." ;
+    sf:asset_id "core.x_values_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "x_values" ;
     sf:parameter_name "x_values_definition" ;
     sf:type sf:string ;
     sf:required false ;
@@ -1627,11 +1640,13 @@ sfcore:x_values_definition_parameter
 
 sfcore:y_values_definition_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.y_values_definition_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Y values definition" ;
     skos:definition "Meaning and units of values in the real (float64) y-coordinate output array." ;
+    sf:asset_id "core.y_values_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "y_values" ;
     sf:parameter_name "y_values_definition" ;
     sf:type sf:string ;
     sf:required false ;
@@ -1640,11 +1655,13 @@ sfcore:y_values_definition_parameter
 
 sfcore:values_definition_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.values_definition_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Values definition" ;
     skos:definition "Meaning and units of values in the real (float64) values output array." ;
+    sf:asset_id "core.values_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "values" ;
     sf:parameter_name "values_definition" ;
     sf:type sf:string ;
     sf:required false ;
@@ -1653,11 +1670,11 @@ sfcore:values_definition_parameter
 
 sfcore:conversion_null_policy_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.conversion_null_policy_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Null policy" ;
     skos:definition "Fail when selected values are null, or drop the row and its paired values together." ;
+    sf:asset_id "core.conversion_null_policy_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "null_policy" ;
     sf:type sf:string ;
     sf:required false ;
@@ -1667,11 +1684,11 @@ sfcore:conversion_null_policy_parameter
 
 sfcore:conversion_max_rows_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.conversion_max_rows_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Maximum rows" ;
     skos:definition "Maximum number of source rows or converted array elements." ;
+    sf:asset_id "core.conversion_max_rows_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "max_rows" ;
     sf:type sf:integer ;
     sf:required false ;
@@ -1681,11 +1698,11 @@ sfcore:conversion_max_rows_parameter
 
 sfcore:conversion_column_names_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.conversion_column_names_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Column names" ;
     skos:definition "Ordered, unique column names for converting arrays or a JSON object to a table." ;
+    sf:asset_id "core.conversion_column_names_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "column_names" ;
     sf:type sf:array ;
     sf:items sfcore:string_item_parameter ;
@@ -1695,11 +1712,11 @@ sfcore:conversion_column_names_parameter
 
 sfcore:conversion_column_types_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.conversion_column_types_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Column types" ;
     skos:definition "Ordered string, integer, real, or boolean types matching column_names. Values are validated without guessing or lossy casts." ;
+    sf:asset_id "core.conversion_column_types_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "column_types" ;
     sf:type sf:array ;
     sf:items sfcore:csv_column_type_item_parameter ;
@@ -1709,13 +1726,870 @@ sfcore:conversion_column_types_parameter
 
 sfcore:table_row_index_parameter
     a sf:parameter ;
-    sf:asset_id "streamfind.table_row_index_parameter" ;
-    sf:from_plugin sfcore:streamfind ;
-    skos:inScheme sfcore:scheme ;
     skos:prefLabel "Row index" ;
     skos:definition "Zero-based integer row position in the input table." ;
+    sf:asset_id "core.table_row_index_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
     sf:parameter_name "row_index" ;
     sf:type sf:integer ;
     sf:required true ;
     sf:default_required false ;
     sf:example 0 .
+
+sfcore:numeric_summary_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Summary label" ;
+    skos:definition "Workflow-specific label for the measurement summary." ;
+    sf:asset_id "core.numeric_summary_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Measurement summary" ;
+    sf:example "Replicate statistics" .
+
+sfcore:numeric_summary_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Summary definition" ;
+    skos:definition "Workflow-specific description of the measurement summary." ;
+    sf:asset_id "core.numeric_summary_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Summary of repeated measurements." .
+
+sfcore:numeric_minimum_length_parameter
+    a sf:parameter ;
+    skos:prefLabel "Minimum number of distinct valid pairs" ;
+    skos:definition "Minimum number of distinct valid pairs." ;
+    sf:asset_id "core.numeric_minimum_length_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "minimum_length" ;
+    sf:type sf:integer ;
+    sf:required false ;
+    sf:example 10 ;
+    sf:default 10 ;
+    sf:constraints "{\"minimum\":2}" .
+
+sfcore:numeric_duplicate_policy_parameter
+    a sf:parameter ;
+    skos:prefLabel "Duplicate coordinate policy" ;
+    skos:definition "Duplicate coordinate policy." ;
+    sf:asset_id "core.numeric_duplicate_policy_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "duplicate_policy" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "first" ;
+    sf:example "first" ;
+    sf:constraints "first|fail" .
+
+sfcore:numeric_lambda_parameter
+    a sf:parameter ;
+    skos:prefLabel "Second-difference penalty weight" ;
+    skos:definition "Second-difference penalty weight." ;
+    sf:asset_id "core.numeric_lambda_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "lambda" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 1000000 ;
+    sf:default 1000000 ;
+    sf:constraints "{\"exclusiveMinimum\":0}" .
+
+sfcore:numeric_iterations_parameter
+    a sf:parameter ;
+    skos:prefLabel "Maximum baseline iterations" ;
+    skos:definition "Maximum baseline iterations." ;
+    sf:asset_id "core.numeric_iterations_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "iterations" ;
+    sf:type sf:integer ;
+    sf:required false ;
+    sf:example 30 ;
+    sf:default 30 ;
+    sf:constraints "{\"minimum\":1,\"maximum\":1000}" .
+
+sfcore:numeric_cutoff_parameter
+    a sf:parameter ;
+    skos:prefLabel "Robust residual cutoff" ;
+    skos:definition "Robust residual cutoff." ;
+    sf:asset_id "core.numeric_cutoff_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "cutoff" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 2.5 ;
+    sf:default 2.5 ;
+    sf:constraints "{\"exclusiveMinimum\":0}" .
+
+sfcore:numeric_prominence_factor_parameter
+    a sf:parameter ;
+    skos:prefLabel "Noise multiplier for minimum prominence" ;
+    skos:definition "Noise multiplier for minimum prominence." ;
+    sf:asset_id "core.numeric_prominence_factor_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "prominence_factor" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 5 ;
+    sf:default 5 ;
+    sf:constraints "{\"minimum\":0}" .
+
+sfcore:numeric_distance_parameter
+    a sf:parameter ;
+    skos:prefLabel "Minimum peak spacing in points" ;
+    skos:definition "Minimum peak spacing in points." ;
+    sf:asset_id "core.numeric_distance_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "distance" ;
+    sf:type sf:integer ;
+    sf:required false ;
+    sf:example 3 ;
+    sf:default 3 ;
+    sf:constraints "{\"minimum\":1}" .
+
+sfcore:numeric_relative_height_parameter
+    a sf:parameter ;
+    skos:prefLabel "Fraction of prominence used to measure width" ;
+    skos:definition "Fraction of prominence used to measure width." ;
+    sf:asset_id "core.numeric_relative_height_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "relative_height" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 0.5 ;
+    sf:default 0.5 ;
+    sf:constraints "{\"exclusiveMinimum\":0,\"maximum\":1}" .
+
+sfcore:numeric_target_parameter
+    a sf:parameter ;
+    skos:prefLabel "Target coordinate" ;
+    skos:definition "Target coordinate." ;
+    sf:asset_id "core.numeric_target_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "target" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 0 ;
+    sf:default 0 ;
+    sf:example 0 .
+
+sfcore:numeric_tolerance_parameter
+    a sf:parameter ;
+    skos:prefLabel "Maximum distance from target" ;
+    skos:definition "Maximum distance from target." ;
+    sf:asset_id "core.numeric_tolerance_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "tolerance" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 0.05 ;
+    sf:default 0.05 ;
+    sf:constraints "{\"minimum\":0}" .
+
+sfcore:numeric_left_parameter
+    a sf:parameter ;
+    skos:prefLabel "Left integration coordinate" ;
+    skos:definition "Left integration coordinate." ;
+    sf:asset_id "core.numeric_left_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "left" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 0 ;
+    sf:default 0 ;
+    sf:example 0 .
+
+sfcore:numeric_right_parameter
+    a sf:parameter ;
+    skos:prefLabel "Right integration coordinate" ;
+    skos:definition "Right integration coordinate." ;
+    sf:asset_id "core.numeric_right_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "right" ;
+    sf:type sf:real ;
+    sf:required false ;
+    sf:example 1 ;
+    sf:default 1 ;
+    sf:example 1 .
+
+sfcore:numeric_prepare_pair_x_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "X coordinates label" ;
+    skos:definition "Workflow-specific label for the x coordinates output." ;
+    sf:asset_id "core.numeric_prepare_pair_x_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "x" ;
+    sf:parameter_name "x_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "X coordinates" ;
+    sf:example "X coordinates" .
+
+sfcore:numeric_prepare_pair_x_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "X coordinates definition" ;
+    skos:definition "Workflow-specific definition for the x coordinates output." ;
+    sf:asset_id "core.numeric_prepare_pair_x_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "x" ;
+    sf:parameter_name "x_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_prepare_pair_y_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Y values label" ;
+    skos:definition "Workflow-specific label for the y values output." ;
+    sf:asset_id "core.numeric_prepare_pair_y_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "y" ;
+    sf:parameter_name "y_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Y values" ;
+    sf:example "Y values" .
+
+sfcore:numeric_prepare_pair_y_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Y values definition" ;
+    skos:definition "Workflow-specific definition for the y values output." ;
+    sf:asset_id "core.numeric_prepare_pair_y_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "y" ;
+    sf:parameter_name "y_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_prepare_pair_source_indices_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Source indices label" ;
+    skos:definition "Workflow-specific label for the source indices output." ;
+    sf:asset_id "core.numeric_prepare_pair_source_indices_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "source_indices" ;
+    sf:parameter_name "source_indices_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Source indices" ;
+    sf:example "Source indices" .
+
+sfcore:numeric_prepare_pair_source_indices_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Source indices definition" ;
+    skos:definition "Workflow-specific definition for the source indices output." ;
+    sf:asset_id "core.numeric_prepare_pair_source_indices_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "source_indices" ;
+    sf:parameter_name "source_indices_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_prepare_pair_dropped_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Dropped pairs label" ;
+    skos:definition "Workflow-specific label for the dropped pairs output." ;
+    sf:asset_id "core.numeric_prepare_pair_dropped_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "dropped" ;
+    sf:parameter_name "dropped_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Dropped pairs" ;
+    sf:example "Dropped pairs" .
+
+sfcore:numeric_prepare_pair_dropped_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Dropped pairs definition" ;
+    skos:definition "Workflow-specific definition for the dropped pairs output." ;
+    sf:asset_id "core.numeric_prepare_pair_dropped_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "dropped" ;
+    sf:parameter_name "dropped_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_common_grid_grid_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Common grid label" ;
+    skos:definition "Workflow-specific label for the common grid output." ;
+    sf:asset_id "core.numeric_common_grid_grid_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Common grid" ;
+    sf:example "Common grid" .
+
+sfcore:numeric_common_grid_grid_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Common grid definition" ;
+    skos:definition "Workflow-specific definition for the common grid output." ;
+    sf:asset_id "core.numeric_common_grid_grid_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_interpolate_values_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Values label" ;
+    skos:definition "Workflow-specific label for the values output." ;
+    sf:asset_id "core.numeric_interpolate_values_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Values" ;
+    sf:example "Values" .
+
+sfcore:numeric_interpolate_values_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Values definition" ;
+    skos:definition "Workflow-specific definition for the values output." ;
+    sf:asset_id "core.numeric_interpolate_values_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_stack_rows_matrix_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Numeric matrix label" ;
+    skos:definition "Workflow-specific label for the numeric matrix output." ;
+    sf:asset_id "core.numeric_stack_rows_matrix_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Numeric matrix" ;
+    sf:example "Numeric matrix" .
+
+sfcore:numeric_stack_rows_matrix_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Numeric matrix definition" ;
+    skos:definition "Workflow-specific definition for the numeric matrix output." ;
+    sf:asset_id "core.numeric_stack_rows_matrix_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_subtract_reference_matrix_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Numeric matrix label" ;
+    skos:definition "Workflow-specific label for the numeric matrix output." ;
+    sf:asset_id "core.numeric_subtract_reference_matrix_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Numeric matrix" ;
+    sf:example "Numeric matrix" .
+
+sfcore:numeric_subtract_reference_matrix_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Numeric matrix definition" ;
+    skos:definition "Workflow-specific definition for the numeric matrix output." ;
+    sf:asset_id "core.numeric_subtract_reference_matrix_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_summarize_rows_mean_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Mean label" ;
+    skos:definition "Workflow-specific label for the mean output." ;
+    sf:asset_id "core.numeric_summarize_rows_mean_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "mean" ;
+    sf:parameter_name "mean_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Mean" ;
+    sf:example "Mean" .
+
+sfcore:numeric_summarize_rows_mean_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Mean definition" ;
+    skos:definition "Workflow-specific definition for the mean output." ;
+    sf:asset_id "core.numeric_summarize_rows_mean_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "mean" ;
+    sf:parameter_name "mean_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_summarize_rows_sd_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Sample standard deviation label" ;
+    skos:definition "Workflow-specific label for the sample standard deviation output." ;
+    sf:asset_id "core.numeric_summarize_rows_sd_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "sd" ;
+    sf:parameter_name "sd_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Sample standard deviation" ;
+    sf:example "Sample standard deviation" .
+
+sfcore:numeric_summarize_rows_sd_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Sample standard deviation definition" ;
+    skos:definition "Workflow-specific definition for the sample standard deviation output." ;
+    sf:asset_id "core.numeric_summarize_rows_sd_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "sd" ;
+    sf:parameter_name "sd_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_robust_baseline_baseline_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Baseline label" ;
+    skos:definition "Workflow-specific label for the baseline output." ;
+    sf:asset_id "core.numeric_robust_baseline_baseline_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "baseline" ;
+    sf:parameter_name "baseline_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Baseline" ;
+    sf:example "Baseline" .
+
+sfcore:numeric_robust_baseline_baseline_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Baseline definition" ;
+    skos:definition "Workflow-specific definition for the baseline output." ;
+    sf:asset_id "core.numeric_robust_baseline_baseline_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "baseline" ;
+    sf:parameter_name "baseline_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_robust_baseline_diagnostics_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Baseline diagnostics label" ;
+    skos:definition "Workflow-specific label for the baseline diagnostics output." ;
+    sf:asset_id "core.numeric_robust_baseline_diagnostics_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "diagnostics" ;
+    sf:parameter_name "diagnostics_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Baseline diagnostics" ;
+    sf:example "Baseline diagnostics" .
+
+sfcore:numeric_robust_baseline_diagnostics_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Baseline diagnostics definition" ;
+    skos:definition "Workflow-specific definition for the baseline diagnostics output." ;
+    sf:asset_id "core.numeric_robust_baseline_diagnostics_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "diagnostics" ;
+    sf:parameter_name "diagnostics_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_detect_peaks_peaks_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Peak candidates label" ;
+    skos:definition "Workflow-specific label for the peak candidates output." ;
+    sf:asset_id "core.numeric_detect_peaks_peaks_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Peak candidates" ;
+    sf:example "Peak candidates" .
+
+sfcore:numeric_detect_peaks_peaks_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Peak candidates definition" ;
+    skos:definition "Workflow-specific definition for the peak candidates output." ;
+    sf:asset_id "core.numeric_detect_peaks_peaks_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_match_peak_match_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Matched peak label" ;
+    skos:definition "Workflow-specific label for the matched peak output." ;
+    sf:asset_id "core.numeric_match_peak_match_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "match" ;
+    sf:parameter_name "match_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Matched peak" ;
+    sf:example "Matched peak" .
+
+sfcore:numeric_match_peak_match_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Matched peak definition" ;
+    skos:definition "Workflow-specific definition for the matched peak output." ;
+    sf:asset_id "core.numeric_match_peak_match_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "match" ;
+    sf:parameter_name "match_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_match_peak_found_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Peak found label" ;
+    skos:definition "Workflow-specific label for the peak found output." ;
+    sf:asset_id "core.numeric_match_peak_found_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "found" ;
+    sf:parameter_name "found_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Peak found" ;
+    sf:example "Peak found" .
+
+sfcore:numeric_match_peak_found_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Peak found definition" ;
+    skos:definition "Workflow-specific definition for the peak found output." ;
+    sf:asset_id "core.numeric_match_peak_found_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "found" ;
+    sf:parameter_name "found_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_integrate_interval_area_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Signed area label" ;
+    skos:definition "Workflow-specific label for the signed area output." ;
+    sf:asset_id "core.numeric_integrate_interval_area_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:parameter_name "pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Signed area" ;
+    sf:example "Signed area" .
+
+sfcore:numeric_integrate_interval_area_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Signed area definition" ;
+    skos:definition "Workflow-specific definition for the signed area output." ;
+    sf:asset_id "core.numeric_integrate_interval_area_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:parameter_name "definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Description of the output." .
+
+sfcore:numeric_matrix_shape_row_count_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Row count label" ;
+    skos:definition "Workflow-specific label for the row count output." ;
+    sf:asset_id "core.numeric_matrix_shape_row_count_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "row_count" ;
+    sf:parameter_name "row_count_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Row count" ;
+    sf:example "Row count" .
+
+sfcore:numeric_matrix_shape_row_count_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Row count definition" ;
+    skos:definition "Workflow-specific definition for the row count output." ;
+    sf:asset_id "core.numeric_matrix_shape_row_count_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "row_count" ;
+    sf:parameter_name "row_count_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Number of replicate rows." .
+
+sfcore:numeric_matrix_shape_column_count_label_parameter
+    a sf:parameter ;
+    skos:prefLabel "Column count label" ;
+    skos:definition "Workflow-specific label for the column count output." ;
+    sf:asset_id "core.numeric_matrix_shape_column_count_label_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "label" ;
+    sf:output_context_port "column_count" ;
+    sf:parameter_name "column_count_pref_label" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "Column count" ;
+    sf:example "Column count" .
+
+sfcore:numeric_matrix_shape_column_count_definition_parameter
+    a sf:parameter ;
+    skos:prefLabel "Column count definition" ;
+    skos:definition "Workflow-specific definition for the column count output." ;
+    sf:asset_id "core.numeric_matrix_shape_column_count_definition_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:output_context_kind "definition" ;
+    sf:output_context_port "column_count" ;
+    sf:parameter_name "column_count_definition" ;
+    sf:type sf:string ;
+    sf:required false ;
+    sf:default "" ;
+    sf:example "Number of values per row." .
+
+sfcore:table_variable_initial_value_parameter
+    a sf:parameter ;
+    skos:prefLabel "Initial value" ;
+    skos:definition "Initial table value with at least one typed column." ;
+    sf:asset_id "core.table_variable_initial_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "value" ;
+    sf:type sf:table ;
+    sf:required true ;
+    sf:default "{\"columns\":[{\"name\":\"value\",\"type\":\"real\",\"values\":[]}]}" ;
+    sf:example "{\"columns\":[{\"name\":\"value\",\"type\":\"real\",\"values\":[]}]}" .
+
+sfcore:string_variable_initial_value_parameter
+    a sf:parameter ;
+    skos:prefLabel "Initial value" ;
+    skos:definition "Initial string value for the workflow variable." ;
+    sf:asset_id "core.string_variable_initial_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "value" ;
+    sf:type sf:string ;
+    sf:required true ;
+    sf:default "\"\"" ;
+    sf:example "\"\"" .
+
+sfcore:integer_variable_initial_value_parameter
+    a sf:parameter ;
+    skos:prefLabel "Initial value" ;
+    skos:definition "Initial integer value for the workflow variable." ;
+    sf:asset_id "core.integer_variable_initial_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "value" ;
+    sf:type sf:integer ;
+    sf:required true ;
+    sf:default "0" ;
+    sf:example "0" .
+
+sfcore:real_variable_initial_value_parameter
+    a sf:parameter ;
+    skos:prefLabel "Initial value" ;
+    skos:definition "Initial real value for the workflow variable." ;
+    sf:asset_id "core.real_variable_initial_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "value" ;
+    sf:type sf:real ;
+    sf:required true ;
+    sf:default "0" ;
+    sf:example "0" .
+
+sfcore:boolean_variable_initial_value_parameter
+    a sf:parameter ;
+    skos:prefLabel "Initial value" ;
+    skos:definition "Initial boolean value for the workflow variable." ;
+    sf:asset_id "core.boolean_variable_initial_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "value" ;
+    sf:type sf:boolean ;
+    sf:required true ;
+    sf:default "false" ;
+    sf:example "false" .
+
+sfcore:string_array_variable_initial_value_parameter
+    a sf:parameter ;
+    skos:prefLabel "Initial value" ;
+    skos:definition "Initial string array value for the workflow variable." ;
+    sf:asset_id "core.string_array_variable_initial_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "value" ;
+    sf:type sf:array ;
+    sf:items sfcore:string_item_parameter ;
+    sf:required true ;
+    sf:default "[]" ;
+    sf:example "[]" .
+
+sfcore:integer_array_variable_initial_value_parameter
+    a sf:parameter ;
+    skos:prefLabel "Initial value" ;
+    skos:definition "Initial integer array value for the workflow variable." ;
+    sf:asset_id "core.integer_array_variable_initial_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "value" ;
+    sf:type sf:array ;
+    sf:items sfcore:integer_item_parameter ;
+    sf:required true ;
+    sf:default "[]" ;
+    sf:example "[]" .
+
+sfcore:real_array_variable_initial_value_parameter
+    a sf:parameter ;
+    skos:prefLabel "Initial value" ;
+    skos:definition "Initial real array value for the workflow variable." ;
+    sf:asset_id "core.real_array_variable_initial_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "value" ;
+    sf:type sf:array ;
+    sf:items sfcore:real_item_parameter ;
+    sf:required true ;
+    sf:default "[]" ;
+    sf:example "[]" .
+
+sfcore:boolean_array_variable_initial_value_parameter
+    a sf:parameter ;
+    skos:prefLabel "Initial value" ;
+    skos:definition "Initial boolean array value for the workflow variable." ;
+    sf:asset_id "core.boolean_array_variable_initial_value_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "value" ;
+    sf:type sf:array ;
+    sf:items sfcore:boolean_item_parameter ;
+    sf:required true ;
+    sf:default "[]" ;
+    sf:example "[]" .
+
+sfcore:boolean_item_parameter
+    a sf:parameter ;
+    skos:prefLabel "Item" ;
+    skos:definition "One Boolean value in a Boolean array parameter." ;
+    sf:asset_id "core.boolean_item_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:type sf:boolean ;
+    sf:required true ;
+    sf:default false ;
+    sf:example true .

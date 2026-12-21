@@ -5,11 +5,11 @@
 
 sfms:analysis_name_column
     a sf:column ;
+    skos:prefLabel "Analysis" ;
+    skos:definition "Analysis identifier." ;
     sf:asset_id "mass_spec.analysis_name_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Analysis" ;
-    skos:definition "Analysis identifier." ;
     sf:column_name "analysis" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -17,66 +17,66 @@ sfms:analysis_name_column
 
 sfms:analysis_index_column
     a sf:column ;
+    skos:prefLabel "Analysis index" ;
+    skos:definition "Zero-based logical analysis index within the physical source file." ;
     sf:asset_id "mass_spec.analysis_index_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Analysis index" ;
-    skos:definition "Zero-based logical analysis index within the physical source file." ;
     sf:column_name "analysis_index" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:source_analysis_number_column
     a sf:column ;
+    skos:prefLabel "Source analysis number" ;
+    skos:definition "Vendor-provided analysis number within the physical source file; null when the source does not expose one." ;
     sf:asset_id "mass_spec.source_analysis_number_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Source analysis number" ;
-    skos:definition "Vendor-provided analysis number within the physical source file; null when the source does not expose one." ;
     sf:column_name "source_analysis_number" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:replicate_name_column
     a sf:column ;
+    skos:prefLabel "Replicate" ;
+    skos:definition "Optional replicate label." ;
     sf:asset_id "mass_spec.replicate_name_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Replicate" ;
-    skos:definition "Optional replicate label." ;
     sf:column_name "replicate" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:blank_name_column
     a sf:column ;
+    skos:prefLabel "Blank" ;
+    skos:definition "Optional blank label." ;
     sf:asset_id "mass_spec.blank_name_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Blank" ;
-    skos:definition "Optional blank label." ;
     sf:column_name "blank" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:file_name_column
     a sf:column ;
+    skos:prefLabel "File name" ;
+    skos:definition "Source file name." ;
     sf:asset_id "mass_spec.file_name_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "File name" ;
-    skos:definition "Source file name." ;
     sf:column_name "file_name" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:file_path_column
     a sf:column ;
+    skos:prefLabel "File path" ;
+    skos:definition "Source file path persisted in a mass-spectrometry result table." ;
     sf:asset_id "mass_spec.file_path_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "File path" ;
-    skos:definition "Source file path persisted in a mass-spectrometry result table." ;
     sf:column_name "file_path" ;
     sf:type sf:string ;
     sf:path_kind "file-or-directory" ;
@@ -85,231 +85,231 @@ sfms:file_path_column
 
 sfms:file_dir_column
     a sf:column ;
+    skos:prefLabel "File directory" ;
+    skos:definition "Source file directory." ;
     sf:asset_id "mass_spec.file_dir_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "File directory" ;
-    skos:definition "Source file directory." ;
     sf:column_name "file_dir" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:file_extension_column
     a sf:column ;
+    skos:prefLabel "File extension" ;
+    skos:definition "Source file extension." ;
     sf:asset_id "mass_spec.file_extension_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "File extension" ;
-    skos:definition "Source file extension." ;
     sf:column_name "file_extension" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:format_column
     a sf:column ;
+    skos:prefLabel "Format" ;
+    skos:definition "Detected source format." ;
     sf:asset_id "mass_spec.format_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Format" ;
-    skos:definition "Detected source format." ;
     sf:column_name "format" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:type_column
     a sf:column ;
+    skos:prefLabel "Type" ;
+    skos:definition "Source data type." ;
     sf:asset_id "mass_spec.type_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Type" ;
-    skos:definition "Source data type." ;
     sf:column_name "type" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:time_stamp_column
     a sf:column ;
+    skos:prefLabel "Time stamp" ;
+    skos:definition "Source acquisition timestamp." ;
     sf:asset_id "mass_spec.time_stamp_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Time stamp" ;
-    skos:definition "Source acquisition timestamp." ;
     sf:column_name "time_stamp" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:number_spectra_column
     a sf:column ;
+    skos:prefLabel "Number of spectra" ;
+    skos:definition "Number of spectra." ;
     sf:asset_id "mass_spec.number_spectra_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Number of spectra" ;
-    skos:definition "Number of spectra." ;
     sf:column_name "number_spectra" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:number_chromatograms_column
     a sf:column ;
+    skos:prefLabel "Number of chromatograms" ;
+    skos:definition "Number of chromatograms." ;
     sf:asset_id "mass_spec.number_chromatograms_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Number of chromatograms" ;
-    skos:definition "Number of chromatograms." ;
     sf:column_name "number_chromatograms" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:number_spectra_binary_arrays_column
     a sf:column ;
+    skos:prefLabel "Number of binary arrays" ;
+    skos:definition "Number of binary spectrum arrays." ;
     sf:asset_id "mass_spec.number_spectra_binary_arrays_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Number of binary arrays" ;
-    skos:definition "Number of binary spectrum arrays." ;
     sf:column_name "number_spectra_binary_arrays" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:min_mz_column
     a sf:column ;
+    skos:prefLabel "Minimum m/z" ;
+    skos:definition "Minimum mass-to-charge value." ;
     sf:asset_id "mass_spec.min_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum m/z" ;
-    skos:definition "Minimum mass-to-charge value." ;
     sf:column_name "min_mz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:max_mz_column
     a sf:column ;
+    skos:prefLabel "Maximum m/z" ;
+    skos:definition "Maximum mass-to-charge value." ;
     sf:asset_id "mass_spec.max_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum m/z" ;
-    skos:definition "Maximum mass-to-charge value." ;
     sf:column_name "max_mz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:start_rt_column
     a sf:column ;
+    skos:prefLabel "Start retention time" ;
+    skos:definition "Start retention time." ;
     sf:asset_id "mass_spec.start_rt_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Start retention time" ;
-    skos:definition "Start retention time." ;
     sf:column_name "start_rt" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:end_rt_column
     a sf:column ;
+    skos:prefLabel "End retention time" ;
+    skos:definition "End retention time." ;
     sf:asset_id "mass_spec.end_rt_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "End retention time" ;
-    skos:definition "End retention time." ;
     sf:column_name "end_rt" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:has_ion_mobility_column
     a sf:column ;
+    skos:prefLabel "Has ion mobility" ;
+    skos:definition "Whether ion mobility data exists." ;
     sf:asset_id "mass_spec.has_ion_mobility_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Has ion mobility" ;
-    skos:definition "Whether ion mobility data exists." ;
     sf:column_name "has_ion_mobility" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" .
 
 sfms:concentration_column
     a sf:column ;
+    skos:prefLabel "Concentration" ;
+    skos:definition "Analysis concentration." ;
     sf:asset_id "mass_spec.concentration_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Concentration" ;
-    skos:definition "Analysis concentration." ;
     sf:column_name "concentration" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:index_column
     a sf:column ;
+    skos:prefLabel "Index" ;
+    skos:definition "Header row index." ;
     sf:asset_id "mass_spec.index_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Index" ;
-    skos:definition "Header row index." ;
     sf:column_name "index" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:scan_column
     a sf:column ;
+    skos:prefLabel "Scan" ;
+    skos:definition "Scan number." ;
     sf:asset_id "mass_spec.scan_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Scan" ;
-    skos:definition "Scan number." ;
     sf:column_name "scan" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:precursor_scan_column
     a sf:column ;
+    skos:prefLabel "Precursor scan" ;
+    skos:definition "Scan identifier of the spectrum used as the precursor, when the source records this link." ;
     sf:asset_id "mass_spec.precursor_scan_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor scan" ;
-    skos:definition "Scan identifier of the spectrum used as the precursor, when the source records this link." ;
     sf:column_name "precursor_scan" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:array_length_column
     a sf:column ;
+    skos:prefLabel "Array length" ;
+    skos:definition "Binary array length." ;
     sf:asset_id "mass_spec.array_length_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Array length" ;
-    skos:definition "Binary array length." ;
     sf:column_name "array_length" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:level_column
     a sf:column ;
+    skos:prefLabel "Level" ;
+    skos:definition "MS level." ;
     sf:asset_id "mass_spec.level_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Level" ;
-    skos:definition "MS level." ;
     sf:column_name "level" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:mode_column
     a sf:column ;
+    skos:prefLabel "Mode" ;
+    skos:definition "Acquisition mode." ;
     sf:asset_id "mass_spec.mode_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Mode" ;
-    skos:definition "Acquisition mode." ;
     sf:column_name "mode" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:polarity_column
     a sf:column ;
+    skos:prefLabel "Polarity" ;
+    skos:definition "Canonical ion polarity: -1 for negative, 0 for unknown or unavailable, and 1 for positive." ;
     sf:asset_id "mass_spec.polarity_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Polarity" ;
-    skos:definition "Canonical ion polarity: -1 for negative, 0 for unknown or unavailable, and 1 for positive." ;
     sf:column_name "polarity" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" ;
@@ -317,77 +317,77 @@ sfms:polarity_column
 
 sfms:configuration_column
     a sf:column ;
+    skos:prefLabel "Configuration" ;
+    skos:definition "Instrument configuration." ;
     sf:asset_id "mass_spec.configuration_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Configuration" ;
-    skos:definition "Instrument configuration." ;
     sf:column_name "configuration" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:low_mz_column
     a sf:column ;
+    skos:prefLabel "Low m/z" ;
+    skos:definition "Low m/z bound." ;
     sf:asset_id "mass_spec.low_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Low m/z" ;
-    skos:definition "Low m/z bound." ;
     sf:column_name "lowmz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:high_mz_column
     a sf:column ;
+    skos:prefLabel "High m/z" ;
+    skos:definition "High m/z bound." ;
     sf:asset_id "mass_spec.high_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "High m/z" ;
-    skos:definition "High m/z bound." ;
     sf:column_name "highmz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:bp_mz_column
     a sf:column ;
+    skos:prefLabel "Base peak m/z" ;
+    skos:definition "Base peak m/z." ;
     sf:asset_id "mass_spec.bp_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Base peak m/z" ;
-    skos:definition "Base peak m/z." ;
     sf:column_name "bpmz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:bp_int_column
     a sf:column ;
+    skos:prefLabel "Base peak intensity" ;
+    skos:definition "Base peak intensity." ;
     sf:asset_id "mass_spec.bp_int_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Base peak intensity" ;
-    skos:definition "Base peak intensity." ;
     sf:column_name "bpint" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:tic_column
     a sf:column ;
+    skos:prefLabel "TIC" ;
+    skos:definition "Total ion current." ;
     sf:asset_id "mass_spec.tic_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "TIC" ;
-    skos:definition "Total ion current." ;
     sf:column_name "tic" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:rt_column
     a sf:column ;
+    skos:prefLabel "Retention time" ;
+    skos:definition "Retention time." ;
     sf:asset_id "mass_spec.rt_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Retention time" ;
-    skos:definition "Retention time." ;
     sf:column_name "rt" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" ;
@@ -395,341 +395,341 @@ sfms:rt_column
 
 sfms:mobility_column
     a sf:column ;
+    skos:prefLabel "Mobility" ;
+    skos:definition "Ion mobility." ;
     sf:asset_id "mass_spec.mobility_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Mobility" ;
-    skos:definition "Ion mobility." ;
     sf:column_name "mobility" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:window_mz_column
     a sf:column ;
+    skos:prefLabel "Window m/z" ;
+    skos:definition "Isolation window center." ;
     sf:asset_id "mass_spec.window_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Window m/z" ;
-    skos:definition "Isolation window center." ;
     sf:column_name "window_mz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:window_mz_low_column
     a sf:column ;
+    skos:prefLabel "Window low m/z" ;
+    skos:definition "Isolation window lower bound." ;
     sf:asset_id "mass_spec.window_mz_low_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Window low m/z" ;
-    skos:definition "Isolation window lower bound." ;
     sf:column_name "window_mzlow" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:window_mz_high_column
     a sf:column ;
+    skos:prefLabel "Window high m/z" ;
+    skos:definition "Isolation window upper bound." ;
     sf:asset_id "mass_spec.window_mz_high_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Window high m/z" ;
-    skos:definition "Isolation window upper bound." ;
     sf:column_name "window_mzhigh" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:precursor_mz_column
     a sf:column ;
+    skos:prefLabel "Precursor m/z" ;
+    skos:definition "Precursor m/z." ;
     sf:asset_id "mass_spec.precursor_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor m/z" ;
-    skos:definition "Precursor m/z." ;
     sf:column_name "precursor_mz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:precursor_intensity_column
     a sf:column ;
+    skos:prefLabel "Precursor intensity" ;
+    skos:definition "Precursor intensity." ;
     sf:asset_id "mass_spec.precursor_intensity_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor intensity" ;
-    skos:definition "Precursor intensity." ;
     sf:column_name "precursor_intensity" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:precursor_charge_column
     a sf:column ;
+    skos:prefLabel "Precursor charge" ;
+    skos:definition "Precursor ion charge state; null when the source does not provide a charge." ;
     sf:asset_id "mass_spec.precursor_charge_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor charge" ;
-    skos:definition "Precursor ion charge state; null when the source does not provide a charge." ;
     sf:column_name "precursor_charge" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:activation_ce_column
     a sf:column ;
+    skos:prefLabel "Activation energy" ;
+    skos:definition "Activation collision energy." ;
     sf:asset_id "mass_spec.activation_ce_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Activation energy" ;
-    skos:definition "Activation collision energy." ;
     sf:column_name "activation_ce" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:chromatogram_id_column
     a sf:column ;
+    skos:prefLabel "Chromatogram ID" ;
+    skos:definition "Chromatogram identifier." ;
     sf:asset_id "mass_spec.chromatogram_id_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Chromatogram ID" ;
-    skos:definition "Chromatogram identifier." ;
     sf:column_name "chromatogram_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:product_mz_column
     a sf:column ;
+    skos:prefLabel "Product m/z" ;
+    skos:definition "Product m/z." ;
     sf:asset_id "mass_spec.product_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Product m/z" ;
-    skos:definition "Product m/z." ;
     sf:column_name "product_mz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:signal_type_column
     a sf:column ;
+    skos:prefLabel "Signal type" ;
+    skos:definition "Signal type." ;
     sf:asset_id "mass_spec.signal_type_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Signal type" ;
-    skos:definition "Signal type." ;
     sf:column_name "signal_type" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:chromatogram_type_column
     a sf:column ;
+    skos:prefLabel "Chromatogram type" ;
+    skos:definition "Chromatogram type." ;
     sf:asset_id "mass_spec.chromatogram_type_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Chromatogram type" ;
-    skos:definition "Chromatogram type." ;
     sf:column_name "chromatogram_type" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:detector_column
     a sf:column ;
+    skos:prefLabel "Detector" ;
+    skos:definition "Detector name." ;
     sf:asset_id "mass_spec.detector_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Detector" ;
-    skos:definition "Detector name." ;
     sf:column_name "detector" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:channel_column
     a sf:column ;
+    skos:prefLabel "Channel" ;
+    skos:definition "Acquisition channel." ;
     sf:asset_id "mass_spec.channel_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Channel" ;
-    skos:definition "Acquisition channel." ;
     sf:column_name "channel" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:units_column
     a sf:column ;
+    skos:prefLabel "Units" ;
+    skos:definition "Measurement units." ;
     sf:asset_id "mass_spec.units_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Units" ;
-    skos:definition "Measurement units." ;
     sf:column_name "units" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:wavelength_nm_column
     a sf:column ;
+    skos:prefLabel "Wavelength" ;
+    skos:definition "Wavelength in nanometers." ;
     sf:asset_id "mass_spec.wavelength_nm_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Wavelength" ;
-    skos:definition "Wavelength in nanometers." ;
     sf:column_name "wavelength_nm" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:interval_ms_column
     a sf:column ;
+    skos:prefLabel "Interval" ;
+    skos:definition "Interval in milliseconds." ;
     sf:asset_id "mass_spec.interval_ms_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Interval" ;
-    skos:definition "Interval in milliseconds." ;
     sf:column_name "interval_ms" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:start_time_column
     a sf:column ;
+    skos:prefLabel "Start time" ;
+    skos:definition "Chromatogram start time." ;
     sf:asset_id "mass_spec.start_time_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Start time" ;
-    skos:definition "Chromatogram start time." ;
     sf:column_name "start_time" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:end_time_column
     a sf:column ;
+    skos:prefLabel "End time" ;
+    skos:definition "Chromatogram end time." ;
     sf:asset_id "mass_spec.end_time_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "End time" ;
-    skos:definition "Chromatogram end time." ;
     sf:column_name "end_time" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:intensity_multiplier_column
     a sf:column ;
+    skos:prefLabel "Intensity multiplier" ;
+    skos:definition "Intensity multiplier." ;
     sf:asset_id "mass_spec.intensity_multiplier_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Intensity multiplier" ;
-    skos:definition "Intensity multiplier." ;
     sf:column_name "intensity_multiplier" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:pre_mz_column
     a sf:column ;
+    skos:prefLabel "Precursor m/z" ;
+    skos:definition "Precursor m/z value." ;
     sf:asset_id "mass_spec.pre_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor m/z" ;
-    skos:definition "Precursor m/z value." ;
     sf:column_name "pre_mz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:pre_mz_low_column
     a sf:column ;
+    skos:prefLabel "Precursor low m/z" ;
+    skos:definition "Lower precursor isolation m/z value." ;
     sf:asset_id "mass_spec.pre_mz_low_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor low m/z" ;
-    skos:definition "Lower precursor isolation m/z value." ;
     sf:column_name "pre_mzlow" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:pre_mz_high_column
     a sf:column ;
+    skos:prefLabel "Precursor high m/z" ;
+    skos:definition "Upper precursor isolation m/z value." ;
     sf:asset_id "mass_spec.pre_mz_high_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor high m/z" ;
-    skos:definition "Upper precursor isolation m/z value." ;
     sf:column_name "pre_mzhigh" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:pre_ce_column
     a sf:column ;
+    skos:prefLabel "Precursor collision energy" ;
+    skos:definition "Precursor collision energy." ;
     sf:asset_id "mass_spec.pre_ce_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor collision energy" ;
-    skos:definition "Precursor collision energy." ;
     sf:column_name "pre_ce" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:mz_column
     a sf:column ;
+    skos:prefLabel "Observed m/z" ;
+    skos:definition "Observed mass-to-charge value." ;
     sf:asset_id "mass_spec.mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Observed m/z" ;
-    skos:definition "Observed mass-to-charge value." ;
     sf:column_name "mz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:intensity_column
     a sf:column ;
+    skos:prefLabel "Observed intensity" ;
+    skos:definition "Observed intensity." ;
     sf:asset_id "mass_spec.intensity_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Observed intensity" ;
-    skos:definition "Observed intensity." ;
     sf:column_name "intensity" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:feature_column
     a sf:column ;
+    skos:prefLabel "Feature" ;
+    skos:definition "Stable feature identifier within an analysis." ;
     sf:asset_id "mass_spec.feature_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Feature" ;
-    skos:definition "Stable feature identifier within an analysis." ;
     sf:column_name "feature" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:sn_column
     a sf:column ;
+    skos:prefLabel "SNR" ;
+    skos:definition "Signal-to-noise ratio." ;
     sf:asset_id "mass_spec.sn_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "SNR" ;
-    skos:definition "Signal-to-noise ratio." ;
     sf:column_name "sn" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:trace_count_column
     a sf:column ;
+    skos:prefLabel "Trace count" ;
+    skos:definition "Number of spectra contributing to the row." ;
     sf:asset_id "mass_spec.trace_count_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Trace count" ;
-    skos:definition "Number of spectra contributing to the row." ;
     sf:column_name "trace_count" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:raw_intensity_column
     a sf:column ;
+    skos:prefLabel "Raw intensity" ;
+    skos:definition "Original chromatogram intensity." ;
     sf:asset_id "mass_spec.raw_intensity_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Raw intensity" ;
-    skos:definition "Original chromatogram intensity." ;
     sf:column_name "raw_intensity" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:baseline_column
     a sf:column ;
+    skos:prefLabel "Baseline" ;
+    skos:definition "Chromatogram baseline value." ;
     sf:asset_id "mass_spec.baseline_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Baseline" ;
-    skos:definition "Chromatogram baseline value." ;
     sf:column_name "baseline" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
@@ -738,280 +738,280 @@ sfms:baseline_column
 
 sfms:feature_component_column
     a sf:column ;
-    sf:asset_id "mass_spec.feature_component_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Feature component" ;
     skos:definition "Feature component identifier." ;
+    sf:asset_id "mass_spec.feature_component_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "feature_component" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:feature_group_column
     a sf:column ;
-    sf:asset_id "mass_spec.feature_group_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Feature group" ;
     skos:definition "Feature group identifier." ;
+    sf:asset_id "mass_spec.feature_group_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "feature_group" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:adduct_column
     a sf:column ;
-    sf:asset_id "mass_spec.adduct_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Adduct" ;
     skos:definition "Assigned ion adduct." ;
+    sf:asset_id "mass_spec.adduct_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "adduct" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:mass_column
     a sf:column ;
-    sf:asset_id "mass_spec.mass_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Mass" ;
     skos:definition "Neutral mass." ;
+    sf:asset_id "mass_spec.mass_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "mass" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:noise_column
     a sf:column ;
-    sf:asset_id "mass_spec.noise_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Noise" ;
     skos:definition "Estimated noise." ;
+    sf:asset_id "mass_spec.noise_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "noise" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:rt_min_column
     a sf:column ;
-    sf:asset_id "mass_spec.rt_min_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "RT minimum" ;
     skos:definition "Lower retention-time boundary." ;
+    sf:asset_id "mass_spec.rt_min_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "rtmin" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:rt_max_column
     a sf:column ;
-    sf:asset_id "mass_spec.rt_max_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "RT maximum" ;
     skos:definition "Upper retention-time boundary." ;
+    sf:asset_id "mass_spec.rt_max_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "rtmax" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:width_column
     a sf:column ;
-    sf:asset_id "mass_spec.width_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Width" ;
     skos:definition "Feature retention-time width." ;
+    sf:asset_id "mass_spec.width_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "width" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:mz_min_column
     a sf:column ;
-    sf:asset_id "mass_spec.mz_min_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "m/z minimum" ;
     skos:definition "Lower m/z boundary." ;
+    sf:asset_id "mass_spec.mz_min_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "mzmin" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:mz_max_column
     a sf:column ;
-    sf:asset_id "mass_spec.mz_max_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "m/z maximum" ;
     skos:definition "Upper m/z boundary." ;
+    sf:asset_id "mass_spec.mz_max_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "mzmax" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:ppm_column
     a sf:column ;
-    sf:asset_id "mass_spec.ppm_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "PPM" ;
     skos:definition "Feature m/z spread in parts per million." ;
+    sf:asset_id "mass_spec.ppm_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "ppm" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:fwhm_rt_column
     a sf:column ;
-    sf:asset_id "mass_spec.fwhm_rt_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "RT FWHM" ;
     skos:definition "Full width at half maximum in retention time." ;
+    sf:asset_id "mass_spec.fwhm_rt_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "fwhm_rt" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:fwhm_mz_column
     a sf:column ;
-    sf:asset_id "mass_spec.fwhm_mz_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "m/z FWHM" ;
     skos:definition "Full width at half maximum in m/z." ;
+    sf:asset_id "mass_spec.fwhm_mz_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "fwhm_mz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:gaussian_a_column
     a sf:column ;
-    sf:asset_id "mass_spec.gaussian_a_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Gaussian A" ;
     skos:definition "Mass-spectrometry table column gaussian_A." ;
+    sf:asset_id "mass_spec.gaussian_a_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "gaussian_A" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:gaussian_mu_column
     a sf:column ;
-    sf:asset_id "mass_spec.gaussian_mu_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Gaussian mu" ;
     skos:definition "Mass-spectrometry table column gaussian_mu." ;
+    sf:asset_id "mass_spec.gaussian_mu_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "gaussian_mu" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:gaussian_sigma_column
     a sf:column ;
-    sf:asset_id "mass_spec.gaussian_sigma_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Gaussian sigma" ;
     skos:definition "Mass-spectrometry table column gaussian_sigma." ;
+    sf:asset_id "mass_spec.gaussian_sigma_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "gaussian_sigma" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:gaussian_r2_column
     a sf:column ;
-    sf:asset_id "mass_spec.gaussian_r2_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Gaussian R2" ;
     skos:definition "Mass-spectrometry table column gaussian_r2." ;
+    sf:asset_id "mass_spec.gaussian_r2_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "gaussian_r2" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:jaggedness_column
     a sf:column ;
-    sf:asset_id "mass_spec.jaggedness_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Jaggedness" ;
     skos:definition "Mass-spectrometry table column jaggedness." ;
+    sf:asset_id "mass_spec.jaggedness_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "jaggedness" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:sharpness_column
     a sf:column ;
-    sf:asset_id "mass_spec.sharpness_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Sharpness" ;
     skos:definition "Mass-spectrometry table column sharpness." ;
+    sf:asset_id "mass_spec.sharpness_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "sharpness" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:asymmetry_column
     a sf:column ;
-    sf:asset_id "mass_spec.asymmetry_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Asymmetry" ;
     skos:definition "Mass-spectrometry table column asymmetry." ;
+    sf:asset_id "mass_spec.asymmetry_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "asymmetry" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:modality_column
     a sf:column ;
-    sf:asset_id "mass_spec.modality_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Modality" ;
     skos:definition "Mass-spectrometry table column modality." ;
+    sf:asset_id "mass_spec.modality_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "modality" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:plates_column
     a sf:column ;
-    sf:asset_id "mass_spec.plates_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Plates" ;
     skos:definition "Mass-spectrometry table column plates." ;
+    sf:asset_id "mass_spec.plates_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "plates" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:filtered_column
     a sf:column ;
-    sf:asset_id "mass_spec.filtered_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Filtered" ;
     skos:definition "Mass-spectrometry table column filtered." ;
+    sf:asset_id "mass_spec.filtered_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "filtered" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" .
 
 sfms:filter_column
     a sf:column ;
-    sf:asset_id "mass_spec.filter_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Filter" ;
     skos:definition "Mass-spectrometry table column filter." ;
+    sf:asset_id "mass_spec.filter_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "filter" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:filled_column
     a sf:column ;
-    sf:asset_id "mass_spec.filled_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Filled" ;
     skos:definition "Mass-spectrometry table column filled." ;
+    sf:asset_id "mass_spec.filled_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "filled" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" .
 
 sfms:correction_column
     a sf:column ;
-    sf:asset_id "mass_spec.correction_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Correction" ;
     skos:definition "Mass-spectrometry table column correction." ;
+    sf:asset_id "mass_spec.correction_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "correction" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:eic_size_column
     a sf:column ;
-    sf:asset_id "mass_spec.eic_size_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "EIC size" ;
     skos:definition "Mass-spectrometry table column eic_size." ;
+    sf:asset_id "mass_spec.eic_size_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "eic_size" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:eic_rt_column
     a sf:column ;
-    sf:asset_id "mass_spec.eic_rt_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "EIC RT" ;
     skos:definition "Retention-time axis for a feature EIC, as a typed numeric array." ;
+    sf:asset_id "mass_spec.eic_rt_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "eic_rt" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1019,10 +1019,10 @@ sfms:eic_rt_column
 
 sfms:eic_mz_column
     a sf:column ;
-    sf:asset_id "mass_spec.eic_mz_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "EIC m/z" ;
     skos:definition "Observed m/z values paired with the feature EIC points, as a typed numeric array." ;
+    sf:asset_id "mass_spec.eic_mz_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "eic_mz" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1030,10 +1030,10 @@ sfms:eic_mz_column
 
 sfms:eic_intensity_column
     a sf:column ;
-    sf:asset_id "mass_spec.eic_intensity_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "EIC intensity" ;
     skos:definition "Processed chromatogram intensities, as a typed numeric array paired with eic_rt." ;
+    sf:asset_id "mass_spec.eic_intensity_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "eic_intensity" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1041,22 +1041,22 @@ sfms:eic_intensity_column
 
 sfms:qualifier_eic_size_column
     a sf:column ;
+    skos:prefLabel "Qualifier EIC size" ;
+    skos:definition "Number of points in the qualifier transition EIC attached to a quantification row." ;
     sf:asset_id "mass_spec.qualifier_eic_size_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier EIC size" ;
-    skos:definition "Number of points in the qualifier transition EIC attached to a quantification row." ;
     sf:column_name "qualifier_eic_size" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:qualifier_eic_rt_column
     a sf:column ;
+    skos:prefLabel "Qualifier EIC RT" ;
+    skos:definition "Retention-time axis for the qualifier transition EIC attached to a quantification row." ;
     sf:asset_id "mass_spec.qualifier_eic_rt_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier EIC RT" ;
-    skos:definition "Retention-time axis for the qualifier transition EIC attached to a quantification row." ;
     sf:column_name "qualifier_eic_rt" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1064,11 +1064,11 @@ sfms:qualifier_eic_rt_column
 
 sfms:qualifier_eic_intensity_column
     a sf:column ;
+    skos:prefLabel "Qualifier EIC intensity" ;
+    skos:definition "Intensity values for the qualifier transition EIC attached to a quantification row." ;
     sf:asset_id "mass_spec.qualifier_eic_intensity_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier EIC intensity" ;
-    skos:definition "Intensity values for the qualifier transition EIC attached to a quantification row." ;
     sf:column_name "qualifier_eic_intensity" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1076,22 +1076,22 @@ sfms:qualifier_eic_intensity_column
 
 sfms:internal_standard_eic_size_column
     a sf:column ;
+    skos:prefLabel "Internal standard EIC size" ;
+    skos:definition "Number of points in the assigned internal-standard EIC attached to an analyte quantification row." ;
     sf:asset_id "mass_spec.internal_standard_eic_size_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal standard EIC size" ;
-    skos:definition "Number of points in the assigned internal-standard EIC attached to an analyte quantification row." ;
     sf:column_name "internal_standard_eic_size" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:internal_standard_eic_rt_column
     a sf:column ;
+    skos:prefLabel "Internal standard EIC RT" ;
+    skos:definition "Retention-time axis for the assigned internal-standard EIC attached to an analyte quantification row." ;
     sf:asset_id "mass_spec.internal_standard_eic_rt_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal standard EIC RT" ;
-    skos:definition "Retention-time axis for the assigned internal-standard EIC attached to an analyte quantification row." ;
     sf:column_name "internal_standard_eic_rt" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1099,11 +1099,11 @@ sfms:internal_standard_eic_rt_column
 
 sfms:internal_standard_eic_intensity_column
     a sf:column ;
+    skos:prefLabel "Internal standard EIC intensity" ;
+    skos:definition "Intensity values for the assigned internal-standard EIC attached to an analyte quantification row." ;
     sf:asset_id "mass_spec.internal_standard_eic_intensity_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal standard EIC intensity" ;
-    skos:definition "Intensity values for the assigned internal-standard EIC attached to an analyte quantification row." ;
     sf:column_name "internal_standard_eic_intensity" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1111,11 +1111,11 @@ sfms:internal_standard_eic_intensity_column
 
 sfms:eic_raw_intensity_column
     a sf:column ;
+    skos:prefLabel "EIC raw intensity" ;
+    skos:definition "Raw chromatogram intensities paired with eic_rt for a detected peak window." ;
     sf:asset_id "mass_spec.eic_raw_intensity_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "EIC raw intensity" ;
-    skos:definition "Raw chromatogram intensities paired with eic_rt for a detected peak window." ;
     sf:column_name "eic_raw_intensity" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1123,10 +1123,10 @@ sfms:eic_raw_intensity_column
 
 sfms:eic_baseline_column
     a sf:column ;
-    sf:asset_id "mass_spec.eic_baseline_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "EIC baseline" ;
     skos:definition "Baseline values paired with the feature EIC points, as a typed numeric array." ;
+    sf:asset_id "mass_spec.eic_baseline_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "eic_baseline" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1134,10 +1134,10 @@ sfms:eic_baseline_column
 
 sfms:eic_smoothed_column
     a sf:column ;
-    sf:asset_id "mass_spec.eic_smoothed_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "EIC smoothed" ;
     skos:definition "Smoothed EIC intensities paired with eic_rt, as a typed numeric array." ;
+    sf:asset_id "mass_spec.eic_smoothed_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "eic_smoothed" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1145,20 +1145,20 @@ sfms:eic_smoothed_column
 
 sfms:ms1_size_column
     a sf:column ;
-    sf:asset_id "mass_spec.ms1_size_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "MS1 size" ;
     skos:definition "Mass-spectrometry table column ms1_size." ;
+    sf:asset_id "mass_spec.ms1_size_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "ms1_size" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:ms1_mz_column
     a sf:column ;
-    sf:asset_id "mass_spec.ms1_mz_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "MS1 m/z" ;
     skos:definition "MS1 centroid m/z values, as a typed numeric array." ;
+    sf:asset_id "mass_spec.ms1_mz_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "ms1_mz" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1166,10 +1166,10 @@ sfms:ms1_mz_column
 
 sfms:ms1_intensity_column
     a sf:column ;
-    sf:asset_id "mass_spec.ms1_intensity_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "MS1 intensity" ;
     skos:definition "MS1 centroid intensities paired with ms1_mz, as a typed numeric array." ;
+    sf:asset_id "mass_spec.ms1_intensity_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "ms1_intensity" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1177,20 +1177,20 @@ sfms:ms1_intensity_column
 
 sfms:ms2_size_column
     a sf:column ;
-    sf:asset_id "mass_spec.ms2_size_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "MS2 size" ;
     skos:definition "Mass-spectrometry table column ms2_size." ;
+    sf:asset_id "mass_spec.ms2_size_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "ms2_size" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:ms2_mz_column
     a sf:column ;
-    sf:asset_id "mass_spec.ms2_mz_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "MS2 m/z" ;
     skos:definition "MS2 fragment m/z values, as a typed numeric array." ;
+    sf:asset_id "mass_spec.ms2_mz_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "ms2_mz" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1198,10 +1198,10 @@ sfms:ms2_mz_column
 
 sfms:ms2_intensity_column
     a sf:column ;
-    sf:asset_id "mass_spec.ms2_intensity_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "MS2 intensity" ;
     skos:definition "MS2 fragment intensities paired with ms2_mz, as a typed numeric array." ;
+    sf:asset_id "mass_spec.ms2_intensity_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "ms2_intensity" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -1209,50 +1209,50 @@ sfms:ms2_intensity_column
 
 sfms:isotope_theoretical_peaks_column
     a sf:column ;
-    sf:asset_id "mass_spec.isotope_theoretical_peaks_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Theoretical isotope peaks" ;
     skos:definition "Number of theoretical isotope peaks retained for suspect matching." ;
+    sf:asset_id "mass_spec.isotope_theoretical_peaks_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "isotope_theoretical_peaks" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:isotope_matched_peaks_column
     a sf:column ;
-    sf:asset_id "mass_spec.isotope_matched_peaks_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Matched isotope peaks" ;
     skos:definition "Number of theoretical isotope peaks matched in the observed MS1 spectrum." ;
+    sf:asset_id "mass_spec.isotope_matched_peaks_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "isotope_matched_peaks" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:isotope_similarity_column
     a sf:column ;
-    sf:asset_id "mass_spec.isotope_similarity_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Isotope similarity" ;
     skos:definition "Cosine similarity between theoretical and observed isotope intensities." ;
+    sf:asset_id "mass_spec.isotope_similarity_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "isotope_similarity" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:isotope_match_column
     a sf:column ;
-    sf:asset_id "mass_spec.isotope_match_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Isotope match" ;
     skos:definition "Whether the observed MS1 isotope pattern satisfies the configured suspect match thresholds." ;
+    sf:asset_id "mass_spec.isotope_match_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "isotope_match" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" .
 
 sfms:annotation_category_column
     a sf:column ;
-    sf:asset_id "mass_spec.annotation_category_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Annotation category" ;
     skos:definition "Mass-spectrometry table column annotation_category." ;
+    sf:asset_id "mass_spec.annotation_category_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "annotation_category" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -1260,672 +1260,672 @@ sfms:annotation_category_column
 
 sfms:annotation_type_column
     a sf:column ;
-    sf:asset_id "mass_spec.annotation_type_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Annotation type" ;
     skos:definition "Mass-spectrometry table column annotation_type." ;
+    sf:asset_id "mass_spec.annotation_type_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "annotation_type" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:annotation_parent_feature_column
     a sf:column ;
-    sf:asset_id "mass_spec.annotation_parent_feature_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Annotation parent feature" ;
     skos:definition "Mass-spectrometry table column annotation_parent_feature." ;
+    sf:asset_id "mass_spec.annotation_parent_feature_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "annotation_parent_feature" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:annotation_element_column
     a sf:column ;
-    sf:asset_id "mass_spec.annotation_element_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Annotation element" ;
     skos:definition "Mass-spectrometry table column annotation_element." ;
+    sf:asset_id "mass_spec.annotation_element_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "annotation_element" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:annotation_mass_error_da_column
     a sf:column ;
-    sf:asset_id "mass_spec.annotation_mass_error_da_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Annotation mass error Da" ;
     skos:definition "Mass-spectrometry table column annotation_mass_error_da." ;
+    sf:asset_id "mass_spec.annotation_mass_error_da_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "annotation_mass_error_da" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_mass_error_ppm_column
     a sf:column ;
-    sf:asset_id "mass_spec.annotation_mass_error_ppm_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Annotation mass error ppm" ;
     skos:definition "Mass-spectrometry table column annotation_mass_error_ppm." ;
+    sf:asset_id "mass_spec.annotation_mass_error_ppm_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "annotation_mass_error_ppm" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_rt_error_column
     a sf:column ;
-    sf:asset_id "mass_spec.annotation_rt_error_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Annotation RT error" ;
     skos:definition "Mass-spectrometry table column annotation_rt_error." ;
+    sf:asset_id "mass_spec.annotation_rt_error_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "annotation_rt_error" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_rel_intensity_column
     a sf:column ;
-    sf:asset_id "mass_spec.annotation_rel_intensity_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Annotation rel intensity" ;
     skos:definition "Mass-spectrometry table column annotation_rel_intensity." ;
+    sf:asset_id "mass_spec.annotation_rel_intensity_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "annotation_rel_intensity" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_expected_rel_intensity_min_column
     a sf:column ;
-    sf:asset_id "mass_spec.annotation_expected_rel_intensity_min_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Annotation expected rel intensity min" ;
     skos:definition "Mass-spectrometry table column annotation_expected_rel_intensity_min." ;
+    sf:asset_id "mass_spec.annotation_expected_rel_intensity_min_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "annotation_expected_rel_intensity_min" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_expected_rel_intensity_max_column
     a sf:column ;
-    sf:asset_id "mass_spec.annotation_expected_rel_intensity_max_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Annotation expected rel intensity max" ;
     skos:definition "Mass-spectrometry table column annotation_expected_rel_intensity_max." ;
+    sf:asset_id "mass_spec.annotation_expected_rel_intensity_max_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "annotation_expected_rel_intensity_max" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_score_column
     a sf:column ;
-    sf:asset_id "mass_spec.annotation_score_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Annotation score" ;
     skos:definition "Mass-spectrometry table column annotation_score." ;
+    sf:asset_id "mass_spec.annotation_score_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "annotation_score" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_estimated_carbon_count_column
     a sf:column ;
+    skos:prefLabel "Estimated carbon count" ;
+    skos:definition "Estimated number of carbon atoms derived from the observed M+1-to-M intensity ratio using the natural-abundance 13C contribution. This is a screening estimate and may be affected by overlapping isotopologues, adducts, charge state, and coelution." ;
     sf:asset_id "mass_spec.annotation_estimated_carbon_count_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Estimated carbon count" ;
-    skos:definition "Estimated number of carbon atoms derived from the observed M+1-to-M intensity ratio using the natural-abundance 13C contribution. This is a screening estimate and may be affected by overlapping isotopologues, adducts, charge state, and coelution." ;
     sf:column_name "annotation_estimated_carbon_count" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_mass_to_carbon_column
     a sf:column ;
+    skos:prefLabel "Mass to carbon" ;
+    skos:definition "Accurate feature mass divided by the isotope-derived estimated carbon count. The descriptor supports fluorinated-compound prioritisation using the MD/C-m/C approach." ;
     sf:asset_id "mass_spec.annotation_mass_to_carbon_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Mass to carbon" ;
-    skos:definition "Accurate feature mass divided by the isotope-derived estimated carbon count. The descriptor supports fluorinated-compound prioritisation using the MD/C-m/C approach." ;
     sf:column_name "annotation_mass_to_carbon" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_mass_defect_to_carbon_column
     a sf:column ;
+    skos:prefLabel "Mass defect to carbon" ;
+    skos:definition "Exact-mass defect relative to the nearest nominal mass, divided by the isotope-derived estimated carbon count. It is a prioritisation descriptor and not a formula identification result." ;
     sf:asset_id "mass_spec.annotation_mass_defect_to_carbon_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Mass defect to carbon" ;
-    skos:definition "Exact-mass defect relative to the nearest nominal mass, divided by the isotope-derived estimated carbon count. It is a prioritisation descriptor and not a formula identification result." ;
     sf:column_name "annotation_mass_defect_to_carbon" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_estimated_formula_column
     a sf:column ;
+    skos:prefLabel "Estimated formula" ;
+    skos:definition "Best constrained elemental formula candidate generated from the feature exact mass and the isotope-derived carbon-count estimate. The value is empty when no suitable formula is found and must be treated as a hypothesis rather than a confirmed identification." ;
     sf:asset_id "mass_spec.annotation_estimated_formula_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Estimated formula" ;
-    skos:definition "Best constrained elemental formula candidate generated from the feature exact mass and the isotope-derived carbon-count estimate. The value is empty when no suitable formula is found and must be treated as a hypothesis rather than a confirmed identification." ;
     sf:column_name "annotation_estimated_formula" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:annotation_fluorine_to_carbon_column
     a sf:column ;
+    skos:prefLabel "Fluorine to carbon" ;
+    skos:definition "Formula-derived fluorine atom count divided by carbon atom count; zero when the estimated formula is unavailable or contains no carbon." ;
     sf:asset_id "mass_spec.annotation_fluorine_to_carbon_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Fluorine to carbon" ;
-    skos:definition "Formula-derived fluorine atom count divided by carbon atom count; zero when the estimated formula is unavailable or contains no carbon." ;
     sf:column_name "annotation_fluorine_to_carbon" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_hydrogen_to_fluorine_column
     a sf:column ;
+    skos:prefLabel "Hydrogen to fluorine" ;
+    skos:definition "Formula-derived hydrogen atom count divided by fluorine atom count; zero when no fluorine is present." ;
     sf:asset_id "mass_spec.annotation_hydrogen_to_fluorine_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Hydrogen to fluorine" ;
-    skos:definition "Formula-derived hydrogen atom count divided by fluorine atom count; zero when no fluorine is present." ;
     sf:column_name "annotation_hydrogen_to_fluorine" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_fluorine_mass_percent_column
     a sf:column ;
+    skos:prefLabel "Fluorine mass percent" ;
+    skos:definition "Percentage of the formula-derived exact mass contributed by fluorine atoms." ;
     sf:asset_id "mass_spec.annotation_fluorine_mass_percent_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Fluorine mass percent" ;
-    skos:definition "Percentage of the formula-derived exact mass contributed by fluorine atoms." ;
     sf:column_name "annotation_fluorine_mass_percent" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_fluorination_score_column
     a sf:column ;
+    skos:prefLabel "Fluorination score" ;
+    skos:definition "Bounded formula-composition score F/(C+F), useful for prioritising fluorinated organic candidates and not a confirmed fluorination identity." ;
     sf:asset_id "mass_spec.annotation_fluorination_score_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Fluorination score" ;
-    skos:definition "Bounded formula-composition score F/(C+F), useful for prioritising fluorinated organic candidates and not a confirmed fluorination identity." ;
     sf:column_name "annotation_fluorination_score" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_chlorine_to_carbon_column
     a sf:column ;
+    skos:prefLabel "Chlorine to carbon" ;
+    skos:definition "Formula-derived chlorine atom count divided by carbon atom count." ;
     sf:asset_id "mass_spec.annotation_chlorine_to_carbon_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Chlorine to carbon" ;
-    skos:definition "Formula-derived chlorine atom count divided by carbon atom count." ;
     sf:column_name "annotation_chlorine_to_carbon" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_hydrogen_to_chlorine_column
     a sf:column ;
+    skos:prefLabel "Hydrogen to chlorine" ;
+    skos:definition "Formula-derived hydrogen atom count divided by chlorine atom count." ;
     sf:asset_id "mass_spec.annotation_hydrogen_to_chlorine_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Hydrogen to chlorine" ;
-    skos:definition "Formula-derived hydrogen atom count divided by chlorine atom count." ;
     sf:column_name "annotation_hydrogen_to_chlorine" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_chlorine_mass_percent_column
     a sf:column ;
+    skos:prefLabel "Chlorine mass percent" ;
+    skos:definition "Percentage of formula-derived exact mass contributed by chlorine atoms." ;
     sf:asset_id "mass_spec.annotation_chlorine_mass_percent_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Chlorine mass percent" ;
-    skos:definition "Percentage of formula-derived exact mass contributed by chlorine atoms." ;
     sf:column_name "annotation_chlorine_mass_percent" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_bromine_to_carbon_column
     a sf:column ;
+    skos:prefLabel "Bromine to carbon" ;
+    skos:definition "Formula-derived bromine atom count divided by carbon atom count." ;
     sf:asset_id "mass_spec.annotation_bromine_to_carbon_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Bromine to carbon" ;
-    skos:definition "Formula-derived bromine atom count divided by carbon atom count." ;
     sf:column_name "annotation_bromine_to_carbon" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_hydrogen_to_bromine_column
     a sf:column ;
+    skos:prefLabel "Hydrogen to bromine" ;
+    skos:definition "Formula-derived hydrogen atom count divided by bromine atom count." ;
     sf:asset_id "mass_spec.annotation_hydrogen_to_bromine_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Hydrogen to bromine" ;
-    skos:definition "Formula-derived hydrogen atom count divided by bromine atom count." ;
     sf:column_name "annotation_hydrogen_to_bromine" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_bromine_mass_percent_column
     a sf:column ;
+    skos:prefLabel "Bromine mass percent" ;
+    skos:definition "Percentage of formula-derived exact mass contributed by bromine atoms." ;
     sf:asset_id "mass_spec.annotation_bromine_mass_percent_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Bromine mass percent" ;
-    skos:definition "Percentage of formula-derived exact mass contributed by bromine atoms." ;
     sf:column_name "annotation_bromine_mass_percent" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_iodine_to_carbon_column
     a sf:column ;
+    skos:prefLabel "Iodine to carbon" ;
+    skos:definition "Formula-derived iodine atom count divided by carbon atom count." ;
     sf:asset_id "mass_spec.annotation_iodine_to_carbon_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Iodine to carbon" ;
-    skos:definition "Formula-derived iodine atom count divided by carbon atom count." ;
     sf:column_name "annotation_iodine_to_carbon" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_hydrogen_to_iodine_column
     a sf:column ;
+    skos:prefLabel "Hydrogen to iodine" ;
+    skos:definition "Formula-derived hydrogen atom count divided by iodine atom count." ;
     sf:asset_id "mass_spec.annotation_hydrogen_to_iodine_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Hydrogen to iodine" ;
-    skos:definition "Formula-derived hydrogen atom count divided by iodine atom count." ;
     sf:column_name "annotation_hydrogen_to_iodine" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_iodine_mass_percent_column
     a sf:column ;
+    skos:prefLabel "Iodine mass percent" ;
+    skos:definition "Percentage of formula-derived exact mass contributed by iodine atoms." ;
     sf:asset_id "mass_spec.annotation_iodine_mass_percent_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Iodine mass percent" ;
-    skos:definition "Percentage of formula-derived exact mass contributed by iodine atoms." ;
     sf:column_name "annotation_iodine_mass_percent" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:annotation_halogenation_score_column
     a sf:column ;
+    skos:prefLabel "Halogenation score" ;
+    skos:definition "Bounded formula-composition score (F+Cl+Br+I)/(C+F+Cl+Br+I), intended for halogenated-organic prioritisation." ;
     sf:asset_id "mass_spec.annotation_halogenation_score_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Halogenation score" ;
-    skos:definition "Bounded formula-composition score (F+Cl+Br+I)/(C+F+Cl+Br+I), intended for halogenated-organic prioritisation." ;
     sf:column_name "annotation_halogenation_score" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:component_size_column
     a sf:column ;
-    sf:asset_id "mass_spec.component_size_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Component size" ;
     skos:definition "Mass-spectrometry table column component_size." ;
+    sf:asset_id "mass_spec.component_size_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "component_size" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:component_rt_center_column
     a sf:column ;
-    sf:asset_id "mass_spec.component_rt_center_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Component RT center" ;
     skos:definition "Mass-spectrometry table column component_rt_center." ;
+    sf:asset_id "mass_spec.component_rt_center_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "component_rt_center" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:component_rt_spread_column
     a sf:column ;
-    sf:asset_id "mass_spec.component_rt_spread_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Component RT spread" ;
     skos:definition "Mass-spectrometry table column component_rt_spread." ;
+    sf:asset_id "mass_spec.component_rt_spread_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "component_rt_spread" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:component_density_column
     a sf:column ;
-    sf:asset_id "mass_spec.component_density_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Component density" ;
     skos:definition "Mass-spectrometry table column component_density." ;
+    sf:asset_id "mass_spec.component_density_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "component_density" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:component_mean_correlation_column
     a sf:column ;
-    sf:asset_id "mass_spec.component_mean_correlation_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Component mean correlation" ;
     skos:definition "Mass-spectrometry table column component_mean_correlation." ;
+    sf:asset_id "mass_spec.component_mean_correlation_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "component_mean_correlation" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:component_best_partner_column
     a sf:column ;
-    sf:asset_id "mass_spec.component_best_partner_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Component best partner" ;
     skos:definition "Mass-spectrometry table column component_best_partner." ;
+    sf:asset_id "mass_spec.component_best_partner_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "component_best_partner" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:component_max_correlation_column
     a sf:column ;
-    sf:asset_id "mass_spec.component_max_correlation_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Component max correlation" ;
     skos:definition "Mass-spectrometry table column component_max_correlation." ;
+    sf:asset_id "mass_spec.component_max_correlation_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "component_max_correlation" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:component_mean_correlation_to_component_column
     a sf:column ;
-    sf:asset_id "mass_spec.component_mean_correlation_to_component_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Component mean correlation to component" ;
     skos:definition "Mass-spectrometry table column component_mean_correlation_to_component." ;
+    sf:asset_id "mass_spec.component_mean_correlation_to_component_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "component_mean_correlation_to_component" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:component_membership_score_column
     a sf:column ;
-    sf:asset_id "mass_spec.component_membership_score_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Component membership score" ;
     skos:definition "Mass-spectrometry table column component_membership_score." ;
+    sf:asset_id "mass_spec.component_membership_score_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "component_membership_score" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:component_is_core_column
     a sf:column ;
-    sf:asset_id "mass_spec.component_is_core_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Component is core" ;
     skos:definition "Mass-spectrometry table column component_is_core." ;
+    sf:asset_id "mass_spec.component_is_core_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "component_is_core" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" .
 
 sfms:component_bridge_flag_column
     a sf:column ;
-    sf:asset_id "mass_spec.component_bridge_flag_column" ;
-    sf:from_plugin sfms:mass_spec ;
     skos:prefLabel "Component bridge flag" ;
     skos:definition "Mass-spectrometry table column component_bridge_flag." ;
+    sf:asset_id "mass_spec.component_bridge_flag_column" ;
+    sf:from_plugin sfms:mass_spec ;
     sf:column_name "component_bridge_flag" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" .
 
 sfms:tp_precursor_feature_group_column
     a sf:column ;
+    skos:prefLabel "Precursor feature group" ;
+    skos:definition "Direct precursor feature group of the transformation product." ;
     sf:asset_id "mass_spec.tp_precursor_feature_group_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor feature group" ;
-    skos:definition "Direct precursor feature group of the transformation product." ;
     sf:column_name "precursor_feature_group" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:tp_main_precursor_feature_group_column
     a sf:column ;
+    skos:prefLabel "Main precursor feature group" ;
+    skos:definition "Main precursor feature group of the transformation product." ;
     sf:asset_id "mass_spec.tp_main_precursor_feature_group_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Main precursor feature group" ;
-    skos:definition "Main precursor feature group of the transformation product." ;
     sf:column_name "main_precursor_feature_group" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:tp_assignment_rank_column
     a sf:column ;
+    skos:prefLabel "Assignment rank" ;
+    skos:definition "Rank of the transformation-product candidate assignment." ;
     sf:asset_id "mass_spec.tp_assignment_rank_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Assignment rank" ;
-    skos:definition "Rank of the transformation-product candidate assignment." ;
     sf:column_name "assignment_rank" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:tp_transformation_column
     a sf:column ;
+    skos:prefLabel "Transformation" ;
+    skos:definition "Name of the transformation applied to the precursor." ;
     sf:asset_id "mass_spec.tp_transformation_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Transformation" ;
-    skos:definition "Name of the transformation applied to the precursor." ;
     sf:column_name "transformation" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:tp_precursor_name_column
     a sf:column ;
+    skos:prefLabel "Precursor name" ;
+    skos:definition "Name of the direct precursor." ;
     sf:asset_id "mass_spec.tp_precursor_name_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor name" ;
-    skos:definition "Name of the direct precursor." ;
     sf:column_name "precursor_name" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:tp_precursor_formula_column
     a sf:column ;
+    skos:prefLabel "Precursor formula" ;
+    skos:definition "Molecular formula of the direct precursor." ;
     sf:asset_id "mass_spec.tp_precursor_formula_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor formula" ;
-    skos:definition "Molecular formula of the direct precursor." ;
     sf:column_name "precursor_formula" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:tp_precursor_mass_column
     a sf:column ;
+    skos:prefLabel "Precursor mass" ;
+    skos:definition "Monoisotopic mass of the direct precursor." ;
     sf:asset_id "mass_spec.tp_precursor_mass_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor mass" ;
-    skos:definition "Monoisotopic mass of the direct precursor." ;
     sf:column_name "precursor_mass" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:tp_precursor_smiles_column
     a sf:column ;
+    skos:prefLabel "Precursor SMILES" ;
+    skos:definition "SMILES structure of the direct precursor." ;
     sf:asset_id "mass_spec.tp_precursor_smiles_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor SMILES" ;
-    skos:definition "SMILES structure of the direct precursor." ;
     sf:column_name "precursor_SMILES" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:tp_precursor_in_ch_i_column
     a sf:column ;
+    skos:prefLabel "Precursor InChI" ;
+    skos:definition "InChI structure of the direct precursor." ;
     sf:asset_id "mass_spec.tp_precursor_in_ch_i_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor InChI" ;
-    skos:definition "InChI structure of the direct precursor." ;
     sf:column_name "precursor_InChI" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:tp_precursor_in_ch_i_key_column
     a sf:column ;
+    skos:prefLabel "Precursor InChIKey" ;
+    skos:definition "InChIKey structure key of the direct precursor." ;
     sf:asset_id "mass_spec.tp_precursor_in_ch_i_key_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor InChIKey" ;
-    skos:definition "InChIKey structure key of the direct precursor." ;
     sf:column_name "precursor_InChIKey" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:tp_precursor_x_log_p_column
     a sf:column ;
+    skos:prefLabel "Precursor xLogP" ;
+    skos:definition "Predicted logP of the direct precursor." ;
     sf:asset_id "mass_spec.tp_precursor_x_log_p_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor xLogP" ;
-    skos:definition "Predicted logP of the direct precursor." ;
     sf:column_name "precursor_xLogP" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:tp_main_precursor_name_column
     a sf:column ;
+    skos:prefLabel "Main precursor name" ;
+    skos:definition "Name of the main precursor." ;
     sf:asset_id "mass_spec.tp_main_precursor_name_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Main precursor name" ;
-    skos:definition "Name of the main precursor." ;
     sf:column_name "main_precursor_name" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:tp_main_precursor_formula_column
     a sf:column ;
+    skos:prefLabel "Main precursor formula" ;
+    skos:definition "Molecular formula of the main precursor." ;
     sf:asset_id "mass_spec.tp_main_precursor_formula_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Main precursor formula" ;
-    skos:definition "Molecular formula of the main precursor." ;
     sf:column_name "main_precursor_formula" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:tp_main_precursor_mass_column
     a sf:column ;
+    skos:prefLabel "Main precursor mass" ;
+    skos:definition "Monoisotopic mass of the main precursor." ;
     sf:asset_id "mass_spec.tp_main_precursor_mass_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Main precursor mass" ;
-    skos:definition "Monoisotopic mass of the main precursor." ;
     sf:column_name "main_precursor_mass" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:tp_main_precursor_smiles_column
     a sf:column ;
+    skos:prefLabel "Main precursor SMILES" ;
+    skos:definition "SMILES structure of the main precursor." ;
     sf:asset_id "mass_spec.tp_main_precursor_smiles_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Main precursor SMILES" ;
-    skos:definition "SMILES structure of the main precursor." ;
     sf:column_name "main_precursor_SMILES" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:tp_main_precursor_in_ch_i_column
     a sf:column ;
+    skos:prefLabel "Main precursor InChI" ;
+    skos:definition "InChI structure of the main precursor." ;
     sf:asset_id "mass_spec.tp_main_precursor_in_ch_i_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Main precursor InChI" ;
-    skos:definition "InChI structure of the main precursor." ;
     sf:column_name "main_precursor_InChI" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:tp_main_precursor_in_ch_i_key_column
     a sf:column ;
+    skos:prefLabel "Main precursor InChIKey" ;
+    skos:definition "InChIKey structure key of the main precursor." ;
     sf:asset_id "mass_spec.tp_main_precursor_in_ch_i_key_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Main precursor InChIKey" ;
-    skos:definition "InChIKey structure key of the main precursor." ;
     sf:column_name "main_precursor_InChIKey" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:tp_main_precursor_x_log_p_column
     a sf:column ;
+    skos:prefLabel "Main precursor xLogP" ;
+    skos:definition "Predicted logP of the main precursor." ;
     sf:asset_id "mass_spec.tp_main_precursor_x_log_p_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Main precursor xLogP" ;
-    skos:definition "Predicted logP of the main precursor." ;
     sf:column_name "main_precursor_xLogP" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:tp_main_precursor_cosine_similarity_column
     a sf:column ;
+    skos:prefLabel "Main precursor cosine similarity" ;
+    skos:definition "MS2 cosine similarity between the product and the main precursor feature." ;
     sf:asset_id "mass_spec.tp_main_precursor_cosine_similarity_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Main precursor cosine similarity" ;
-    skos:definition "MS2 cosine similarity between the product and the main precursor feature." ;
     sf:column_name "main_precursor_cosine_similarity" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:tp_rt_plausibility_column
     a sf:column ;
+    skos:prefLabel "RT plausibility" ;
+    skos:definition "Retention-time plausibility of the assignment relative to the direct precursor." ;
     sf:asset_id "mass_spec.tp_rt_plausibility_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "RT plausibility" ;
-    skos:definition "Retention-time plausibility of the assignment relative to the direct precursor." ;
     sf:column_name "rt_plausibility" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:tp_main_precursor_rt_plausibility_column
     a sf:column ;
+    skos:prefLabel "Main precursor RT plausibility" ;
+    skos:definition "Retention-time plausibility of the assignment relative to the main precursor." ;
     sf:asset_id "mass_spec.tp_main_precursor_rt_plausibility_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Main precursor RT plausibility" ;
-    skos:definition "Retention-time plausibility of the assignment relative to the main precursor." ;
     sf:column_name "main_precursor_rt_plausibility" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:tp_assignment_score_column
     a sf:column ;
+    skos:prefLabel "Assignment score" ;
+    skos:definition "Combined assignment score of the transformation product." ;
     sf:asset_id "mass_spec.tp_assignment_score_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Assignment score" ;
-    skos:definition "Combined assignment score of the transformation product." ;
     sf:column_name "assignment_score" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:tp_network_level_column
     a sf:column ;
+    skos:prefLabel "Network level" ;
+    skos:definition "Network depth of the transformation product relative to the main precursor." ;
     sf:asset_id "mass_spec.tp_network_level_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Network level" ;
-    skos:definition "Network depth of the transformation product relative to the main precursor." ;
     sf:column_name "network_level" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:tp_assignment_status_column
     a sf:column ;
+    skos:prefLabel "Assignment status" ;
+    skos:definition "Status of the transformation-product assignment." ;
     sf:asset_id "mass_spec.tp_assignment_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Assignment status" ;
-    skos:definition "Status of the transformation-product assignment." ;
     sf:column_name "assignment_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -1933,33 +1933,33 @@ sfms:tp_assignment_status_column
 
 sfms:chromatogram_index_column
     a sf:column ;
+    skos:prefLabel "Chromatogram index" ;
+    skos:definition "Zero-based chromatogram index within the analysis, matching MASS_SPEC_CHROMATOGRAMS_HEADERS.index." ;
     sf:asset_id "mass_spec.chromatogram_index_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Chromatogram index" ;
-    skos:definition "Zero-based chromatogram index within the analysis, matching MASS_SPEC_CHROMATOGRAMS_HEADERS.index." ;
     sf:column_name "chromatogram_index" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:peak_id_column
     a sf:column ;
+    skos:prefLabel "Peak ID" ;
+    skos:definition "Sequential integer identifier assigned to each accepted integrated peak row in the operation output; it is contiguous after filtering and does not reset for each chromatogram." ;
     sf:asset_id "mass_spec.peak_id_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Peak ID" ;
-    skos:definition "Sequential integer identifier assigned to each accepted integrated peak row in the operation output; it is contiguous after filtering and does not reset for each chromatogram." ;
     sf:column_name "peak_id" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:quant_target_id_column
     a sf:column ;
+    skos:prefLabel "Quantification target ID" ;
+    skos:definition "Stable identifier for an analyte or internal standard in a targeted quantification method." ;
     sf:asset_id "mass_spec.quant_target_id_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantification target ID" ;
-    skos:definition "Stable identifier for an analyte or internal standard in a targeted quantification method." ;
     sf:column_name "target_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -1968,11 +1968,11 @@ sfms:quant_target_id_column
 
 sfms:quant_role_column
     a sf:column ;
+    skos:prefLabel "Quantification target role" ;
+    skos:definition "Whether the target is an analyte or an internal standard." ;
     sf:asset_id "mass_spec.quant_role_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantification target role" ;
-    skos:definition "Whether the target is an analyte or an internal standard." ;
     sf:column_name "role" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -1981,33 +1981,33 @@ sfms:quant_role_column
 
 sfms:internal_standard_id_column
     a sf:column ;
+    skos:prefLabel "Internal standard ID" ;
+    skos:definition "Target ID of the internal standard assigned to an analyte." ;
     sf:asset_id "mass_spec.internal_standard_id_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal standard ID" ;
-    skos:definition "Target ID of the internal standard assigned to an analyte." ;
     sf:column_name "internal_standard_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:rt_tolerance_column
     a sf:column ;
+    skos:prefLabel "Retention-time tolerance" ;
+    skos:definition "Allowed deviation from the expected target retention time in seconds." ;
     sf:asset_id "mass_spec.rt_tolerance_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Retention-time tolerance" ;
-    skos:definition "Allowed deviation from the expected target retention time in seconds." ;
     sf:column_name "rt_tolerance" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:response_metric_column
     a sf:column ;
+    skos:prefLabel "Response metric" ;
+    skos:definition "Peak response used for quantification: area or height." ;
     sf:asset_id "mass_spec.response_metric_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Response metric" ;
-    skos:definition "Peak response used for quantification: area or height." ;
     sf:column_name "response_metric" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -2016,11 +2016,11 @@ sfms:response_metric_column
 
 sfms:normalization_column
     a sf:column ;
+    skos:prefLabel "Response normalization" ;
+    skos:definition "Whether the target response is unnormalized or divided by an assigned internal-standard response." ;
     sf:asset_id "mass_spec.normalization_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Response normalization" ;
-    skos:definition "Whether the target response is unnormalized or divided by an assigned internal-standard response." ;
     sf:column_name "normalization" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -2029,11 +2029,11 @@ sfms:normalization_column
 
 sfms:concentration_unit_column
     a sf:column ;
+    skos:prefLabel "Concentration unit" ;
+    skos:definition "Unit used for nominal and calculated concentrations." ;
     sf:asset_id "mass_spec.concentration_unit_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Concentration unit" ;
-    skos:definition "Unit used for nominal and calculated concentrations." ;
     sf:column_name "concentration_unit" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -2042,11 +2042,11 @@ sfms:concentration_unit_column
 
 sfms:regression_model_column
     a sf:column ;
+    skos:prefLabel "Regression model" ;
+    skos:definition "Calibration regression selected for an analyte target. Allowed values: linear, linear_through_zero, mean_response_factor, quadratic, power, wagner, and hill. Power and Wagner require positive regression concentration and response; Hill models saturation. Null for internal-standard rows because they are not calibrated." ;
     sf:asset_id "mass_spec.regression_model_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Regression model" ;
-    skos:definition "Calibration regression selected for an analyte target. Allowed values: linear, linear_through_zero, mean_response_factor, quadratic, power, wagner, and hill. Power and Wagner require positive regression concentration and response; Hill models saturation. Null for internal-standard rows because they are not calibrated." ;
     sf:column_name "regression_model" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -2054,11 +2054,11 @@ sfms:regression_model_column
 
 sfms:weighting_column
     a sf:column ;
+    skos:prefLabel "Calibration weighting" ;
+    skos:definition "Regression point weighting applied to analyte calibration points. Allowed values: none, 1/x, 1/x2, 1/y, 1/y2, ln x, and ln y; formulas and small-value thresholds are documented in the quantification method parameter guidance. Null for internal-standard rows." ;
     sf:asset_id "mass_spec.weighting_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration weighting" ;
-    skos:definition "Regression point weighting applied to analyte calibration points. Allowed values: none, 1/x, 1/x2, 1/y, 1/y2, ln x, and ln y; formulas and small-value thresholds are documented in the quantification method parameter guidance. Null for internal-standard rows." ;
     sf:column_name "weighting" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -2066,11 +2066,11 @@ sfms:weighting_column
 
 sfms:intercept_mode_column
     a sf:column ;
+    skos:prefLabel "Calibration intercept mode" ;
+    skos:definition "Whether analyte calibration uses a free or forced-zero intercept; null for internal-standard rows." ;
     sf:asset_id "mass_spec.intercept_mode_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration intercept mode" ;
-    skos:definition "Whether analyte calibration uses a free or forced-zero intercept; null for internal-standard rows." ;
     sf:column_name "intercept_mode" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -2078,132 +2078,132 @@ sfms:intercept_mode_column
 
 sfms:calibration_model_column
     a sf:column ;
+    skos:prefLabel "Calibration model" ;
+    skos:definition "Model family used to fit the quantification calibration." ;
     sf:asset_id "mass_spec.calibration_model_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration model" ;
-    skos:definition "Model family used to fit the quantification calibration." ;
     sf:column_name "model" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:coefficient0_column
     a sf:column ;
+    skos:prefLabel "Calibration coefficient 0" ;
+    skos:definition "Intercept coefficient of the fitted calibration model." ;
     sf:asset_id "mass_spec.coefficient0_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration coefficient 0" ;
-    skos:definition "Intercept coefficient of the fitted calibration model." ;
     sf:column_name "coefficient_0" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:coefficient1_column
     a sf:column ;
+    skos:prefLabel "Calibration coefficient 1" ;
+    skos:definition "Linear slope coefficient of the fitted calibration model." ;
     sf:asset_id "mass_spec.coefficient1_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration coefficient 1" ;
-    skos:definition "Linear slope coefficient of the fitted calibration model." ;
     sf:column_name "coefficient_1" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:coefficient2_column
     a sf:column ;
+    skos:prefLabel "Calibration coefficient 2" ;
+    skos:definition "Second-order coefficient of the fitted calibration model; for Wagner it is the coefficient of squared log concentration." ;
     sf:asset_id "mass_spec.coefficient2_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration coefficient 2" ;
-    skos:definition "Second-order coefficient of the fitted calibration model; for Wagner it is the coefficient of squared log concentration." ;
     sf:column_name "coefficient_2" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:coefficient3_column
     a sf:column ;
+    skos:prefLabel "Calibration coefficient 3" ;
+    skos:definition "Fourth fitted coefficient, used as Hill exponent n in y=(a+b*x^n)/(c+x^n); unused for models with fewer coefficients." ;
     sf:asset_id "mass_spec.coefficient3_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration coefficient 3" ;
-    skos:definition "Fourth fitted coefficient, used as Hill exponent n in y=(a+b*x^n)/(c+x^n); unused for models with fewer coefficients." ;
     sf:column_name "coefficient_3" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:r_squared_column
     a sf:column ;
+    skos:prefLabel "R squared" ;
+    skos:definition "Coefficient of determination for the calibration fit." ;
     sf:asset_id "mass_spec.r_squared_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "R squared" ;
-    skos:definition "Coefficient of determination for the calibration fit." ;
     sf:column_name "r_squared" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:adjusted_r_squared_column
     a sf:column ;
+    skos:prefLabel "Adjusted R squared" ;
+    skos:definition "Adjusted coefficient of determination for the calibration fit." ;
     sf:asset_id "mass_spec.adjusted_r_squared_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Adjusted R squared" ;
-    skos:definition "Adjusted coefficient of determination for the calibration fit." ;
     sf:column_name "adjusted_r_squared" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:rmse_column
     a sf:column ;
+    skos:prefLabel "Calibration RMSE" ;
+    skos:definition "Root mean square response residual of the calibration fit." ;
     sf:asset_id "mass_spec.rmse_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration RMSE" ;
-    skos:definition "Root mean square response residual of the calibration fit." ;
     sf:column_name "rmse" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:n_points_column
     a sf:column ;
+    skos:prefLabel "Calibration point count" ;
+    skos:definition "Number of calibrator points included in the fitted model." ;
     sf:asset_id "mass_spec.n_points_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration point count" ;
-    skos:definition "Number of calibrator points included in the fitted model." ;
     sf:column_name "n_points" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:range_min_column
     a sf:column ;
+    skos:prefLabel "Calibration range minimum" ;
+    skos:definition "Lowest regression concentration included in the calibration fit, after dilution and internal-standard concentration scaling where applicable." ;
     sf:asset_id "mass_spec.range_min_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration range minimum" ;
-    skos:definition "Lowest regression concentration included in the calibration fit, after dilution and internal-standard concentration scaling where applicable." ;
     sf:column_name "range_min" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:range_max_column
     a sf:column ;
+    skos:prefLabel "Calibration range maximum" ;
+    skos:definition "Highest regression concentration included in the calibration fit, after dilution and internal-standard concentration scaling where applicable." ;
     sf:asset_id "mass_spec.range_max_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration range maximum" ;
-    skos:definition "Highest regression concentration included in the calibration fit, after dilution and internal-standard concentration scaling where applicable." ;
     sf:column_name "range_max" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:calibration_plugin_status_column
     a sf:column ;
+    skos:prefLabel "Calibration plugin status" ;
+    skos:definition "Whether the fitted model used its declared response/concentration plugin without invalid transformed points." ;
     sf:asset_id "mass_spec.calibration_plugin_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration plugin status" ;
-    skos:definition "Whether the fitted model used its declared response/concentration plugin without invalid transformed points." ;
     sf:column_name "plugin_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -2211,11 +2211,11 @@ sfms:calibration_plugin_status_column
 
 sfms:fit_status_column
     a sf:column ;
+    skos:prefLabel "Calibration fit status" ;
+    skos:definition "Whether the calibration model is valid, insufficient, or failed." ;
     sf:asset_id "mass_spec.fit_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration fit status" ;
-    skos:definition "Whether the calibration model is valid, insufficient, or failed." ;
     sf:column_name "fit_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -2223,11 +2223,11 @@ sfms:fit_status_column
 
 sfms:monotonicity_status_column
     a sf:column ;
+    skos:prefLabel "Calibration monotonicity status" ;
+    skos:definition "Whether the fitted response is strictly increasing over the validated calibration range." ;
     sf:asset_id "mass_spec.monotonicity_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration monotonicity status" ;
-    skos:definition "Whether the fitted response is strictly increasing over the validated calibration range." ;
     sf:column_name "monotonicity_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -2235,121 +2235,121 @@ sfms:monotonicity_status_column
 
 sfms:included_column
     a sf:column ;
+    skos:prefLabel "Included in calibration" ;
+    skos:definition "Whether this calibration observation was included in the fit." ;
     sf:asset_id "mass_spec.included_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Included in calibration" ;
-    skos:definition "Whether this calibration observation was included in the fit." ;
     sf:column_name "included" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" .
 
 sfms:back_calculated_concentration_column
     a sf:column ;
+    skos:prefLabel "Back-calculated concentration" ;
+    skos:definition "Concentration calculated by inverting the fitted calibration model for a calibration point." ;
     sf:asset_id "mass_spec.back_calculated_concentration_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Back-calculated concentration" ;
-    skos:definition "Concentration calculated by inverting the fitted calibration model for a calibration point." ;
     sf:column_name "back_calculated_concentration" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:residual_column
     a sf:column ;
+    skos:prefLabel "Calibration residual" ;
+    skos:definition "Observed minus fitted response for a calibration point." ;
     sf:asset_id "mass_spec.residual_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration residual" ;
-    skos:definition "Observed minus fitted response for a calibration point." ;
     sf:column_name "residual" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:relative_residual_column
     a sf:column ;
+    skos:prefLabel "Relative calibration residual" ;
+    skos:definition "Back-calculated concentration residual as a percentage of nominal concentration." ;
     sf:asset_id "mass_spec.relative_residual_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Relative calibration residual" ;
-    skos:definition "Back-calculated concentration residual as a percentage of nominal concentration." ;
     sf:column_name "relative_residual" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:exclusion_reason_column
     a sf:column ;
+    skos:prefLabel "Calibration exclusion reason" ;
+    skos:definition "Reason a calibration observation was not included in the fit." ;
     sf:asset_id "mass_spec.exclusion_reason_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration exclusion reason" ;
-    skos:definition "Reason a calibration observation was not included in the fit." ;
     sf:column_name "exclusion_reason" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:calculated_concentration_column
     a sf:column ;
+    skos:prefLabel "Calculated concentration" ;
+    skos:definition "Concentration obtained by inverting the calibration model before dilution correction." ;
     sf:asset_id "mass_spec.calculated_concentration_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calculated concentration" ;
-    skos:definition "Concentration obtained by inverting the calibration model before dilution correction." ;
     sf:column_name "calculated_concentration" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:final_concentration_column
     a sf:column ;
+    skos:prefLabel "Final concentration" ;
+    skos:definition "Calculated concentration after applying the assigned dilution factor." ;
     sf:asset_id "mass_spec.final_concentration_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Final concentration" ;
-    skos:definition "Calculated concentration after applying the assigned dilution factor." ;
     sf:column_name "final_concentration" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_ratio_pass_column
     a sf:column ;
+    skos:prefLabel "Qualifier ratio pass" ;
+    skos:definition "Whether the observed qualifier ratio passed the configured method check." ;
     sf:asset_id "mass_spec.qualifier_ratio_pass_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier ratio pass" ;
-    skos:definition "Whether the observed qualifier ratio passed the configured method check." ;
     sf:column_name "qualifier_ratio_pass" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" .
 
 sfms:accuracy_percent_column
     a sf:column ;
+    skos:prefLabel "Quantification accuracy percent" ;
+    skos:definition "Calculated final concentration divided by nominal concentration as a percentage." ;
     sf:asset_id "mass_spec.accuracy_percent_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantification accuracy percent" ;
-    skos:definition "Calculated final concentration divided by nominal concentration as a percentage." ;
     sf:column_name "accuracy_percent" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:flags_column
     a sf:column ;
+    skos:prefLabel "Quantification flags" ;
+    skos:definition "Comma-separated diagnostic and QC flags attached to a final result." ;
     sf:asset_id "mass_spec.flags_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantification flags" ;
-    skos:definition "Comma-separated diagnostic and QC flags attached to a final result." ;
     sf:column_name "flags" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:enabled_column
     a sf:column ;
+    skos:prefLabel "Enabled" ;
+    skos:definition "Whether a quantification target or channel participates in the method." ;
     sf:asset_id "mass_spec.enabled_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Enabled" ;
-    skos:definition "Whether a quantification target or channel participates in the method." ;
     sf:column_name "enabled" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" ;
@@ -2357,363 +2357,363 @@ sfms:enabled_column
 
 sfms:expected_ratio_column
     a sf:column ;
+    skos:prefLabel "Expected qualifier ratio" ;
+    skos:definition "Expected qualifier-to-quantifier response ratio." ;
     sf:asset_id "mass_spec.expected_ratio_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Expected qualifier ratio" ;
-    skos:definition "Expected qualifier-to-quantifier response ratio." ;
     sf:column_name "expected_ratio" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:ratio_tolerance_column
     a sf:column ;
+    skos:prefLabel "Qualifier ratio tolerance" ;
+    skos:definition "Allowed deviation of the observed qualifier-to-quantifier ratio." ;
     sf:asset_id "mass_spec.ratio_tolerance_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier ratio tolerance" ;
-    skos:definition "Allowed deviation of the observed qualifier-to-quantifier ratio." ;
     sf:column_name "ratio_tolerance" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:quant_peak_rt_column
     a sf:column ;
+    skos:prefLabel "Selected peak retention time" ;
+    skos:definition "Retention time of the peak selected for a quantification response." ;
     sf:asset_id "mass_spec.quant_peak_rt_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Selected peak retention time" ;
-    skos:definition "Retention time of the peak selected for a quantification response." ;
     sf:column_name "peak_rt" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:quant_peak_area_column
     a sf:column ;
+    skos:prefLabel "Selected peak area" ;
+    skos:definition "Integrated area of the selected quantification peak." ;
     sf:asset_id "mass_spec.quant_peak_area_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Selected peak area" ;
-    skos:definition "Integrated area of the selected quantification peak." ;
     sf:column_name "peak_area" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:quant_peak_rt_start_column
     a sf:column ;
+    skos:prefLabel "Selected peak start retention time" ;
+    skos:definition "Retention time at which integration of the selected quantification peak starts." ;
     sf:asset_id "mass_spec.quant_peak_rt_start_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Selected peak start retention time" ;
-    skos:definition "Retention time at which integration of the selected quantification peak starts." ;
     sf:column_name "peak_rt_start" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:quant_peak_rt_end_column
     a sf:column ;
+    skos:prefLabel "Selected peak end retention time" ;
+    skos:definition "Retention time at which integration of the selected quantification peak ends." ;
     sf:asset_id "mass_spec.quant_peak_rt_end_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Selected peak end retention time" ;
-    skos:definition "Retention time at which integration of the selected quantification peak ends." ;
     sf:column_name "peak_rt_end" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:quant_peak_height_column
     a sf:column ;
+    skos:prefLabel "Selected peak height" ;
+    skos:definition "Height of the selected quantification peak." ;
     sf:asset_id "mass_spec.quant_peak_height_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Selected peak height" ;
-    skos:definition "Height of the selected quantification peak." ;
     sf:column_name "peak_height" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:quantifier_chromatogram_id_column
     a sf:column ;
+    skos:prefLabel "Quantifier chromatogram ID" ;
+    skos:definition "Identifier of the chromatogram channel from which the selected quantifier peak was taken." ;
     sf:asset_id "mass_spec.quantifier_chromatogram_id_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantifier chromatogram ID" ;
-    skos:definition "Identifier of the chromatogram channel from which the selected quantifier peak was taken." ;
     sf:column_name "quantifier_chromatogram_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:qualifier_chromatogram_id_column
     a sf:column ;
+    skos:prefLabel "Qualifier chromatogram ID" ;
+    skos:definition "Identifier of the chromatogram channel from which the selected qualifier peak was taken." ;
     sf:asset_id "mass_spec.qualifier_chromatogram_id_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier chromatogram ID" ;
-    skos:definition "Identifier of the chromatogram channel from which the selected qualifier peak was taken." ;
     sf:column_name "qualifier_chromatogram_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:qualifier_chromatogram_index_column
     a sf:column ;
+    skos:prefLabel "Qualifier chromatogram index" ;
+    skos:definition "Index of the chromatogram channel containing the selected qualifier peak." ;
     sf:asset_id "mass_spec.qualifier_chromatogram_index_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier chromatogram index" ;
-    skos:definition "Index of the chromatogram channel containing the selected qualifier peak." ;
     sf:column_name "qualifier_chromatogram_index" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:qualifier_peak_id_column
     a sf:column ;
+    skos:prefLabel "Selected qualifier peak ID" ;
+    skos:definition "Identifier of the selected qualifier peak." ;
     sf:asset_id "mass_spec.qualifier_peak_id_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Selected qualifier peak ID" ;
-    skos:definition "Identifier of the selected qualifier peak." ;
     sf:column_name "qualifier_peak_id" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:qualifier_peak_rt_column
     a sf:column ;
+    skos:prefLabel "Qualifier peak retention time" ;
+    skos:definition "Retention time of the selected qualifier peak." ;
     sf:asset_id "mass_spec.qualifier_peak_rt_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier peak retention time" ;
-    skos:definition "Retention time of the selected qualifier peak." ;
     sf:column_name "qualifier_peak_rt" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_peak_rt_start_column
     a sf:column ;
+    skos:prefLabel "Qualifier peak start retention time" ;
+    skos:definition "Retention time at which integration of the selected qualifier peak starts." ;
     sf:asset_id "mass_spec.qualifier_peak_rt_start_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier peak start retention time" ;
-    skos:definition "Retention time at which integration of the selected qualifier peak starts." ;
     sf:column_name "qualifier_peak_rt_start" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_peak_rt_end_column
     a sf:column ;
+    skos:prefLabel "Qualifier peak end retention time" ;
+    skos:definition "Retention time at which integration of the selected qualifier peak ends." ;
     sf:asset_id "mass_spec.qualifier_peak_rt_end_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier peak end retention time" ;
-    skos:definition "Retention time at which integration of the selected qualifier peak ends." ;
     sf:column_name "qualifier_peak_rt_end" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_peak_area_column
     a sf:column ;
+    skos:prefLabel "Qualifier peak area" ;
+    skos:definition "Integrated area of the selected qualifier peak." ;
     sf:asset_id "mass_spec.qualifier_peak_area_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier peak area" ;
-    skos:definition "Integrated area of the selected qualifier peak." ;
     sf:column_name "qualifier_peak_area" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_peak_height_column
     a sf:column ;
+    skos:prefLabel "Qualifier peak height" ;
+    skos:definition "Height of the selected qualifier peak." ;
     sf:asset_id "mass_spec.qualifier_peak_height_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier peak height" ;
-    skos:definition "Height of the selected qualifier peak." ;
     sf:column_name "qualifier_peak_height" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:internal_standard_peak_rt_column
     a sf:column ;
+    skos:prefLabel "Internal-standard peak retention time" ;
+    skos:definition "Retention time of the internal-standard peak used for normalization." ;
     sf:asset_id "mass_spec.internal_standard_peak_rt_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal-standard peak retention time" ;
-    skos:definition "Retention time of the internal-standard peak used for normalization." ;
     sf:column_name "internal_standard_peak_rt" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:internal_standard_peak_rt_start_column
     a sf:column ;
+    skos:prefLabel "Internal-standard peak start retention time" ;
+    skos:definition "Retention time at which integration of the internal-standard peak starts." ;
     sf:asset_id "mass_spec.internal_standard_peak_rt_start_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal-standard peak start retention time" ;
-    skos:definition "Retention time at which integration of the internal-standard peak starts." ;
     sf:column_name "internal_standard_peak_rt_start" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:internal_standard_peak_rt_end_column
     a sf:column ;
+    skos:prefLabel "Internal-standard peak end retention time" ;
+    skos:definition "Retention time at which integration of the internal-standard peak ends." ;
     sf:asset_id "mass_spec.internal_standard_peak_rt_end_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal-standard peak end retention time" ;
-    skos:definition "Retention time at which integration of the internal-standard peak ends." ;
     sf:column_name "internal_standard_peak_rt_end" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:internal_standard_peak_area_column
     a sf:column ;
+    skos:prefLabel "Internal-standard peak area" ;
+    skos:definition "Integrated area of the internal-standard peak used for normalization." ;
     sf:asset_id "mass_spec.internal_standard_peak_area_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal-standard peak area" ;
-    skos:definition "Integrated area of the internal-standard peak used for normalization." ;
     sf:column_name "internal_standard_peak_area" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:internal_standard_peak_height_column
     a sf:column ;
+    skos:prefLabel "Internal-standard peak height" ;
+    skos:definition "Height of the internal-standard peak used for normalization." ;
     sf:asset_id "mass_spec.internal_standard_peak_height_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal-standard peak height" ;
-    skos:definition "Height of the internal-standard peak used for normalization." ;
     sf:column_name "internal_standard_peak_height" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_rt_error_column
     a sf:column ;
+    skos:prefLabel "Qualifier retention-time error" ;
+    skos:definition "Selected qualifier peak retention time minus the configured target retention time." ;
     sf:asset_id "mass_spec.qualifier_rt_error_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier retention-time error" ;
-    skos:definition "Selected qualifier peak retention time minus the configured target retention time." ;
     sf:column_name "qualifier_rt_error" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_candidate_count_column
     a sf:column ;
+    skos:prefLabel "Qualifier candidate count" ;
+    skos:definition "Number of qualifier peaks eligible after channel and retention-time filtering." ;
     sf:asset_id "mass_spec.qualifier_candidate_count_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier candidate count" ;
-    skos:definition "Number of qualifier peaks eligible after channel and retention-time filtering." ;
     sf:column_name "qualifier_candidate_count" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:rt_error_column
     a sf:column ;
+    skos:prefLabel "Retention-time error" ;
+    skos:definition "Observed selected-peak retention time minus the configured target retention time." ;
     sf:asset_id "mass_spec.rt_error_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Retention-time error" ;
-    skos:definition "Observed selected-peak retention time minus the configured target retention time." ;
     sf:column_name "rt_error" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:response_column
     a sf:column ;
+    skos:prefLabel "Extracted response" ;
+    skos:definition "Configured area or height response extracted from a selected peak." ;
     sf:asset_id "mass_spec.response_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Extracted response" ;
-    skos:definition "Configured area or height response extracted from a selected peak." ;
     sf:column_name "response" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:internal_standard_response_column
     a sf:column ;
+    skos:prefLabel "Internal-standard response" ;
+    skos:definition "Extracted response of the assigned internal standard in the same analysis." ;
     sf:asset_id "mass_spec.internal_standard_response_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal-standard response" ;
-    skos:definition "Extracted response of the assigned internal standard in the same analysis." ;
     sf:column_name "internal_standard_response" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:response_ratio_column
     a sf:column ;
+    skos:prefLabel "Response ratio" ;
+    skos:definition "Analyte response divided by the assigned internal-standard response." ;
     sf:asset_id "mass_spec.response_ratio_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Response ratio" ;
-    skos:definition "Analyte response divided by the assigned internal-standard response." ;
     sf:column_name "response_ratio" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:internal_standard_concentration_column
     a sf:column ;
+    skos:prefLabel "Internal-standard nominal concentration" ;
+    skos:definition "Nominal concentration assigned to the linked internal standard for this analysis. Internal-standard normalization uses the measured analyte-to-standard response ratio; this concentration is retained as assignment metadata and does not scale the calibration concentration coordinate or calculated analyte concentration." ;
     sf:asset_id "mass_spec.internal_standard_concentration_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal-standard nominal concentration" ;
-    skos:definition "Nominal concentration assigned to the linked internal standard for this analysis. Internal-standard normalization uses the measured analyte-to-standard response ratio; this concentration is retained as assignment metadata and does not scale the calibration concentration coordinate or calculated analyte concentration." ;
     sf:column_name "internal_standard_concentration" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:regression_concentration_column
     a sf:column ;
+    skos:prefLabel "Regression concentration" ;
+    skos:definition "Concentration coordinate used by the calibration fit, calculated as nominal analyte concentration divided by dilution factor. Internal-standard normalization changes the response coordinate only." ;
     sf:asset_id "mass_spec.regression_concentration_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Regression concentration" ;
-    skos:definition "Concentration coordinate used by the calibration fit, calculated as nominal analyte concentration divided by dilution factor. Internal-standard normalization changes the response coordinate only." ;
     sf:column_name "regression_concentration" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_response_column
     a sf:column ;
+    skos:prefLabel "Qualifier response" ;
+    skos:definition "Response extracted from the optional qualifier transition." ;
     sf:asset_id "mass_spec.qualifier_response_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier response" ;
-    skos:definition "Response extracted from the optional qualifier transition." ;
     sf:column_name "qualifier_response" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_ratio_column
     a sf:column ;
+    skos:prefLabel "Qualifier ratio" ;
+    skos:definition "Observed qualifier response divided by quantifier response." ;
     sf:asset_id "mass_spec.qualifier_ratio_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier ratio" ;
-    skos:definition "Observed qualifier response divided by quantifier response." ;
     sf:column_name "qualifier_ratio" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:quantification_status_column
     a sf:column ;
+    skos:prefLabel "Quantification response status" ;
+    skos:definition "Overall response status after quantifier, qualifier, and internal-standard evaluation." ;
     sf:asset_id "mass_spec.quantification_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantification response status" ;
-    skos:definition "Overall response status after quantifier, qualifier, and internal-standard evaluation." ;
     sf:column_name "status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:quantifier_status_column
     a sf:column ;
+    skos:prefLabel "Quantifier status" ;
+    skos:definition "Primary quantifier peak-assignment status before internal-standard normalization is applied. analysis_not_found means the assigned analysis name has no rows in the chromatogram peaks table." ;
     sf:asset_id "mass_spec.quantifier_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantifier status" ;
-    skos:definition "Primary quantifier peak-assignment status before internal-standard normalization is applied. analysis_not_found means the assigned analysis name has no rows in the chromatogram peaks table." ;
     sf:column_name "quantifier_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -2721,11 +2721,11 @@ sfms:quantifier_status_column
 
 sfms:internal_standard_status_column
     a sf:column ;
+    skos:prefLabel "Internal-standard status" ;
+    skos:definition "Status of the assigned internal-standard peak for an analyte response." ;
     sf:asset_id "mass_spec.internal_standard_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal-standard status" ;
-    skos:definition "Status of the assigned internal-standard peak for an analyte response." ;
     sf:column_name "internal_standard_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -2733,22 +2733,22 @@ sfms:internal_standard_status_column
 
 sfms:candidate_count_column
     a sf:column ;
+    skos:prefLabel "Candidate peak count" ;
+    skos:definition "Number of peaks inside the configured target window and channel match." ;
     sf:asset_id "mass_spec.candidate_count_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Candidate peak count" ;
-    skos:definition "Number of peaks inside the configured target window and channel match." ;
     sf:column_name "candidate_count" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:qualifier_status_column
     a sf:column ;
+    skos:prefLabel "Qualifier status" ;
+    skos:definition "Status of optional qualifier matching and ratio evaluation." ;
     sf:asset_id "mass_spec.qualifier_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier status" ;
-    skos:definition "Status of optional qualifier matching and ratio evaluation." ;
     sf:column_name "qualifier_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -2756,11 +2756,11 @@ sfms:qualifier_status_column
 
 sfms:mrm_quantification_sample_type_column
     a sf:column ;
+    skos:prefLabel "MRM quantification sample type" ;
+    skos:definition "Quantification sample role for MRM sample assignments: blank, zero, QC, or unknown." ;
     sf:asset_id "mass_spec.mrm_quantification_sample_type_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM quantification sample type" ;
-    skos:definition "Quantification sample role for MRM sample assignments: blank, zero, QC, or unknown." ;
     sf:column_name "sample_type" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -2769,11 +2769,11 @@ sfms:mrm_quantification_sample_type_column
 
 sfms:calibration_level_column
     a sf:column ;
+    skos:prefLabel "Calibration level" ;
+    skos:definition "Ordered calibration level for a calibrator sample." ;
     sf:asset_id "mass_spec.calibration_level_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration level" ;
-    skos:definition "Ordered calibration level for a calibrator sample." ;
     sf:column_name "calibration_level" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" ;
@@ -2781,11 +2781,11 @@ sfms:calibration_level_column
 
 sfms:nominal_concentration_column
     a sf:column ;
+    skos:prefLabel "Nominal concentration" ;
+    skos:definition "Known concentration assigned to a calibrator or QC sample." ;
     sf:asset_id "mass_spec.nominal_concentration_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Nominal concentration" ;
-    skos:definition "Known concentration assigned to a calibrator or QC sample." ;
     sf:column_name "nominal_concentration" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" ;
@@ -2793,11 +2793,11 @@ sfms:nominal_concentration_column
 
 sfms:dilution_factor_column
     a sf:column ;
+    skos:prefLabel "Dilution factor" ;
+    skos:definition "Positive factor applied to the calculated concentration." ;
     sf:asset_id "mass_spec.dilution_factor_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Dilution factor" ;
-    skos:definition "Positive factor applied to the calculated concentration." ;
     sf:column_name "dilution_factor" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" ;
@@ -2805,11 +2805,11 @@ sfms:dilution_factor_column
 
 sfms:quantifier_polarity_column
     a sf:column ;
+    skos:prefLabel "Quantifier polarity" ;
+    skos:definition "Ion polarity used by the quantifier transition." ;
     sf:asset_id "mass_spec.quantifier_polarity_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantifier polarity" ;
-    skos:definition "Ion polarity used by the quantifier transition." ;
     sf:column_name "quantifier_polarity" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" ;
@@ -2817,44 +2817,44 @@ sfms:quantifier_polarity_column
 
 sfms:quantifier_precursor_mz_column
     a sf:column ;
+    skos:prefLabel "Quantifier precursor m/z" ;
+    skos:definition "Precursor mass-to-charge value of the quantifier transition." ;
     sf:asset_id "mass_spec.quantifier_precursor_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantifier precursor m/z" ;
-    skos:definition "Precursor mass-to-charge value of the quantifier transition." ;
     sf:column_name "quantifier_precursor_mz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:quantifier_product_mz_column
     a sf:column ;
+    skos:prefLabel "Quantifier product m/z" ;
+    skos:definition "Product mass-to-charge value of the quantifier transition." ;
     sf:asset_id "mass_spec.quantifier_product_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantifier product m/z" ;
-    skos:definition "Product mass-to-charge value of the quantifier transition." ;
     sf:column_name "quantifier_product_mz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:quantifier_mz_tolerance_ppm_column
     a sf:column ;
+    skos:prefLabel "Quantifier m/z tolerance" ;
+    skos:definition "m/z tolerance in parts per million for the quantifier." ;
     sf:asset_id "mass_spec.quantifier_mz_tolerance_ppm_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantifier m/z tolerance" ;
-    skos:definition "m/z tolerance in parts per million for the quantifier." ;
     sf:column_name "quantifier_mz_tolerance_ppm" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_polarity_column
     a sf:column ;
+    skos:prefLabel "Qualifier polarity" ;
+    skos:definition "Ion polarity used by the optional qualifier transition." ;
     sf:asset_id "mass_spec.qualifier_polarity_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier polarity" ;
-    skos:definition "Ion polarity used by the optional qualifier transition." ;
     sf:column_name "qualifier_polarity" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" ;
@@ -2862,231 +2862,231 @@ sfms:qualifier_polarity_column
 
 sfms:qualifier_precursor_mz_column
     a sf:column ;
+    skos:prefLabel "Qualifier precursor m/z" ;
+    skos:definition "Precursor mass-to-charge value of the qualifier transition." ;
     sf:asset_id "mass_spec.qualifier_precursor_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier precursor m/z" ;
-    skos:definition "Precursor mass-to-charge value of the qualifier transition." ;
     sf:column_name "qualifier_precursor_mz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_product_mz_column
     a sf:column ;
+    skos:prefLabel "Qualifier product m/z" ;
+    skos:definition "Product mass-to-charge value of the qualifier transition." ;
     sf:asset_id "mass_spec.qualifier_product_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier product m/z" ;
-    skos:definition "Product mass-to-charge value of the qualifier transition." ;
     sf:column_name "qualifier_product_mz" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_mz_tolerance_ppm_column
     a sf:column ;
+    skos:prefLabel "Qualifier m/z tolerance" ;
+    skos:definition "m/z tolerance in parts per million for the qualifier." ;
     sf:asset_id "mass_spec.qualifier_mz_tolerance_ppm_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier m/z tolerance" ;
-    skos:definition "m/z tolerance in parts per million for the qualifier." ;
     sf:column_name "qualifier_mz_tolerance_ppm" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:rt_start_column
     a sf:column ;
+    skos:prefLabel "RT start" ;
+    skos:definition "Retention time at the start of the chromatographic peak." ;
     sf:asset_id "mass_spec.rt_start_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "RT start" ;
-    skos:definition "Retention time at the start of the chromatographic peak." ;
     sf:column_name "rt_start" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:rt_end_column
     a sf:column ;
+    skos:prefLabel "RT end" ;
+    skos:definition "Retention time at the end of the chromatographic peak." ;
     sf:asset_id "mass_spec.rt_end_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "RT end" ;
-    skos:definition "Retention time at the end of the chromatographic peak." ;
     sf:column_name "rt_end" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:peak_height_column
     a sf:column ;
+    skos:prefLabel "Peak height" ;
+    skos:definition "Maximum intensity-column value within the assigned peak interval. This value is taken before the straight-line boundary baseline used to calculate area is subtracted." ;
     sf:asset_id "mass_spec.peak_height_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Peak height" ;
-    skos:definition "Maximum intensity-column value within the assigned peak interval. This value is taken before the straight-line boundary baseline used to calculate area is subtracted." ;
     sf:column_name "height" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:peak_raw_height_column
     a sf:column ;
+    skos:prefLabel "Raw peak height" ;
+    skos:definition "Maximum raw-intensity value within the assigned peak interval, before source-baseline correction." ;
     sf:asset_id "mass_spec.peak_raw_height_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Raw peak height" ;
-    skos:definition "Maximum raw-intensity value within the assigned peak interval, before source-baseline correction." ;
     sf:column_name "raw_height" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:area_column
     a sf:column ;
+    skos:prefLabel "Area" ;
+    skos:definition "Trapezoidal area of max(0, intensity minus the straight line joining the intensity values at rt_start and rt_end), integrated across the assigned interval." ;
     sf:asset_id "mass_spec.area_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Area" ;
-    skos:definition "Trapezoidal area of max(0, intensity minus the straight line joining the intensity values at rt_start and rt_end), integrated across the assigned interval." ;
     sf:column_name "area" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:peak_raw_area_column
     a sf:column ;
+    skos:prefLabel "Raw peak area" ;
+    skos:definition "Trapezoidal area under the nonnegative raw-intensity trace across the assigned peak interval, without baseline subtraction." ;
     sf:asset_id "mass_spec.peak_raw_area_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Raw peak area" ;
-    skos:definition "Trapezoidal area under the nonnegative raw-intensity trace across the assigned peak interval, without baseline subtraction." ;
     sf:column_name "raw_area" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:peak_baseline_area_column
     a sf:column ;
+    skos:prefLabel "Baseline area" ;
+    skos:definition "Trapezoidal area under the nonnegative source-baseline trace across the assigned peak interval; zero when no source baseline is available." ;
     sf:asset_id "mass_spec.peak_baseline_area_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Baseline area" ;
-    skos:definition "Trapezoidal area under the nonnegative source-baseline trace across the assigned peak interval; zero when no source baseline is available." ;
     sf:column_name "baseline_area" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:peak_width_column
     a sf:column ;
+    skos:prefLabel "Peak width" ;
+    skos:definition "Retention-time width of the chromatographic peak." ;
     sf:asset_id "mass_spec.peak_width_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Peak width" ;
-    skos:definition "Retention-time width of the chromatographic peak." ;
     sf:column_name "width" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:peak_fwhm_column
     a sf:column ;
+    skos:prefLabel "Peak FWHM" ;
+    skos:definition "Full width at half maximum of the chromatographic peak." ;
     sf:asset_id "mass_spec.peak_fwhm_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Peak FWHM" ;
-    skos:definition "Full width at half maximum of the chromatographic peak." ;
     sf:column_name "fwhm" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:peak_snr_column
     a sf:column ;
+    skos:prefLabel "Peak S/N" ;
+    skos:definition "Signal-to-noise ratio of the chromatographic peak." ;
     sf:asset_id "mass_spec.peak_snr_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Peak S/N" ;
-    skos:definition "Signal-to-noise ratio of the chromatographic peak." ;
     sf:column_name "snr" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:peak_asymmetry_column
     a sf:column ;
+    skos:prefLabel "Peak asymmetry" ;
+    skos:definition "Asymmetry factor of the chromatographic peak." ;
     sf:asset_id "mass_spec.peak_asymmetry_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Peak asymmetry" ;
-    skos:definition "Asymmetry factor of the chromatographic peak." ;
     sf:column_name "asymmetry" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:peak_sharpness_column
     a sf:column ;
+    skos:prefLabel "Peak sharpness" ;
+    skos:definition "Sharpness metric of the chromatographic peak." ;
     sf:asset_id "mass_spec.peak_sharpness_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Peak sharpness" ;
-    skos:definition "Sharpness metric of the chromatographic peak." ;
     sf:column_name "sharpness" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:peak_plates_column
     a sf:column ;
+    skos:prefLabel "Peak plates" ;
+    skos:definition "Theoretical plate count of the chromatographic peak." ;
     sf:asset_id "mass_spec.peak_plates_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Peak plates" ;
-    skos:definition "Theoretical plate count of the chromatographic peak." ;
     sf:column_name "plates" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:peak_number_points_column
     a sf:column ;
+    skos:prefLabel "Peak point count" ;
+    skos:definition "Number of data points within the chromatographic peak boundaries." ;
     sf:asset_id "mass_spec.peak_number_points_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Peak point count" ;
-    skos:definition "Number of data points within the chromatographic peak boundaries." ;
     sf:column_name "number_points" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:integration_algorithm_column
     a sf:column ;
+    skos:prefLabel "Integration algorithm" ;
+    skos:definition "Identifier of the algorithm used for peak integration." ;
     sf:asset_id "mass_spec.integration_algorithm_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Integration algorithm" ;
-    skos:definition "Identifier of the algorithm used for peak integration." ;
     sf:column_name "integration_algorithm" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:integration_status_column
     a sf:column ;
+    skos:prefLabel "Integration status" ;
+    skos:definition "Status of the peak integration (e.g. integrated, manual, rejected)." ;
     sf:asset_id "mass_spec.integration_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Integration status" ;
-    skos:definition "Status of the peak integration (e.g. integrated, manual, rejected)." ;
     sf:column_name "integration_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:manual_override_column
     a sf:column ;
+    skos:prefLabel "Manual override" ;
+    skos:definition "Whether the peak integration has been manually overridden." ;
     sf:asset_id "mass_spec.manual_override_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Manual override" ;
-    skos:definition "Whether the peak integration has been manually overridden." ;
     sf:column_name "manual_override" ;
     sf:type sf:boolean ;
     sf:storage_type "BOOLEAN" .
 
 sfms:mass_min_column
     a sf:column ;
+    skos:prefLabel "Minimum mass" ;
+    skos:definition "Inclusive lower neutral monoisotopic-mass bound in daltons." ;
     sf:asset_id "mass_spec.mass_min_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum mass" ;
-    skos:definition "Inclusive lower neutral monoisotopic-mass bound in daltons." ;
     sf:column_name "mass_min" ;
     sf:storage_type "DOUBLE" ;
     sf:type sf:real ;
@@ -3095,11 +3095,11 @@ sfms:mass_min_column
 
 sfms:mass_max_column
     a sf:column ;
+    skos:prefLabel "Maximum mass" ;
+    skos:definition "Inclusive upper neutral monoisotopic-mass bound in daltons." ;
     sf:asset_id "mass_spec.mass_max_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum mass" ;
-    skos:definition "Inclusive upper neutral monoisotopic-mass bound in daltons." ;
     sf:column_name "mass_max" ;
     sf:storage_type "DOUBLE" ;
     sf:type sf:real ;
@@ -3108,11 +3108,11 @@ sfms:mass_max_column
 
 sfms:fragments_mz_pos_column
     a sf:column ;
+    skos:prefLabel "Positive-mode fragment m/z" ;
+    skos:definition "Positive-mode MS2 fragment m/z values paired with fragments_intensity_pos." ;
     sf:asset_id "mass_spec.fragments_mz_pos_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Positive-mode fragment m/z" ;
-    skos:definition "Positive-mode MS2 fragment m/z values paired with fragments_intensity_pos." ;
     sf:column_name "fragments_mz_pos" ;
     sf:storage_type "JSON" ;
     sf:type sf:array ;
@@ -3122,11 +3122,11 @@ sfms:fragments_mz_pos_column
 
 sfms:fragments_intensity_pos_column
     a sf:column ;
+    skos:prefLabel "Positive-mode fragment intensities" ;
+    skos:definition "Positive-mode MS2 fragment intensities paired with fragments_mz_pos." ;
     sf:asset_id "mass_spec.fragments_intensity_pos_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Positive-mode fragment intensities" ;
-    skos:definition "Positive-mode MS2 fragment intensities paired with fragments_mz_pos." ;
     sf:column_name "fragments_intensity_pos" ;
     sf:storage_type "JSON" ;
     sf:type sf:array ;
@@ -3136,11 +3136,11 @@ sfms:fragments_intensity_pos_column
 
 sfms:fragments_mz_neg_column
     a sf:column ;
+    skos:prefLabel "Negative-mode fragment m/z" ;
+    skos:definition "Negative-mode MS2 fragment m/z values paired with fragments_intensity_neg." ;
     sf:asset_id "mass_spec.fragments_mz_neg_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Negative-mode fragment m/z" ;
-    skos:definition "Negative-mode MS2 fragment m/z values paired with fragments_intensity_neg." ;
     sf:column_name "fragments_mz_neg" ;
     sf:storage_type "JSON" ;
     sf:type sf:array ;
@@ -3150,11 +3150,11 @@ sfms:fragments_mz_neg_column
 
 sfms:fragments_intensity_neg_column
     a sf:column ;
+    skos:prefLabel "Negative-mode fragment intensities" ;
+    skos:definition "Negative-mode MS2 fragment intensities paired with fragments_mz_neg." ;
     sf:asset_id "mass_spec.fragments_intensity_neg_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Negative-mode fragment intensities" ;
-    skos:definition "Negative-mode MS2 fragment intensities paired with fragments_mz_neg." ;
     sf:column_name "fragments_intensity_neg" ;
     sf:storage_type "JSON" ;
     sf:type sf:array ;
@@ -3164,11 +3164,11 @@ sfms:fragments_intensity_neg_column
 
 sfms:tp_product_name_column
     a sf:column ;
+    skos:prefLabel "Name" ;
+    skos:definition "Transformation-product candidate field name." ;
     sf:asset_id "mass_spec.tp_product_name_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Name" ;
-    skos:definition "Transformation-product candidate field name." ;
     sf:column_name "name" ;
     sf:storage_type "VARCHAR" ;
     sf:type sf:string ;
@@ -3177,44 +3177,44 @@ sfms:tp_product_name_column
 
 sfms:candidate_rank_column
     a sf:column ;
+    skos:prefLabel "Candidate rank" ;
+    skos:definition "Candidate rank assigned to the row." ;
     sf:asset_id "mass_spec.candidate_rank_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Candidate rank" ;
-    skos:definition "Candidate rank assigned to the row." ;
     sf:column_name "candidate_rank" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:calibration_limit_min_column
     a sf:column ;
+    skos:prefLabel "Effective calibration minimum" ;
+    skos:definition "Effective lower concentration limit used by the persisted calibration inverse." ;
     sf:asset_id "mass_spec.calibration_limit_min_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Effective calibration minimum" ;
-    skos:definition "Effective lower concentration limit used by the persisted calibration inverse." ;
     sf:column_name "calibration_limit_min" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:calibration_limit_max_column
     a sf:column ;
+    skos:prefLabel "Effective calibration maximum" ;
+    skos:definition "Effective upper concentration limit used by the persisted calibration inverse." ;
     sf:asset_id "mass_spec.calibration_limit_max_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Effective calibration maximum" ;
-    skos:definition "Effective upper concentration limit used by the persisted calibration inverse." ;
     sf:column_name "calibration_limit_max" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:replicate_mode_column
     a sf:column ;
+    skos:prefLabel "Calibration replicate mode" ;
+    skos:definition "Whether calibration replicates are fitted individually or averaged by nominal concentration level." ;
     sf:asset_id "mass_spec.replicate_mode_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration replicate mode" ;
-    skos:definition "Whether calibration replicates are fitted individually or averaged by nominal concentration level." ;
     sf:column_name "replicate_mode" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -3222,33 +3222,33 @@ sfms:replicate_mode_column
 
 sfms:candidate_peak_ids_column
     a sf:column ;
+    skos:prefLabel "Candidate peak IDs" ;
+    skos:definition "Comma-separated peak IDs eligible for the selected quantifier channel and retention-time window, ordered by selection preference." ;
     sf:asset_id "mass_spec.candidate_peak_ids_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Candidate peak IDs" ;
-    skos:definition "Comma-separated peak IDs eligible for the selected quantifier channel and retention-time window, ordered by selection preference." ;
     sf:column_name "candidate_peak_ids" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:qualifier_candidate_peak_ids_column
     a sf:column ;
+    skos:prefLabel "Qualifier candidate peak IDs" ;
+    skos:definition "Comma-separated peak IDs eligible for the selected qualifier channel and retention-time window." ;
     sf:asset_id "mass_spec.qualifier_candidate_peak_ids_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier candidate peak IDs" ;
-    skos:definition "Comma-separated peak IDs eligible for the selected qualifier channel and retention-time window." ;
     sf:column_name "qualifier_candidate_peak_ids" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:calibration_range_status_column
     a sf:column ;
+    skos:prefLabel "Calibration range status" ;
+    skos:definition "Typed status indicating whether an inverted concentration is inside, below, or above the declared calibration range." ;
     sf:asset_id "mass_spec.calibration_range_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration range status" ;
-    skos:definition "Typed status indicating whether an inverted concentration is inside, below, or above the declared calibration range." ;
     sf:column_name "calibration_range_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -3256,11 +3256,11 @@ sfms:calibration_range_status_column
 
 sfms:calibration_level_status_column
     a sf:column ;
+    skos:prefLabel "Calibration level status" ;
+    skos:definition "Typed inclusion status for a calibration observation at its nominal level." ;
     sf:asset_id "mass_spec.calibration_level_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration level status" ;
-    skos:definition "Typed inclusion status for a calibration observation at its nominal level." ;
     sf:column_name "calibration_level_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -3268,22 +3268,22 @@ sfms:calibration_level_status_column
 
 sfms:calibration_replicate_count_column
     a sf:column ;
+    skos:prefLabel "Calibration replicate count" ;
+    skos:definition "Number of valid calibration observations sharing the row's nominal concentration level." ;
     sf:asset_id "mass_spec.calibration_replicate_count_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration replicate count" ;
-    skos:definition "Number of valid calibration observations sharing the row's nominal concentration level." ;
     sf:column_name "calibration_replicate_count" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:qc_status_column
     a sf:column ;
+    skos:prefLabel "QC status" ;
+    skos:definition "Typed QC accuracy status for a QC row." ;
     sf:asset_id "mass_spec.qc_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "QC status" ;
-    skos:definition "Typed QC accuracy status for a QC row." ;
     sf:column_name "qc_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -3291,11 +3291,11 @@ sfms:qc_status_column
 
 sfms:dilution_status_column
     a sf:column ;
+    skos:prefLabel "Dilution status" ;
+    skos:definition "Typed status indicating whether the dilution factor was applied, not applied, or invalid." ;
     sf:asset_id "mass_spec.dilution_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Dilution status" ;
-    skos:definition "Typed status indicating whether the dilution factor was applied, not applied, or invalid." ;
     sf:column_name "dilution_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -3303,44 +3303,44 @@ sfms:dilution_status_column
 
 sfms:calibration_distinct_levels_column
     a sf:column ;
+    skos:prefLabel "Distinct calibration levels" ;
+    skos:definition "Number of distinct nominal concentration levels represented by valid calibration observations." ;
     sf:asset_id "mass_spec.calibration_distinct_levels_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Distinct calibration levels" ;
-    skos:definition "Number of distinct nominal concentration levels represented by valid calibration observations." ;
     sf:column_name "distinct_levels" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:min_replicates_per_level_column
     a sf:column ;
+    skos:prefLabel "Minimum replicates per level" ;
+    skos:definition "Minimum number of valid observations among calibration levels." ;
     sf:asset_id "mass_spec.min_replicates_per_level_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Minimum replicates per level" ;
-    skos:definition "Minimum number of valid observations among calibration levels." ;
     sf:column_name "min_replicates_per_level" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:max_replicates_per_level_column
     a sf:column ;
+    skos:prefLabel "Maximum replicates per level" ;
+    skos:definition "Maximum number of valid observations among calibration levels." ;
     sf:asset_id "mass_spec.max_replicates_per_level_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Maximum replicates per level" ;
-    skos:definition "Maximum number of valid observations among calibration levels." ;
     sf:column_name "max_replicates_per_level" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:replicate_status_column
     a sf:column ;
+    skos:prefLabel "Calibration replicate status" ;
+    skos:definition "Summary of calibration replicate coverage and the configured replicate policy." ;
     sf:asset_id "mass_spec.replicate_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration replicate status" ;
-    skos:definition "Summary of calibration replicate coverage and the configured replicate policy." ;
     sf:column_name "replicate_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -3348,11 +3348,11 @@ sfms:replicate_status_column
 
 sfms:calibration_acceptance_status_column
     a sf:column ;
+    skos:prefLabel "Calibration acceptance status" ;
+    skos:definition "Typed summary status for calibration fit acceptance based on fit and monotonicity diagnostics." ;
     sf:asset_id "mass_spec.calibration_acceptance_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Calibration acceptance status" ;
-    skos:definition "Typed summary status for calibration fit acceptance based on fit and monotonicity diagnostics." ;
     sf:column_name "calibration_acceptance_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -3360,198 +3360,198 @@ sfms:calibration_acceptance_status_column
 
 sfms:name_column
     a sf:column ;
+    skos:prefLabel "Name" ;
+    skos:definition "Name associated with the row." ;
     sf:asset_id "mass_spec.name_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Name" ;
-    skos:definition "Name associated with the row." ;
     sf:column_name "name" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:db_mass_column
     a sf:column ;
+    skos:prefLabel "DB mass" ;
+    skos:definition "Database candidate mass." ;
     sf:asset_id "mass_spec.db_mass_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "DB mass" ;
-    skos:definition "Database candidate mass." ;
     sf:column_name "db_mass" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:exp_mass_column
     a sf:column ;
+    skos:prefLabel "Exp mass" ;
+    skos:definition "Experimental mass." ;
     sf:asset_id "mass_spec.exp_mass_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Exp mass" ;
-    skos:definition "Experimental mass." ;
     sf:column_name "exp_mass" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:error_mass_column
     a sf:column ;
+    skos:prefLabel "Error mass" ;
+    skos:definition "Mass error." ;
     sf:asset_id "mass_spec.error_mass_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Error mass" ;
-    skos:definition "Mass error." ;
     sf:column_name "error_mass" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:db_rt_column
     a sf:column ;
+    skos:prefLabel "DB RT" ;
+    skos:definition "Database candidate retention time." ;
     sf:asset_id "mass_spec.db_rt_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "DB RT" ;
-    skos:definition "Database candidate retention time." ;
     sf:column_name "db_rt" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:exp_rt_column
     a sf:column ;
+    skos:prefLabel "Exp RT" ;
+    skos:definition "Experimental retention time." ;
     sf:asset_id "mass_spec.exp_rt_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Exp RT" ;
-    skos:definition "Experimental retention time." ;
     sf:column_name "exp_rt" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:error_rt_column
     a sf:column ;
+    skos:prefLabel "Error RT" ;
+    skos:definition "Retention-time error." ;
     sf:asset_id "mass_spec.error_rt_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Error RT" ;
-    skos:definition "Retention-time error." ;
     sf:column_name "error_rt" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:id_level_column
     a sf:column ;
+    skos:prefLabel "ID level" ;
+    skos:definition "Identification level." ;
     sf:asset_id "mass_spec.id_level_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "ID level" ;
-    skos:definition "Identification level." ;
     sf:column_name "id_level" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:score_column
     a sf:column ;
+    skos:prefLabel "Score" ;
+    skos:definition "Candidate score." ;
     sf:asset_id "mass_spec.score_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Score" ;
-    skos:definition "Candidate score." ;
     sf:column_name "score" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:shared_fragments_column
     a sf:column ;
+    skos:prefLabel "Shared fragments" ;
+    skos:definition "Number of shared fragments." ;
     sf:asset_id "mass_spec.shared_fragments_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Shared fragments" ;
-    skos:definition "Number of shared fragments." ;
     sf:column_name "shared_fragments" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:cosine_similarity_column
     a sf:column ;
+    skos:prefLabel "Cosine similarity" ;
+    skos:definition "Cosine similarity score." ;
     sf:asset_id "mass_spec.cosine_similarity_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Cosine similarity" ;
-    skos:definition "Cosine similarity score." ;
     sf:column_name "cosine_similarity" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:formula_column
     a sf:column ;
+    skos:prefLabel "Formula" ;
+    skos:definition "Molecular formula." ;
     sf:asset_id "mass_spec.formula_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Formula" ;
-    skos:definition "Molecular formula." ;
     sf:column_name "formula" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:smiles_column
     a sf:column ;
+    skos:prefLabel "SMILES" ;
+    skos:definition "SMILES structure string." ;
     sf:asset_id "mass_spec.smiles_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "SMILES" ;
-    skos:definition "SMILES structure string." ;
     sf:column_name "SMILES" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:in_ch_i_column
     a sf:column ;
+    skos:prefLabel "InChI" ;
+    skos:definition "IUPAC InChI structure string." ;
     sf:asset_id "mass_spec.in_ch_i_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "InChI" ;
-    skos:definition "IUPAC InChI structure string." ;
     sf:column_name "InChI" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:in_ch_i_key_column
     a sf:column ;
+    skos:prefLabel "InChIKey" ;
+    skos:definition "InChIKey structure identifier." ;
     sf:asset_id "mass_spec.in_ch_i_key_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "InChIKey" ;
-    skos:definition "InChIKey structure identifier." ;
     sf:column_name "InChIKey" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:x_log_p_column
     a sf:column ;
+    skos:prefLabel "XLogP" ;
+    skos:definition "Predicted octanol-water partition coefficient." ;
     sf:asset_id "mass_spec.x_log_p_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "XLogP" ;
-    skos:definition "Predicted octanol-water partition coefficient." ;
     sf:column_name "xLogP" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:db_ms2_size_column
     a sf:column ;
+    skos:prefLabel "DB MS2 size" ;
+    skos:definition "NTA suspect or internal-standard table column db_ms2_size." ;
     sf:asset_id "mass_spec.db_ms2_size_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "DB MS2 size" ;
-    skos:definition "NTA suspect or internal-standard table column db_ms2_size." ;
     sf:column_name "db_ms2_size" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:db_ms2_mz_column
     a sf:column ;
+    skos:prefLabel "DB MS2 m/z" ;
+    skos:definition "Database MS2 fragment m/z values as a typed numeric array." ;
     sf:asset_id "mass_spec.db_ms2_mz_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "DB MS2 m/z" ;
-    skos:definition "Database MS2 fragment m/z values as a typed numeric array." ;
     sf:column_name "db_ms2_mz" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -3559,11 +3559,11 @@ sfms:db_ms2_mz_column
 
 sfms:db_ms2_intensity_column
     a sf:column ;
+    skos:prefLabel "DB MS2 intensity" ;
+    skos:definition "Database MS2 fragment intensities as a typed numeric array paired with db_ms2_mz." ;
     sf:asset_id "mass_spec.db_ms2_intensity_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "DB MS2 intensity" ;
-    skos:definition "Database MS2 fragment intensities as a typed numeric array paired with db_ms2_mz." ;
     sf:column_name "db_ms2_intensity" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -3571,66 +3571,66 @@ sfms:db_ms2_intensity_column
 
 sfms:db_ms2_formula_column
     a sf:column ;
+    skos:prefLabel "DB MS2 formula" ;
+    skos:definition "NTA suspect or internal-standard table column db_ms2_formula." ;
     sf:asset_id "mass_spec.db_ms2_formula_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "DB MS2 formula" ;
-    skos:definition "NTA suspect or internal-standard table column db_ms2_formula." ;
     sf:column_name "db_ms2_formula" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:db_ms2_smiles_column
     a sf:column ;
+    skos:prefLabel "DB MS2 SMILES" ;
+    skos:definition "NTA suspect or internal-standard table column db_ms2_smiles." ;
     sf:asset_id "mass_spec.db_ms2_smiles_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "DB MS2 SMILES" ;
-    skos:definition "NTA suspect or internal-standard table column db_ms2_smiles." ;
     sf:column_name "db_ms2_smiles" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:fragment_id_column
     a sf:column ;
+    skos:prefLabel "Fragment identifier" ;
+    skos:definition "MetFrag identifier for this generated fragment." ;
     sf:asset_id "mass_spec.fragment_id_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Fragment identifier" ;
-    skos:definition "MetFrag identifier for this generated fragment." ;
     sf:column_name "fragment_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:fragment_parent_id_column
     a sf:column ;
+    skos:prefLabel "Parent fragment identifier" ;
+    skos:definition "Identifier of the MetFrag-generated parent fragment, when the CLI exposes it." ;
     sf:asset_id "mass_spec.fragment_parent_id_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Parent fragment identifier" ;
-    skos:definition "Identifier of the MetFrag-generated parent fragment, when the CLI exposes it." ;
     sf:column_name "parent_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:fragment_depth_column
     a sf:column ;
+    skos:prefLabel "Fragmentation depth" ;
+    skos:definition "Top-down tree depth assigned by MetFrag." ;
     sf:asset_id "mass_spec.fragment_depth_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Fragmentation depth" ;
-    skos:definition "Top-down tree depth assigned by MetFrag." ;
     sf:column_name "depth" ;
     sf:type sf:integer ;
     sf:storage_type "INTEGER" .
 
 sfms:fragment_atom_indices_column
     a sf:column ;
+    skos:prefLabel "Precursor atom indices" ;
+    skos:definition "JSON array of precursor-relative atom indices retained in the fragment, when available." ;
     sf:asset_id "mass_spec.fragment_atom_indices_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Precursor atom indices" ;
-    skos:definition "JSON array of precursor-relative atom indices retained in the fragment, when available." ;
     sf:column_name "atom_indices" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -3638,11 +3638,11 @@ sfms:fragment_atom_indices_column
 
 sfms:fragment_broken_bond_indices_column
     a sf:column ;
+    skos:prefLabel "Broken bond indices" ;
+    skos:definition "JSON array of precursor-relative bond indices broken to generate the fragment, when available." ;
     sf:asset_id "mass_spec.fragment_broken_bond_indices_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Broken bond indices" ;
-    skos:definition "JSON array of precursor-relative bond indices broken to generate the fragment, when available." ;
     sf:column_name "broken_bond_indices" ;
     sf:type sf:array ;
     sf:storage_type "JSON" ;
@@ -3650,44 +3650,44 @@ sfms:fragment_broken_bond_indices_column
 
 sfms:fragment_neutral_losses_column
     a sf:column ;
+    skos:prefLabel "Matched neutral losses" ;
+    skos:definition "JSON array of neutral-loss structures matched to MetFrag patterns, serialized as JSON text when available." ;
     sf:asset_id "mass_spec.fragment_neutral_losses_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Matched neutral losses" ;
-    skos:definition "JSON array of neutral-loss structures matched to MetFrag patterns, serialized as JSON text when available." ;
     sf:column_name "neutral_losses" ;
     sf:type sf:json ;
     sf:storage_type "JSON" .
 
 sfms:fragment_data_column
     a sf:column ;
+    skos:prefLabel "Fragment data" ;
+    skos:definition "Complete JSON object emitted for this fragment by the MetFrag Fragmenter CLI, preserving additional reported metadata." ;
     sf:asset_id "mass_spec.fragment_data_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Fragment data" ;
-    skos:definition "Complete JSON object emitted for this fragment by the MetFrag Fragmenter CLI, preserving additional reported metadata." ;
     sf:column_name "fragment_data" ;
     sf:type sf:json ;
     sf:storage_type "JSON" .
 
 sfms:mrm_calibration_id_column
     a sf:column ;
+    skos:prefLabel "MRM calibration ID" ;
+    skos:definition "Identity linking observation and fitted-model rows from one MRM calibration." ;
     sf:asset_id "mass_spec.mrm_calibration_id_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM calibration ID" ;
-    skos:definition "Identity linking observation and fitted-model rows from one MRM calibration." ;
     sf:column_name "calibration_id" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:mrm_method_signature_column
     a sf:column ;
+    skos:prefLabel "MRM method signature" ;
+    skos:definition "Fingerprint of the effective MRM method and transition tolerance used to fit this calibration." ;
     sf:asset_id "mass_spec.mrm_method_signature_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "MRM method signature" ;
-    skos:definition "Fingerprint of the effective MRM method and transition tolerance used to fit this calibration." ;
     sf:column_name "method_signature" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" ;
@@ -3695,11 +3695,11 @@ sfms:mrm_method_signature_column
 
 sfms:mrm_transition_tolerance_column
     a sf:column ;
+    skos:prefLabel "Default transition tolerance" ;
+    skos:definition "Default transition matching tolerance in parts per million used when a method row does not specify one." ;
     sf:asset_id "mass_spec.mrm_transition_tolerance_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Default transition tolerance" ;
-    skos:definition "Default transition matching tolerance in parts per million used when a method row does not specify one." ;
     sf:column_name "transition_tolerance_ppm" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" ;
@@ -3707,132 +3707,132 @@ sfms:mrm_transition_tolerance_column
 
 sfms:quantifier_snr_column
     a sf:column ;
+    skos:prefLabel "Quantifier S/N" ;
+    skos:definition "Signal-to-noise ratio of the selected quantifier peak." ;
     sf:asset_id "mass_spec.quantifier_snr_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Quantifier S/N" ;
-    skos:definition "Signal-to-noise ratio of the selected quantifier peak." ;
     sf:column_name "quantifier_snr" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_snr_column
     a sf:column ;
+    skos:prefLabel "Qualifier S/N" ;
+    skos:definition "Signal-to-noise ratio of the selected coeluting qualifier peak." ;
     sf:asset_id "mass_spec.qualifier_snr_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Qualifier S/N" ;
-    skos:definition "Signal-to-noise ratio of the selected coeluting qualifier peak." ;
     sf:column_name "qualifier_snr" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:internal_standard_snr_column
     a sf:column ;
+    skos:prefLabel "Internal-standard S/N" ;
+    skos:definition "Signal-to-noise ratio of the selected internal-standard peak." ;
     sf:asset_id "mass_spec.internal_standard_snr_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal-standard S/N" ;
-    skos:definition "Signal-to-noise ratio of the selected internal-standard peak." ;
     sf:column_name "internal_standard_snr" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_ratio_reference_column
     a sf:column ;
+    skos:prefLabel "Reference ion ratio" ;
+    skos:definition "Mean qualifier-to-quantifier response ratio of accepted calibrators, or the configured reference." ;
     sf:asset_id "mass_spec.qualifier_ratio_reference_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Reference ion ratio" ;
-    skos:definition "Mean qualifier-to-quantifier response ratio of accepted calibrators, or the configured reference." ;
     sf:column_name "qualifier_ratio_reference" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_ratio_sd_column
     a sf:column ;
+    skos:prefLabel "Reference ion ratio SD" ;
+    skos:definition "Sample standard deviation of the calibrator ion ratios." ;
     sf:asset_id "mass_spec.qualifier_ratio_sd_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Reference ion ratio SD" ;
-    skos:definition "Sample standard deviation of the calibrator ion ratios." ;
     sf:column_name "qualifier_ratio_sd" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_ratio_deviation_percent_column
     a sf:column ;
+    skos:prefLabel "Ion ratio deviation (%)" ;
+    skos:definition "Signed percentage deviation from the reference ion ratio." ;
     sf:asset_id "mass_spec.qualifier_ratio_deviation_percent_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Ion ratio deviation (%)" ;
-    skos:definition "Signed percentage deviation from the reference ion ratio." ;
     sf:column_name "qualifier_ratio_deviation_percent" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:qualifier_ratio_reference_count_column
     a sf:column ;
+    skos:prefLabel "Ion ratio reference count" ;
+    skos:definition "Number of calibrator ion ratios used for the reference." ;
     sf:asset_id "mass_spec.qualifier_ratio_reference_count_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Ion ratio reference count" ;
-    skos:definition "Number of calibrator ion ratios used for the reference." ;
     sf:column_name "qualifier_ratio_reference_count" ;
     sf:type sf:integer ;
     sf:storage_type "BIGINT" .
 
 sfms:internal_standard_response_reference_column
     a sf:column ;
+    skos:prefLabel "Reference internal-standard response" ;
+    skos:definition "Median internal-standard response in eligible calibrators." ;
     sf:asset_id "mass_spec.internal_standard_response_reference_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Reference internal-standard response" ;
-    skos:definition "Median internal-standard response in eligible calibrators." ;
     sf:column_name "internal_standard_response_reference" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:internal_standard_fraction_column
     a sf:column ;
+    skos:prefLabel "Internal-standard response fraction" ;
+    skos:definition "Sample internal-standard response divided by its calibrator median." ;
     sf:asset_id "mass_spec.internal_standard_fraction_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Internal-standard response fraction" ;
-    skos:definition "Sample internal-standard response divided by its calibrator median." ;
     sf:column_name "internal_standard_fraction" ;
     sf:type sf:real ;
     sf:storage_type "DOUBLE" .
 
 sfms:quality_status_column
     a sf:column ;
+    skos:prefLabel "Peak quality status" ;
+    skos:definition "Pass, failed, or unconfirmed according to the configured peak quality checks. A required but unconfigured qualifier leaves the result unconfirmed." ;
     sf:asset_id "mass_spec.quality_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Peak quality status" ;
-    skos:definition "Pass, failed, or unconfirmed according to the configured peak quality checks. A required but unconfigured qualifier leaves the result unconfirmed." ;
     sf:column_name "quality_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:quality_flags_column
     a sf:column ;
+    skos:prefLabel "Peak quality flags" ;
+    skos:definition "Comma-separated reasons for failed peak quality checks." ;
     sf:asset_id "mass_spec.quality_flags_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Peak quality flags" ;
-    skos:definition "Comma-separated reasons for failed peak quality checks." ;
     sf:column_name "quality_flags" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
 
 sfms:blank_status_column
     a sf:column ;
+    skos:prefLabel "Blank status" ;
+    skos:definition "Blank result relative to the calibration lower limit or unreliable when quality checks fail." ;
     sf:asset_id "mass_spec.blank_status_column" ;
     sf:from_plugin sfms:mass_spec ;
     skos:inScheme sfcore:scheme ;
-    skos:prefLabel "Blank status" ;
-    skos:definition "Blank result relative to the calibration lower limit or unreliable when quality checks fail." ;
     sf:column_name "blank_status" ;
     sf:type sf:string ;
     sf:storage_type "VARCHAR" .
