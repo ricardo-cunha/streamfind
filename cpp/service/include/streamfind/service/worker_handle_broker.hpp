@@ -38,7 +38,11 @@ public:
     WorkerHandleBrokerEndpoint &operator=(const WorkerHandleBrokerEndpoint &) = delete;
 
     const std::string &address() const;
+#ifdef _WIN32
+    bool accept_authenticated(std::chrono::milliseconds timeout, HANDLE worker_process = nullptr);
+#else
     bool accept_authenticated(std::chrono::milliseconds timeout);
+#endif
     bool connected() const;
     void transfer_granted_handle(WorkerHandleBroker &broker, const std::string &grant_token,
                                  const std::string &session_id, const std::string &run_id,

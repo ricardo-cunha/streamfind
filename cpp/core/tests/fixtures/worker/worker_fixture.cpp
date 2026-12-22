@@ -20,6 +20,8 @@ int main(int argc, char **argv) {
     std::string request_line;
     if (!std::getline(std::cin, request_line)) return 3;
     auto request = nlohmann::json::parse(request_line);
+    if (request.value("parameters", nlohmann::json::object()).value("mode", "success") == "exit-before-broker")
+        return 27;
     const auto broker_endpoint = request.value("worker_handle_endpoint", std::string{});
     if (broker_endpoint.empty()) return 8;
     const auto broker_channel = streamfind::service::connect_worker_handle_broker(broker_endpoint);

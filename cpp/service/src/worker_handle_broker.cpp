@@ -110,7 +110,7 @@ WorkerHandleBrokerEndpoint::WorkerHandleBrokerEndpoint(
 WorkerHandleBrokerEndpoint::~WorkerHandleBrokerEndpoint() {
     if (!impl_) return;
 #ifdef _WIN32
-    if (impl_->peer != INVALID_HANDLE_VALUE) CloseHandle(impl_->peer);
+    // The connected pipe and its listener are the same Windows handle.
     if (impl_->listener != INVALID_HANDLE_VALUE) CloseHandle(impl_->listener);
 #else
     if (impl_->peer >= 0) close(impl_->peer);
@@ -148,9 +148,10 @@ void WorkerHandleBrokerEndpoint::transfer_granted_handle(
 #endif
 }
 
-bool WorkerHandleBrokerEndpoint::accept_authenticated(std::chrono::milliseconds timeout) {
-    if (impl_->peer_connected) return true;
 #ifdef _WIN32
+bool WorkerHandleBrokerEndpoint::accept_authenticated(std::chrono::milliseconds timeout,
+                                                      HANDLE worker_process) {
+    if (impl_->peer_connected) return true;
     OVERLAPPED overlapped{};
     overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!overlapped.hEvent) throw std::runtime_error("cannot create worker broker connection event");
@@ -158,13 +159,16 @@ bool WorkerHandleBrokerEndpoint::accept_authenticated(std::chrono::milliseconds 
     const DWORD error = connected ? ERROR_SUCCESS : GetLastError();
     bool ready = connected != FALSE || error == ERROR_PIPE_CONNECTED;
     if (!ready && error == ERROR_IO_PENDING) {
-        const auto wait = WaitForSingleObject(overlapped.hEvent,
+        const HANDLE handles[] = {overlapped.hEvent, worker_process};
+        const auto wait = WaitForMultipleObjects(worker_process ? 2 : 1, handles, FALSE,
             static_cast<DWORD>(std::max<std::int64_t>(0, timeout.count())));
+        DWORD transferred = 0;
         if (wait == WAIT_OBJECT_0) {
-            DWORD transferred = 0;
             ready = GetOverlappedResult(impl_->listener, &overlapped, &transferred, FALSE) != FALSE;
-        } else if (wait == WAIT_TIMEOUT) {
+        } else {
             CancelIoEx(impl_->listener, &overlapped);
+            // Cancellation is asynchronous. Keep the event and OVERLAPPED alive.
+            GetOverlappedResult(impl_->listener, &overlapped, &transferred, TRUE);
         }
     }
     CloseHandle(overlapped.hEvent);
@@ -178,7 +182,10 @@ bool WorkerHandleBrokerEndpoint::accept_authenticated(std::chrono::milliseconds 
     impl_->peer = impl_->listener;
     impl_->peer_connected = true;
     return true;
+}
 #else
+bool WorkerHandleBrokerEndpoint::accept_authenticated(std::chrono::milliseconds timeout) {
+    if (impl_->peer_connected) return true;
     pollfd descriptor{impl_->listener, POLLIN, 0};
     const auto wait_ms = static_cast<int>(std::clamp<std::int64_t>(timeout.count(), 0, INT_MAX));
     const int ready = poll(&descriptor, 1, wait_ms);
@@ -201,8 +208,8 @@ bool WorkerHandleBrokerEndpoint::accept_authenticated(std::chrono::milliseconds 
     impl_->peer = peer;
     impl_->peer_connected = true;
     return true;
-#endif
 }
+#endif
 
 #ifdef _WIN32
 HANDLE connect_worker_handle_broker(const std::string &address) {

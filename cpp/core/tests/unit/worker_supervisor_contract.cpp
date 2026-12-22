@@ -68,6 +68,19 @@ int main(int argc, char **argv) {
     if (completed.exit_code != 0 || !completed.error.empty() ||
         !completed.result.value("ok", false)) return 2;
 
+#ifdef _WIN32
+    {
+        auto early_exit = request;
+        early_exit.parameters = {{"mode", "exit-before-broker"}};
+        const auto started = std::chrono::steady_clock::now();
+        const auto result = streamfind::service::WorkerProcess(early_exit).run_step(early_exit);
+        if (result.error.empty() || std::chrono::steady_clock::now() - started >= std::chrono::seconds(8)) {
+            std::cerr << "Worker exit did not interrupt the broker connection wait\n";
+            return 33;
+        }
+    }
+#endif
+
     {
         streamfind::service::WorkerProcess reusable(request);
         request.run_id = "first";

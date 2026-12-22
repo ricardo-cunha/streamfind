@@ -281,7 +281,7 @@ struct WorkerProcess::Impl {
         }
         send_request();
         if (!reusable) close_handle(input_write);
-        if (!handle_endpoint->accept_authenticated(std::chrono::seconds(10)))
+        if (!handle_endpoint->accept_authenticated(std::chrono::seconds(10), process.hProcess))
             throw std::runtime_error("worker did not connect to its private handle broker endpoint");
         emit("worker.handle_broker_connected", "Worker handle broker authenticated.", worker.to_json());
     }
@@ -361,7 +361,10 @@ void WorkerProcess::cancel() {
 #ifdef _WIN32
         if (impl_->job) TerminateJobObject(impl_->job, 130);
         else if (impl_->process.hProcess) TerminateProcess(impl_->process.hProcess, 130);
-        process_handle = impl_->process.hProcess;
+        if (impl_->process.hProcess) {
+            DuplicateHandle(GetCurrentProcess(), impl_->process.hProcess, GetCurrentProcess(),
+                            &process_handle, SYNCHRONIZE, FALSE, 0);
+        }
 #else
         if (impl_->pid > 0) kill(-impl_->pid, SIGTERM);
 #endif
@@ -369,6 +372,7 @@ void WorkerProcess::cancel() {
 #ifdef _WIN32
     if (process_handle) {
         const auto wait_result = WaitForSingleObject(process_handle, 5000);
+        CloseHandle(process_handle);
         if (wait_result == WAIT_TIMEOUT) {
             std::lock_guard lock(impl_->mutex);
             if (impl_->job) TerminateJobObject(impl_->job, 130);
@@ -489,7 +493,6 @@ WorkerResult WorkerProcess::run() {
             detail::update_peak_memory(impl_->peak_memory_bytes,
                                        static_cast<std::uint64_t>(final_memory_info.PeakJobMemoryUsed));
         DWORD code = 1; GetExitCodeProcess(impl_->process.hProcess, &code); result.exit_code = static_cast<int>(code);
-        Impl::close_handle(impl_->output_read); Impl::close_handle(impl_->process.hThread); Impl::close_handle(impl_->process.hProcess); Impl::close_handle(impl_->job_completion_port); Impl::close_handle(impl_->job);
 #else
         impl_->start_posix();
         std::atomic_bool stop_memory_monitor{false};
@@ -545,6 +548,15 @@ WorkerResult WorkerProcess::run() {
     } catch (const std::exception &error) { result.error = error.what(); result.exit_code = 1; }
     {
         std::lock_guard lock(impl_->mutex);
+#ifdef _WIN32
+        if (impl_->process.hProcess && WaitForSingleObject(impl_->process.hProcess, 0) == WAIT_TIMEOUT)
+            TerminateProcess(impl_->process.hProcess, impl_->cancel_requested ? 130 : 1);
+        Impl::close_handle(impl_->output_read);
+        Impl::close_handle(impl_->process.hThread);
+        Impl::close_handle(impl_->process.hProcess);
+        Impl::close_handle(impl_->job_completion_port);
+        Impl::close_handle(impl_->job);
+#endif
         impl_->worker.peak_memory_bytes = impl_->peak_memory_bytes.load(std::memory_order_relaxed);
         result.cancelled = impl_->cancel_requested;
         result.memory_limit_exceeded = impl_->memory_limit_exceeded.load();
