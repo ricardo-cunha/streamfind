@@ -32,4 +32,3 @@ describe('core frontend plugin', () => {
     })).toHaveLength(0);
   });
 });
-

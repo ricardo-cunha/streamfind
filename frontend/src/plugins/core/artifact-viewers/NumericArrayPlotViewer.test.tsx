@@ -95,4 +95,3 @@ describe('numeric array plot', () => {
     await waitFor(() => expect(renderSpec.mock.lastCall?.[0].payload.data[0].y).toEqual([4, 5, 6]));
   });
 });
-

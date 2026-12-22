@@ -2,10 +2,16 @@
 
 ## {{ streamfind_version }} release
 
-Version **{{ streamfind_version }}** is the current native runtime release. It
-provides the service-managed Result Runtime, supervised operation workers,
-deuterium-aware mass-spectrometry processing, feature-network exploration, and
-the browser workflow and result-viewing capabilities included in this version.
+Version **{{ streamfind_version }}** adds typed workflow variables, conditional
+branches, bounded loops with progress reporting, and numerical operations for
+working with series and peaks. The workflow canvas supports dockable parameter
+and result windows, and the semantic catalogue provides richer operation and
+result discovery across the app, CLI, and MCP.
+
+Mass-spectrometry updates improve chromatogram peak integration and viewer
+performance, correct high-intensity Shimadzu LCD readings, and surface MRM
+quality checks for qualifier ion ratios, signal-to-noise, internal standards,
+and blanks.
 
 Version {{ streamfind_version }} provides native runtime packages for Windows x64 and Linux
 x86_64. The packages include the built browser application, native service,

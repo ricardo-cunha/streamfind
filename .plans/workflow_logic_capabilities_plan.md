@@ -265,7 +265,7 @@ boundary nodes, and body operations.
 
 Follow-up type-safety review made connector compatibility strict at the base
 type: integer and real values, array item types, and concrete values versus
-generic JSON require matching schemas. 
+generic JSON require matching schemas.
 umber` and `real` remain schema aliases;
 conversions use explicit scalar conversion operations. Parent-canvas captures
 are now created by dropping a typed output onto the For each node. The exact
@@ -1507,7 +1507,7 @@ as an editable input for each group that needs different settings.
    signal. Retain the script's `FWHM_min` export label for compatibility and
    annotate its actual width definition.
 4. Emit one row per target for the final mean and for each final replicate.
-   A missing peak is an explicit 
+   A missing peak is an explicit
 ot_detected` row with null measurements.
    For each target and measurement, reduce detected replicate values to N,
    mean, sample SD, and `100 * SD / abs(mean)`. SD is null when N is below
