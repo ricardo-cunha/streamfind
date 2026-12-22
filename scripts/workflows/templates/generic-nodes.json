@@ -44,12 +44,6 @@
       "target_port": "right"
     },
     {
-      "source_operation": 5,
-      "source_port": "table",
-      "target_operation": 15,
-      "target_port": "table"
-    },
-    {
       "source_operation": 18,
       "source_port": "table",
       "target_operation": 6,
@@ -256,11 +250,14 @@
     {
       "id": 15,
       "inputs": {},
-      "operation": "streamfind.variables.set_table",
+      "operation": "streamfind.variables.create_table",
       "parameters": {
         "definition": "Seed table for the workflow variable.",
         "name": "combined_table",
-        "pref_label": "Initial combined table"
+        "value": { "columns": [
+          { "name": "sample", "type": "string", "values": [] },
+          { "name": "response", "type": "real", "values": [] }
+        ] }
       },
       "parameters_expanded": false,
       "position": {
@@ -274,8 +271,7 @@
       "operation": "streamfind.variables.get_table",
       "parameters": {
         "definition": "Final table stored by the loop after all files have been processed.",
-        "name": "combined_table",
-        "pref_label": "Combined table"
+        "name": "combined_table"
       },
       "parameters_expanded": false,
       "position": {
@@ -397,8 +393,7 @@
           "operation": "streamfind.variables.get_table",
           "parameters": {
             "definition": "Table stored by the preceding iteration, or the seed table on the first iteration.",
-            "name": "combined_table",
-            "pref_label": "Previous combined table"
+            "name": "combined_table"
           },
           "parameters_expanded": false,
           "position": {
@@ -412,8 +407,7 @@
           "operation": "streamfind.variables.set_table",
           "parameters": {
             "definition": "Combined table after appending the current file.",
-            "name": "combined_table",
-            "pref_label": "Rows appended for this file"
+            "name": "combined_table"
           },
           "parameters_expanded": false,
           "position": {

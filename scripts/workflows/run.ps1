@@ -201,18 +201,39 @@ if (-not (Test-Path -LiteralPath $projectPath -PathType Container) -or $Force) {
 if ($WorkflowName -eq 'opcua-ph') { Ensure-PhServer }
 
 Write-Host "Running workflow project: $projectPath"
-$runOutput = Invoke-PackagedCli -Arguments @('workflow', 'run', '--project-path', $projectPath, '--execution-mode', 'detailed')
 $deadline = [DateTime]::UtcNow.AddMinutes(15)
+function Get-WorkflowExecution {
+    $text = Invoke-PackagedCli -Arguments @('workflow', 'execution', 'get', '--project-path', $projectPath)
+    return ($text -join "`n") | ConvertFrom-Json
+}
+function Get-ExecutionState($execution) {
+    if ($execution.result) { return $execution.result.state }
+    return $execution.state
+}
+try { $previous = Get-WorkflowExecution } catch { $previous = $null }
+$previousLaunch = if ($previous) { $previous.progress.launch_id } else { '' }
+try {
+    $runOutput = Invoke-PackagedCli -Arguments @('workflow', 'run', '--project-path', $projectPath, '--execution-mode', 'detailed')
+} catch {
+    $startError = $_
+    # A transport timeout can occur after admission. Check the persisted launch
+    # before deciding whether the run actually failed to start.
+    try { $admitted = Get-WorkflowExecution } catch { throw $startError }
+    if (-not $admitted.progress.launch_id -or $admitted.progress.launch_id -eq $previousLaunch -or
+        (Get-ExecutionState $admitted) -notin @('queued', 'running', 'cancelling', 'completed', 'failed', 'cancelled')) {
+        throw $startError
+    }
+    Write-Warning 'The start response failed after workflow admission. Monitoring the admitted run.'
+}
 while ($true) {
     try {
-        $executionText = Invoke-PackagedCli -Arguments @('workflow', 'execution', 'get', '--project-path', $projectPath)
-        $execution = ($executionText -join "`n") | ConvertFrom-Json
+        $execution = Get-WorkflowExecution
     } catch {
         if ([DateTime]::UtcNow -ge $deadline) { throw }
         Start-Sleep -Seconds 2
         continue
     }
-    $state = if ($execution.result) { $execution.result.state } else { $execution.state }
+    $state = Get-ExecutionState $execution
     if ($state -notin @('queued', 'running', 'cancelling')) { break }
     if ([DateTime]::UtcNow -ge $deadline) { throw 'Workflow execution timed out.' }
     Start-Sleep -Milliseconds 1000

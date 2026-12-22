@@ -484,14 +484,15 @@ ProjectSessionDto ProjectRuntimeManager::create(const std::string &session_id,
                 type == "operation.skipped") {
                 std::lock_guard lock(mutex_);
                 auto &progress = workflow_progress_[session_id];
-                if (type == "operation.started") {
-                    const auto steps = workflow_operation_steps_.find(session_id);
-                    if (steps != workflow_operation_steps_.end()) {
-                        const auto step = steps->second.find(std::string(operation_id));
-                        if (step != steps->second.end()) progress["current_step"] = step->second;
+                const auto steps = workflow_operation_steps_.find(session_id);
+                if (steps != workflow_operation_steps_.end()) {
+                    const auto step = steps->second.find(std::string(operation_id));
+                    // Loop body events have iteration-specific IDs. They are
+                    // reported separately and do not count as top-level steps.
+                    if (step != steps->second.end()) {
+                        if (type == "operation.started") progress["current_step"] = step->second;
+                        else progress["completed"] = progress.value("completed", 0) + 1;
                     }
-                } else {
-                    progress["completed"] = progress.value("completed", 0) + 1;
                 }
             }
             operation_event_callback_(session_id, operation_id, type, payload);
@@ -564,14 +565,13 @@ ProjectSessionDto ProjectRuntimeManager::open(const std::string &session_id,
                 type == "operation.skipped") {
                 std::lock_guard lock(mutex_);
                 auto &progress = workflow_progress_[session_id];
-                if (type == "operation.started") {
-                    const auto steps = workflow_operation_steps_.find(session_id);
-                    if (steps != workflow_operation_steps_.end()) {
-                        const auto step = steps->second.find(std::string(operation_id));
-                        if (step != steps->second.end()) progress["current_step"] = step->second;
+                const auto steps = workflow_operation_steps_.find(session_id);
+                if (steps != workflow_operation_steps_.end()) {
+                    const auto step = steps->second.find(std::string(operation_id));
+                    if (step != steps->second.end()) {
+                        if (type == "operation.started") progress["current_step"] = step->second;
+                        else progress["completed"] = progress.value("completed", 0) + 1;
                     }
-                } else {
-                    progress["completed"] = progress.value("completed", 0) + 1;
                 }
             }
             operation_event_callback_(session_id, operation_id, type, payload);
@@ -912,10 +912,12 @@ Json ProjectRuntimeManager::workflow_snapshot(const std::string &session_id) con
         try { return static_cast<std::uint64_t>(std::stoull(summary.value("current_step", std::string{"0"}))); }
         catch (...) { return std::uint64_t{0}; }
     }();
-    progress_snapshot["completed"] = completed;
-    progress_snapshot["current_step"] = current_step;
-    progress_snapshot["total"] = workflow.operations.size();
+    const auto total = progress_snapshot.value("total", workflow.operations.size());
+    progress_snapshot["total"] = total;
+    progress_snapshot["completed"] = std::min(completed, total);
+    progress_snapshot["current_step"] = total == 0 ? 0 : std::min(current_step, static_cast<std::uint64_t>(total - 1));
     const auto execution_status = summary.value("execution_status", std::string{"idle"});
+    if (execution_status == "completed") progress_snapshot["completed"] = total;
     if (progress_snapshot.value("launch_id", std::string{}).empty() &&
         !summary.value("launch_id", std::string{}).empty())
         progress_snapshot["launch_id"] = summary.at("launch_id");
@@ -923,8 +925,8 @@ Json ProjectRuntimeManager::workflow_snapshot(const std::string &session_id) con
     else if (execution_status == "failed") persisted_state = "failed";
     else if (execution_status == "interrupted") persisted_state = "interrupted";
     else if (execution_status == "running") persisted_state = "running";
-    else if (execution_status == "completed" || (!workflow.operations.empty() && completed >= workflow.operations.size()))
-        persisted_state = "completed";
+    else if (execution_status == "completed") persisted_state = "completed";
+    else if (execution_status == "cancelled") persisted_state = "cancelled";
     Json snapshot{{"session_id", session_id}, {"state", persisted_state},
                 {"progress", progress_snapshot},
                 {"execution_available", true},
