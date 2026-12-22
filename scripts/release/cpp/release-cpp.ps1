@@ -26,7 +26,6 @@ $toolchain = Initialize-MinGWUcrt64
 $exampleData = Resolve-StreamfindExampleData -Ensure
 $cmake = $toolchain.CMake
 $ninja = $toolchain.Ninja
-Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $buildDir
 Write-Log "Building frontend application..."
 Push-Location $frontendDir
 try {

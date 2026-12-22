@@ -100,6 +100,15 @@ int main(int argc, char **argv) {
         if (reusable.run_step(request).error.empty()) return 32;
         request.parameters = nlohmann::json::object();
     }
+    {
+        streamfind::service::WorkerProcess first(request);
+        streamfind::service::WorkerProcess second(request);
+        if (!first.run_step(request).error.empty() || !second.run_step(request).error.empty() ||
+            !first.finish().error.empty() || !second.finish().error.empty()) {
+            std::cerr << "Reusable workers could not close independently\n";
+            return 34;
+        }
+    }
 
     request.parameters = {{"mode", "progress"}};
     const auto progressed = streamfind::service::WorkerProcess(request).run();

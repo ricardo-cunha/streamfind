@@ -289,10 +289,23 @@ struct WorkerProcess::Impl {
     void start_posix() {
         int input_pipe[2]{};
         int output_pipe[2]{};
-        if (socketpair(AF_UNIX, SOCK_STREAM, 0, input_pipe) != 0 || pipe(output_pipe) != 0)
+        // Only the duplicated standard streams belong in the exec'd worker.
+        // Another worker can fork while these descriptors are still open.
+        if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, input_pipe) != 0)
             throw std::runtime_error("could not create worker IPC pipes");
+        if (pipe2(output_pipe, O_CLOEXEC) != 0) {
+            close(input_pipe[0]);
+            close(input_pipe[1]);
+            throw std::runtime_error("could not create worker IPC pipes");
+        }
         pid = fork();
-        if (pid < 0) throw std::runtime_error("could not fork streamfind_worker");
+        if (pid < 0) {
+            close(input_pipe[0]);
+            close(input_pipe[1]);
+            close(output_pipe[0]);
+            close(output_pipe[1]);
+            throw std::runtime_error("could not fork streamfind_worker");
+        }
         if (pid == 0) {
             setpgid(0, 0);
             const int oom_score = open("/proc/self/oom_score_adj", O_WRONLY | O_CLOEXEC);
