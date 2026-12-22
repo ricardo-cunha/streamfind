@@ -3,6 +3,13 @@ import type { CanvasNode } from './workflowModel';
 import { workflowFunctionPath } from './workflowFunctionIcon';
 import { nodeRoleInfo, variableCaption, type NodeRole } from './nodePresentation';
 
+export function nodeProviderCaption(capability?: BackendCapability): string {
+  const plugin = capability?.plugin_short_label?.trim() || capability?.plugin || 'Core';
+  const module = capability?.module_short_label?.trim() ||
+    capability?.module_id?.split('.').at(-1);
+  return module && module.toLowerCase() !== plugin.toLowerCase() ? `${plugin} - ${module}` : plugin;
+}
+
 export function NodeRoleGlyph({ role }: { role: NodeRole }) {
   const paths = {
     operation: 'M10 3h4l.6 2.5 2 .9 2.2-1.3 2 3.5-1.9 1.7v2.3l1.9 1.7-2 3.5-2.2-1.3-2 .9L14 20h-4l-.6-2.6-2-.9-2.2 1.3-2-3.5 1.9-1.7v-2.3L3.2 8.6l2-3.5 2.2 1.3 2-.9L10 3Z',
@@ -34,15 +41,15 @@ export function NodeIdentity({ node, capability, role }: {
 }) {
   const variable = variableCaption(role, node.parameters);
   const operation = capability?.label || node.title;
-  const plugin = capability?.plugin_label || capability?.plugin || 'Core';
-  const module = capability?.module_label || capability?.module_id;
+  const provider = nodeProviderCaption(capability);
+  const providerDescription = [capability?.plugin_label, capability?.module_label].filter(Boolean).join(' - ');
   const functionVersion = node.subgraphCall
     ? `Workflow function ${node.subgraphCall.subgraph_id}, version ${node.subgraphCall.version}`
     : undefined;
   return (
     <div className="sf-node-identity">
       <div className="sf-node-identity-eyebrow">
-        <span className="sf-node-role-label">{plugin}{module ? ` - ${module}` : ''}</span>
+        <span className="sf-node-role-label" title={providerDescription || undefined}>{provider}</span>
         <div className="sf-node-role-tile" title={functionVersion || nodeRoleInfo(role).label}>
           <NodeRoleGlyph role={role} />
         </div>

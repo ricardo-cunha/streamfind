@@ -373,6 +373,8 @@ struct STREAMFIND_CORE_API WorkflowExecutionDependency {
 /** @brief Runtime expansion for one bounded sequential subgraph loop. */
 struct STREAMFIND_CORE_API WorkflowForEachRuntime {
     std::string id;
+    /// Path of the loop body in the expanded workflow.
+    std::string scope_path;
     std::string operation;
     std::string subgraph_id;
     int version{0};
@@ -388,6 +390,12 @@ struct STREAMFIND_CORE_API WorkflowForEachRuntime {
     Json input_schemas = Json::object();
     Json outputs = Json::object();
 };
+
+/** @brief Resolve the same iteration identities used by workflow execution. */
+STREAMFIND_CORE_API std::vector<std::string> workflow_for_each_keys(
+    const WorkflowForEachRuntime &loop, const Json &items);
+STREAMFIND_CORE_API WorkflowOperation workflow_iteration_operation(
+    const WorkflowOperation &operation, std::size_t index, const std::string &key);
 
 /** @brief Versioned workflow graph owned by a Project. */
 class STREAMFIND_CORE_API Workflow {
@@ -562,6 +570,9 @@ public:
     /** @brief Persist an operation workflow after validating it against installed operations. */
     void set_workflow(Workflow workflow, const OperationRegistry &registry,
                       bool require_connected_inputs = true);
+    /** Check whether a published producer is unchanged since its workflow revision. */
+    bool workflow_result_is_current(const std::string &producer_instance, const std::string &scope_path, int revision,
+                                    const OperationRegistry &registry) const;
     /** @brief Remove persisted workflow revisions older than the current revision. */
     void clear_workflow_history();
     /** @brief Remove cache manifests while retaining published artifacts. */
@@ -606,6 +617,13 @@ public:
     Json get_workflow_execution() const;
     /** @brief Return output references recorded for variable nodes in the latest workflow run. */
     Json get_workflow_variable_outputs() const;
+    /** Read the last published value of a workflow variable without executing other nodes. */
+    std::string read_workflow_variable(const OperationDefinition &definition, const std::string &name,
+                                       const OperationRegistry &registry) const;
+    /** Record a standalone variable node's published output and return its canvas binding. */
+    Json record_standalone_variable_output(const OperationDefinition &definition, const Json &parameters,
+                                           const std::string &node_id, const Json &emitted_results,
+                                           const std::string &scope_path = {});
     /** @brief Return only the lightweight persisted workflow execution summary. */
     Json get_workflow_execution_summary() const;
     /** @brief Return immutable table and structured result artifacts published by workflows. */
@@ -626,12 +644,14 @@ public:
                                  const OperationRegistry *registry = nullptr) const;
     /** @brief Execute the persisted operation graph in topological order. */
     Json run_operation_graph(const OperationRegistry &registry,
-                             OperationRunner runner);
+                             OperationRunner runner,
+                             const std::atomic_bool *cancellation = nullptr);
 
     /** @brief Claim, execute, and release one externally-triggered worker run. */
     Json run_worker(const std::string &worker_id,
                     const OperationRegistry &registry,
-                    OperationRunner runner);
+                    OperationRunner runner,
+                    const std::atomic_bool *cancellation = nullptr);
     void set_operation_log_callback(OperationLogCallback callback);
     void set_operation_event_callback(OperationEventCallback callback);
     /** @brief Bind service-owned cache lookup for workflow execution. */

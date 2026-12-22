@@ -7,6 +7,7 @@ sfstat:statistics
     a sf:plugin ;
     skos:prefLabel "Statistics" ;
     skos:definition "Native multivariate and differential statistical analysis of tabular sample-by-variable data." ;
+    skos:altLabel "Statistics" ;
     sf:from_plugin sfstat:statistics ;
     sf:asset_id "statistics.statistics" ;
     skos:inScheme sfcore:scheme .
@@ -15,6 +16,7 @@ sfstat:analysis
     a sf:plugin_module ;
     skos:prefLabel "Statistical analysis" ;
     skos:definition "PCA, partial least squares, and two-group intensity fold-change analysis." ;
+    skos:altLabel "Analysis" ;
     sf:asset_id "statistics.analysis" ;
     sf:from_plugin sfstat:statistics ;
     skos:inScheme sfcore:scheme .

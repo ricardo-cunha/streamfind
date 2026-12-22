@@ -393,13 +393,14 @@ export class streamfindApiClient {
     operationId: string,
     parameters: Record<string, unknown>,
     operationInstance?: string,
+    scope?: { path: string; iterations: { loop_path: string; index: number; key?: string }[] },
   ): Promise<JsonValue> {
     const response = await fetch(
       `${this.baseUrl}/projects/${encodeURIComponent(sessionId)}/operations/${encodeURIComponent(operationId)}`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ parameters, operation_instance: operationInstance || operationId }),
+        body: JSON.stringify({ parameters, operation_instance: operationInstance || operationId, scope }),
       },
     );
     if (!response.ok) {

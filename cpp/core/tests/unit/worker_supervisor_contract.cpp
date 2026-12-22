@@ -68,6 +68,26 @@ int main(int argc, char **argv) {
     if (completed.exit_code != 0 || !completed.error.empty() ||
         !completed.result.value("ok", false)) return 2;
 
+    {
+        streamfind::service::WorkerProcess reusable(request);
+        request.run_id = "first";
+        const auto first = reusable.run_step(request);
+        request.run_id = "second";
+        const auto second = reusable.run_step(request);
+        const auto finished = reusable.finish();
+        if (!first.error.empty() || !second.error.empty() || !finished.error.empty() ||
+            first.worker.process_id == 0 || first.worker.process_id != second.worker.process_id ||
+            first.result.value("run_id", "") != "first" || second.result.value("run_id", "") != "second") return 30;
+    }
+    {
+        streamfind::service::WorkerProcess reusable(request);
+        request.parameters = nlohmann::json::object();
+        if (!reusable.run_step(request).error.empty()) return 31;
+        request.parameters = {{"mode", "crash"}};
+        if (reusable.run_step(request).error.empty()) return 32;
+        request.parameters = nlohmann::json::object();
+    }
+
     request.parameters = {{"mode", "progress"}};
     const auto progressed = streamfind::service::WorkerProcess(request).run();
     if (progressed.exit_code != 0 || progressed.worker.last_progress_at.size() != 20) return 7;

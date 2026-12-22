@@ -489,6 +489,7 @@ void run() {
         run_operation_schema.at("required") != Json::array({"operation", "project_path"}) ||
         run_operation_schema.at("properties").at("arguments").at("type") != "object" ||
         !run_operation_schema.at("properties").contains("inputs") ||
+        !run_operation_schema.at("properties").contains("scope") ||
         !run_operation_schema.at("properties").contains("operation_instance") ||
         semantic_run_operation.value("definition", std::string{}).find("one generic command") == std::string::npos ||
         semantic_run_operation.at("interface").value("guidance", std::string{}).find("get_operation") == std::string::npos)

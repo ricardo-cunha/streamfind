@@ -86,7 +86,8 @@ STREAMFIND_CORE_API data_proxy::Json start_operation(
     const std::string &operation_id,
     const data_proxy::Json &parameters = data_proxy::Json::object(),
     const std::string &operation_instance = {},
-    const data_proxy::Json &inputs = nullptr);
+    const data_proxy::Json &inputs = nullptr,
+    const data_proxy::Json &scope = nullptr);
 
 STREAMFIND_CORE_API data_proxy::Json operation_snapshot(
     const ServiceProjectAttachment &attachment,

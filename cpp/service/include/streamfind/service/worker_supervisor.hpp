@@ -48,11 +48,13 @@ struct WorkerRequest {
     std::uint64_t memory_limit_mb{0};
     std::uint64_t plugin_generation{0};
     Json plugin_versions = Json::array();
+    bool measure = false;
 };
 
 struct WorkerResult {
     WorkerMetadata worker;
     Json result = Json::object();
+    Json timings = Json::object();
     std::string error;
     int exit_code{0};
     bool cancelled{false};
@@ -70,6 +72,10 @@ public:
     WorkerProcess &operator=(const WorkerProcess &) = delete;
 
     WorkerResult run();
+    // Execute one request, retaining the supervised process for subsequent steps.
+    // Calls must be serialized by the owner. Destruction terminates the process.
+    WorkerResult run_step(WorkerRequest request);
+    WorkerResult finish();
     void cancel();
     std::string transfer_handle(WorkerHandleGrant grant, std::uintptr_t source_handle);
     WorkerMetadata metadata() const;

@@ -297,7 +297,7 @@ int main() {
         require(operations.is_array() && !operations.empty(), "mass_spec.nta operations were not discoverable");
         const auto first = operations.at(0);
         const std::set<std::string> summary_fields = {
-            "canonical_id", "asset_id", "label", "plugin", "plugin_label", "module_id", "module_label",
+            "canonical_id", "asset_id", "label", "plugin", "plugin_label", "plugin_short_label", "module_id", "module_label", "module_short_label",
             "operation_class", "operation_role", "definition"};
         require(first.size() == summary_fields.size(), "operation summary has unexpected fields");
         for (const auto &field : summary_fields)
@@ -306,6 +306,8 @@ int main() {
                     first.value("asset_id", "").rfind("mass_spec.", 0) == 0 &&
                     first.value("module_id", "") == "mass_spec.nta" &&
                     first.value("plugin_label", "") == "Mass spectrometry" &&
+                    first.value("plugin_short_label", "") == "MassSpec" &&
+                    first.value("module_short_label", "") == "NTA" &&
                     first.value("module_label", "") == "MassSpec NTA module",
                 "filtered operation summary is not canonical");
         require(!first.contains("parameters") && !first.contains("input_ports") && !first.contains("executable"),

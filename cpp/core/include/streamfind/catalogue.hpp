@@ -67,6 +67,8 @@ STREAMFIND_CORE_API std::optional<Json> tools_json();
 
 /** @brief All entry documents, for the registry auto-registration loops. */
 STREAMFIND_CORE_API std::optional<Json> entries_json();
+/** Return the declared ontology terms from the active catalogue. */
+STREAMFIND_CORE_API Json ontology_terms_json();
 STREAMFIND_CORE_API std::optional<Json> table_manifest_json(const std::string &plugin,
                                                             const std::string &module_id);
 STREAMFIND_CORE_API std::optional<Json> project_database_table_manifest_json(

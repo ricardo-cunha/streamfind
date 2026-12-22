@@ -321,6 +321,17 @@ int run() {
         std::cerr << "workflow definition revision was not persisted\n";
         return 1;
     }
+    std::atomic_bool cancelled{true};
+    bool cancellation_observed = false;
+    try {
+        project.run_operation_graph(operations, test_runner(project, operations, executions), &cancelled);
+    } catch (const streamfind::Error &error) {
+        cancellation_observed = error.code() == streamfind::ErrorCode::Cancelled;
+    }
+    if (!cancellation_observed || executions != 0) {
+        std::cerr << "workflow cancellation did not stop execution before the first operation\n";
+        return 1;
+    }
     const auto result = project.run_operation_graph(operations, test_runner(project, operations, executions));
 
     if (result.at("status") != "completed" ||
@@ -446,6 +457,18 @@ int run() {
     project.execute_sql("INSERT INTO RESULT_CACHE_OUTPUT (fingerprint, output_port_id, ordinal, result_id) "
                         "VALUES ('invalidation-atomic-fingerprint', 'test.result', 0, 'invalidation-atomic-result')");
     project.execute_sql("DROP TABLE AUDIT_TRAIL");
+    const auto before_failed_update = project.get_workflow().to_json();
+    auto failed_update = project.get_workflow();
+    failed_update.operations.at(0).id = "999";
+    bool update_failed = false;
+    try { project.set_workflow(failed_update, operations); }
+    catch (const std::exception &) { update_failed = true; }
+    const auto persisted_workflow = project.query_json("SELECT CAST(workflow AS VARCHAR) AS workflow FROM PROJECT");
+    if (!update_failed || project.get_workflow().to_json() != before_failed_update ||
+        persisted_workflow.empty() || streamfind::Json::parse(persisted_workflow.at(0).at("workflow").get<std::string>()) != before_failed_update) {
+        std::cerr << "failed workflow update was not rolled back\n";
+        return 1;
+    }
     bool invalidation_failed = false;
     try {
         static_cast<void>(project.invalidate_published_results("injected audit write failure"));
@@ -478,6 +501,50 @@ int run() {
         !project.query_json("SELECT result_id FROM RESULT_CACHE_OUTPUT WHERE fingerprint = 'invalidation-atomic-fingerprint'").empty()) {
         std::cerr << "successful result invalidation did not stale registrations and clear cache metadata\n";
         return 1;
+    }
+    {
+        streamfind::OperationDefinition variable;
+        variable.id = "test.variable";
+        variable.operation_role = "variable";
+        variable.variable_action = "create";
+        variable.output_ports.push_back({"values", "test.values", "one", {"json"}, false,
+            {{"type", "array"}, {"items", {{"type", "number"}}}}});
+        for (const auto &id : {"variable-initial", "variable-updated"})
+            project.register_result_manifest({{"result_id", id}, {"contract_id", "test.values"},
+                {"kind", "json"}, {"format", "json"}, {"state", "published"},
+                {"producer_operation", variable.id}, {"producer_instance", "variable-node"},
+                {"workflow_revision", project.get_workflow().version}});
+        const auto record = [&](const std::string &action, const std::string &node, const std::string &id) {
+            variable.variable_action = action;
+            return project.record_standalone_variable_output(variable, {{"name", "series"}}, node,
+                {{"values", {{"result_id", id}}}});
+        };
+        record("create", "101", "variable-initial");
+        record("set", "102", "variable-updated");
+        record("get", "103", "variable-initial");
+        project.clear_workflow_history();
+        const auto inventory = project.get_result_inventory();
+        for (const auto &id : {"variable-initial", "variable-updated"}) {
+            if (std::none_of(inventory.begin(), inventory.end(), [&](const auto &entry) {
+                return entry.value("result_id", std::string{}) == id;
+            })) {
+                std::cerr << "clearing history removed a bound variable result\n";
+                return 1;
+            }
+        }
+        if (project.read_workflow_variable(variable, "series", operations) != "variable-updated") {
+            std::cerr << "reading a variable changed its stored value\n";
+            return 1;
+        }
+        bool mismatch = false;
+        auto wrong_type = variable;
+        wrong_type.output_ports.front().schema = {{"type", "string"}};
+        try { static_cast<void>(project.read_workflow_variable(wrong_type, "series", operations)); }
+        catch (const streamfind::Error &) { mismatch = true; }
+        if (!mismatch) {
+            std::cerr << "standalone variable type mismatch was accepted\n";
+            return 1;
+        }
     }
     project.close();
     auto reopened = streamfind::Project::open({path, {}});

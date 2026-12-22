@@ -508,9 +508,40 @@ std::string table_contract_name(const std::string &plugin, const std::string &re
     return to_snake(plugin) + "_" + suffix;
 }
 
-Json project(const Graph &graph, const std::string &plugin) {
-    Json output = {{"version", 2}, {"entries", Json::array()}, {"tables", Json::array()},
-                   {"project_database_tables", Json::array()}};
+Json project(const Graph &graph, const std::string &plugin, const std::string &ontology_namespace) {
+    Json output = {{"version", 3}, {"entries", Json::array()}, {"tables", Json::array()},
+                   {"project_database_tables", Json::array()}, {"ontology_terms", Json::array()}};
+    // Keep the declared vocabulary available even for terms not used by an operation.
+    for (const auto &[subject, predicates] : graph) {
+        const bool core = plugin == "core" || plugin.empty();
+        const bool owned = core ? (subject.starts_with(sf) || subject.starts_with(sfcore))
+                                : false;
+        const bool plugin_owned = !ontology_namespace.empty() && subject.starts_with(ontology_namespace);
+        const std::string plugin_prefix = "https://streamfind.dev/catalogue/plugins/";
+        const bool aggregate_owned = plugin.empty() && subject.starts_with(plugin_prefix);
+        if ((!owned && !plugin_owned && !aggregate_owned) || value(graph, subject, std::string(skos) + "prefLabel").empty()) continue;
+        const auto types = values(graph, subject, std::string(rdf_type));
+        const auto parents = values(graph, subject, "http://www.w3.org/2000/01/rdf-schema#subClassOf");
+        const bool is_class = std::find(types.begin(), types.end(), "http://www.w3.org/2000/01/rdf-schema#Class") != types.end();
+        const bool is_property = std::find(types.begin(), types.end(), "http://www.w3.org/1999/02/22-rdf-syntax-ns#Property") != types.end();
+        const auto has = [&](const char *name) { return has_type(graph, subject, name); };
+        const std::string kind = is_class ? "class" : is_property ? "property" :
+            has("parameter") ? "parameter" : has("result") ? "result" :
+            has("column") || has("field") ? "field" : "";
+        if (kind.empty()) continue;
+        const auto owner = aggregate_owned ? subject.substr(plugin_prefix.size(), subject.find('#') - plugin_prefix.size()) :
+                           (owned ? "core" : plugin);
+        Json term = {{"resource_id", subject}, {"plugin", owner}, {"asset_id", value(graph, subject, std::string(sf) + "asset_id")},
+                     {"kind", kind}, {"label", value(graph, subject, std::string(skos) + "prefLabel")},
+                     {"definition", value(graph, subject, std::string(skos) + "definition")},
+                     {"types", types}, {"parents", parents},
+                     {"domains", values(graph, subject, "http://www.w3.org/2000/01/rdf-schema#domain")},
+                     {"ranges", values(graph, subject, "http://www.w3.org/2000/01/rdf-schema#range")}};
+        if (kind == "parameter") term["schema"] = parameter_schema(graph, subject);
+        if (kind == "result") term["schema"] = result_schema(graph, subject);
+        if (kind == "field") term["schema"] = column_schema(graph, subject);
+        output["ontology_terms"].push_back(std::move(term));
+    }
     for (const auto &[subject, predicates] : graph) {
         const auto operation_type = operation_class(graph, subject);
         const bool is_operation = !operation_type.empty();
@@ -535,6 +566,8 @@ Json project(const Graph &graph, const std::string &plugin) {
                       {"module_id", module_id(graph, subject, kind, effective_plugin, canonical)},
                       {"plugin_label", value(graph, plugin_resource, std::string(skos) + "prefLabel")},
                       {"module_label", value(graph, module_resource, std::string(skos) + "prefLabel")},
+                      {"plugin_short_label", value(graph, plugin_resource, std::string(skos) + "altLabel")},
+                      {"module_short_label", value(graph, module_resource, std::string(skos) + "altLabel")},
                       {"label", value(graph, subject, std::string(skos) + "prefLabel")},
                       {"definition", value(graph, subject, std::string(skos) + "definition")},
                       {"executable", !workflow_construct && !workflow_boundary},
@@ -629,6 +662,9 @@ Json project(const Graph &graph, const std::string &plugin) {
             const auto semantic_contract = value(graph, port, std::string(sf) + "semantic_contract");
             entry["input_ports"].push_back({{"id", port_id.empty() ? contract : port_id},
                                                 {"label", value(graph, port, std::string(skos) + "prefLabel")},
+                                                {"asset_id", value(graph, port, std::string(sf) + "asset_id")},
+                                                {"resource_id", port},
+                                                {"description", value(graph, port, std::string(skos) + "definition")},
                                                 {"semantic_contract", semantic_contract.empty() ? contract : semantic_contract},
                                                 {"schema", result_schema(graph, port)},
                                                 {"cardinality", many ? "many" : "one"},
@@ -660,6 +696,9 @@ Json project(const Graph &graph, const std::string &plugin) {
             });
             entry["output_ports"].push_back({{"id", port_id.empty() ? contract : port_id},
                                              {"label", value(graph, port, std::string(skos) + "prefLabel")},
+                                             {"asset_id", value(graph, port, std::string(sf) + "asset_id")},
+                                             {"resource_id", port},
+                                             {"description", value(graph, port, std::string(skos) + "definition")},
                                              {"semantic_contract", semantic_contract.empty() ? contract : semantic_contract},
                                              {"schema", result_schema(graph, port)},
                                              {"cardinality", "one"},
@@ -823,10 +862,13 @@ void write_catalogue(const Json &catalogue, const CatalogueBuildRequest &request
     duckdb_database database; duckdb_connection connection; duckdb_result result;
     if (duckdb_open(request.output_database.string().c_str(), &database) != DuckDBSuccess || duckdb_connect(database, &connection) != DuckDBSuccess) throw std::runtime_error("cannot open catalogue database");
     const auto exec = [&](const std::string &sql) { if (duckdb_query(connection, sql.c_str(), &result) != DuckDBSuccess) { const std::string error = duckdb_result_error(&result); duckdb_destroy_result(&result); throw std::runtime_error(error); } duckdb_destroy_result(&result); };
-    exec("CREATE TABLE catalogue_entries (canonical_id VARCHAR PRIMARY KEY, kind VARCHAR, plugin VARCHAR, label VARCHAR, definition VARCHAR, category VARCHAR, invocation_model VARCHAR, requires_connection BOOLEAN, guidance VARCHAR, next_operations JSON, interface_guidance VARCHAR, executable BOOLEAN, exposed BOOLEAN, mcp_name VARCHAR, input_schema JSON, parameters JSON, result_schema JSON, reads_tables JSON, writes_tables JSON, single_occurrence BOOLEAN, mutates_project BOOLEAN, module_id VARCHAR, conditional_reads JSON, result_id VARCHAR, project_entry BOOLEAN, input_ports JSON, output_ports JSON, cli_syntax VARCHAR, plugin_label VARCHAR, module_label VARCHAR, asset_id VARCHAR, operation_version VARCHAR, cacheable BOOLEAN, execution_effect VARCHAR, retry_safety VARCHAR, operation_role VARCHAR, operation_class VARCHAR, inherit_input_context BOOLEAN, variable_action VARCHAR)");
+    exec("CREATE TABLE catalogue_entries (canonical_id VARCHAR PRIMARY KEY, kind VARCHAR, plugin VARCHAR, label VARCHAR, definition VARCHAR, category VARCHAR, invocation_model VARCHAR, requires_connection BOOLEAN, guidance VARCHAR, next_operations JSON, interface_guidance VARCHAR, executable BOOLEAN, exposed BOOLEAN, mcp_name VARCHAR, input_schema JSON, parameters JSON, result_schema JSON, reads_tables JSON, writes_tables JSON, single_occurrence BOOLEAN, mutates_project BOOLEAN, module_id VARCHAR, conditional_reads JSON, result_id VARCHAR, project_entry BOOLEAN, input_ports JSON, output_ports JSON, cli_syntax VARCHAR, plugin_label VARCHAR, module_label VARCHAR, asset_id VARCHAR, operation_version VARCHAR, cacheable BOOLEAN, execution_effect VARCHAR, retry_safety VARCHAR, operation_role VARCHAR, operation_class VARCHAR, inherit_input_context BOOLEAN, variable_action VARCHAR, plugin_short_label VARCHAR, module_short_label VARCHAR)");
     exec("CREATE TABLE catalogue_tables (table_contract_name VARCHAR PRIMARY KEY, plugin VARCHAR, module_id VARCHAR, resource_id VARCHAR, columns JSON, navigation_columns JSON, asset_id VARCHAR, label VARCHAR, description VARCHAR)");
     exec("CREATE TABLE catalogue_project_database_tables (resource_id VARCHAR PRIMARY KEY, plugin VARCHAR, module_id VARCHAR, engine VARCHAR, table_name VARCHAR, columns JSON, asset_id VARCHAR)");
     exec("CREATE TABLE catalogue_metadata (key VARCHAR PRIMARY KEY, value VARCHAR NOT NULL)");
+    exec("CREATE TABLE catalogue_ontology_terms (resource_id VARCHAR PRIMARY KEY, term JSON NOT NULL)");
+    for (const auto &term : catalogue.at("ontology_terms"))
+        exec("INSERT INTO catalogue_ontology_terms VALUES (" + sql_quote(term.at("resource_id")) + "," + sql_quote(term.dump()) + ")");
     for (const auto &entry : catalogue["entries"]) {
         const auto &iface = entry["interface"]; const auto &effects = entry["effects"];
         const bool mutates_project = effects.contains("mutates_project") && effects["mutates_project"].is_boolean()
@@ -843,7 +885,7 @@ void write_catalogue(const Json &catalogue, const CatalogueBuildRequest &request
             ? sql_quote(entry["result"]["id"].get<std::string>())
             : "NULL";
         const auto invocation_model = iface.value("invocation_model", std::string{});
-        const auto sql = "INSERT INTO catalogue_entries VALUES (" + sql_quote(entry["canonical_id"]) + "," + sql_quote(entry["kind"]) + "," + sql_quote(entry["plugin"]) + "," + sql_quote(entry["label"]) + "," + sql_quote(entry["definition"]) + "," + sql_quote(iface["category"]) + "," + (invocation_model.empty() ? "NULL" : sql_quote(invocation_model)) + ",NULL," + sql_quote(iface["guidance"]) + "," + sql_quote(iface["next_operations"].dump()) + "," + sql_quote(entry["interface_guidance"]) + "," + (entry.value("executable", true) ? "true" : "false") + "," + (entry.value("exposed", true) ? "true" : "false") + "," + (mcp_name.empty() ? "NULL" : sql_quote(mcp_name)) + "," + input_schema + "," + sql_quote(entry["parameters"].dump()) + "," + sql_quote(json_text(entry["result"]["schema"])) + "," + sql_quote(effects["reads"].dump()) + "," + sql_quote(effects["writes"].dump()) + "," + ((entry.contains("single_occurrence") && entry["single_occurrence"].is_boolean()) ? (entry["single_occurrence"] ? "true" : "false") : "NULL") + "," + (mutates_project ? "true" : "false") + "," + sql_quote(entry["module_id"]) + "," + sql_quote(entry.value("conditional_reads", Json::array()).dump()) + "," + result_id + "," + (project_entry ? "true" : "false") + "," + sql_quote(entry.value("input_ports", Json::array()).dump()) + "," + sql_quote(entry.value("output_ports", Json::array()).dump()) + "," + sql_quote(iface.value("cli_syntax", std::string{})) + "," + sql_quote(entry.value("plugin_label", std::string{})) + "," + sql_quote(entry.value("module_label", std::string{})) + "," + sql_quote(entry.value("asset_id", std::string{})) + "," + sql_quote(entry.value("operation_version", std::string{"1"})) + "," + (entry.value("cacheable", true) ? "true" : "false") + "," + sql_quote(entry.value("execution_effect", std::string{"unspecified"})) + "," + sql_quote(entry.value("retry_safety", std::string{"unspecified"})) + "," + sql_quote(entry.value("operation_role", std::string{})) + "," + sql_quote(entry.value("operation_class", std::string{})) + "," + (entry.value("inherit_input_context", false) ? "true" : "false") + "," + sql_quote(entry.value("variable_action", std::string{})) + ")";
+        const auto sql = "INSERT INTO catalogue_entries VALUES (" + sql_quote(entry["canonical_id"]) + "," + sql_quote(entry["kind"]) + "," + sql_quote(entry["plugin"]) + "," + sql_quote(entry["label"]) + "," + sql_quote(entry["definition"]) + "," + sql_quote(iface["category"]) + "," + (invocation_model.empty() ? "NULL" : sql_quote(invocation_model)) + ",NULL," + sql_quote(iface["guidance"]) + "," + sql_quote(iface["next_operations"].dump()) + "," + sql_quote(entry["interface_guidance"]) + "," + (entry.value("executable", true) ? "true" : "false") + "," + (entry.value("exposed", true) ? "true" : "false") + "," + (mcp_name.empty() ? "NULL" : sql_quote(mcp_name)) + "," + input_schema + "," + sql_quote(entry["parameters"].dump()) + "," + sql_quote(json_text(entry["result"]["schema"])) + "," + sql_quote(effects["reads"].dump()) + "," + sql_quote(effects["writes"].dump()) + "," + ((entry.contains("single_occurrence") && entry["single_occurrence"].is_boolean()) ? (entry["single_occurrence"] ? "true" : "false") : "NULL") + "," + (mutates_project ? "true" : "false") + "," + sql_quote(entry["module_id"]) + "," + sql_quote(entry.value("conditional_reads", Json::array()).dump()) + "," + result_id + "," + (project_entry ? "true" : "false") + "," + sql_quote(entry.value("input_ports", Json::array()).dump()) + "," + sql_quote(entry.value("output_ports", Json::array()).dump()) + "," + sql_quote(iface.value("cli_syntax", std::string{})) + "," + sql_quote(entry.value("plugin_label", std::string{})) + "," + sql_quote(entry.value("module_label", std::string{})) + "," + sql_quote(entry.value("asset_id", std::string{})) + "," + sql_quote(entry.value("operation_version", std::string{"1"})) + "," + (entry.value("cacheable", true) ? "true" : "false") + "," + sql_quote(entry.value("execution_effect", std::string{"unspecified"})) + "," + sql_quote(entry.value("retry_safety", std::string{"unspecified"})) + "," + sql_quote(entry.value("operation_role", std::string{})) + "," + sql_quote(entry.value("operation_class", std::string{})) + "," + (entry.value("inherit_input_context", false) ? "true" : "false") + "," + sql_quote(entry.value("variable_action", std::string{})) + "," + sql_quote(entry.value("plugin_short_label", std::string{})) + "," + sql_quote(entry.value("module_short_label", std::string{})) + ")";
         exec(sql);
     }
     for (const auto &table : catalogue["tables"]) {
@@ -866,7 +908,7 @@ void write_catalogue(const Json &catalogue, const CatalogueBuildRequest &request
             sql_quote(table["name"]) + "," + sql_quote(table["columns"].dump()) + "," + sql_quote(table.value("asset_id", std::string{})) + ")";
         exec(sql);
     }
-    exec("INSERT INTO catalogue_metadata VALUES ('schema_version','2'),('catalogue_kind'," + sql_quote(request.catalogue_kind) + "),('plugin_id'," + sql_quote(request.resources.plugin_id) + "),('ontology_namespace'," + sql_quote(request.ontology_namespace) + "),('named_graph'," + sql_quote(request.ontology_namespace) + "),('generator_version','native-cpp-sdk')");
+    exec("INSERT INTO catalogue_metadata VALUES ('schema_version','3'),('catalogue_kind'," + sql_quote(request.catalogue_kind) + "),('plugin_id'," + sql_quote(request.resources.plugin_id) + "),('ontology_namespace'," + sql_quote(request.ontology_namespace) + "),('named_graph'," + sql_quote(request.ontology_namespace) + "),('generator_version','native-cpp-sdk')");
     duckdb_disconnect(&connection); duckdb_close(&database);
 }
 
@@ -878,7 +920,7 @@ CatalogueBuildResult build_plugin_catalogue(const CatalogueBuildRequest &request
     if (!result.validation.valid) { result.diagnostics = result.validation.diagnostics; return result; }
     try {
         const auto graph = detail::parse(request.resources);
-        auto catalogue = detail::project(graph, request.resources.plugin_id);
+        auto catalogue = detail::project(graph, request.resources.plugin_id, request.ontology_namespace);
         detail::validate_operation_contracts(catalogue);
         if (request.catalogue_kind == "plugin") {
             catalogue["metadata"] = {{"plugin_id", request.resources.plugin_id},

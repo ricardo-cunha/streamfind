@@ -1,4 +1,5 @@
 #include "streamfind/data_proxy_output_sink.hpp"
+#include "streamfind/execution_timing.hpp"
 #include "streamfind/catalogue.hpp"
 #include "streamfind/project.hpp"
 #include "streamfind/result_table_schema.hpp"
@@ -202,6 +203,7 @@ Json DataProxyOutputSink::request(const std::string &method,
 }
 
 Json DataProxyOutputSink::begin(const Json &descriptor) {
+    timing::Scope timing_scope("output_allocate");
     if (!descriptor.is_object()) throw std::invalid_argument("output descriptor must be an object");
     auto payload = descriptor;
     if (!payload.contains("result_id")) payload["result_id"] = create_result_id(payload);
@@ -258,6 +260,7 @@ Json DataProxyOutputSink::begin(const Json &descriptor) {
 void DataProxyOutputSink::write(const std::string &output_handle,
                                 std::uint64_t sequence,
                                 const std::vector<unsigned char> &batch) {
+    timing::Scope timing_scope("output_write");
     const auto iterator = leases_.find(output_handle);
     if (iterator == leases_.end()) throw std::invalid_argument("output handle is not active");
     if (sequence != iterator->second.next_sequence)
@@ -273,6 +276,7 @@ void DataProxyOutputSink::write(const std::string &output_handle,
 void DataProxyOutputSink::write_table_batch(
     const std::string &output_handle, std::uint64_t sequence,
     const std::shared_ptr<arrow::RecordBatch> &batch) {
+    timing::Scope timing_scope("output_write");
     auto iterator = leases_.find(output_handle);
     if (iterator == leases_.end()) throw std::invalid_argument("output handle is not active");
     if (sequence != iterator->second.next_sequence)
@@ -286,6 +290,7 @@ void DataProxyOutputSink::write_table_batch(
 }
 
 Json DataProxyOutputSink::finish(const std::string &output_handle, const Json &metadata) {
+    timing::Scope timing_scope("output_finish");
     const auto iterator = leases_.find(output_handle);
     if (iterator == leases_.end()) throw std::invalid_argument("output handle is not active");
     if (!metadata.is_object()) throw std::invalid_argument("output metadata must be an object");
@@ -320,7 +325,9 @@ Json DataProxyOutputSink::finish(const std::string &output_handle, const Json &m
     publish_metadata.erase("result_name");
     if (!publish_metadata.contains("row_count")) publish_metadata["row_count"] = iterator->second.row_count;
     if (workflow_definition_.is_object() && !workflow_definition_.empty()) {
+        timing::Scope annotation_timing("output_annotations");
         const auto workflow = Workflow::from_json(workflow_definition_);
+        publish_metadata["workflow_revision"] = workflow.version;
         std::size_t parsed = 0;
         int node_id = 0;
         try {
@@ -344,8 +351,12 @@ Json DataProxyOutputSink::finish(const std::string &output_handle, const Json &m
     if (iterator->second.arrow_writer) iterator->second.arrow_writer.reset();
     else output_detail::close_output_handle(iterator->second.writer);
     iterator->second.writer = -1;
-    const auto result = request("publish_result", iterator->second.lease_id,
-                               {{"metadata", publish_metadata}, {"lease_id", iterator->second.lease_id}});
+    Json result;
+    {
+        timing::Scope publish_timing("output_publish_request");
+        result = request("publish_result", iterator->second.lease_id,
+                         {{"metadata", publish_metadata}, {"lease_id", iterator->second.lease_id}});
+    }
     leases_.erase(iterator);
     return result;
 }

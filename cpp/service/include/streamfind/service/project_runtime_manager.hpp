@@ -84,6 +84,11 @@ public:
     Json copy_project(const std::string &session_id, const std::filesystem::path &destination_project_path);
     Json resolve_workflow_inputs(const std::string &session_id, const std::string &operation_id,
                                  const Json &current_results = Json::object()) const;
+    /// Resolve a saved node in a selected function and loop scope.
+    Json resolve_scoped_operation(const std::string &session_id, const std::string &operation_id,
+                                  const std::string &node_id, const Json &scope,
+                                  std::string &runtime_id, std::string &runtime_path,
+                                  std::string &node_number, Json &node_parameters) const;
     Json validate_workflow(const std::string &session_id, const Json &definition) const;
     Json save_workflow(const std::string &session_id, const Json &definition,
                        bool require_connected_inputs = true);
@@ -109,11 +114,11 @@ public:
     Json operation_snapshot(const std::string &session_id, const std::string &operation_instance) const;
     Json start_operation(const std::string &session_id, const std::string &operation_id,
                          const Json &parameters, const std::string &operation_instance = {},
-                         const Json &inputs = Json(nullptr));
+                         const Json &inputs = Json(nullptr), const Json &scope = Json(nullptr));
     Json run_operation(const std::string &session_id, const std::string &operation_id,
                        const Json &parameters, const std::string &operation_instance = {},
                        const Json &inputs = Json(nullptr),
-                       std::shared_ptr<std::atomic_bool> cancellation = {});
+                       std::shared_ptr<std::atomic_bool> cancellation = {}, const Json &scope = Json(nullptr));
     std::vector<ProjectSessionDto> list() const;
     bool contains(const std::string &session_id) const;
     void set_operation_log_callback(std::function<void(const std::string &, std::string_view, std::string_view)> callback);
@@ -124,12 +129,15 @@ private:
     ProjectSessionDto describe(const std::string &session_id, const Project &project) const;
     Json resolve_workflow_inputs(const std::string &session_id, const Workflow &execution_workflow,
                                  const std::string &operation_id,
-                                 const Json &current_results) const;
+                                 const Json &current_results, bool current_revision_only = false) const;
     static std::filesystem::path canonical_database_path(const std::filesystem::path &path);
     void ensure_database_is_not_open(const std::filesystem::path &path) const;
     void abort_worker_output_leases(const std::string &session_id, const std::string &run_id) noexcept;
     void scheduler_loop();
     mutable std::mutex mutex_;
+    // Publication and failed-run cleanup must finish before either can discard
+    // a lease. Acquire this before mutex_ and release mutex_ during filesystem IO.
+    mutable std::mutex publication_mutex_;
     std::condition_variable scheduler_condition_;
     std::thread scheduler_worker_;
     bool scheduler_stopping_{false};

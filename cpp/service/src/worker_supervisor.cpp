@@ -2,6 +2,7 @@
 #include "streamfind/service/worker_handle_broker.hpp"
 
 #include <chrono>
+#include <condition_variable>
 #include <algorithm>
 #include <cctype>
 #include <ctime>
@@ -19,6 +20,7 @@
 #include <cerrno>
 #include <csignal>
 #include <fcntl.h>
+#include <sys/socket.h>
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -117,6 +119,14 @@ struct WorkerProcess::Impl {
     bool cancel_requested{false};
     std::atomic_bool memory_limit_exceeded{false};
     std::atomic_uint64_t peak_memory_bytes{0};
+    bool reusable{false};
+    bool step_ready{false};
+    bool process_finished{false};
+    Json step_result = Json::object();
+    Json step_timings = Json::object();
+    WorkerResult final_result;
+    std::condition_variable step_condition;
+    std::thread supervisor_thread;
 #ifdef _WIN32
     PROCESS_INFORMATION process{};
     HANDLE job{nullptr};
@@ -151,6 +161,34 @@ struct WorkerProcess::Impl {
         worker.last_progress_at = detail::utc_timestamp();
     }
 
+    void received_result(const Json &event, WorkerResult &result) {
+        const auto value = event.value("result", Json::object());
+        const auto timings = event.value("timings", Json::object());
+        if (!reusable) { result.result = value; result.timings = timings; return; }
+        std::lock_guard lock(mutex);
+        step_result = value;
+        step_timings = timings;
+        step_ready = true;
+        step_condition.notify_all();
+    }
+
+    void send_request() {
+        const auto line = detail::quote_json_line(payload());
+#ifdef _WIN32
+        DWORD written = 0;
+        if (!input_write || !WriteFile(input_write, line.data(), static_cast<DWORD>(line.size()), &written, nullptr) ||
+            written != line.size()) throw std::runtime_error("could not send worker request");
+#else
+        std::size_t offset = 0;
+        while (offset < line.size()) {
+            const auto count = ::send(input_write, line.data() + offset, line.size() - offset, MSG_NOSIGNAL);
+            if (count < 0 && errno == EINTR) continue;
+            if (count <= 0) throw std::runtime_error("could not send worker request");
+            offset += static_cast<std::size_t>(count);
+        }
+#endif
+    }
+
     Json payload() const {
         return Json{{"configuration_path", request.configuration.string()},
                     {"service_port", request.service_port}, {"session_id", request.session_id},
@@ -160,6 +198,8 @@ struct WorkerProcess::Impl {
                     {"computation_key", request.computation_key},
                     {"plugin_generation", request.plugin_generation},
                     {"plugin_versions", request.plugin_versions},
+                    {"reusable", reusable},
+                    {"measure", request.measure},
                     {"worker_handle_endpoint", handle_endpoint ? handle_endpoint->address() : std::string{}},
                     {"workflow", request.workflow},
                     {"parameters", request.parameters},
@@ -239,11 +279,8 @@ struct WorkerProcess::Impl {
         if (cancel_after_start) {
             TerminateJobObject(job, 130);
         }
-        const auto line = detail::quote_json_line(payload());
-        DWORD written = 0;
-        if (!WriteFile(input_write, line.data(), static_cast<DWORD>(line.size()), &written, nullptr))
-            throw std::runtime_error("could not send worker request");
-        close_handle(input_write);
+        send_request();
+        if (!reusable) close_handle(input_write);
         if (!handle_endpoint->accept_authenticated(std::chrono::seconds(10)))
             throw std::runtime_error("worker did not connect to its private handle broker endpoint");
         emit("worker.handle_broker_connected", "Worker handle broker authenticated.", worker.to_json());
@@ -252,7 +289,7 @@ struct WorkerProcess::Impl {
     void start_posix() {
         int input_pipe[2]{};
         int output_pipe[2]{};
-        if (pipe(input_pipe) != 0 || pipe(output_pipe) != 0)
+        if (socketpair(AF_UNIX, SOCK_STREAM, 0, input_pipe) != 0 || pipe(output_pipe) != 0)
             throw std::runtime_error("could not create worker IPC pipes");
         pid = fork();
         if (pid < 0) throw std::runtime_error("could not fork streamfind_worker");
@@ -282,10 +319,8 @@ struct WorkerProcess::Impl {
         worker.state = "running";
         handle_endpoint = std::make_unique<WorkerHandleBrokerEndpoint>(worker.id, worker.process_id);
         emit("worker.started", "Worker started.", worker.to_json());
-        const auto line = detail::quote_json_line(payload());
-        if (::write(input_write, line.data(), line.size()) < 0)
-            throw std::runtime_error("could not send worker request");
-        close(input_write); input_write = -1;
+        send_request();
+        if (!reusable) { close(input_write); input_write = -1; }
         if (!handle_endpoint->accept_authenticated(std::chrono::seconds(10)))
             throw std::runtime_error("worker did not connect to its private handle broker endpoint");
         emit("worker.handle_broker_connected", "Worker handle broker authenticated.", worker.to_json());
@@ -295,7 +330,15 @@ struct WorkerProcess::Impl {
 
 WorkerProcess::WorkerProcess(WorkerRequest request, EventCallback callback)
     : impl_(std::make_unique<Impl>(std::move(request), std::move(callback))) {}
-WorkerProcess::~WorkerProcess() { cancel(); }
+WorkerProcess::~WorkerProcess() {
+    cancel();
+    if (impl_->supervisor_thread.joinable()) impl_->supervisor_thread.join();
+#ifdef _WIN32
+    Impl::close_handle(impl_->input_write);
+#else
+    if (impl_->input_write >= 0) close(impl_->input_write);
+#endif
+}
 
 WorkerMetadata WorkerProcess::metadata() const {
     std::lock_guard lock(impl_->mutex);
@@ -422,7 +465,7 @@ WorkerResult WorkerProcess::run() {
                 try {
                     const auto event = Json::parse(text);
                     const auto type = event.value("type", "");
-                    if (type == "result") result.result = event.value("result", Json::object());
+                    if (type == "result") impl_->received_result(event, result);
                     else if (type == "error") result.error = event.value("message", "worker failed");
                     else if (type == "operation.log") {
                         impl_->mark_progress();
@@ -478,7 +521,7 @@ WorkerResult WorkerProcess::run() {
                 try {
                     const auto event = Json::parse(text);
                     const auto type = event.value("type", "");
-                    if (type == "result") result.result = event.value("result", Json::object());
+                    if (type == "result") impl_->received_result(event, result);
                     else if (type == "error") result.error = event.value("message", "worker failed");
                     else if (type == "operation.log") {
                         impl_->mark_progress();
@@ -516,7 +559,69 @@ WorkerResult WorkerProcess::run() {
                        std::to_string(impl_->request.memory_limit_mb) + " MiB";
     else if (result.error.empty() && result.exit_code != 0)
         result.error = "Worker process exited with code " + std::to_string(result.exit_code);
+    {
+        std::lock_guard lock(impl_->mutex);
+        impl_->final_result = result;
+        impl_->process_finished = true;
+        impl_->step_condition.notify_all();
+    }
     return result;
+}
+
+WorkerResult WorkerProcess::run_step(WorkerRequest request) {
+    std::unique_lock lock(impl_->mutex);
+    if (!impl_->supervisor_thread.joinable()) {
+        impl_->reusable = true;
+        impl_->request = std::move(request);
+        impl_->worker.operation_id = impl_->request.operation_id;
+        impl_->worker.operation = impl_->request.operation;
+        impl_->supervisor_thread = std::thread([this] { static_cast<void>(run()); });
+    } else {
+        if (impl_->process_finished || impl_->cancel_requested) {
+            auto result = impl_->final_result;
+            if (result.error.empty()) result.error = "Worker is no longer available";
+            return result;
+        }
+        impl_->request = std::move(request);
+        impl_->worker.operation_id = impl_->request.operation_id;
+        impl_->worker.operation = impl_->request.operation;
+        impl_->step_ready = false;
+        impl_->step_result = Json::object();
+        impl_->step_timings = Json::object();
+        try { impl_->send_request(); }
+        catch (const std::exception &error) {
+            lock.unlock();
+            cancel();
+            WorkerResult failed;
+            failed.exit_code = 1;
+            failed.error = error.what();
+            return failed;
+        }
+    }
+    impl_->step_condition.wait(lock, [this] { return impl_->step_ready || impl_->process_finished; });
+    if (impl_->process_finished) {
+        auto result = impl_->final_result;
+        if (result.error.empty()) result.error = "Worker exited before completing the operation";
+        return result;
+    }
+    WorkerResult result;
+    result.worker = impl_->worker;
+    result.result = impl_->step_result;
+    result.timings = impl_->step_timings;
+    return result;
+}
+
+WorkerResult WorkerProcess::finish() {
+    // EOF asks the worker to exit after the last completed operation.
+    std::unique_lock lock(impl_->mutex);
+    if (!impl_->supervisor_thread.joinable()) return {};
+#ifdef _WIN32
+    Impl::close_handle(impl_->input_write);
+#else
+    if (impl_->input_write >= 0) { close(impl_->input_write); impl_->input_write = -1; }
+#endif
+    impl_->step_condition.wait(lock, [this] { return impl_->process_finished; });
+    return impl_->final_result;
 }
 
 }  // namespace streamfind::service

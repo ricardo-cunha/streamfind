@@ -3,6 +3,7 @@
 #include <ws2tcpip.h>
 #endif
 
+#include "streamfind/execution_timing.hpp"
 #include "streamfind/service/service_plugin_runtime.hpp"
 #include "streamfind/service/worker_handle_broker.hpp"
 #include "streamfind/vendor_runtime.hpp"
@@ -290,16 +291,22 @@ int main(int argc, char **argv) {
         if (!expected_plugins.is_null() && expected_plugins != Json::array() &&
             actual_plugins.value("plugins", Json::array()) != expected_plugins)
             throw std::runtime_error("worker plugin version set changed before startup");
-        int exit_code = 0;
         const auto workflow = request_line.value("workflow", Json::object());
+        const auto session_id = request_line.value("session_id", std::string{});
+        const auto service_port = request_line.value("service_port", static_cast<std::uint16_t>(0));
+        auto current_request = request_line;
+        for (;;) {
+        const auto &request_line = current_request;
+        int exit_code = 0;
         if (!workflow.is_object() || workflow.empty())
             throw std::runtime_error("worker workflow snapshot is missing");
         if (!workflow.contains("metadata") || !workflow.at("metadata").is_object() ||
             !workflow.at("metadata").contains("schema_version") ||
             !workflow.at("metadata").at("schema_version").is_number_integer())
             throw std::runtime_error("worker workflow snapshot has no metadata.schema_version: " + workflow.dump());
-        const auto service_port = request_line.value("service_port", static_cast<std::uint16_t>(0));
-        const auto session_id = request_line.value("session_id", std::string{});
+        if (request_line.value("session_id", std::string{}) != session_id ||
+            request_line.value("service_port", static_cast<std::uint16_t>(0)) != service_port)
+            throw std::runtime_error("worker session identity changed");
         const auto operation_id = request_line.at("operation_id").get<std::string>();
         const auto operation_instance = request_line.value("operation_instance", std::string{});
         const auto run_id = request_line.value("run_id", operation_instance);
@@ -329,6 +336,12 @@ int main(int argc, char **argv) {
             operation_inputs.erase("$streamfind_scope_path");
             operation_inputs.erase("$streamfind_node_number");
         }
+        Json result;
+        timing::Collector timings;
+        const bool measure = request_line.value("measure", false);
+        {
+        timing::Activation timing_activation(measure ? &timings : nullptr);
+        timing::Scope execution_timing("worker_execution");
         auto output_sink = std::make_shared<DataProxyOutputSink>(
             [service_port](const data_proxy::Envelope &request) {
                 return detail::request_data_proxy(service_port, request.session_id, request.run_id,
@@ -349,12 +362,21 @@ int main(int argc, char **argv) {
             setenv("STREAMFIND_PROJECT_DATABASE_PATH", project_database_path.c_str(), 1);
 #endif
         }
-        const auto result = operation_definition->run_context(context,
+        result = operation_definition->run_context(context,
             request_line.value("parameters", Json::object()), operation_instance,
             operation_inputs);
-        emit_event(Json{{"type", "result"}, {"result", result}});
-        exit_code = 0;
-        return exit_code;
+        }
+        emit_event(Json{{"type", "result"}, {"result", result}, {"timings", timings.to_json()}});
+        if (!request_line.value("reusable", false)) return exit_code;
+        std::string line;
+        if (!std::getline(std::cin, line) || line.empty()) return exit_code;
+        current_request = Json::parse(line);
+        if (!current_request.value("reusable", false) ||
+            current_request.value("worker_handle_endpoint", std::string{}) != broker_endpoint ||
+            current_request.value("plugin_generation", static_cast<std::uint64_t>(0)) != expected_generation ||
+            current_request.value("plugin_versions", Json::array()) != expected_plugins)
+            throw std::runtime_error("worker session identity changed");
+        }
     } catch (const std::exception &error) {
         emit_event(Json{{"type", "error"}, {"message", error.what()}});
         return 1;

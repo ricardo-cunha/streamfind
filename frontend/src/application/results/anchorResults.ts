@@ -28,6 +28,23 @@ export function anchorIterations(results: ResultRecord[], path: string) {
   return [...items].sort(([a], [b]) => a - b).map(([index, key]) => ({ index, key }));
 }
 
+type EditorScope = { nodeId: string; definition: { id: string; version: number }; isFunction?: boolean };
+
+/** Build the same scope for Play and the iteration picker, even while results refresh. */
+export function scopedExecutionContext(editors: EditorScope[], selections: Record<string, number>, results: ResultRecord[]) {
+  let path = '';
+  const iterations: { loop_path: string; index: number; key?: string }[] = [];
+  for (const editor of editors) {
+    path = anchorChildPath(path, editor.nodeId, editor.definition, !editor.isFunction);
+    if (editor.isFunction) continue;
+    const choices = anchorIterations(results, path);
+    const index = selections[path] ?? 0;
+    const key = choices.find((item) => item.index === index)?.key;
+    iterations.push({ loop_path: path, index, ...(key ? { key } : {}) });
+  }
+  return { path, iterations };
+}
+
 /** Recover the loop containing a published result, including results inside calls. */
 export function anchorResultLoopPath(results: ResultRecord[]) {
   for (const result of results) {
@@ -58,7 +75,7 @@ export function anchorResults(results: ResultRecord[], scope: AnchorScope, node:
     const output = definition?.outputs.find((item) => item.id === port.replace(/^output:/, ''));
     if (!definition || !output) return [];
     const path = anchorChildPath(scope.path, node.id, definition, !!node.forEachCall);
-    const iteration = node.forEachCall ? scope.iteration ?? anchorIterations(results, path).at(-1)?.index : scope.iteration;
+    const iteration = node.forEachCall ? scope.iteration ?? 0 : scope.iteration;
     const nestedLoop = definition.for_each_calls?.find((item) => item.id === output.source_operation);
     const nestedCall = definition.subgraph_calls?.find((item) => item.id === output.source_operation);
     return anchorResults(results, { path, iteration }, {

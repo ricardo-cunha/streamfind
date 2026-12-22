@@ -127,6 +127,7 @@ inline Json capabilities_json() {
     }
     return Json{{"protocol_version", kProtocolVersion},
                 {"operations", projected_entries},
+                {"ontology_terms", catalogue::ontology_terms_json()},
                 {"methods", methods},
                 {"plugins", std::vector<std::string>(plugins.begin(), plugins.end())},
                                               {"endpoints", Json::array({ "/health", "/session", "/service/stop", "/capabilities", "/capabilities/index", "/capabilities/plugins/<plugin>/modules", "/capabilities/operations?plugin=...&module=...", "/capabilities/operations/<canonical_id>", "/workflow-demos", "/chemistry/structure-svg", "/chemistry/isotope-pattern", "/projects", "/projects/<session_id>", "/projects/<session_id>/workflow", "/projects/<session_id>/workflow/validate", "/projects/<session_id>/workflow/run", "/projects/<session_id>/workflow/cancel", "/projects/<session_id>/results/cache/lookup", "/projects/<session_id>/results/trace", "/events" })}};

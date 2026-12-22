@@ -15,7 +15,7 @@ int main() {
     std::filesystem::remove(path, error);
 
     streamfind::catalogue::set_runtime_document({
-        {"version", 2},
+        {"version", 3},
         {"entries", streamfind::Json::array()},
         {"project_database_tables", streamfind::Json::array({streamfind::Json{
             {"resource_id", "https://streamfind.dev/catalogue/plugins/test#dynamicSchemaTable"},

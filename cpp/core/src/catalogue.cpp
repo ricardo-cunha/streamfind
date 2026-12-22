@@ -46,7 +46,7 @@ std::optional<std::string> runtime_path;
 std::optional<Json> runtime_document;
 void validate_catalogue_document(const Json &document, const char *name) {
     if (!document.is_object() || !document.contains("version") ||
-        !document.at("version").is_number_integer() || document.at("version") != 2 ||
+        !document.at("version").is_number_integer() || document.at("version") != 3 ||
         !document.contains("entries") || !document.at("entries").is_array() ||
         !document.contains("project_database_tables") ||
         !document.at("project_database_tables").is_array())
@@ -133,7 +133,7 @@ public:
             "SELECT canonical_id, kind, plugin, label, definition, category, invocation_model, "
             "requires_connection, guidance, next_operations, interface_guidance, executable, "
             "exposed, mcp_name, input_schema, parameters, result_schema, reads_tables, "
-            "writes_tables, single_occurrence, mutates_project, module_id, conditional_reads, result_id, project_entry, input_ports, output_ports, cli_syntax, plugin_label, module_label, asset_id, operation_version, cacheable, execution_effect, retry_safety, operation_role, operation_class, inherit_input_context, variable_action "
+            "writes_tables, single_occurrence, mutates_project, module_id, conditional_reads, result_id, project_entry, input_ports, output_ports, cli_syntax, plugin_label, module_label, asset_id, operation_version, cacheable, execution_effect, retry_safety, operation_role, operation_class, inherit_input_context, variable_action, plugin_short_label, module_short_label "
             "FROM catalogue_entries ORDER BY canonical_id";
         if (duckdb_query(connection_, sql, &result) == DuckDBError) {
             std::string message = duckdb_result_error(&result) ? duckdb_result_error(&result) : "query failed";
@@ -227,6 +227,16 @@ public:
                                                    {"columns", value(project_tables_result, 5, row)},
                                                    {"asset_id", text(project_tables_result, 6, row)}});
         duckdb_destroy_result(&project_tables_result);
+        duckdb_result terms_result{};
+        if (duckdb_query(connection_, "SELECT CAST(term AS VARCHAR) FROM catalogue_ontology_terms ORDER BY resource_id", &terms_result) == DuckDBError) {
+            const std::string message = duckdb_result_error(&terms_result) ? duckdb_result_error(&terms_result) : "query failed";
+            duckdb_destroy_result(&terms_result);
+            throw Error(ErrorCode::DatabaseError, "catalogue: " + message);
+        }
+        Json ontology_terms = Json::array();
+        for (idx_t row = 0; row < duckdb_row_count(&terms_result); ++row)
+            ontology_terms.push_back(value(terms_result, 0, row));
+        duckdb_destroy_result(&terms_result);
         Json metadata = Json::object();
         duckdb_result metadata_result{};
         if (duckdb_query(connection_, "SELECT key, value FROM catalogue_metadata", &metadata_result) == DuckDBSuccess) {
@@ -234,8 +244,8 @@ public:
                 metadata[text(metadata_result, 0, row)] = text(metadata_result, 1, row);
         }
         duckdb_destroy_result(&metadata_result);
-        return Json{{"version", 2}, {"entries", entries()}, {"tables", std::move(table_list)},
-                    {"project_database_tables", std::move(project_database_tables)},
+        return Json{{"version", 3}, {"entries", entries()}, {"tables", std::move(table_list)},
+                    {"project_database_tables", std::move(project_database_tables)}, {"ontology_terms", std::move(ontology_terms)},
                     {"metadata", std::move(metadata)}};
     }
 
@@ -323,6 +333,8 @@ private:
         if (!cli_syntax.empty()) entry["interface"]["cli_syntax"] = cli_syntax;
         entry["plugin_label"] = text(result, 28, row);
         entry["module_label"] = text(result, 29, row);
+        entry["plugin_short_label"] = text(result, 39, row);
+        entry["module_short_label"] = text(result, 40, row);
         return entry;
     }
 
@@ -359,6 +371,18 @@ Json import_plugin_catalogue(const Json &base,
     }
 
     Json merged = base;
+    if (!merged.contains("ontology_terms")) merged["ontology_terms"] = Json::array();
+    std::set<std::string> term_ids;
+    for (const auto &term : merged.at("ontology_terms"))
+        term_ids.insert(term.at("resource_id").get<std::string>());
+    if (plugin.contains("ontology_terms")) {
+        for (const auto &term : plugin.at("ontology_terms")) {
+            const auto id = term.value("resource_id", "");
+            if (id.empty() || !id.starts_with(expected_namespace) || !term_ids.insert(id).second)
+                throw std::invalid_argument("catalogue: invalid or duplicate ontology term " + id);
+            merged["ontology_terms"].push_back(term);
+        }
+    }
     if (!merged.contains("tables") || !merged.at("tables").is_array())
         merged["tables"] = Json::array();
     if (!merged.contains("project_database_tables") || !merged.at("project_database_tables").is_array())
@@ -611,6 +635,15 @@ std::optional<Json> entries_json() {
     return catalogue().entries;
 }
 
+Json ontology_terms_json() {
+    if (detail::runtime_document)
+        return detail::runtime_document->value("ontology_terms", Json::array());
+    const auto path = find_path();
+    if (!path) return Json::array();
+    const auto document = load_document(*path);
+    return document ? document->value("ontology_terms", Json::array()) : Json::array();
+}
+
 std::optional<Json> methods_json() {
     const auto &entries = catalogue().entries;
     if (!entries) return std::nullopt;
@@ -679,8 +712,10 @@ Json query_operations(std::string_view command, const Json &arguments) {
                                   {"label", entry.value("label", "")},
                                   {"plugin", plugin},
                                   {"plugin_label", entry.value("plugin_label", "")},
+                                  {"plugin_short_label", entry.value("plugin_short_label", "")},
                                   {"module_id", entry.value("module_id", "")},
                                   {"module_label", entry.value("module_label", "")},
+                                  {"module_short_label", entry.value("module_short_label", "")},
                                   {"operation_class", entry.value("operation_class", "")},
                                   {"operation_role", entry.value("operation_role", "")},
                                   {"definition", entry.value("definition", "")}});

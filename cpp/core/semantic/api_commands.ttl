@@ -654,15 +654,16 @@ sfcore:run_operation
     skos:inScheme sfcore:scheme ;
     sf:command_id "run_operation" ;
     sf:category "workflow-execution" ;
-    sf:guidance "Use get_operations to find an operation ID and get_operation to inspect its parameter schema and typed ports. Then call this generic tool with operation, project_path, and an arguments object matching that schema. If exactly one matching workflow node exists, its saved parameters, input bindings, and node identity are used when arguments, inputs, and operation_instance are omitted. Supply operation_instance when multiple matching nodes exist. Operations with typed inputs require saved bindings or explicit inputs. The service accepts the run asynchronously; inspect the returned execution and poll it rather than resubmitting. No per-operation MCP tool is needed." ;
-    sf:cli_syntax "streamfind operation run --operation <id> --project-path <path> [--arguments-file <json>] [--inputs-file <json>] [--operation-instance <id>]" ;
+    sf:guidance "Use get_operations and get_operation to inspect operation IDs, parameters and ports. Supply operation, project_path and optionally arguments. For a nested node, supply its local operation_instance and scope with the enclosing call or loop path and selected iterations. Each iteration has loop_path, index and an optional key hash from published results. Scoped execution resolves saved bindings and requires current upstream results. Do not supply explicit inputs with scope. The service accepts the run asynchronously. Poll the returned execution rather than resubmitting." ;
+    sf:cli_syntax "streamfind operation run --operation <id> --project-path <path> [--arguments-file <json>] [--inputs-file <json>] [--operation-instance <id>] [--scope-file <json>]" ;
     sf:from_plugin sfcore:core ;
     sf:has_parameter
         sfcore:operation_identifier_parameter,
         sfcore:project_path_parameter,
         sfcore:operation_arguments_parameter,
         sfcore:operation_instance_parameter,
-        sfcore:operation_inputs_parameter ;
+        sfcore:operation_inputs_parameter,
+        sfcore:operation_scope_parameter ;
     sf:returns sfcore:workflow_execution_result ;
     sf:mutates_project true .
 

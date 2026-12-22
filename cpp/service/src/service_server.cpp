@@ -1366,7 +1366,7 @@ void ServiceServer::handle_client(std::intptr_t socket) {
                 const auto operation_instance = request.value("operation_instance", operation_id);
                 const auto inputs = request.value("inputs", Json(nullptr));
                 const auto accepted = projects_.start_operation(
-                    session_id, operation_id, parameters, operation_instance, inputs);
+                    session_id, operation_id, parameters, operation_instance, inputs, request.value("scope", Json(nullptr)));
                 detail::send_http(socket, 202, accepted);
             } else if (method == "GET" && route.rfind("/projects/", 0) == 0 && route.ends_with("/workflow/events")) {
                             const auto prefix = std::string("/projects/");
@@ -1479,33 +1479,42 @@ void ServiceServer::handle_client(std::intptr_t socket) {
                 const auto marker_position = path.find(marker, prefix.size());
                 const auto session_id = detail::percent_decode(path.substr(prefix.size(), marker_position - prefix.size()));
                 const auto operation_id = detail::percent_decode(path.substr(marker_position + marker.size()));
-                events_.publish(Json{{"type", "operation.started"}, {"project", session_id},
-                                     {"operation_id", operation_id},
-                                     {"payload", Json{{"message", "Operation execution started."}}}});
                 const auto request = Json::parse(body);
                 const auto parameters = request.contains("parameters")
                     ? request.at("parameters")
                     : request;
                 const auto operation_instance = request.value("operation_instance", operation_id);
                 const auto inputs = request.value("inputs", Json(nullptr));
+                events_.publish(Json{{"type", "operation.started"}, {"project", session_id},
+                                     {"operation_id", operation_id},
+                                     {"payload", Json{{"operation_instance", operation_instance},
+                                                      {"message", "Operation execution started."}}}});
                 Json result;
                 try {
-                    result = projects_.run_operation(session_id, operation_id, parameters, operation_instance, inputs);
+                    result = projects_.run_operation(session_id, operation_id, parameters, operation_instance, inputs,
+                                                     {}, request.value("scope", Json(nullptr)));
                 } catch (const std::exception &error) {
                     events_.publish(Json{{"type", "operation.failed"}, {"project", session_id},
                                          {"operation_id", operation_id},
-                                         {"payload", Json{{"message", error.what()}}}});
+                                         {"payload", Json{{"operation_instance", operation_instance},
+                                                          {"message", error.what()}}}});
                     throw;
                 }
                 // Operations may legitimately return an array of published artifacts.
                 // Only object results can carry the optional cache_hit flag.
                 const bool cache_hit = result.is_object() && result.value("cache_hit", false);
+                Json event_payload{{"operation_instance", operation_instance}, {"message", cache_hit
+                                         ? "Operation reused cached artifacts; execution skipped."
+                                         : "Operation execution completed."}, {"cache_hit", cache_hit}};
+                if (result.is_object() && result.contains("variable_binding")) {
+                    const auto &binding = result.at("variable_binding");
+                    event_payload["variable_output"] = true;
+                    event_payload["scope_path"] = binding.at("scope_path");
+                    event_payload["output_result_ids"] = binding.at("output_result_ids");
+                }
                 events_.publish(Json{{"type", "operation.completed"}, {"project", session_id},
                                      {"operation_id", operation_id},
-                                     {"payload", Json{{"message", cache_hit
-                                         ? "Operation reused cached artifacts; execution skipped."
-                                         : "Operation execution completed."},
-                                                       {"cache_hit", cache_hit}}}});
+                                     {"payload", event_payload}});
                 detail::send_http(socket, 200, Json{{"session_id", session_id}, {"operation_id", operation_id}, {"result", result}});
             } else if (method == "DELETE" && path.rfind("/projects/", 0) == 0) {
                 const auto session_id = detail::percent_decode(path.substr(std::string("/projects/").size()));

@@ -19,7 +19,7 @@ import { LoadingLogo } from '../framework/ui/LoadingLogo';
 import { ParameterWorkspaceWindow } from './ParameterWorkspaceWindow';
 import { CanvasControlIcon } from './workflow/CanvasControlIcon';
 import { ResultWorkspaceWindow } from './ResultWorkspaceWindow';
-import { anchorChildPath, anchorIterations, anchorResultLoopPath, anchorResults, type AnchorScope } from './results/anchorResults';
+import { anchorChildPath, anchorIterations, anchorResultLoopPath, anchorResults, scopedExecutionContext, type AnchorScope } from './results/anchorResults';
 import { latestPublishedResult, resultSourceKey } from '../framework/artifacts/liveResult';
 import { WorkspaceWindow, WorkspaceWindowsProvider, useWorkspaceWindows } from '../framework/windows/WorkspaceWindows';
 import { subscribeAppNotifications } from '../framework/notifications/notificationBus';
@@ -496,7 +496,7 @@ function CanvasShellContent({
         .then((artifacts) => {
           ++anchorInventoryRequest.current;
           anchorInventoryLoaded.current = false;
-          setAnchorInventory([]);
+          // Keep the last inventory visible until its replacement arrives.
           setCurrentArtifacts(artifacts);
           currentResultsRef.current = artifacts;
           artifactsLoadedRef.current = true;
@@ -537,7 +537,7 @@ function CanvasShellContent({
     void client.results(project.session_id).then((results) => {
       if (request === anchorInventoryRequest.current) setAnchorInventory(results);
     }).catch(() => { if (request === anchorInventoryRequest.current) anchorInventoryLoaded.current = false; });
-  }, [client, project.session_id, loopEditor?.nodeId, loopEditor?.subgraphId]);
+  }, [client, project.session_id, loopEditor?.nodeId, loopEditor?.subgraphId, currentResults]);
   useEffect(() => {
     if (!client || !nestedViewerOpen) return;
     let active = true;
@@ -803,8 +803,7 @@ function CanvasShellContent({
             : event.type.endsWith('.completed')
               ? 'success'
               : 'info';
-      if (event.operation_id) {
-        const operationInstance =
+      const operationInstance =
           payload &&
           typeof payload === 'object' &&
           !Array.isArray(payload) &&
@@ -812,6 +811,7 @@ function CanvasShellContent({
           typeof payload.operation_instance === 'string'
             ? payload.operation_instance
             : undefined;
+      if (event.operation_id) {
         const executionState =
           event.type === 'operation.started'
             ? 'running'
@@ -826,7 +826,7 @@ function CanvasShellContent({
               (
                 operationInstance
                   ? node.id === operationInstance
-                  : node.id === event.operation_id || node.capabilityId === event.operation_id
+                  : node.id === event.operation_id
               )
                 ? { ...node, executionState }
                 : node,
@@ -845,7 +845,7 @@ function CanvasShellContent({
         !Array.isArray(payload) && payload.variable_output === true && typeof payload.scope_path === 'string' &&
         payload.output_result_ids && typeof payload.output_result_ids === 'object' && !Array.isArray(payload.output_result_ids)) {
         const path = payload.scope_path;
-        const nodeId = path.includes('/node:') ? path.slice(path.lastIndexOf('/node:') + 6) : event.operation_id;
+        const nodeId = path.includes('/node:') ? path.slice(path.lastIndexOf('/node:') + 6) : operationInstance ?? event.operation_id;
         const ids = Object.fromEntries(Object.entries(payload.output_result_ids)
           .filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
         setVariableOutputs((current) => [...current.filter((item) => item.node_id !== nodeId || item.scope_path !== path),
@@ -862,7 +862,9 @@ function CanvasShellContent({
         );
         const nodeKey = 'loop_node_id' in payload && typeof payload.loop_node_id === 'string' &&
           'local_node_id' in payload && typeof payload.local_node_id === 'string'
-          ? `loop:${payload.loop_node_id}:${payload.local_node_id}` : event.operation_id;
+          ? `loop:${payload.loop_node_id}:${payload.local_node_id}` :
+            ('operation_instance' in payload && typeof payload.operation_instance === 'string'
+              ? payload.operation_instance : event.operation_id);
         setNodeOutputResultIds((current) => ({
           ...current,
           [nodeKey]: outputResultIds,
@@ -1422,7 +1424,7 @@ function CanvasShellContent({
       if (!editor.isFunction) {
         loopPath = path;
         keys = callNode.forEachCall?.key_values;
-        iteration = anchorIteration[path] ?? anchorIterations(anchorInventory, path).at(-1)?.index;
+        iteration = anchorIteration[path] ?? 0;
       }
     }
     return { path, iteration, loopPath, keys };
@@ -1470,7 +1472,7 @@ function CanvasShellContent({
     const resultIterations = resultLoopPath ? anchorIterations(allPublished, resultLoopPath) : [];
     const choices = availableIterations.length ? availableIterations : resultIterations;
     const selectedIteration = iterationPath ? anchorIteration[iterationPath] ??
-      (loopPath ? choices.at(-1)?.index : anchorContext.iteration) ?? choices.at(-1)?.index : undefined;
+      (loopPath ? 0 : anchorContext.iteration) ?? 0 : undefined;
     // Resolution already selected the iteration. Variable outputs may reference a
     // result created outside that iteration, so its producer path can differ.
     const published = allPublished;
@@ -2809,6 +2811,12 @@ function CanvasShellContent({
         node.capabilityId,
         wireParameters(capability, node.parameters || {}),
         node.id,
+        loopEditor ? (() => {
+          const editors: SubgraphEditor[] = [];
+          for (let editor: SubgraphEditor | null = loopEditor; editor; editor = editor.parent || null)
+            editors.unshift(editor);
+          return scopedExecutionContext(editors, anchorIteration, anchorInventory);
+        })() : undefined,
       );
       cancelledOperationIdsRef.current.delete(node.id);
       setCancellingNodeId(null);
@@ -3096,6 +3104,18 @@ function CanvasShellContent({
         ) : null}
         {loopEditor ? (
           <>
+            {anchorContext.loopPath && <label className="sf-canvas-iteration-control">
+              Iteration
+              <select aria-label="Selected loop iteration" value={anchorContext.iteration ?? 0}
+                onChange={(event) => {
+                  const path = anchorContext.loopPath!;
+                  setAnchorIteration((current) => ({ ...current, [path]: Number(event.target.value) }));
+                }}>
+                {Array.from(new Set([...(anchorIterations(anchorInventory, anchorContext.loopPath).map((item) => item.index)),
+                  anchorContext.iteration ?? 0])).sort((a, b) => a - b).map((index) =>
+                  <option key={index} value={index}>{index}</option>)}
+              </select>
+            </label>}
             <button type="button" className="sf-canvas-control" onClick={closeForEachBody}
               title="Return to the parent workflow" aria-label="Return to parent workflow">
               <CanvasControlIcon name="parentWorkflow" />

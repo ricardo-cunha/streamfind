@@ -28,12 +28,13 @@ int main() {
         const std::string module_id = "example.module";
         const std::string ontology_namespace = "https://streamfind.dev/catalogue/plugins/example#";
         const streamfind::Json base = {
-            {"version", 2},
+            {"version", 3},
             {"entries", streamfind::Json::array({streamfind::Json{{"canonical_id", "core.entry"}}})},
             {"tables", streamfind::Json::array()},
+            {"ontology_terms", streamfind::Json::array()},
             {"project_database_tables", streamfind::Json::array()}};
         const streamfind::Json plugin = {
-            {"version", 2},
+            {"version", 3},
             {"metadata", streamfind::Json{{"plugin_id", plugin_id},
                                            {"ontology_namespace", ontology_namespace},
                                            {"named_graph", ontology_namespace}}},
@@ -41,6 +42,9 @@ int main() {
                                                                      {"plugin", plugin_id},
                                                                      {"module_id", module_id}}})},
             {"tables", streamfind::Json::array()},
+            {"ontology_terms", streamfind::Json::array({streamfind::Json{
+                {"resource_id", ontology_namespace + "example_result"}, {"kind", "result"},
+                {"definition", "A result from the example plugin."}}})},
             {"project_database_tables", streamfind::Json::array({streamfind::Json{
                 {"resource_id", "https://example.test/db/cache"},
                 {"plugin", plugin_id}, {"module_id", module_id}, {"engine", "duckdb"},
@@ -53,6 +57,16 @@ int main() {
         if (merged.at("project_database_tables").size() != 1 ||
             merged.at("project_database_tables").at(0).at("name") != "PLUGIN_CACHE")
             throw std::runtime_error("project database table metadata was not merged");
+        if (merged.at("ontology_terms").size() != 1 ||
+            merged.at("ontology_terms").at(0).at("definition") != "A result from the example plugin.")
+            throw std::runtime_error("ontology terms were not merged");
+
+        auto wrong_term = plugin;
+        wrong_term["ontology_terms"][0]["resource_id"] = "https://example.test/other";
+        streamfind::test::expect_rejected(base, wrong_term, plugin_id, module_id, ontology_namespace);
+        auto duplicate_term = plugin;
+        duplicate_term["ontology_terms"].push_back(duplicate_term["ontology_terms"][0]);
+        streamfind::test::expect_rejected(base, duplicate_term, plugin_id, module_id, ontology_namespace);
 
         auto wrong_namespace = plugin;
         wrong_namespace["metadata"]["named_graph"] = "https://streamfind.dev/catalogue/plugins/other#";

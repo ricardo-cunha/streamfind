@@ -19,10 +19,11 @@ int main(int argc, char **argv) {
     if (argc != 3 || std::string(argv[1]) != "--worker-config") return 2;
     std::string request_line;
     if (!std::getline(std::cin, request_line)) return 3;
-    const auto request = nlohmann::json::parse(request_line);
+    auto request = nlohmann::json::parse(request_line);
     const auto broker_endpoint = request.value("worker_handle_endpoint", std::string{});
     if (broker_endpoint.empty()) return 8;
     const auto broker_channel = streamfind::service::connect_worker_handle_broker(broker_endpoint);
+    for (;;) {
     const auto mode = request.value("parameters", nlohmann::json::object()).value("mode", "success");
     if (mode == "crash") return 23;
     if (mode == "fail-once") {
@@ -82,6 +83,7 @@ int main(int argc, char **argv) {
         std::cout << nlohmann::json{{"type", "operation.log"}, {"message", "fixture progress"}}.dump()
                   << '\n' << std::flush;
     auto result = nlohmann::json{{"ok", true}};
+    result["run_id"] = request.value("run_id", std::string{});
     if (mode == "broker-handle" || mode == "broker-write" || mode == "broker-read") {
         result["handle_received"] = mode == "broker-write" || received_payload == (mode == "broker-handle" ? 'g' : 'r');
         result["grant_token"] = received_grant_token;
@@ -95,6 +97,10 @@ int main(int argc, char **argv) {
     }
 #endif
     std::cout << nlohmann::json{{"type", "result"}, {"result", result}}.dump() << '\n' << std::flush;
+    if (!request.value("reusable", false) || !std::getline(std::cin, request_line) || request_line.empty()) break;
+    request = nlohmann::json::parse(request_line);
+    if (request.value("worker_handle_endpoint", std::string{}) != broker_endpoint) return 8;
+    }
 #ifdef _WIN32
     CloseHandle(broker_channel);
 #else

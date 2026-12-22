@@ -29,6 +29,7 @@ import type {
   CapabilityPort,
   CapabilityParameter,
   JsonSchema,
+  OntologyTerm,
   ServiceCapabilities,
   ServiceSession,
   TableColumnContract,
@@ -99,7 +100,7 @@ type OntologyEntry = {
   id: string;
   aliases?: string[];
   label: string;
-  kind: 'table' | 'operation' | 'api-command' | 'method' | 'parameter' | 'field' | 'result';
+  kind: 'table' | 'operation' | 'api-command' | 'method' | 'parameter' | 'field' | 'result' | 'class' | 'property';
   definition: string;
   table?: TableContract;
   capability?: BackendCapability;
@@ -109,6 +110,7 @@ type OntologyEntry = {
   parameter?: CapabilityParameter;
   usages?: string[];
   type?: string;
+  term?: OntologyTerm;
 };
 
 function workflowPluginClass(operation: string): string {
@@ -311,18 +313,18 @@ function ontologyEntries(capabilities: ServiceCapabilities): OntologyEntry[] {
       const schemaAssetId = typeof port.schema?.['x-streamfind-asset-id'] === 'string'
         ? port.schema['x-streamfind-asset-id']
         : undefined;
-      const id = port.table?.asset_id || schemaAssetId || port.semantic_contract || port.table?.table_contract_name || port.id;
+      const id = port.table?.asset_id || port.asset_id || schemaAssetId || port.resource_id || port.semantic_contract || port.table?.table_contract_name || port.id;
       const table = tableFromPort(port);
       const type = port.schema?.type ? String(port.schema.type) : undefined;
       if (!portEntries.has(id) && !entries.has(id)) {
         portEntries.set(id, {
           id,
-          aliases: [port.table?.table_contract_name, port.semantic_contract, port.id].filter(
+          aliases: [port.table?.table_contract_name, port.resource_id, port.semantic_contract].filter(
             (value): value is string => Boolean(value),
           ),
       label: port.label || port.table?.table_contract_name || id,
           kind: 'result',
-          definition: port.table?.description || port.schema?.description || 'Ontology port contract.',
+          definition: port.description || port.table?.description || port.schema?.description || 'Ontology port contract.',
           table,
           type: type || 'value',
         });
@@ -353,14 +355,30 @@ function ontologyEntries(capabilities: ServiceCapabilities): OntologyEntry[] {
     if (table) table.columns.forEach((column) => addColumnEntries(column, table));
   });
 
-  return Array.from(
-    new Map(
+  const all = new Map<string, OntologyEntry>(
       [...tableEntries, ...columnEntries.values(), ...operationEntries, ...parameterEntries, ...portEntries.values()].map((entry) => [
         entry.id,
         entry,
       ]),
-    ).values(),
   );
+  for (const term of capabilities.ontology_terms || []) {
+    const id = term.asset_id || term.resource_id;
+    const existing = all.get(id) || all.get(term.resource_id);
+    if (existing && existing.id !== id) all.delete(existing.id);
+    all.set(id, {
+      ...existing,
+      id,
+      aliases: [...new Set([term.resource_id, term.asset_id, ...(existing?.aliases || [])].filter(
+        (value): value is string => Boolean(value),
+      ))],
+      label: term.label || existing?.label || id,
+      kind: existing?.table ? 'table' : term.kind,
+      definition: term.definition || existing?.definition || 'No definition declared.',
+      type: term.schema ? schemaTypeLabel(term.schema) : existing?.type,
+      term,
+    });
+  }
+  return [...all.values()];
 }
 
 function columnType(column: TableColumnContract): string {
@@ -467,18 +485,20 @@ function OntologyCapabilityDetails({
   capability: BackendCapability;
   onOpenTerm: (term: string) => void;
 }) {
-  const inputs: CapabilityPort[] = [
+  const uniquePorts = (ports: CapabilityPort[]) =>
+    [...new Map(ports.map((port) => [port.id, port])).values()];
+  const inputs = uniquePorts([
     ...(capability.canvas?.input_ports || []),
     ...(capability.input_ports || []),
     ...(capability.inputs || []),
-  ];
-  const outputs: CapabilityPort[] = [
+  ]);
+  const outputs = uniquePorts([
     ...((capability.canvas as { output_ports?: CapabilityPort[] } | undefined)?.output_ports || []),
     ...(capability.output_ports || []),
     ...(capability.outputs || []),
-  ];
+  ]);
   const portLabel = (port: CapabilityPort) => port.label || port.table?.table_contract_name || port.id;
-  const portTerm = (port: CapabilityPort) => port.table?.table_contract_name || port.semantic_contract || port.id;
+  const portTerm = (port: CapabilityPort) => port.asset_id || port.resource_id || port.table?.table_contract_name || port.semantic_contract || port.id;
   return (
     <>
       {capability.parameters.length ? (
@@ -487,7 +507,7 @@ function OntologyCapabilityDetails({
           {capability.parameters.map((parameter) => (
             <div className="sf-ontology-detail" key={parameter.name}>
               <strong>
-                <OntologyTermLink term={parameter.name} onOpenTerm={onOpenTerm}>
+                <OntologyTermLink term={parameter.asset_id || parameter.name} onOpenTerm={onOpenTerm}>
                   {parameter.label || parameter.name}
                 </OntologyTermLink>
               </strong>
@@ -510,9 +530,9 @@ function OntologyCapabilityDetails({
                   {portLabel(port)}
                 </OntologyTermLink>
               </strong>
-              <span>{port.table?.description || port.schema?.description || port.id}</span>
+              <span>{port.description || port.table?.description || port.schema?.description || 'No definition declared.'}</span>
               <small>
-                type: {port.schema?.type || 'value'}
+                type: {port.schema ? schemaTypeLabel(port.schema) : 'value'}
                 {port.table ? ` · ${port.table.table_contract_name}` : ''}
               </small>
             </div>
@@ -529,9 +549,9 @@ function OntologyCapabilityDetails({
                   {portLabel(port)}
                 </OntologyTermLink>
               </strong>
-              <span>{port.table?.description || port.schema?.description || port.id}</span>
+              <span>{port.description || port.table?.description || port.schema?.description || 'No definition declared.'}</span>
               <small>
-                type: {port.schema?.type || 'value'}
+                type: {port.schema ? schemaTypeLabel(port.schema) : 'value'}
                 {port.table ? ` · ${port.table.table_contract_name}` : ''}
               </small>
             </div>
@@ -542,7 +562,7 @@ function OntologyCapabilityDetails({
   );
 }
 
-function OntologyWiki({
+export function OntologyWiki({
   capabilities,
   initialTerm,
   onClose,
@@ -553,10 +573,31 @@ function OntologyWiki({
 }) {
   const entries = useMemo(() => ontologyEntries(capabilities), [capabilities]);
   const [query, setQuery] = useState(initialTerm || '');
-  const [selectedId, setSelectedId] = useState(initialTerm || entries[0]?.id || '');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [semanticClass, setSemanticClass] = useState('');
+  const [includeSubclasses, setIncludeSubclasses] = useState(true);
+  const [selectedId, setSelectedId] = useState(
+    (initialTerm && (entries.find((entry) => entry.id === initialTerm) ||
+      entries.find((entry) => entry.aliases?.includes(initialTerm)))?.id) || initialTerm || entries[0]?.id || '',
+  );
   const [selectedColumn, setSelectedColumn] = useState<{ column: TableColumnContract; parentId?: string } | null>(null);
   const [history, setHistory] = useState<string[]>([]);
-  const resolveEntry = (term: string) => entries.find((entry) => entry.id === term || entry.aliases?.includes(term));
+  const resolveEntry = (term: string) =>
+    entries.find((entry) => entry.id === term) || entries.find((entry) => entry.aliases?.includes(term));
+  const classIncludes = (entry: OntologyEntry, target: string, visited = new Set<string>()): boolean => {
+    if (visited.has(entry.id)) return false;
+    visited.add(entry.id);
+    if (entry.id === target || entry.aliases?.includes(target)) return true;
+    return (entry.term?.parents || []).some((parent) => {
+      const parentEntry = resolveEntry(parent);
+      return parentEntry ? classIncludes(parentEntry, target, visited) : parent === target;
+    });
+  };
+  const termLinks = (terms: string[]) => terms.map((term, index) => (
+    <span key={term}>{index ? ', ' : ''}<OntologyTermLink term={term} onOpenTerm={selectTerm}>
+      {resolveEntry(term)?.label || term}
+    </OntologyTermLink></span>
+  ));
   const selectTerm = (term: string) => {
     setSelectedColumn(null);
     const resolvedId = resolveEntry(term)?.id || term;
@@ -571,12 +612,44 @@ function OntologyWiki({
     setHistory((items) => items.slice(0, -1));
     setSelectedId(previous);
   };
-  const filtered = entries.filter((entry) =>
-    `${entry.id} ${entry.aliases?.join(' ')} ${entry.label} ${entry.definition}`
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
-  const selected = resolveEntry(selectedId) || filtered[0] || entries[0];
+  const classes = entries.filter((entry) => entry.kind === 'class' && entry.term);
+  const classById = new Map<string, OntologyEntry>();
+  for (const entry of classes) {
+    classById.set(entry.id, entry);
+    for (const alias of entry.aliases || []) classById.set(alias, entry);
+  }
+  const isSubclass = (entry: OntologyEntry, target: string, visited = new Set<string>()): boolean => {
+    if (visited.has(entry.id)) return false;
+    visited.add(entry.id);
+    if (entry.id === target) return true;
+    return (entry.term?.parents || []).some((parent) => {
+      const parentClass = classById.get(parent);
+      return parentClass ? isSubclass(parentClass, target, visited) : false;
+    });
+  };
+  const entryClasses = (entry: OntologyEntry): OntologyEntry[] => {
+    if (entry.kind === 'class') return [entry];
+    const ids = entry.capability?.operation_class
+      ? [entry.capability.operation_class]
+      : [...(entry.term?.types || [])];
+    if (entry.kind === 'api-command') ids.push('https://streamfind.dev/vocabulary#api_command');
+    if (entry.kind === 'method') ids.push('https://streamfind.dev/vocabulary#method');
+    return ids.map((id) => classById.get(id)).filter((item): item is OntologyEntry => Boolean(item));
+  };
+  const searchWords = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const filtered = entries.filter((entry) => {
+    const semanticTypes = entryClasses(entry);
+    if (semanticClass && !semanticTypes.some((type) =>
+      includeSubclasses ? isSubclass(type, semanticClass) : type.id === semanticClass)) return false;
+    const searchable = `${entry.id} ${entry.aliases?.join(' ') || ''} ${entry.kind} ${entry.term?.plugin || ''} ${entry.capability?.plugin || ''} ${entry.capability?.module_id || ''} ${entry.capability?.variable_action || ''} ${semanticTypes.map((type) => type.label).join(' ')} ${entry.label} ${entry.definition}`.toLowerCase();
+    return searchWords.every((word) => searchable.includes(word));
+  });
+  const operationClass = 'https://streamfind.dev/vocabulary#operation';
+  const operationClasses = classes.filter((entry) => isSubclass(entry, operationClass))
+    .sort((a, b) => a.id === operationClass ? -1 : b.id === operationClass ? 1 : a.label.localeCompare(b.label));
+  const otherClasses = classes.filter((entry) => !isSubclass(entry, operationClass))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const selected = resolveEntry(selectedId);
   return (
     <section className="sf-ontology-wiki" aria-label="Ontology wiki">
       <header className="sf-ontology-wiki-header">
@@ -600,13 +673,41 @@ function OntologyWiki({
       </header>
       <div className="sf-ontology-wiki-body">
         <aside className="sf-ontology-wiki-index">
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search semantic assets"
-            aria-label="Search semantic assets"
-          />
-          <div className="sf-ontology-wiki-count">{filtered.length} assets</div>
+          <div className="sf-ontology-search-row">
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search semantic assets"
+              aria-label="Search semantic assets"
+            />
+            <button type="button" className={`sf-ontology-filter-button ${semanticClass ? 'active' : ''}`}
+              aria-label="Filter by semantic class" aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+          {filterOpen ? (
+            <div className="sf-ontology-filter-panel">
+              <label htmlFor="ontology-class-filter">Semantic class</label>
+              <select id="ontology-class-filter" value={semanticClass} onChange={(event) => setSemanticClass(event.target.value)}>
+                <option value="">All classes</option>
+                <optgroup label="Operations">
+                  {operationClasses.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+                </optgroup>
+                <optgroup label="Other classes">
+                  {otherClasses.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+                </optgroup>
+              </select>
+              <label className="sf-ontology-filter-check">
+                <input type="checkbox" checked={includeSubclasses} onChange={(event) => setIncludeSubclasses(event.target.checked)} />
+                Include subclasses
+              </label>
+              {semanticClass ? <button type="button" className="sf-ontology-filter-clear" onClick={() => setSemanticClass('')}>Clear filter</button> : null}
+            </div>
+          ) : null}
+          <div className="sf-ontology-wiki-count">{filtered.length} assets
+            {semanticClass ? ` · ${classById.get(semanticClass)?.label || semanticClass}` : ''}</div>
           {filtered.map((entry) => (
             <button
               key={entry.id}
@@ -648,6 +749,29 @@ function OntologyWiki({
               <h2>{selected.kind === 'field' && selected.column ? selected.column.name : selected.label}</h2>
               <code>{selected.id}</code>
               <p>{selected.definition}</p>
+              {selected.term ? (
+                <section>
+                  <h3>Semantic definition</h3>
+                  <div className="sf-ontology-type">Provider · {selected.term.plugin}</div>
+                  {selected.term.parents.length ? <div className="sf-ontology-type">Parent classes · {termLinks(selected.term.parents)}</div> : null}
+                  {selected.term.domains.length ? <div className="sf-ontology-type">Domain · {termLinks(selected.term.domains)}</div> : null}
+                  {selected.term.ranges.length ? <div className="sf-ontology-type">Range · {termLinks(selected.term.ranges)}</div> : null}
+                  {selected.term.schema ? <div className="sf-ontology-type">Type · {schemaTypeLabel(selected.term.schema)}</div> : null}
+                </section>
+              ) : null}
+              {selected.kind === 'class' ? (() => {
+                const children = entries.filter((entry) => entry.kind === 'class' &&
+                  entry.term?.parents.some((parent) => resolveEntry(parent)?.id === selected.id));
+                const members = entries.filter((entry) => entry.capability?.operation_class &&
+                  (() => {
+                    const operationClass = resolveEntry(entry.capability!.operation_class!);
+                    return operationClass && classIncludes(operationClass, selected.id);
+                  })());
+                return <>
+                  {children.length ? <section><h3>Subclasses</h3>{termLinks(children.map((entry) => entry.id))}</section> : null}
+                  {members.length ? <section><h3>Operations</h3>{termLinks(members.map((entry) => entry.id))}</section> : null}
+                </>;
+              })() : null}
               {selected.kind === 'field' && selected.column ? (
                 <>
                   <div className="sf-ontology-type">
@@ -727,7 +851,18 @@ function OntologyWiki({
                 </section>
               ) : null}
               {selected.capability ? (
-                <OntologyCapabilityDetails capability={selected.capability} onOpenTerm={selectTerm} />
+                <>
+                  <section>
+                    <h3>Capability</h3>
+                    <div className="sf-ontology-type">Provider · {selected.capability.plugin_label || selected.capability.plugin}
+                      {selected.capability.module_label || selected.capability.module_id
+                        ? ` · ${selected.capability.module_label || selected.capability.module_id}` : ''}</div>
+                    {selected.capability.operation_class ? <div className="sf-ontology-type">Class · {termLinks([selected.capability.operation_class])}</div> : null}
+                    {selected.capability.variable_action ? <div className="sf-ontology-type">Variable action · {selected.capability.variable_action}</div> : null}
+                    {selected.capability.interface?.guidance ? <p>{selected.capability.interface.guidance}</p> : null}
+                  </section>
+                  <OntologyCapabilityDetails capability={selected.capability} onOpenTerm={selectTerm} />
+                </>
               ) : null}
             </>
           ) : (
@@ -2193,6 +2328,7 @@ function AppShell({
   const [capabilities, setCapabilities] = useState<ServiceCapabilities>({
     protocol_version: '1.0',
     operations: [],
+    ontology_terms: [],
     endpoints: [],
   });
   const [capabilityState, setCapabilityState] = useState<'loading' | 'ready' | 'error'>('loading');

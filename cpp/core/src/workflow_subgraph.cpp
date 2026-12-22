@@ -778,6 +778,8 @@ private:
 
             WorkflowForEachRuntime runtime;
             runtime.id = loop.runtime_id;
+            runtime.scope_path = (scope_path.empty() ? std::string{} : scope_path + "/") +
+                "for_each:" + loop.id + "/subgraph:" + loop.subgraph_id + "@" + std::to_string(loop.version);
             runtime.operation = operation_for_id_.at(loop.runtime_id);
             runtime.subgraph_id = loop.subgraph_id;
             runtime.version = loop.version;

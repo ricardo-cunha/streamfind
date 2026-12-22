@@ -6,6 +6,7 @@ sfcore:core
     a sf:plugin ;
     skos:prefLabel "Core" ;
     skos:definition "Generic streamfind project contract." ;
+    skos:altLabel "Core" ;
     sf:from_plugin sfcore:core ;
     sf:asset_id "core.core" ;
     skos:inScheme sfcore:scheme ;
@@ -15,6 +16,7 @@ sfcore:base
     a sf:plugin_module ;
     skos:prefLabel "Core contracts" ;
     skos:definition "Shared generic result and parameter contracts used by core workflow capabilities." ;
+    skos:altLabel "Base" ;
     sf:asset_id "core.base" ;
     sf:from_plugin sfcore:core ;
     skos:inScheme sfcore:scheme .
@@ -23,6 +25,7 @@ sfcore:inputs
     a sf:plugin_module ;
     skos:prefLabel "Inputs" ;
     skos:definition "Operations that introduce configured values and external data into a workflow." ;
+    skos:altLabel "Inputs" ;
     sf:asset_id "core.inputs" ;
     sf:from_plugin sfcore:core ;
     skos:inScheme sfcore:scheme .
@@ -31,6 +34,7 @@ sfcore:converters
     a sf:plugin_module ;
     skos:prefLabel "Converters" ;
     skos:definition "Operations that convert values between JSON, arrays, and tables." ;
+    skos:altLabel "Converters" ;
     sf:asset_id "core.converters" ;
     sf:from_plugin sfcore:core ;
     skos:inScheme sfcore:scheme .
@@ -39,6 +43,7 @@ sfcore:operators
     a sf:plugin_module ;
     skos:prefLabel "Operators" ;
     skos:definition "Logical, comparison, and value-selection operations for typed workflow values." ;
+    skos:altLabel "Operators" ;
     sf:asset_id "core.operators" ;
     sf:from_plugin sfcore:core ;
     skos:inScheme sfcore:scheme .
@@ -47,6 +52,7 @@ sfcore:table_operations
     a sf:plugin_module ;
     skos:prefLabel "Table operations" ;
     skos:definition "Operations that filter, append, collect, or join workflow tables." ;
+    skos:altLabel "Tables" ;
     sf:asset_id "core.table_operations" ;
     sf:from_plugin sfcore:core ;
     skos:inScheme sfcore:scheme .
@@ -55,6 +61,7 @@ sfcore:array_operations
     a sf:plugin_module ;
     skos:prefLabel "Array operations" ;
     skos:definition "Operations on ordered arrays of typed values." ;
+    skos:altLabel "Arrays" ;
     sf:asset_id "core.array_operations" ;
     sf:from_plugin sfcore:core ;
     skos:inScheme sfcore:scheme .
@@ -63,6 +70,7 @@ sfcore:controls
     a sf:plugin_module ;
     skos:prefLabel "Controls" ;
     skos:definition "Workflow constructs that control graph execution, plus operations that validate conditions or stop execution with an explicit failure." ;
+    skos:altLabel "Controls" ;
     sf:asset_id "core.controls" ;
     sf:from_plugin sfcore:core ;
     skos:inScheme sfcore:scheme .
@@ -71,6 +79,7 @@ sfcore:variables
     a sf:plugin_module ;
     skos:prefLabel "Variables" ;
     skos:definition "Read and update typed values scoped to a single workflow execution." ;
+    skos:altLabel "Variables" ;
     sf:asset_id "core.variables" ;
     sf:from_plugin sfcore:core ;
     skos:inScheme sfcore:scheme .
@@ -79,6 +88,7 @@ sfcore:outputs
     a sf:plugin_module ;
     skos:prefLabel "Outputs" ;
     skos:definition "Operations that write workflow artifacts to external files." ;
+    skos:altLabel "Outputs" ;
     sf:asset_id "core.outputs" ;
     sf:from_plugin sfcore:core ;
     skos:inScheme sfcore:scheme .

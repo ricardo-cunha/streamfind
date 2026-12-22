@@ -491,7 +491,7 @@ data_proxy::Json start_operation(const ServiceProjectAttachment &attachment,
                                  const std::string &operation_id,
                                  const data_proxy::Json &parameters,
                                  const std::string &operation_instance,
-                                 const data_proxy::Json &inputs) {
+                                 const data_proxy::Json &inputs, const data_proxy::Json &scope) {
     if (attachment.port == 0 || attachment.session_id.empty())
         throw std::invalid_argument("service project attachment is incomplete");
     if (operation_id.empty()) throw std::invalid_argument("operation_id is required");
@@ -499,6 +499,7 @@ data_proxy::Json start_operation(const ServiceProjectAttachment &attachment,
     data_proxy::Json payload{{"parameters", parameters.is_object() ? parameters : data_proxy::Json::object()}};
     if (!operation_instance.empty()) payload["operation_instance"] = operation_instance;
     if (!inputs.is_null()) payload["inputs"] = inputs;
+    if (!scope.is_null()) payload["scope"] = scope;
     return detail::request(endpoint, "POST",
                            "/projects/" + attachment.session_id + "/operations/" + operation_id + "/run",
                            payload);

@@ -1,4 +1,5 @@
 #include "streamfind/service/result_store.hpp"
+#include "streamfind/execution_timing.hpp"
 #include "streamfind/result_table_schema.hpp"
 #include "streamfind/data_proxy_protocol.hpp"
 
@@ -2176,6 +2177,8 @@ Json ResultStore::publish(const ResultLease &lease, const Json &metadata) {
     }
     Json batch_row_counts = Json::array();
     Json navigation_index = Json::object();
+    {
+    timing::Scope validation_timing("store_validate_payload");
     if (lease.format == "arrow-ipc-file") {
         if (metadata.value("kind", std::string{}) != "table")
             throw std::invalid_argument("Arrow IPC file publication requires a table result");
@@ -2285,9 +2288,16 @@ Json ResultStore::publish(const ResultLease &lease, const Json &metadata) {
             navigation_index["entry_count"] = navigation_index["entries"].size();
         }
     }
+    }
     std::uintmax_t payload_size = 0;
-    const auto payload_digest_value = detail::payload_digest(native_staging_payload, payload_size);
+    std::string payload_digest_value;
+    {
+    timing::Scope digest_timing("store_digest");
+    payload_digest_value = detail::payload_digest(native_staging_payload, payload_size);
+    }
     std::uint64_t logical_payload_size = payload_size;
+    {
+    timing::Scope artifact_timing("store_validate_artifact");
     if (lease.format == "table-segments" || lease.format == "array-segments") {
         logical_payload_size = 0;
         const bool table = lease.format == "table-segments";
@@ -2348,6 +2358,7 @@ Json ResultStore::publish(const ResultLease &lease, const Json &metadata) {
                                           metadata.value("schema", Json::object()));
         detail::validate_array_artifact_references(root_, lease.result_id, metadata.at("artifact"));
     }
+    }
     bool publish_navigation_index = navigation_index.contains("entries");
     Json navigation_index_payload;
     if (publish_navigation_index) {
@@ -2389,6 +2400,8 @@ Json ResultStore::publish(const ResultLease &lease, const Json &metadata) {
     manifest["cacheable"] = metadata.value("cacheable", false);
     if (!manifest.contains("computation_key")) manifest["computation_key"] = nullptr;
     if (!manifest.contains("provenance")) manifest["provenance"] = Json::object();
+    {
+    timing::Scope commit_timing("store_commit");
     if (publish_navigation_index)
         write_json_file(detail::storage_path(lease.staging_directory / "navigation-index.json"),
                         navigation_index_payload);
@@ -2403,6 +2416,7 @@ Json ResultStore::publish(const ResultLease &lease, const Json &metadata) {
     std::filesystem::remove(detail::storage_path(lease.staging_directory.parent_path()), error);
     error.clear();
     std::filesystem::remove(detail::storage_path(lease.staging_directory.parent_path().parent_path()), error);
+    }
     return manifest;
 }
 

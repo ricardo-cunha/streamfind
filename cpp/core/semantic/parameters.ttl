@@ -1110,6 +1110,19 @@ sfcore:search_text_parameter
     sf:default "" ;
     sf:example "chromatogram" .
 
+sfcore:operation_scope_parameter
+    a sf:parameter ;
+    skos:prefLabel "Operation execution scope" ;
+    skos:definition "Optional object with the enclosing subgraph path and selected loop iterations, each containing loop_path, index and an optional key hash." ;
+    sf:asset_id "core.operation_scope_parameter" ;
+    sf:from_plugin sfcore:core ;
+    skos:inScheme sfcore:scheme ;
+    sf:parameter_name "scope" ;
+    sf:type sf:json ;
+    sf:required false ;
+    sf:default "{}" ;
+    sf:example "{\"path\":\"call:2/subgraph:calculate@1\",\"iterations\":[]}" .
+
 sfcore:operation_inputs_parameter
     a sf:parameter ;
     skos:prefLabel "Operation input artifacts" ;

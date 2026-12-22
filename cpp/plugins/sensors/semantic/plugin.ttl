@@ -7,6 +7,7 @@ sfsensors:sensors
     a sf:plugin ;
     skos:prefLabel "Sensors" ;
     skos:definition "Sensor data project plugin." ;
+    skos:altLabel "Sensors" ;
     sf:from_plugin sfsensors:sensors ;
     sf:asset_id "sensors.sensors" ;
     sf:guidance "Sensor workflow: use Explore OPC UA server to discover a bounded node tree or use Collect OPC UA data directly with known node IDs, then validate the graph and run_workflow." .
@@ -15,6 +16,7 @@ sfsensors:base
     a sf:plugin_module ;
     skos:prefLabel "OPC UA sensor access" ;
     skos:definition "Native OPC UA server exploration and point-in-time sensor data collection operations." ;
+    skos:altLabel "OPC UA" ;
     sf:asset_id "sensors.base" ;
     sf:from_plugin sfsensors:sensors ;
     skos:inScheme sfcore:scheme .

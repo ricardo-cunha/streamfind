@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ResultRecord } from '../../framework/backend/streamfindApiClient';
 import type { WorkflowSubgraphDefinition } from '../../framework/backend/protocol';
 import type { CanvasNode } from '../workflow/workflowModel';
-import { anchorChildPath, anchorIterations, anchorResultLoopPath, anchorResults, parseAnchorScope, variableAnchorResults } from './anchorResults';
+import { anchorChildPath, anchorIterations, anchorResultLoopPath, anchorResults, parseAnchorScope, scopedExecutionContext, variableAnchorResults } from './anchorResults';
 
 const result = (id: string, scope: string, port = 'values'): ResultRecord => ({
   result_id: id, scope_path: scope, output_port: port, producer_instance: 'runtime',
@@ -20,6 +20,22 @@ const records = [result('first', path + '/iteration:0/key:aaa/node:4'),
   result('other', 'for_each:13/subgraph:body@1/iteration:1/key:bbb/node:4')];
 
 describe('canvas result anchors', () => {
+  it('always sends the selected iteration for Play while results are loading', () => {
+    const editors = [
+      { nodeId: '12', definition: { id: 'analyze_flow', version: 1 } },
+      { nodeId: '69', definition: { id: 'calculate_plate_height', version: 1 }, isFunction: true },
+    ];
+    const loop = 'for_each:12/subgraph:analyze_flow@1';
+    const nested = loop + '/call:69/subgraph:calculate_plate_height@1';
+    const inventory = [result('second', nested + '/iteration:1/key:bbb/node:49')];
+    expect(scopedExecutionContext(editors, {}, []).iterations).toEqual([{ loop_path: loop, index: 0 }]);
+    expect(scopedExecutionContext(editors, { [loop]: 1 }, inventory)).toEqual({
+      path: nested, iterations: [{ loop_path: loop, index: 1, key: 'bbb' }],
+    });
+    expect(scopedExecutionContext(editors, { [loop]: 1 }, [])).toEqual({
+      path: nested, iterations: [{ loop_path: loop, index: 1 }],
+    });
+  });
   it('resolves variable outputs by reference across producers and selected iterations', () => {
     const inventory = [result('initial', ''), result('updated', 'other/node:9')];
     const bindings = [

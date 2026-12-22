@@ -572,7 +572,9 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
         if (!parameters.is_object())
             throw Error(ErrorCode::InvalidArgument, "arguments must be a JSON object");
         const auto inputs = request.value("inputs", Json(nullptr));
-        if (parameters.empty() && workflow.is_object()) {
+        auto scope = request.value("scope", Json(nullptr));
+        if (scope.is_object() && scope.empty()) scope = nullptr;
+        if (scope.is_null() && parameters.empty() && workflow.is_object()) {
             for (const auto &node : workflow.value("operations", Json::array())) {
                 if (node.is_object() && node.contains("id") &&
                     detail::artifact_operation_id(node.at("id")) == instance) {
@@ -582,7 +584,7 @@ Json run(ProjectCommand command, const Json &request, const OperationRegistry &r
             }
         }
         auto accepted = service::start_operation(attachment, operation_id,
-                                                 parameters, instance, inputs);
+                                                 parameters, instance, inputs, scope);
         accepted["message"] = "Operation accepted by the service. Poll get_workflow_execution with this operation_instance for status, then inspect get_result_inventory.";
         return accepted;
     }

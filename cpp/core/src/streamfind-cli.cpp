@@ -624,6 +624,7 @@ int main(int argc, char **argv) {
             streamfind::Json arguments = streamfind::Json::object();
             std::filesystem::path arguments_path;
             std::filesystem::path inputs_path;
+            std::filesystem::path scope_path;
             for (int index = 3; index < argc; ++index) {
                 const std::string option(argv[index]);
                 if (index + 1 >= argc)
@@ -633,6 +634,7 @@ int main(int argc, char **argv) {
                 else if (option == "--operation") arguments["operation"] = value;
                 else if (option == "--arguments-file") arguments_path = value;
                 else if (option == "--inputs-file") inputs_path = value;
+                else if (option == "--scope-file") scope_path = value;
                 else if (option == "--operation-instance") {
                     std::size_t consumed = 0;
                     const auto instance = std::stoll(value, &consumed);
@@ -653,6 +655,7 @@ int main(int argc, char **argv) {
             if (!arguments_path.empty()) arguments["arguments"] = read_object(arguments_path, "operation arguments");
             else arguments["arguments"] = streamfind::Json::object();
             if (!inputs_path.empty()) arguments["inputs"] = read_object(inputs_path, "operation inputs");
+            if (!scope_path.empty()) arguments["scope"] = read_object(scope_path, "operation scope");
             streamfind::OperationRegistry operation_registry;
             const auto result = streamfind::api::run(
                 streamfind::api::command_from_cli_route("operation run"), arguments, operation_registry);

@@ -1,4 +1,5 @@
 #include "streamfind/service/project_runtime_manager.hpp"
+#include "streamfind/execution_timing.hpp"
 #include "streamfind/service/result_timing_log.hpp"
 #include "streamfind/plugin_configuration.hpp"
 #include "streamfind/plugin_lockfile.hpp"
@@ -381,18 +382,24 @@ void ProjectRuntimeManager::scheduler_loop() {
 void ProjectRuntimeManager::abort_worker_output_leases(const std::string &session_id,
                                                         const std::string &run_id) noexcept {
     try {
-        std::lock_guard lock(mutex_);
+        std::lock_guard publication_lock(publication_mutex_);
+        std::unique_lock lock(mutex_);
         const auto project = projects_.find(session_id);
         if (project == projects_.end()) return;
         ResultStore store(project->second->get_database_path());
+        std::vector<ResultLease> abandoned;
         const auto prefix = session_id + ":";
         for (auto iterator = data_proxy_leases_.begin(); iterator != data_proxy_leases_.end();) {
             if (iterator->first.rfind(prefix, 0) == 0 && iterator->second.run_id == run_id) {
-                try { store.abort(iterator->second); } catch (...) {}
+                abandoned.push_back(std::move(iterator->second));
                 iterator = data_proxy_leases_.erase(iterator);
             } else {
                 ++iterator;
             }
+        }
+        lock.unlock();
+        for (const auto &lease : abandoned) {
+            try { store.abort(lease); } catch (...) {}
         }
     } catch (...) {
         // Worker completion must not be masked by best-effort staging cleanup.
@@ -966,7 +973,7 @@ Json ProjectRuntimeManager::start_operation(const std::string &session_id,
                                              const std::string &operation_id,
                                              const Json &parameters,
                                              const std::string &operation_instance,
-                                             const Json &inputs) {
+                                             const Json &inputs, const Json &scope) {
     const auto effective_instance = operation_instance.empty() ? operation_id : operation_instance;
     const auto run_id = detail::create_operation_run_id();
     std::thread previous;
@@ -1002,7 +1009,7 @@ Json ProjectRuntimeManager::start_operation(const std::string &session_id,
         if (current == operation_runs_.end() || current->second.value("run_id", "") != run_id)
             throw std::invalid_argument("operation run was replaced before it started");
         operation_workers_[session_id] = std::thread(
-            [this, session_id, operation_id, effective_instance, parameters, inputs, run_id, cancellation] {
+            [this, session_id, operation_id, effective_instance, parameters, inputs, scope, run_id, cancellation] {
                 {
                     std::lock_guard lock(mutex_);
                     const auto found = operation_runs_.find(session_id);
@@ -1012,7 +1019,7 @@ Json ProjectRuntimeManager::start_operation(const std::string &session_id,
                 }
                 try {
                     const auto result = run_operation(session_id, operation_id, parameters,
-                                                      effective_instance, inputs, cancellation);
+                                                      effective_instance, inputs, cancellation, scope);
                     const bool cache_hit = result.is_object() && result.value("cache_hit", false);
                     {
                         std::lock_guard lock(mutex_);
@@ -1027,11 +1034,18 @@ Json ProjectRuntimeManager::start_operation(const std::string &session_id,
                         operation_cancellations_.erase(session_id);
                         active_workers_.erase(session_id);
                     }
-                    if (operation_event_callback_)
+                    if (operation_event_callback_) {
+                        Json payload{{"run_id", run_id}, {"operation_instance", effective_instance},
+                                     {"cache_hit", cache_hit}};
+                        if (result.is_object() && result.contains("variable_binding")) {
+                            const auto &binding = result.at("variable_binding");
+                            payload["variable_output"] = true;
+                            payload["scope_path"] = binding.at("scope_path");
+                            payload["output_result_ids"] = binding.at("output_result_ids");
+                        }
                         operation_event_callback_(session_id, operation_id,
-                            cancellation->load() ? "operation.cancelled" : "operation.completed",
-                            Json{{"run_id", run_id}, {"operation_instance", effective_instance},
-                                 {"cache_hit", cache_hit}});
+                            cancellation->load() ? "operation.cancelled" : "operation.completed", payload);
+                    }
                 } catch (const std::exception &error) {
                     {
                         std::lock_guard lock(mutex_);
@@ -1630,6 +1644,82 @@ Json ProjectRuntimeManager::result_trace(const std::string &session_id, const Js
     return response;
 }
 
+Json ProjectRuntimeManager::resolve_scoped_operation(const std::string &session_id, const std::string &operation_id,
+    const std::string &node_id, const Json &scope, std::string &runtime_id,
+    std::string &runtime_path, std::string &node_number, Json &node_parameters) const {
+    if (!scope.is_object() || !scope.contains("path") || !scope.at("path").is_string() ||
+        !scope.contains("iterations") || !scope.at("iterations").is_array())
+        throw Error(ErrorCode::WorkflowValidation, "Scoped execution requires path and iterations");
+    const auto path = scope.at("path").get<std::string>();
+    const auto full_path = path.empty() ? std::string{} : path + "/node:" + node_id;
+    const auto document = workflow_definition(session_id);
+    const auto expanded = Workflow::from_json(document.at("workflow")).expand_subgraphs(operations_);
+    const auto matches = [&](const WorkflowOperation &op) {
+        return op.operation == operation_id && (path.empty() ? op.scope_path.empty() && op.id == node_id
+                                                              : op.scope_path == full_path);
+    };
+    const auto &iterations = scope.at("iterations");
+    for (const auto &loop : expanded.for_each_runtime) {
+        const auto target = std::find_if(loop.operations.begin(), loop.operations.end(), matches);
+        if (target == loop.operations.end()) continue;
+        node_parameters = target->parameters.values;
+        if (iterations.size() != 1 || !iterations.at(0).is_object() ||
+            iterations.at(0).value("loop_path", std::string{}) != loop.scope_path ||
+            !iterations.at(0).contains("index") || !iterations.at(0).at("index").is_number_integer() ||
+            (!iterations.at(0).at("index").is_number_unsigned() && iterations.at(0).at("index").get<std::int64_t>() < 0))
+            throw Error(ErrorCode::WorkflowValidation, "Select an iteration for " + loop.scope_path);
+        const auto index = iterations.at(0).at("index").get<std::size_t>();
+        const auto loop_inputs = resolve_workflow_inputs(session_id, expanded, loop.id, Json::object(), true);
+        if (!loop_inputs.contains("items"))
+            throw Error(ErrorCode::WorkflowValidation, "Run the upstream items source for " + loop.scope_path);
+        auto items = loop_inputs.at("items");
+        if (items.is_object() && items.contains("payload")) items = items.at("payload");
+        const auto keys = workflow_for_each_keys(loop, items);
+        if (index >= keys.size()) throw Error(ErrorCode::WorkflowValidation, "Selected iteration is out of range");
+        if (iterations.at(0).contains("key") && iterations.at(0).at("key") != fingerprint::hash(keys[index]))
+            throw Error(ErrorCode::WorkflowValidation, "Selected iteration key has changed; rerun the loop");
+        Workflow body = expanded;
+        body.operations.clear();
+        body.connections.clear();
+        std::map<std::string, std::string> ids;
+        for (const auto &op : loop.operations) {
+            auto scoped = workflow_iteration_operation(op, index, keys[index]);
+            ids[op.id] = scoped.id;
+            if (op.id == target->id) {
+                runtime_id = scoped.id;
+                runtime_path = scoped.scope_path;
+                node_number = scoped.node_number;
+            }
+            body.operations.push_back(std::move(scoped));
+        }
+        for (auto edge : loop.connections) {
+            edge.source_operation = ids.at(edge.source_operation);
+            edge.target_operation = ids.at(edge.target_operation);
+            body.connections.push_back(std::move(edge));
+        }
+        for (auto input = loop.inputs.begin(); input != loop.inputs.end(); ++input)
+            for (const auto &endpoint : input.value())
+                body.connections.push_back({loop.id, "input:" + input.key(),
+                    ids.at(endpoint.at("operation_id").get<std::string>()), endpoint.at("target_port").get<std::string>()});
+        Json boundary = {{"input:item", items.at(index)}, {"input:index", index}, {"input:key", keys[index]}};
+        for (auto input = loop.inputs.begin(); input != loop.inputs.end(); ++input) {
+            if (input.key() == "item" || input.key() == "index" || input.key() == "key") continue;
+            if (!loop_inputs.contains(input.key()))
+                throw Error(ErrorCode::WorkflowValidation, "Missing loop capture: " + input.key());
+            boundary["input:" + input.key()] = loop_inputs.at(input.key());
+        }
+        return resolve_workflow_inputs(session_id, body, runtime_id, Json{{loop.id, boundary}}, true);
+    }
+    const auto target = std::find_if(expanded.operations.begin(), expanded.operations.end(), matches);
+    if (target == expanded.operations.end() || !iterations.empty())
+        throw Error(ErrorCode::WorkflowValidation, "Scoped node or iteration not found: " + full_path);
+    runtime_id = target->id;
+    runtime_path = target->scope_path;
+    node_number = target->node_number;
+    node_parameters = target->parameters.values;
+    return resolve_workflow_inputs(session_id, expanded, runtime_id, Json::object(), true);
+}
+
 Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_id,
                                                     const std::string &operation_id,
                                                     const Json &current_results) const {
@@ -1642,16 +1732,30 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
 Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_id,
                                                     const Workflow &workflow,
                                                     const std::string &operation_id,
-                                                    const Json &current_results) const {
+                                                    const Json &current_results, bool current_revision_only) const {
+    timing::Scope timing_scope("resolve_inputs");
     if (operation_id.empty()) throw std::invalid_argument("operation_id is required");
     std::optional<Json> inventory;
     const auto project_snapshot = [&]() {
         std::lock_guard lock(mutex_);
         const auto iterator = projects_.find(session_id);
         if (iterator == projects_.end()) throw std::invalid_argument("project session not found");
-        return iterator->second->get_database_path();
+        return std::make_pair(iterator->second, project_folder_locks_.at(session_id));
     }();
-    const ResultStore store(project_snapshot);
+    const auto &project = project_snapshot.first;
+    std::map<std::tuple<std::string, std::string, int>, bool> validity;
+    const auto valid_producer = [&](const Json &result, int revision) {
+        if (!current_revision_only) return true;
+        const auto producer = result.value("producer_instance", std::string{});
+        const auto path = result.value("scope_path", std::string{});
+        const auto key = std::make_tuple(producer, path, revision);
+        const auto found = validity.find(key);
+        if (found != validity.end()) return found->second;
+        const bool valid = project->workflow_result_is_current(producer, path, revision, *operations_);
+        validity.emplace(key, valid);
+        return valid;
+    };
+    const ResultStore store(project->get_database_path());
     const auto materialize_json_artifact = [&store](Json artifact) {
         if (!artifact.is_object()) return artifact;
         const auto result_id = artifact.value("result_id", std::string{});
@@ -1672,7 +1776,7 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
         }
         // Typed multidimensional arrays are stored in row-major order. Restore
         // their declared dimensions for operations consuming nested arrays.
-        const auto descriptor = store.describe_result(result_id).value("artifact", Json::object());
+        const auto descriptor = store.describe_result_metadata(result_id).value("artifact", Json::object());
         if (descriptor.value("shape", std::string{}) == "array" && descriptor.contains("dimensions") &&
             descriptor.at("dimensions").size() > 1 && artifact.contains("payload") && artifact.at("payload").is_array()) {
             const auto &flat = artifact.at("payload");
@@ -1733,7 +1837,7 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
                 if (connection.target_port.rfind("parameter:", 0) == 0 && output->is_object() &&
                     output->contains("result_id")) {
                     const auto result_id = output->value("result_id", std::string{});
-                    const auto descriptor = store.describe_result(result_id);
+                    const auto descriptor = store.describe_result_metadata(result_id);
                     const auto kind = descriptor.value(
                         "representation", descriptor.value("kind", std::string{}));
                     if (kind == "table")
@@ -1764,11 +1868,54 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
             }
         }
         const Json *selected = nullptr;
+        Json variable_reference;
+        const auto source_node = std::find_if(workflow.operations.begin(), workflow.operations.end(),
+            [&](const WorkflowOperation &op) { return op.id == connection.source_operation; });
+        const auto *source_operation = source_node != workflow.operations.end() && operations_
+            ? operations_->find(source_node->operation) : nullptr;
+        if (source_operation && source_operation->definition().operation_role == "variable") {
+            const auto source_path = source_node->scope_path;
+            const auto marker = source_path.rfind("/node:");
+            const auto local_id = marker == std::string::npos ? connection.source_operation : source_path.substr(marker + 6);
+            const auto bindings = [&] {
+                std::lock_guard lock(mutex_);
+                return projects_.at(session_id)->get_workflow_variable_outputs();
+            }();
+            for (auto it = bindings.rbegin(); it != bindings.rend(); ++it) {
+                if (it->value("node_id", std::string{}) != local_id ||
+                    it->value("scope_path", std::string{}) != source_path) continue;
+                if (it->value("name", std::string{}) !=
+                    source_node->parameters.values.value("name", std::string{})) continue;
+                const auto ids = it->value("output_result_ids", Json::object());
+                const auto result_id = ids.value(connection.source_port, std::string{});
+                if (result_id.empty()) break;
+                const auto published_results = result_inventory(session_id);
+                const auto published = std::find_if(published_results.begin(), published_results.end(), [&](const Json &entry) {
+                    if (entry.value("result_id", std::string{}) != result_id ||
+                        entry.value("status", std::string{}) != "published") return false;
+                    const auto revision = entry.find("workflow_revision");
+                    if (revision == entry.end()) return false;
+                    try {
+                        const int version = revision->is_number_integer() ? revision->get<int>() :
+                            std::stoi(revision->get<std::string>());
+                        return version <= workflow.version && valid_producer(entry, version) &&
+                            (!current_revision_only || project->workflow_result_is_current(
+                                source_node->id, source_path, version, *operations_));
+                    } catch (...) { return false; }
+                });
+                if (published != published_results.end()) {
+                    variable_reference = *published;
+                    selected = &variable_reference;
+                }
+                break;
+            }
+        }
         int selected_revision = -1;
         std::string selected_created_at;
         std::string selected_id;
-        if (!inventory) inventory = current_result_inventory(session_id);
+        if (!inventory) inventory = current_revision_only ? result_inventory(session_id) : current_result_inventory(session_id);
         for (const auto &result : *inventory) {
+            if (selected == &variable_reference) break;
             if (result.value("producer_instance", std::string{}) != connection.source_operation ||
                 result.value("status", std::string{}) != "published") continue;
             const auto port = result.value("output_port", result.value("output_port_id",
@@ -1784,6 +1931,7 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
                 revision = value->is_number_integer() ? value->get<int>() : std::stoi(value->get<std::string>());
             } catch (...) { continue; }
             if (revision > workflow.version) continue;
+            if (!valid_producer(result, revision)) continue;
             const auto created_at = result.value("created_at", std::string{});
             const auto result_id = result.value("result_id", std::string{});
             if (revision < selected_revision ||
@@ -1795,6 +1943,10 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
             selected_created_at = created_at;
             selected_id = result_id;
         }
+        if (!selected && current_revision_only)
+            throw Error(ErrorCode::WorkflowValidation, "Missing published input " + connection.target_port +
+                        " from " + connection.source_operation + "." + connection.source_port +
+                        " for scoped node " + operation_id + ". Run its upstream node in this scope first.");
         if (!selected)
             throw Error(ErrorCode::WorkflowValidation,
                         "No published result for connection " +
@@ -1817,11 +1969,15 @@ Json ProjectRuntimeManager::resolve_workflow_inputs(const std::string &session_i
         } else {
             const auto target = std::find_if(workflow.operations.begin(), workflow.operations.end(),
                 [&](const WorkflowOperation &op) { return op.id == operation_id; });
+            const auto *target_definition = target != workflow.operations.end() && operations_
+                ? operations_->find(target->operation) : nullptr;
+            const bool variable_write = target_definition &&
+                target_definition->definition().variable_action == "set";
             const bool preserve_reference = target != workflow.operations.end() &&
                 (target->operation.rfind("streamfind.array_operations.append_", 0) == 0 ||
                  (target->control.is_object() && target->control.contains("for_each_call_id") &&
                   connection.target_port != "items"));
-            if (preserve_reference) assign_input(connection.target_port, *selected);
+            if (preserve_reference || variable_write) assign_input(connection.target_port, *selected);
             else assign_input(connection.target_port, materialize_json_artifact(*selected));
         }
     }
@@ -1833,10 +1989,18 @@ Json ProjectRuntimeManager::data_proxy(const std::string &session_id,
     request.validate();
     if (request.session_id != session_id)
         throw std::invalid_argument("data-proxy session does not match the request path");
+    const auto method = request.payload.value("method", std::string{});
+    std::unique_lock publication_lock(publication_mutex_, std::defer_lock);
+    if (method == "allocate_result" || method == "publish_result" || method == "abort_result")
+        publication_lock.lock();
+    const bool measure_allocation = detail::result_timing_log_enabled() && method == "allocate_result";
+    const auto allocation_start = measure_allocation ? std::chrono::steady_clock::now() :
+        std::chrono::steady_clock::time_point{};
     std::unique_lock lock(mutex_);
+    const auto allocation_locked = measure_allocation ? std::chrono::steady_clock::now() :
+        std::chrono::steady_clock::time_point{};
     const auto iterator = projects_.find(session_id);
     if (iterator == projects_.end()) throw std::invalid_argument("project session not found");
-    const auto method = request.payload.value("method", std::string{});
     if (method == "cancellation_status") {
         const auto worker = active_workers_.find(session_id);
         const auto active_run = active_worker_run_ids_.find(session_id);
@@ -1845,9 +2009,10 @@ Json ProjectRuntimeManager::data_proxy(const std::string &session_id,
             active_run == active_worker_run_ids_.end() || request.run_id != active_run->second)
             throw std::invalid_argument("cancellation status request does not match the active worker");
         const auto cancellation = operation_cancellations_.find(session_id);
-        if (cancellation == operation_cancellations_.end() || !cancellation->second)
-            return data_proxy::response(request, {{"cancelled", false}}).to_json();
-        return data_proxy::response(request, {{"cancelled", cancellation->second->load()}}).to_json();
+        const auto workflow_cancellation = workflow_cancellations_.find(session_id);
+        const bool cancelled = (cancellation != operation_cancellations_.end() && cancellation->second && cancellation->second->load()) ||
+            (workflow_cancellation != workflow_cancellations_.end() && workflow_cancellation->second && workflow_cancellation->second->load());
+        return data_proxy::response(request, {{"cancelled", cancelled}}).to_json();
     }
     ResultStore store(iterator->second->get_database_path());
     if (method == "describe_result") {
@@ -1882,7 +2047,20 @@ Json ProjectRuntimeManager::data_proxy(const std::string &session_id,
         if (worker.state != "running" || worker.operation_id != request.operation_id)
             throw std::invalid_argument("result lease request does not match the active worker");
         const auto lease_id = detail::create_data_proxy_lease_id();
+        const auto store_start = measure_allocation ? std::chrono::steady_clock::now() :
+            std::chrono::steady_clock::time_point{};
+        lock.unlock();
         auto lease = store.allocate(run_id, result_id, format, extension);
+        const auto store_done = measure_allocation ? std::chrono::steady_clock::now() :
+            std::chrono::steady_clock::time_point{};
+        lock.lock();
+        const auto still_active = active_worker_run_ids_.find(session_id);
+        if (still_active == active_worker_run_ids_.end() || still_active->second != run_id ||
+            !projects_.contains(session_id)) {
+            lock.unlock();
+            store.abort(lease);
+            throw std::runtime_error("result allocation no longer belongs to an active run");
+        }
         lease.owner_session_id = session_id;
         lease.owner_operation_id = request.operation_id;
         lease.owner_worker_id = worker.id;
@@ -1909,6 +2087,18 @@ Json ProjectRuntimeManager::data_proxy(const std::string &session_id,
             }
             throw;
         }
+        if (measure_allocation) {
+            const auto done = std::chrono::steady_clock::now();
+            const auto ns = [](auto duration) {
+                return std::chrono::duration_cast<std::chrono::nanoseconds>(duration).count();
+            };
+            detail::append_result_timing_log(Json{{"event", "workflow.result_allocate"},
+                {"session_id", session_id}, {"run_id", request.run_id}, {"result_id", result_id},
+                {"lock_wait_ns", ns(allocation_locked - allocation_start)},
+                {"store_allocate_ns", ns(store_done - store_start)},
+                {"handle_transfer_and_setup_ns", ns(done - store_done)},
+                {"duration_ns", ns(done - allocation_start)}});
+        }
         return data_proxy::response(request, { {"lease_id", lease_id}, {"result_id", result_id},
                                                 {"run_id", run_id}, {"format", format},
                                                 {"storage", "published"},
@@ -1926,8 +2116,26 @@ Json ProjectRuntimeManager::data_proxy(const std::string &session_id,
             throw std::invalid_argument("result publication request does not own this lease");
         const auto metadata = request.payload.value("metadata", Json::object());
         if (!metadata.is_object()) throw std::invalid_argument("result metadata must be an object");
-        const auto manifest = store.publish(lease_iterator->second, metadata);
-        data_proxy_leases_.erase(lease_iterator);
+        // Keep the lease registered until publication succeeds so failed-run
+        // cleanup can still abort it. The publication mutex protects its lifetime.
+        const auto lease = lease_iterator->second;
+        lock.unlock();
+        timing::Collector publish_timings;
+        Json manifest;
+        {
+            timing::Activation activation(detail::result_timing_log_enabled() ? &publish_timings : nullptr);
+            timing::Scope publish_scope("store_publish");
+            manifest = store.publish(lease, metadata);
+        }
+        if (detail::result_timing_log_enabled())
+            detail::append_result_timing_log(Json{{"event", "workflow.result_publish"},
+                {"session_id", session_id}, {"run_id", request.run_id},
+                {"operation", request.operation_id}, {"instance", request.operation_instance},
+                {"result_id", manifest.value("result_id", std::string{})},
+                {"timings", publish_timings.to_json()}});
+        lock.lock();
+        data_proxy_leases_.erase(lease_key);
+        lock.unlock();
         return data_proxy::response(request, manifest).to_json();
     }
     if (method == "abort_result") {
@@ -2147,7 +2355,7 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
                     manifests.reserve(run_result_ids.size());
                     for (const auto &result_id : run_result_ids) {
                         try {
-                            manifests.push_back(result_store.describe_result(result_id));
+                            manifests.push_back(result_store.describe_result_metadata(result_id));
                         } catch (const std::exception &error) {
                             if (!errors.empty()) errors += "; ";
                             errors += result_id + ": " + error.what();
@@ -2170,14 +2378,34 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
                     return;
                 }
                 set_workflow_state(session_id, "running");
-                OperationRunner runner = [this, session_id, project, execution_mode,
-                                          &run_result_ids](const std::string &operation,
+                const auto worker_workflow = project->get_workflow().to_json();
+                std::shared_ptr<WorkerProcess> workflow_worker;
+                // Remove the supervisor before releasing it. Its destructor may
+                // wait for process termination, so do not hold the manager lock.
+                const auto release_worker = [this, &session_id, &workflow_worker](void *) {
+                    {
+                        std::lock_guard lock(mutex_);
+                        active_workers_.erase(session_id);
+                        active_worker_run_ids_.erase(session_id);
+                    }
+                    workflow_worker.reset();
+                };
+                std::unique_ptr<void, decltype(release_worker)> worker_guard(
+                    reinterpret_cast<void *>(1), release_worker);
+                const bool measure = detail::result_timing_log_enabled();
+                timing::Collector workflow_timings;
+                timing::Activation workflow_activation(measure ? &workflow_timings : nullptr);
+                OperationRunner runner = [this, session_id, project, execution_mode, measure,
+                                          &run_result_ids, &workflow_worker, &worker_workflow, cancellation](const std::string &operation,
                                                                         const Json &parameters,
                                                                         const std::string &instance,
                                                                         const Json &inputs,
                                                                         const std::string &computation_key,
                                                                         bool) {
                     const auto worker_run_id = detail::create_operation_run_id();
+                    timing::Collector step_timings;
+                    timing::Activation step_activation(measure ? &step_timings : nullptr);
+                    const auto step_start = std::chrono::steady_clock::now();
                     WorkerRequest request;
                     request.executable = configuration_path_.parent_path() /
 #ifdef _WIN32
@@ -2194,15 +2422,21 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
                     request.operation_instance = instance;
                     request.computation_key = computation_key;
                     request.operation = operation;
+                    request.measure = measure;
+                    request.project_database_path = project->get_database_path();
                     // Send the canonical workflow snapshot held by the project.
                     // The project is updated by save_workflow before a run is
                     // scheduled, so this also prevents a stale manager copy
                     // from losing the required workflow schema metadata.
-                    auto worker_workflow = project->get_workflow().to_json();
-                    request.workflow = std::move(worker_workflow);
+                    if (!workflow_worker) request.workflow = worker_workflow;
                     request.parameters = parameters;
                     request.inputs = inputs;
-                    auto worker = std::make_shared<WorkerProcess>(std::move(request),
+                    {
+                        std::lock_guard lock(mutex_);
+                        request.plugin_generation = plugin_snapshot_.value("generation", static_cast<std::uint64_t>(0));
+                        request.plugin_versions = plugin_snapshot_.value("plugins", Json::array());
+                    }
+                    if (!workflow_worker) workflow_worker = std::make_shared<WorkerProcess>(WorkerRequest{},
                         [this, session_id](const WorkerMetadata &metadata, std::string_view type,
                                            std::string_view message, const Json &payload) {
                             if (type == "worker.started") {
@@ -2216,12 +2450,14 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
                         });
                     {
                         std::lock_guard lock(mutex_);
-                        active_workers_[session_id] = worker;
+                        if (cancellation->load()) throw Error(ErrorCode::Cancelled, "Workflow cancelled");
+                        active_workers_[session_id] = workflow_worker;
                         active_worker_run_ids_[session_id] = worker_run_id;
                     }
                     WorkerResult worker_result;
                     try {
-                        worker_result = worker->run();
+                        timing::Scope worker_timing("worker_roundtrip");
+                        worker_result = workflow_worker->run_step(std::move(request));
                     } catch (const std::exception &error) {
                         abort_worker_output_leases(session_id, worker_run_id);
                         const auto cleanup_error = detail::discard_failed_worker_results(
@@ -2245,18 +2481,8 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
                         throw;
                     }
                     abort_worker_output_leases(session_id, worker_run_id);
-                    if (operation_event_callback_) {
-                        const auto worker_event = worker_result.cancelled
-                            ? "worker.cancelled"
-                            : worker_result.error.empty() && worker_result.exit_code == 0
-                                ? "worker.completed"
-                                : "worker.failed";
-                        operation_event_callback_(session_id, worker_result.worker.operation_id,
-                                                  worker_event, worker_result.worker.to_json());
-                    }
                     {
                         std::lock_guard lock(mutex_);
-                        active_workers_.erase(session_id);
                         active_worker_run_ids_.erase(session_id);
                     }
                     if (worker_result.cancelled) {
@@ -2282,11 +2508,13 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
                             if (result_id.empty()) continue;
                             run_result_ids.push_back(result_id);
                             if (execution_mode == "detailed") {
-                                manifests.push_back(result_store.describe_result(result_id));
+                                timing::Scope describe_timing("describe_result");
+                                manifests.push_back(result_store.describe_result_metadata(result_id));
                             }
                         }
                         if (execution_mode == "detailed") {
                             try {
+                                timing::Scope registration_timing("register_results");
                                 project->register_result_manifests(manifests);
                             } catch (...) {
                                 const auto cleanup_error = detail::discard_failed_worker_results(
@@ -2298,9 +2526,31 @@ std::string ProjectRuntimeManager::start_workflow(const std::string &session_id,
                             }
                         }
                     }
+                    if (measure) {
+                        const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                            std::chrono::steady_clock::now() - step_start).count();
+                        detail::append_result_timing_log(Json{{"event", "workflow.step"},
+                            {"session_id", session_id}, {"run_id", worker_run_id},
+                            {"operation", operation}, {"instance", instance},
+                            {"duration_ns", elapsed}, {"service", step_timings.to_json()},
+                            {"worker", worker_result.timings}});
+                    }
                     return worker_result.result;
                 };
-                const auto result = project->run_worker(session_id, *operations_, std::move(runner));
+                const auto result = [&] {
+                    timing::Scope run_timing("workflow_run");
+                    return project->run_worker(session_id, *operations_, std::move(runner), cancellation.get());
+                }();
+                if (measure)
+                    detail::append_result_timing_log(Json{{"event", "workflow.run"},
+                        {"session_id", session_id}, {"timings", workflow_timings.to_json()}});
+                if (workflow_worker) {
+                    const auto finished = workflow_worker->finish();
+                    if (operation_event_callback_)
+                        operation_event_callback_(session_id, finished.worker.operation_id,
+                            finished.error.empty() ? "worker.completed" : "worker.failed", finished.worker.to_json());
+                    if (!finished.error.empty()) throw Error(ErrorCode::MethodExecution, finished.error);
+                }
                 if (execution_mode == "pipeline") {
                     const auto registration_errors = register_pipeline_results();
                     if (!registration_errors.empty())
@@ -2405,8 +2655,10 @@ Json ProjectRuntimeManager::run_operation(const std::string &session_id,
                                           const Json &parameters,
                                           const std::string &operation_instance,
                                           const Json &inputs,
-                                          std::shared_ptr<std::atomic_bool> cancellation) {
-    const auto effective_instance = operation_instance.empty() ? operation_id : operation_instance;
+                                          std::shared_ptr<std::atomic_bool> cancellation, const Json &scope) {
+    auto effective_instance = operation_instance.empty() ? operation_id : operation_instance;
+    std::string scope_path, node_number;
+    Json node_parameters = Json::object();
     Project *project = nullptr;
     const Operation *operation = nullptr;
     Json effective_inputs = inputs;
@@ -2431,14 +2683,78 @@ Json ProjectRuntimeManager::run_operation(const std::string &session_id,
 
     if (cancellation->load()) throw Error(ErrorCode::Cancelled, "Operation cancelled");
 
-    if (effective_inputs.is_null())
+    if (!scope.is_null()) {
+        if (!effective_inputs.is_null())
+            throw Error(ErrorCode::WorkflowValidation, "Scoped execution cannot also supply explicit inputs");
+        effective_inputs = resolve_scoped_operation(session_id, operation_id, effective_instance, scope,
+                                                    effective_instance, scope_path, node_number, node_parameters);
+    } else if (effective_inputs.is_null())
         effective_inputs = resolve_workflow_inputs(session_id, effective_instance);
     if (!effective_inputs.is_object()) effective_inputs = Json::object();
-    const auto resolved_parameters = operation->resolve_parameters(parameters);
+    if (!scope.is_null()) {
+        std::string missing;
+        for (const auto &port : operation->definition().input_ports) {
+            if (port.optional || effective_inputs.contains(port.id)) continue;
+            if (!missing.empty()) missing += ", ";
+            missing += port.id;
+        }
+        if (!missing.empty())
+            throw Error(ErrorCode::WorkflowValidation, "Cannot run " + operation_id + " in " + scope_path +
+                ": missing published inputs " + missing + ". Run the upstream nodes in the selected scope first.");
+    }
+    auto effective_parameters = !scope.is_null() && parameters.empty() ? node_parameters : parameters;
+    if (!scope.is_null()) {
+        for (auto it = effective_inputs.begin(); it != effective_inputs.end();) {
+            if (it.key().rfind("parameter:", 0) != 0) { ++it; continue; }
+            effective_parameters[it.key().substr(10)] = it.value();
+            it = effective_inputs.erase(it);
+        }
+    }
+    const auto resolved_parameters = operation->resolve_parameters(effective_parameters);
     const ResultStore store(project->get_database_path());
+    const auto &definition = operation->definition();
+    if (definition.operation_role == "variable" && definition.variable_action != "create") {
+        const auto name = resolved_parameters.at("name").get<std::string>();
+        const auto current = project->read_workflow_variable(definition, name, *operations_);
+        const auto &port = definition.output_ports.front();
+        auto result_id = current;
+        if (definition.variable_action == "set") {
+            if (!effective_inputs.contains(port.id) || !effective_inputs.at(port.id).is_object())
+                throw Error(ErrorCode::WorkflowValidation, "Variable set requires a published value: " + name);
+            result_id = effective_inputs.at(port.id).value("result_id", std::string{});
+        }
+        const auto inventory = result_inventory(session_id);
+        const auto published = std::find_if(inventory.begin(), inventory.end(), [&](const Json &entry) {
+            if (entry.value("result_id", std::string{}) != result_id ||
+                entry.value("status", std::string{}) != "published") return false;
+            const auto revision = entry.find("workflow_revision");
+            if (revision == entry.end()) return false;
+            try {
+                const int version = revision->is_number_integer() ? revision->get<int>() :
+                    std::stoi(revision->get<std::string>());
+                return project->workflow_result_is_current(entry.value("producer_instance", std::string{}),
+                    entry.value("scope_path", std::string{}), version, *operations_);
+            } catch (...) { return false; }
+        });
+        if (published == inventory.end())
+            throw Error(ErrorCode::WorkflowValidation, "Variable result is no longer published: " + name);
+        const auto descriptor = store.describe_result(result_id);
+        Json reference{{"result_id", result_id},
+                       {"contract_id", published->value("contract_id", std::string{})},
+                       {"representation", published->value("representation", std::string{})}};
+        if (reference.value("representation", std::string{}) == "json") {
+            reference["format"] = descriptor.value("format", std::string{});
+            if (descriptor.value("artifact", Json::object()).value("shape", std::string{}) != "array")
+                reference["payload"] = store.read_json_payload(result_id);
+        }
+        Json emitted = {{port.id, std::move(reference)}};
+        const auto binding = project->record_standalone_variable_output(definition, resolved_parameters,
+            operation_instance.empty() ? effective_instance : operation_instance, emitted, scope_path);
+        return Json{{"status", "completed"}, {"emitted_results", emitted}, {"variable_binding", binding}};
+    }
     const auto cache_parameters = detail::stable_cache_value(resolved_parameters, store);
     const auto cache_inputs = detail::stable_cache_value(effective_inputs, store);
-    const auto computation_key = operation->definition().cacheable
+    const auto computation_key = operation->definition().cacheable && scope.is_null()
         ? fingerprint::operation(operation_id, effective_instance, operation->definition().version,
                                  cache_parameters, cache_inputs)
         : std::string{};
@@ -2517,8 +2833,12 @@ Json ProjectRuntimeManager::run_operation(const std::string &session_id,
     request.project_database_path = project->get_database_path();
     request.computation_key = computation_key;
     request.workflow = project->get_workflow().to_json();
-    request.parameters = parameters;
+    request.parameters = resolved_parameters;
     request.inputs = effective_inputs;
+    if (!scope_path.empty()) {
+        request.inputs["$streamfind_scope_path"] = scope_path;
+        request.inputs["$streamfind_node_number"] = node_number;
+    }
     {
         std::lock_guard lock(mutex_);
         request.plugin_generation = plugin_snapshot_.value("generation", static_cast<std::uint64_t>(0));
@@ -2600,7 +2920,7 @@ Json ProjectRuntimeManager::run_operation(const std::string &session_id,
                 if (!reference.is_object()) continue;
                 const auto result_id = reference.value("result_id", std::string{});
                 if (result_id.empty()) continue;
-                manifests.push_back(store.describe_result(result_id));
+                manifests.push_back(store.describe_result_metadata(result_id));
             }
             try {
                 project->register_result_manifests(manifests);
@@ -2618,6 +2938,12 @@ Json ProjectRuntimeManager::run_operation(const std::string &session_id,
             operation_cancellations_.erase(session_id);
             active_workers_.erase(session_id);
             active_worker_run_ids_.erase(session_id);
+        }
+        if (definition.operation_role == "variable" && definition.variable_action == "create") {
+            const auto binding = project->record_standalone_variable_output(
+                definition, resolved_parameters, operation_instance.empty() ? effective_instance : operation_instance,
+                worker_result.result.at("emitted_results"), scope_path);
+            worker_result.result["variable_binding"] = binding;
         }
         return worker_result.result;
     } catch (...) {

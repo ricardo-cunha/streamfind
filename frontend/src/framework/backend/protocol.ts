@@ -343,6 +343,8 @@ export type CapabilityEffects = {
 
 export type CapabilityPort = {
   id: string;
+  asset_id?: string;
+  resource_id?: string;
   label: string;
   description?: string;
   direction: 'input' | 'output';
@@ -355,6 +357,20 @@ export type CapabilityPort = {
   semantic_contract?: string;
   representations?: string[];
   optional?: boolean;
+};
+
+export type OntologyTerm = {
+  resource_id: string;
+  asset_id?: string;
+  plugin: string;
+  kind: 'class' | 'property' | 'parameter' | 'result' | 'field';
+  label: string;
+  definition: string;
+  types: string[];
+  parents: string[];
+  domains: string[];
+  ranges: string[];
+  schema?: JsonSchema;
 };
 
 export type OperationCanvasCapability = {
@@ -384,6 +400,7 @@ export type BackendCapabilityBase = {
   canonical_id: string;
   plugin: string;
   plugin_label?: string;
+  plugin_short_label?: string;
   label: string;
   definition: string;
   interface: CapabilityInterface;
@@ -396,6 +413,7 @@ export type BackendCapabilityBase = {
   effects: CapabilityEffects;
   module_id?: string;
   module_label?: string;
+  module_short_label?: string;
   canvas?: CanvasCapability;
   /** Native catalogue port names returned by the service capability endpoint. */
   inputs?: CapabilityPort[];
@@ -486,6 +504,7 @@ export type CapabilityOperationsRequest = {
 
 export type ServiceCapabilities = {
   protocol_version: string;
+  ontology_terms: OntologyTerm[];
   /** The current endpoint name is retained; entries are separated by `kind`. */
   operations: BackendCapability[];
   methods?: MethodCapability[];
